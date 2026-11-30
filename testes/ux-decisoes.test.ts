@@ -179,12 +179,19 @@ describe('"Quem estava?" usa os laços para sugerir nomes', () => {
 });
 
 describe('etapas da memória', () => {
-  it('uma pergunta por etapa, e as opcionais marcadas para mostrar "Pular esta etapa"', () => {
+  it('uma pergunta por etapa, e as opcionais dizem na pergunta que podem ficar em branco (2A, 30/11/2026)', () => {
     const nova = fonte('src/pages/nova.astro');
     const etapas = [...nova.matchAll(/data-etapa="([^"]+)"/g)].map((m) => m[1]);
     expect(etapas).toEqual(['O que aconteceu', 'Quando e onde', 'Quem estava', 'Fotos', 'Relato', 'Capítulo e temas', 'Quem vê']);
-    for (const opcional of ['Quem estava', 'Fotos', 'Relato', 'Capítulo e temas']) expect(nova).toContain(`data-etapa="${opcional}" data-opcional`);
-    expect(fonte('src/lib/cliente/etapas.ts')).toContain("'Pular esta etapa'");
+    // O botão diz sempre "Continuar": a troca para "Pular esta etapa" saiu (resposta 2A do Gui à crítica dos
+    // formulários). Quem avisa que a etapa pode ficar em branco é a pergunta, numa linha curta.
+    for (const opcional of ['Fotos', 'Relato', 'Capítulo e temas']) {
+      const secao = nova.slice(nova.indexOf(`data-etapa="${opcional}"`), nova.indexOf('</section>', nova.indexOf(`data-etapa="${opcional}"`)));
+      expect(secao, opcional).toMatch(/<p class="dica etapa-opcional">[^<]*, é só continuar\.<\/p>/);
+    }
+    expect(nova).toMatch(/<section data-etapa="Quem estava">\s*<QuemEstava opcional="[^"]*, é só continuar\."/);
+    expect(nova).not.toContain('data-opcional');
+    expect(fonte('src/lib/cliente/etapas.ts')).not.toContain("'Pular esta etapa'");
   });
 
   it('numa memória nova, os núcleos vêm sugeridos a partir de quem estava, até a pessoa mexer neles', () => {
@@ -281,7 +288,9 @@ describe('cadastro guiado', () => {
     expect(editar).toContain("familia: pessoa.tipo === 'bicho' ? ['pais'] : ['pais', 'casal', 'filhos'],");
     expect(editar).toContain("coracao: ['coracao', 'casal', 'parentes'],");
     expect(editar).toContain('Como {chamar} se liga a vocês?');
-    expect(editar).toContain("'Pular esta pergunta'");
+    // Seguir diz sempre "Continuar", e cada pergunta avisa que pode ficar em branco (2A, 30/11/2026)
+    expect(editar).not.toContain('Pular esta pergunta');
+    expect(editar).toContain('<p class="dica etapa-opcional">{PERGUNTAS[passo].opcional}</p>');
   });
 
   it('parentes de amigo só para quem é de fora das famílias, como na regra do laço resumido', () => {
@@ -353,10 +362,10 @@ describe('salto por década', () => {
 describe('cadastro de laços depois da sessão H', () => {
   const editar = fonte('src/pages/pessoas/[id]/editar.astro');
   const css = readFileSync('src/visual/telas/formulario.css', 'utf8');
-  it('"Pular esta pergunta" fica na linha da ação principal, logo embaixo dos campos', () => {
+  it('o seguir da pergunta ("Continuar") fica na linha da ação principal, logo embaixo dos campos', () => {
     const acoes = editar.slice(editar.indexOf('<div class="acoes acoes--pergunta">'), editar.indexOf('</form>', editar.indexOf('<div class="acoes acoes--pergunta">')));
     expect(acoes).toContain('>Adicionar</button>');
-    expect(acoes).toContain("'Pular esta pergunta'");
+    expect(acoes).toContain('data-seguir>Continuar</a>');
   });
   it('laço do coração: os campos mudam de propósito, e a tela diz o que muda (correção do Gui, 18/11/2026)', () => {
     const doCoracao = editar.slice(editar.indexOf("{g.novo.laco === 'coracao' && podeLacos && ("), editar.indexOf("{g.novo.laco === 'resumido' && ("));

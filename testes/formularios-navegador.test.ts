@@ -1,0 +1,182 @@
+// O pacote pequeno da crítica dos formulários (MEM-21, 30/11/2026), no navegador: o defeito do “Pular esta
+// etapa” com o relato escrito, nos três casos do relatório (texto enviado, áudio, rascunho reaberto), o
+// “Publicar relato” que só aparece com o que publicar, com o recado junto da voz, e o “Continuar” do guiado
+// de laços que guarda a escolha ainda não adicionada.
+//
+// Precisa do servidor local no ar, com o acervo de exemplo e os áudios de exemplo no bucket de teste, e do
+// Playwright instalado na máquina:
+//   npm run dev -- --port 4400
+//   npm run fotos-de-exemplo -- http://localhost:4400
+//   FORMULARIOS_SERVIDOR=http://localhost:4400 NODE_PATH=$(npm root -g) npx vitest run testes/formularios-navegador.test.ts
+// Sem FORMULARIOS_SERVIDOR, o arquivo inteiro é pulado (o build do Cloudflare não tem servidor nem navegador).
+// Os casos gravam no banco local: memórias com o título começando por "Formulários navegador".
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+// O projeto não tem os tipos do Node: os módulos entram assim para o tsc não acusar o import (como em apoio/d1.ts)
+const NODE_MODULE = 'node:module';
+
+const B = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FORMULARIOS_SERVIDOR;
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Pagina = any;
+
+describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
+  let navegador: any;
+  const abertos: any[] = [];
+  let serie = Date.now() % 100000;
+
+  beforeAll(async () => {
+    const { createRequire } = (await import(/* @vite-ignore */ NODE_MODULE)) as { createRequire(de: string): (modulo: string) => any };
+    const { chromium } = createRequire(import.meta.url)('playwright');
+    navegador = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    for (const c of abertos) await c.close().catch(() => undefined);
+    await navegador?.close();
+  });
+
+  async function como(pessoa: string) {
+    const ctx = await navegador.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    abertos.push(ctx);
+    await ctx.addCookies([{ name: 'como', value: pessoa, url: B }]);
+    const json = async (rota: string, corpo: Record<string, unknown>) => {
+      const r = await ctx.request.post(`${B}/api/${rota}`, { headers: { Origin: B!, 'Content-Type': 'application/json' }, data: corpo });
+      return { status: r.status() as number, corpo: (await r.json().catch(() => ({}))) as Record<string, any> };
+    };
+    const abrir = async (caminho: string): Promise<Pagina> => {
+      const pagina = await ctx.newPage();
+      await pagina.goto(B + caminho);
+      return pagina;
+    };
+    return { ctx, json, abrir };
+  }
+
+  const continuar = (p: Pagina) => p.locator('[data-etapa-continuar]');
+  const textoDoBotao = async (p: Pagina) => ((await continuar(p).textContent()) as string).trim();
+
+  /** Da primeira etapa até a do relato: o título, um tipo, "Foi hoje" e as duas etapas opcionais em branco */
+  async function ateORelato(p: Pagina, titulo: string) {
+    await p.fill('input[name="titulo"]', titulo);
+    await p.locator('input[name="tipo"]').first().check({ force: true });
+    await continuar(p).click();
+    await p.click('[data-hoje]');
+    await continuar(p).click();
+    // As etapas opcionais vazias: o botão diz "Continuar", e a pergunta avisa que pode ficar em branco
+    expect(await textoDoBotao(p)).toBe('Continuar');
+    await expect.poll(() => p.locator('section[data-etapa="Quem estava"] .etapa-opcional').isVisible()).toBe(true);
+    await continuar(p).click();
+    expect(await textoDoBotao(p)).toBe('Continuar');
+    await continuar(p).click();
+    await expect.poll(() => p.locator('section[data-etapa="Relato"]').isVisible()).toBe(true);
+  }
+
+  /** Da etapa do relato até o fim, publicar, e devolve o endereço da memória */
+  async function publicarDaqui(p: Pagina): Promise<string> {
+    await continuar(p).click();
+    await continuar(p).click();
+    await p.locator('[data-salvar="publicada"][data-so-no-fim]').click();
+    await p.locator('[data-confirmacao]').waitFor({ state: 'visible' });
+    return (await p.locator('[data-confirmacao-link]').getAttribute('href')) as string;
+  }
+
+  it('texto enviado na janela: o botão diz “Continuar”, e o relato segue com a memória', async () => {
+    const gui = await como('gui');
+    const p = await gui.abrir('/nova');
+    await ateORelato(p, `Formulários navegador: texto ${++serie}`);
+    expect(await textoDoBotao(p)).toBe('Continuar');
+    await p.fill('[data-conversa] [data-campo]', 'Foi um domingo de sol.');
+    await p.click('[data-conversa] [data-botao]');
+    await expect.poll(() => p.locator('[data-conversa] [data-msg]').count()).toBe(1);
+    // O caso do relatório: a caixa esvaziou e a mensagem está na janela; antes, o botão voltava a "Pular esta etapa"
+    expect(await p.locator('[data-conversa] [data-campo]').inputValue()).toBe('');
+    expect(await textoDoBotao(p)).toBe('Continuar');
+    const endereco = await publicarDaqui(p);
+    const pagina = await gui.abrir(endereco);
+    // Um relato só, curto, cabe inteiro na abertura da memória
+    expect(await pagina.locator('main').textContent()).toContain('Foi um domingo de sol.');
+  }, 60_000);
+
+  it('áudio pelo “Áudio do celular” e o rascunho reaberto: o botão diz “Continuar”, e o relato segue com a memória', async () => {
+    const gui = await como('gui');
+    const p = await gui.abrir('/nova');
+    await ateORelato(p, `Formulários navegador: áudio ${++serie}`);
+    await p.locator('[data-conversa] [data-arquivo="audio"]').setInputFiles('exemplos/audios/vo-bela-canja.m4a');
+    await expect.poll(() => p.locator('[data-conversa] [data-msg][data-tipo="audio"]').count(), { timeout: 20_000 }).toBe(1);
+    expect(await textoDoBotao(p)).toBe('Continuar');
+    // Salvar o rascunho volta na mesma etapa, com o relato lá: o terceiro caso, o rascunho reaberto
+    await Promise.all([p.waitForURL(/\/nova\?id=/), p.locator('[data-salvar="rascunho"]').click()]);
+    const id = new URL(p.url()).searchParams.get('id');
+    const reaberta = await gui.abrir(`/nova?id=${id}`);
+    await reaberta.locator('section[data-etapa="Relato"]').waitFor({ state: 'attached' });
+    for (let i = 0; i < 4 && !(await reaberta.locator('section[data-etapa="Relato"]').isVisible()); i++) {
+      if ((await reaberta.locator('section[data-etapa="Quando e onde"]').isVisible()) && !(await reaberta.locator('input[name="ano"]').inputValue())) await reaberta.click('[data-hoje]');
+      await continuar(reaberta).click();
+    }
+    expect(await reaberta.locator('section[data-etapa="Relato"]').isVisible()).toBe(true);
+    expect(await reaberta.locator('[data-conversa] [data-msg][data-tipo="audio"]').count()).toBe(1);
+    expect(await textoDoBotao(reaberta)).toBe('Continuar');
+    const endereco = await publicarDaqui(reaberta);
+    const pagina = await gui.abrir(endereco);
+    expect(await pagina.locator('.voz--minha [data-audio], .voz--minha audio, .bilhete [data-audio]').count()).toBeGreaterThan(0);
+  }, 90_000);
+
+  it('“Publicar relato” só aparece com o que publicar, e “Relato publicado.” chega junto da voz', async () => {
+    const gui = await como('gui');
+    const ficha = { titulo: `Formulários navegador: relato ${++serie}`, ano: 2019, tipo: 'causo', pessoas: ['gui'], visibilidade: 'todos', nucleos: [] };
+    const criada = await gui.json('memorias', ficha);
+    expect(criada.status).toBeLessThan(300);
+    const id = criada.corpo.id as string;
+    // Um relato da Giovanna antes, para a conversa ter duas vozes e a página chegar rolada na de quem publica
+    const gio = await como('giovanna');
+    expect((await gio.json('relatos', { memoria: id, por: 'giovanna', texto: 'Eu lembro de tudo.', situacao: 'publicada' })).status).toBeLessThan(300);
+    const eli = await como('elizete');
+    const p = await eli.abrir(`/memorias/${id}/relato`);
+    const publicar = p.locator('[data-publicar]');
+    expect(await publicar.isVisible()).toBe(false);
+    // Texto na caixa: aparece, porque o que ficou na caixa vai junto ao publicar; caixa vazia de novo: some
+    await p.fill('[data-conversa] [data-campo]', 'A');
+    await expect.poll(() => publicar.isVisible()).toBe(true);
+    await p.fill('[data-conversa] [data-campo]', '');
+    await expect.poll(() => publicar.isVisible()).toBe(false);
+    await p.fill('[data-conversa] [data-campo]', 'Chorei no brinde.');
+    await p.click('[data-conversa] [data-botao]');
+    await expect.poll(() => p.locator('[data-situacao]').textContent()).toContain('Rascunho salvo');
+    expect(await publicar.isVisible()).toBe(true);
+    // A seta só em "Continuar": "Publicar relato" é fim
+    expect(await publicar.evaluate((b: Element) => getComputedStyle(b, '::after').content)).toBe('none');
+    await Promise.all([p.waitForURL(/ok=Relato/), publicar.click()]);
+    const voz = new URL(p.url()).hash;
+    expect(voz).toMatch(/^#relato-\d+$/);
+    expect(new URL(p.url()).searchParams.get('voz')).toBe(voz.slice('#relato-'.length));
+    expect(await p.locator(`${voz} .recado`).textContent()).toBe('Relato publicado.');
+    expect(await p.locator('.memoria__recados .recado').count()).toBe(0);
+  }, 60_000);
+
+  it('guiado de laços: “Continuar” com uma pessoa escolhida e não adicionada guarda o laço e abre a pergunta seguinte', async () => {
+    const gio = await como('giovanna');
+    const p = await gio.abrir('/pessoas/nova');
+    const nome = `Tia Guiada ${String(++serie).replace(/\d/g, (d) => 'abcdefghij'[Number(d)]!)}`;
+    await p.fill('input[name="nome"]', nome);
+    await Promise.all([p.waitForURL(/novo=1/), p.click('form[data-ficha] button[type="submit"]')]);
+    const id = new URL(p.url()).pathname.split('/')[2];
+    await Promise.all([p.waitForURL(/passo=pais/), p.click('a.escolha >> nth=0')]);
+    // A Elizete pela busca, como quem usa: escreve e toca na sugestão
+    await p.fill('form.guia__form .busca__campo', 'Elizete');
+    await p.locator('form.guia__form [role="option"]', { hasText: 'Elizete' }).first().dispatchEvent('mousedown');
+    expect(await p.locator('form.guia__form select[name="pessoa"]').inputValue()).toBe('elizete');
+    // Toca em "Continuar" sem "Adicionar": antes, a escolha se perdia
+    await Promise.all([p.waitForURL(/passo=casal/), p.click('form.guia__form a[data-seguir]')]);
+    expect(new URL(p.url()).searchParams.get('ok')).toMatch(/^Laço adicionado/);
+    expect(await p.locator('#guia h2').textContent()).toContain('tem ou teve um casal');
+    // O laço existe: a pergunta dos pais mostra a Elizete
+    const pais = await gio.abrir(`/pessoas/${id}/editar?novo=1&passo=pais&ramo=familia`);
+    expect(await pais.locator('#guia ul.lacos').textContent()).toContain('Elizete');
+    // Sem escolha pendente, "Continuar" só segue, sem pedido nenhum
+    let pedidos = 0;
+    pais.on('request', (r: any) => {
+      if (r.method() === 'POST') pedidos++;
+    });
+    await Promise.all([pais.waitForURL(/passo=casal/), pais.click('form.guia__form a[data-seguir]')]);
+    expect(pedidos).toBe(0);
+  }, 60_000);
+});

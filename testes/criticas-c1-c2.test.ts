@@ -61,7 +61,8 @@ describe('críticas C1 e C2: os pontos pequenos', () => {
     expect(rota).toMatch(/if \(texto\('publicar'\) === '1'\) return voltar\(request, corpo\.url!/);
     const pagina = tela('pages/memorias/[id]/relato.astro');
     expect(pagina).toContain('name="publicar" value="1" data-publicar');
-    expect(pagina).toMatch(/ir\.searchParams\.set\('ok', 'Relato publicado\.'\);\s*location\.assign\(ir\);/);
+    // O recado vai junto da voz (resposta 7A do Gui, 30/11/2026): a página da memória recebe a voz em ?voz=
+    expect(pagina).toMatch(/ir\.searchParams\.set\('ok', 'Relato publicado\.'\);[\s\S]{0,250}if \(voz\) ir\.searchParams\.set\('voz', voz\);\s*location\.assign\(ir\);/);
     expect(pagina).not.toContain('data-confirmacao');
   });
 
@@ -69,6 +70,7 @@ describe('críticas C1 e C2: os pontos pequenos', () => {
     const fontes = import.meta.glob<string>('../src/**/*.{astro,ts}', { query: '?raw', import: 'default', eager: true });
     for (const [arquivo, texto] of Object.entries(fontes)) expect(texto, arquivo).not.toContain('Escrever meu relato');
     expect(tela('components/painel/Contar.astro')).toMatch(/<a class="botao" href=\{`\/memorias\/\$\{memoria\.id\}\/relato`\}>\s*Contar como foi/);
-    expect(tela('pages/memorias/[id].astro')).toContain(": temMeuRelato ? 'Editar meu relato' : 'Contar como foi';");
+    // Depois de publicado, "Contar mais" (resposta 12A do Gui, 30/11/2026; antes, "Editar meu relato")
+    expect(tela('pages/memorias/[id].astro')).toContain(": temMeuRelato ? 'Contar mais' : 'Contar como foi';");
   });
 });

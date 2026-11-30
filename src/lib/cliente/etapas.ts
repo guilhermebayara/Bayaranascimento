@@ -71,25 +71,10 @@ export function montarEtapas(form: HTMLElement, aoEntrar?: (indice: number, seca
   const voltar = form.querySelector<HTMLButtonElement>('[data-etapa-voltar]');
   const continuar = form.querySelector<HTMLButtonElement>('[data-etapa-continuar]');
   const soNoFim = [...form.querySelectorAll<HTMLElement>('[data-so-no-fim]')];
-  const textoContinuar = continuar?.textContent ?? 'Continuar';
-
-  // Etapa opcional ([data-opcional]) ainda vazia: o botão diz "Pular esta etapa", para ficar
-  // claro que dá para seguir sem preencher (QA de UX, 16/11/2026)
-  const vazia = (secao: HTMLElement): boolean => {
-    if (secao.querySelector('.foto-enviada, [data-nova-pessoa], .audio')) return false;
-    return ![...secao.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')].some((el) => {
-      if (!el.name || el.disabled || el.type === 'hidden' || el.type === 'search' || el.type === 'file') return false;
-      if (el.type === 'checkbox' || el.type === 'radio') return (el as HTMLInputElement).checked;
-      return el.value.trim() !== '';
-    });
-  };
-  const atualizarContinuar = () => {
-    if (!continuar) return;
-    const secao = secoes[atual];
-    continuar.textContent = secao.dataset.opcional !== undefined && vazia(secao) ? 'Pular esta etapa' : textoContinuar;
-  };
-  form.addEventListener('input', atualizarContinuar);
-  form.addEventListener('change', atualizarContinuar);
+  // O botão diz sempre "Continuar", também na etapa opcional ainda vazia: quem avisa que ela pode ficar
+  // em branco é a própria pergunta, numa linha curta (.etapa-opcional). A troca para "Pular esta etapa"
+  // (QA de UX, 16/11/2026) saiu com a resposta 2A do Gui à crítica dos formulários (30/11/2026): o botão
+  // negava o relato que a pessoa acabara de escrever, porque a troca não enxergava as mensagens da janela.
 
   // Enter num campo não envia o formulário no meio do caminho: faz o mesmo que "Continuar".
   // Sem isto, o navegador usava o primeiro botão de envio, mesmo escondido: o capítulo era criado
@@ -127,7 +112,6 @@ export function montarEtapas(form: HTMLElement, aoEntrar?: (indice: number, seca
     if (voltar) voltar.hidden = atual === 0;
     if (continuar) continuar.hidden = atual === secoes.length - 1;
     for (const el of soNoFim) el.hidden = atual !== secoes.length - 1;
-    atualizarContinuar();
     aoEntrar?.(atual, secoes[atual]);
     if (foco) {
       // Com movimento reduzido, a página vai direto para a trilha, sem rolar animada

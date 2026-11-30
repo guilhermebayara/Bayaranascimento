@@ -234,14 +234,15 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     </fieldset>
     </section>
 
-    <section data-etapa="Quem estava" data-opcional>
-      <QuemEstava integrantes={integrantes} marcados={(devolvida?.pessoas ?? memoria?.integrantes)?.filter((p) => integrantes.some((i) => i.id === p)) ?? (comPessoa ? [comPessoa] : [])} grupos={gruposDePessoas} proximos={proximos} eu={usuario.pessoa} />
+    <section data-etapa="Quem estava">
+      <QuemEstava opcional="Se não lembrar agora, é só continuar." integrantes={integrantes} marcados={(devolvida?.pessoas ?? memoria?.integrantes)?.filter((p) => integrantes.some((i) => i.id === p)) ?? (comPessoa ? [comPessoa] : [])} grupos={gruposDePessoas} proximos={proximos} eu={usuario.pessoa} />
     </section>
 
-    <section data-etapa="Fotos" data-opcional>
+    <section data-etapa="Fotos">
     <fieldset>
       {/* A legenda em pergunta, como as outras etapas (resposta do Gui à P141 do QA de design, 17/11/2026) */}
       <legend>Tem fotos desse dia?</legend>
+      <p class="dica etapa-opcional">Se não tiver, é só continuar.</p>
       {
         soDados ? (
           <p class="dica">As fotos e as legendas ficam com quem criou e com quem estava na memória. Como administrador, você pode tirar uma foto: ela vai para a lixeira, com o seu nome. Para acrescentar fotos, escreva o seu relato.</p>
@@ -286,9 +287,10 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
 
     {
       !publicada && (
-        <section data-etapa="Relato" data-opcional>
+        <section data-etapa="Relato">
         <fieldset>
             <legend>Como foi?</legend>
+            <p class="dica etapa-opcional">Se quiser contar depois, é só continuar.</p>
             {/* O relato como conversa (escolha do Gui depois da sessão I): a mesma janela de "Escrever meu
                 relato". As mensagens vão junto com a memória; os áudios ficam soltos até ela ser salva (ver
                 api/audios.ts). Sem script, o campo é o texto do relato. */}
@@ -311,10 +313,11 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       )
     }
 
-    <section data-etapa="Capítulo e temas" data-opcional>
+    <section data-etapa="Capítulo e temas">
       <fieldset>
         <legend>Faz parte de algo maior?</legend>
-        <p class="dica">Opcional. Um capítulo junta memórias de um mesmo momento, como as várias festas de um casamento.</p>
+        <p class="dica etapa-opcional">Se não fizer parte, é só continuar.</p>
+        <p class="dica">Um capítulo junta memórias de um mesmo momento, como as várias festas de um casamento.</p>
         {
           capitulosReunidos.length > 0 && (
             <div class="campo">
@@ -428,9 +431,10 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     <div class="acoes acoes--etapas">
       <button type="button" class="botao botao--leve" data-etapa-voltar>Voltar</button>
       {!publicada && <button type="submit" class="botao botao--leve acoes__rascunho" name="situacao" value="rascunho" data-salvar="rascunho">Salvar rascunho</button>}
-      {/* O botão cheio é sempre o da ponta: na correção, "Salvar alterações" em contorno vem antes de
-          "Continuar" (resposta do Gui à P135 do QA de design, 17/11/2026) */}
-      {publicada && <button type="submit" class="botao" name="situacao" value="publicada" data-salvar="publicada">Salvar alterações</button>}
+      {/* O botão cheio é sempre o da ponta: na correção, "Salvar" em contorno vem antes de "Continuar"
+          (resposta do Gui à P135 do QA de design, 17/11/2026). O verbo é o do recado, "Salvo" (resposta
+          10A do Gui à crítica dos formulários, 30/11/2026; antes, "Salvar alterações") */}
+      {publicada && <button type="submit" class="botao" name="situacao" value="publicada" data-salvar="publicada">Salvar</button>}
       <button type="button" class="botao" data-etapa-continuar>Continuar</button>
       {!publicada && <button type="submit" class="botao" name="situacao" value="publicada" data-salvar="publicada" data-so-no-fim>Publicar memória</button>}
     </div>
@@ -455,7 +459,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
   }
 
   <div class="confirmacao" data-confirmacao hidden>
-    <h2>{publicada ? 'Memória atualizada' : 'Memória publicada'}</h2>
+    <h2>{publicada ? 'Salvo' : 'Memória publicada'}</h2>
     <p>{publicada ? 'A versão anterior ficou guardada no histórico da memória.' : 'Ela já está na linha do tempo.'}</p>
     <p>
       <a class="botao" data-confirmacao-link href="/">Ver a memória</a>

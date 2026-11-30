@@ -423,6 +423,17 @@
 .pagina-de-formulario .botao.botao--perigo::after {
   content: none;
 }
+/* A seta só em "Continuar" (resposta 9A do Gui à crítica dos formulários, 30/11/2026): ela diz que há
+   mais uma etapa. Os botões de fim ("Publicar relato", "Publicar memória", "Salvar", "Criar capítulo",
+   "Cadastrar pessoa", "Voltar para a memória") ficam sem ela. No guiado de laços, o "Continuar" é o
+   link de seguir (data-seguir). */
+.pagina-de-formulario .botao::after {
+  content: none;
+}
+.pagina-de-formulario .botao[data-etapa-continuar]::after,
+.pagina-de-formulario .botao[data-seguir]:not(.botao--leve)::after {
+  content: '→';
+}
 /* Ações de etapa: "Voltar" à esquerda; "Salvar rascunho" e a principal à direita */
 .pagina-de-formulario .acoes--etapas {
   justify-content: flex-end;
@@ -1191,8 +1202,8 @@
   gap: var(--e-2) var(--e-6);
 }
 
-/* Com "Continuar" na tela, ele é a ação principal: o envio que está sempre à mão ("Salvar
-   alterações", "Salvar capítulo") fica em contorno. Na última etapa, volta a ser o botão cheio.
+/* Com "Continuar" na tela, ele é a ação principal: o envio que está sempre à mão ("Salvar",
+   "Salvar capítulo") fica em contorno. Na última etapa, volta a ser o botão cheio.
    Aprovado pelo Gui em 17/11/2026 (pergunta 2 do PR do grupo "formularios"). */
 /* O botão cheio é sempre o da ponta: na correção da memória, o envio em contorno vem antes do
    "Continuar" (resposta do Gui à P135 do QA de design, 17/11/2026). A regra vale nas duas ordens. */
@@ -1381,6 +1392,11 @@
   border-color: var(--tinta);
   background: var(--tinta);
   color: var(--papel);
+}
+/* A conta das perguntas do guiado, dentro de "Laços": mais leve que o nome da etapa */
+.pagina-de-formulario .etapas__pergunta {
+  color: var(--tinta-suave);
+  font-weight: 400;
 }
 /* No celular, só a etapa em que a pessoa está leva o nome */
 .pagina-de-formulario .etapas--fluxo li > span:not([aria-current]) > span {
@@ -1598,7 +1614,7 @@
   text-underline-offset: 0.3em;
 }
 /* A ação da pergunta e seguir em frente, lado a lado, logo embaixo dos campos (observação do Gui,
-   18/11/2026: "Pular esta pergunta" ficava no pé, longe da pergunta) */
+   18/11/2026: o seguir da pergunta, hoje "Continuar", ficava no pé, longe dela) */
 .pagina-de-formulario .acoes--pergunta {
   justify-content: flex-start;
 }

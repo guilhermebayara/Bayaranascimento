@@ -532,7 +532,7 @@ export function podeSugerirDados(usuario: Usuario, m: AcessoDaMemoria): Decisao 
 /** Deixar um recado sobre um relato: quem vê o relato publicado, menos quem o registrou. */
 export function podeDeixarRecado(usuario: Usuario, relato: { registradoPor: string; situacao: string }, veORelatoAgora: boolean): Decisao {
   if (!veORelatoAgora || relato.situacao !== 'publicada') return nao('Relato não encontrado.');
-  if (relato.registradoPor === usuario.pessoa) return nao('O relato é seu: mude direto em “Editar meu relato”.');
+  if (relato.registradoPor === usuario.pessoa) return nao('O relato é seu: mude direto em “Contar mais”.');
   return sim;
 }
 

@@ -19,6 +19,8 @@ interface Props {
   /** O título e a dica: os de "Quem estava?", salvo outro uso, como "De quem é" no capítulo */
   legenda?: string;
   dica?: string;
+  /** A linha curta que diz que a etapa pode ficar em branco (a nova memória): “…, é só continuar.” */
+  opcional?: string;
   /** Se oferece cadastrar quem ainda não está no acervo. No capítulo, não. */
   cadastrar?: boolean;
 }
@@ -31,6 +33,7 @@ const {
   eu,
   legenda = 'Quem estava?',
   dica = 'Marque quem aparece nesta memória. Ao marcar alguém, a família dessa pessoa aparece como sugestão.',
+  opcional,
   cadastrar = true,
 } = Astro.props;
 const achar = (id: string) => integrantes.find((i) => i.id === id);
@@ -45,6 +48,7 @@ const dados = {
 
 <fieldset class="quem-estava" data-quem-estava>
   <legend>{legenda}</legend>
+  {opcional && <p class="dica etapa-opcional">{opcional}</p>}
   <p class="dica">{dica}</p>
 
   <div class="quem-estava__marcados" data-marcados hidden>

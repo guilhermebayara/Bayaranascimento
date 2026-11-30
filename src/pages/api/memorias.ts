@@ -125,7 +125,7 @@ export const POST: APIRoute = async ({ request, locals, rewrite }) => {
       const agora = await obterMemoria(locals.usuario, id!);
       if (!agora) return fichaNaoEncontrada();
       const publicada = agora.situacao === 'publicada';
-      const recado = !publicada ? 'Rascunho salvo.' : String(dados.get('pagina')) === 'publicada' ? 'Memória atualizada. A versão anterior está no histórico.' : 'Memória publicada.';
+      const recado = !publicada ? 'Rascunho salvo.' : String(dados.get('pagina')) === 'publicada' ? 'Salvo. A versão anterior está no histórico.' : 'Memória publicada.';
       return voltar(request, publicada ? `/memorias/${id}` : `/nova?id=${id}`, { ok: recado });
     };
     let resposta: Response | RelatoMudou;
@@ -159,7 +159,7 @@ export const POST: APIRoute = async ({ request, locals, rewrite }) => {
       }
       return pagina;
     }
-    const recado = corpo.situacao === 'rascunho' ? 'Rascunho salvo.' : anterior?.situacao === 'publicada' ? 'Memória atualizada. A versão anterior está no histórico.' : 'Memória publicada.';
+    const recado = corpo.situacao === 'rascunho' ? 'Rascunho salvo.' : anterior?.situacao === 'publicada' ? 'Salvo. A versão anterior está no histórico.' : 'Memória publicada.';
     return voltar(request, corpo.url!, { ok: recado });
   }
   let bruto: unknown;
@@ -356,7 +356,7 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   }
   // A página de antes, que não diz o que mostrava (o pedido em JSON sem "fotosMostradas"), não mexe nas fotos
   // da memória: elas ficam como estão no banco, sem tirar nenhuma e sem mudar ordem, legenda ou principal, e
-  // só entram as novas que a pessoa enviou, no fim. Assim "Memória atualizada" não promete o que não foi
+  // só entram as novas que a pessoa enviou, no fim. Assim "Salvo" não promete o que não foi
   // feito com as fotos (D7 da sessão Z)
   if (anterior && !pedido.fotosMostradas) {
     const daMemoria = new Set(anterior.fotos.map((f) => f.id));

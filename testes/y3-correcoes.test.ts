@@ -177,7 +177,7 @@ describe.skipIf(!comSqlite)('Y3: as correções', async () => {
       for (const [k, v] of Object.entries({ id, titulo: 'Y3: sem script com as mostradas', ano: '2021', tipo: 'causo', pessoas: 'giovanna', visibilidade: 'nucleos', nucleos: BN, lugar: 'Mariana', fotosMostradas: String(a) })) dados.append(k, v);
       const request = new Request('http://localhost/api/memorias', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
       const resposta = await rotas.memorias.POST({ request, locals: { usuario: giovanna, tipos } } as never);
-      expect(decodeURIComponent(resposta.headers.get('Location') ?? '')).toContain('ok=Memória+atualizada');
+      expect(decodeURIComponent(resposta.headers.get('Location') ?? '')).toContain('ok=Salvo.+A+versão+anterior');
       expect(removida('teste/y3-form-a.jpg')).toBeNull();
       expect(removida('teste/y3-form-b.jpg')).toBeNull();
     });

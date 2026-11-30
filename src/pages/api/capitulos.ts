@@ -56,7 +56,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const colocar = minhas.filter((m) => marcadas.has(m.id) && !m.capitulos.includes(atual.id)).map((m) => m.id);
     const tirar = minhas.filter((m) => !marcadas.has(m.id) && m.capitulos.includes(atual.id)).map((m) => m.id);
     await mudarMemoriasDoCapitulo(atual.id, colocar, tirar);
-    return voltar(request, `/capitulos/${atual.id}`, { ok: 'Memórias do capítulo atualizadas.' });
+    return voltar(request, `/capitulos/${atual.id}`, { ok: 'Memórias do capítulo salvas.' });
   }
 
   const origem = atual ? `/capitulos/${atual.id}/editar` : '/capitulos/novo';
@@ -149,5 +149,5 @@ export const POST: APIRoute = async ({ request, locals }) => {
   });
   if (salvo === SEM_CODIGO) return falhar('Não consegui salvar.');
   const idFinal = salvo;
-  return voltar(request, `/capitulos/${idFinal}`, { ok: atual ? 'Capítulo atualizado.' : escolha === 'epoca' ? 'Época criada. Tudo o que aconteceu no período entra sozinho.' : escolha === 'periodo' ? 'Capítulo criado. As memórias do período entram sozinhas.' : 'Capítulo criado. Agora é só colocar as memórias nele.' });
+  return voltar(request, `/capitulos/${idFinal}`, { ok: atual ? 'Capítulo salvo.' : escolha === 'epoca' ? 'Época criada. Tudo o que aconteceu no período entra sozinho.' : escolha === 'periodo' ? 'Capítulo criado. As memórias do período entram sozinhas.' : 'Capítulo criado. Agora é só colocar as memórias nele.' });
 };

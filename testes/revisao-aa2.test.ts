@@ -939,7 +939,7 @@ describe.skipIf(!comSqlite)('AA2: revisão da Sessão AA contra a lista fechada'
 
       // Mesmo código na mesma memória com outro texto (outro título)
       const outroTxtMem = await semScript('memorias', gui, { id: mRasc1, envio: codMem, pagina: 'publicada', titulo: 'OUTRO-TITULO-AA2', ano: '2022', tipo: 'causo', visibilidade: 'todos', situacao: 'publicada' });
-      expect(outroTxtMem.ok).toContain('Memória atualizada');
+      expect(outroTxtMem.ok).toContain('Salvo. A versão anterior');
       expect(uma<{ titulo: string }>('SELECT titulo FROM memorias WHERE id = ?', mRasc1).titulo).toBe('OUTRO-TITULO-AA2');
 
       // 8h) Conferência da tabela envios: só hashes SHA-256 hex (64 chars), nenhum código nem texto em claro
@@ -1154,7 +1154,7 @@ describe.skipIf(!comSqlite)('AA2: revisão da Sessão AA contra a lista fechada'
         });
         expect(r.status).toBe(303);
         expect(r.erro).toBeNull();
-        expect(r.ok).toContain('Laço com Amigo Laço AA2 salvo.');
+        expect(r.ok).toContain('Laço adicionado: Amigo Laço AA2.');
         expect(linhas('SELECT id FROM integrantes WHERE nome = ?', 'Amigo Laço AA2')).toHaveLength(1);
         expect(linhas(`SELECT id FROM lacos_coracao WHERE dono_id = 'gui' AND pessoa_id = 'amigo-laco-aa2-2'`)).toHaveLength(1);
       } finally {

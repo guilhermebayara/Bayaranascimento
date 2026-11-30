@@ -125,8 +125,11 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         ) : (
           <Janela modo="ao-vivo" memoria={memoria.id} publico={chaveDoPublico(memoria)} por={por} mensagens={minhas} publicado={publicado} transcricaoAutomatica={transcricaoAutomatica} comFotos citando={citando} valor={Astro.locals.textoDoRelatoDevolvido}>
             <p class="relato-conversa__acoes">
+              {/* "Publicar relato" só aparece quando há o que publicar: uma mensagem na janela ou texto na caixa,
+                  colado ao recado de estado (resposta 3A do Gui à crítica dos formulários, 30/11/2026). O
+                  texto que ficou na caixa vai junto ao publicar. Sem script, fica à vista como sempre. */}
               {!publicado && (
-                <button type="submit" class="botao" name="publicar" value="1" data-publicar>
+                <button type="submit" class="botao" name="publicar" value="1" data-publicar hidden={minhas.length === 0 && !Astro.locals.textoDoRelatoDevolvido?.trim()}>
                   Publicar relato
                 </button>
               )}
@@ -182,6 +185,11 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     }
   </div>
 
+  <noscript>
+    <style is:inline>
+      [data-publicar][hidden] { display: inline-flex !important; }
+    </style>
+  </noscript>
 </Pagina>
 
 <script>
@@ -218,6 +226,18 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     const conversa = ligarConversa(janela);
     janela.addEventListener('submit', (e) => e.preventDefault());
     const publicar = janela.querySelector<HTMLButtonElement>('[data-publicar]');
+    // "Publicar relato" aparece com a primeira mensagem (ou com o texto na caixa, que vai junto) e some se
+    // a janela voltar a ficar vazia
+    if (publicar) {
+      const lista = janela.querySelector<HTMLElement>('[data-mensagens]')!;
+      const caixa = janela.querySelector<HTMLTextAreaElement>('[data-campo]')!;
+      const mostrarPublicar = () => {
+        publicar.hidden = !lista.querySelector('[data-msg]') && !caixa.value.trim();
+      };
+      new MutationObserver(mostrarPublicar).observe(lista, { childList: true });
+      caixa.addEventListener('input', mostrarPublicar);
+      mostrarPublicar();
+    }
     publicar?.addEventListener('click', async (e) => {
       e.preventDefault();
       if (conversa.ocupado()) {
@@ -230,10 +250,13 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         publicar.disabled = false;
         return;
       }
-      // Publicar leva à memória, no relato de quem escreve, com o recado no alto (crítica C1): ver a
+      // Publicar leva à memória, no relato de quem escreve, com o recado junto da voz (crítica C1, 7A): ver a
       // própria voz entrando na conversa é a recompensa do gesto
       const ir = new URL(destino, location.href);
       ir.searchParams.set('ok', 'Relato publicado.');
+      // A voz em que o recado aparece, a mesma da âncora (resposta 7A do Gui, 30/11/2026)
+      const voz = /^#relato-(\d+)$/.exec(ir.hash)?.[1];
+      if (voz) ir.searchParams.set('voz', voz);
       location.assign(ir);
     });
   }
