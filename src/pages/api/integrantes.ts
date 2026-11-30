@@ -147,7 +147,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       const escolhidas = dados.getAll('parenteDe').map(String).filter((n) => nucleos.has(n) && !anterior.nucleos.includes(n));
       await definirParentes(id, escolhidas);
     }
-    return voltar(request, `/pessoas/${id}`, { ok: 'Página atualizada.' });
+    return voltar(request, `/pessoas/${id}`, { ok: 'Página salva.' });
   }
 
   // Cadastro novo: avisa quando já existe alguém com o mesmo nome, para a mesma pessoa não nascer duas vezes
@@ -183,5 +183,5 @@ export const POST: APIRoute = async ({ request, locals }) => {
   // A pessoa entrou: só agora o tamanho do retrato entra na conta do espaço (migração 070)
   if (retrato.bytes && enviado) await registrarRetratoEnviado(enviado.chave, retrato.bytes.byteLength, usuario, enviado.copia);
   if (meuApelido.guardar && meuApelido.apelido) await guardarMeuApelido(usuario.pessoa, novoId, meuApelido.apelido);
-  return voltar(request, `/pessoas/${novoId}/editar?novo=1`, { ok: `${nome} entrou no acervo. Agora, os laços.` });
+  return voltar(request, `/pessoas/${novoId}/editar?novo=1`, { ok: 'Pessoa cadastrada. Agora, os laços.' });
 };

@@ -81,7 +81,7 @@ describe.skipIf(!comSqlite)('código novo quando outro pedido usou o mesmo', asy
     it('o endereço usado no meio tempo: o site tenta de novo sozinho e cadastra', async () => {
       const { resultado, tentativas } = await comCodigoUsado(/INSERT INTO integrantes/, 'integrantes', 1, () => formulario('integrantes', { nome: 'Pessoa do Código Novo', tipo: 'pessoa' }));
       expect(tentativas).toBe(2);
-      expect(resultado.ok).toBe('Pessoa do Código Novo entrou no acervo. Agora, os laços.');
+      expect(resultado.ok).toBe('Pessoa cadastrada. Agora, os laços.');
       expect(linhas('SELECT id FROM integrantes WHERE nome = ?', 'Pessoa do Código Novo')).toHaveLength(1);
     });
     it('nas três tentativas: volta para o formulário com o recado, sem 500 e sem nada gravado', async () => {

@@ -149,30 +149,28 @@ const guiado = recemCadastrada && podeLacos && passo !== 'outro';
 const enderecoDoPasso = (p: string, r: Ramo = ramo) => `/pessoas/${pessoa.id}/editar?novo=1&passo=${p}&ramo=${r}`;
 const proximoPasso = (p: string): string => (PASSOS.indexOf(p) + 1 < PASSOS.length ? PASSOS[PASSOS.indexOf(p) + 1] : 'fim');
 const passoAnterior = (p: string): string | undefined => (PASSOS.indexOf(p) > 0 ? PASSOS[PASSOS.indexOf(p) - 1] : pessoa.tipo === 'bicho' ? undefined : 'inicio');
-const NOMES_DOS_PASSOS: Record<string, string> = {
-  inicio: 'Ligação',
-  perguntas: 'Perguntas',
-  pais: pessoa.tipo === 'bicho' ? 'Família' : 'Pais',
-  casal: 'Casal',
-  filhos: 'Filhos',
-  coracao: 'Laço',
-  parentes: 'Parentes',
-  fim: 'Pronto',
-};
-// Antes de escolher o caminho, a trilha não promete perguntas que talvez nem venham
-const TRILHA = pessoa.tipo === 'bicho' ? [...PASSOS, 'fim'] : passo === 'inicio' ? ['inicio', 'perguntas', 'fim'] : ['inicio', ...PASSOS, 'fim'];
-const PERGUNTAS: Record<string, { titulo: string; dica: string; laco: string; rotulo: string }> = {
+// A trilha da pessoa nova tem sempre duas marcas, "Quem é" e "Laços", do cadastro ao fim do guiado, como a
+// regra diz; as perguntas são contadas dentro de "Laços" ("pergunta 2 de 3"). Antes, a trilha crescia de
+// duas para quatro e para seis marcas (resposta 11A do Gui à crítica dos formulários, 30/11/2026).
+const numeroDaPergunta = PASSOS.indexOf(passo) + 1;
+const contaDaPergunta = guiado && numeroDaPergunta > 0 && PASSOS.length > 1 ? `pergunta ${numeroDaPergunta} de ${PASSOS.length}` : '';
+// Cada pergunta do guiado pode ficar em branco, e quem diz isso é a própria pergunta, numa linha curta,
+// como nas etapas opcionais da nova memória e do capítulo (resposta 2A do Gui à crítica dos formulários,
+// 30/11/2026). O botão de seguir diz sempre "Continuar".
+const PERGUNTAS: Record<string, { titulo: string; opcional: string; dica: string; laco: string; rotulo: string }> = {
   pais: {
     titulo: pessoa.tipo === 'bicho' ? `Quem é a família de ${chamar}?` : `Quem são os pais de ${chamar}?`,
+    opcional: 'Se não souber, é só continuar.',
     dica: pessoa.tipo === 'bicho' ? 'As famílias tratam os bichinhos como filhos: escolha de quem ele é.' : 'Um de cada vez. Depois de adicionar o primeiro, dá para adicionar o outro.',
     laco: 'filho-de',
     rotulo: pessoa.tipo === 'bicho' ? 'De quem é' : 'Pai ou mãe',
   },
-  casal: { titulo: `${chamar} tem ou teve um casal?`, dica: 'Namoro, casamento, união, e também quem já se separou.', laco: 'casal', rotulo: 'Com quem' },
-  filhos: { titulo: `${chamar} tem filhos?`, dica: 'Bichinhos da família também entram aqui.', laco: 'pai-de', rotulo: 'Filho ou filha' },
-  coracao: { titulo: `O que ${chamar} é para você?`, dica: 'Do jeito que você chama: amiga, padrinho, vó de coração.', laco: 'coracao', rotulo: '' },
+  casal: { titulo: `${chamar} tem ou teve um casal?`, opcional: 'Se não tiver, é só continuar.', dica: 'Namoro, casamento, união, e também quem já se separou.', laco: 'casal', rotulo: 'Com quem' },
+  filhos: { titulo: `${chamar} tem filhos?`, opcional: 'Se não tiver, é só continuar.', dica: 'Bichinhos da família também entram aqui.', laco: 'pai-de', rotulo: 'Filho ou filha' },
+  coracao: { titulo: `O que ${chamar} é para você?`, opcional: 'Se preferir não dizer, é só continuar.', dica: 'Do jeito que você chama: amiga, padrinho, vó de coração.', laco: 'coracao', rotulo: '' },
   parentes: {
     titulo: `Alguém da família de ${chamar} está no acervo?`,
+    opcional: 'Se ninguém estiver, é só continuar.',
     dica: `Um filho, um sobrinho, a mãe. Dá para dizer o parentesco sem cadastrar quem fica no meio.`,
     laco: 'resumido',
     rotulo: 'Quem',
@@ -290,18 +288,14 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
     recemCadastrada && (
       <ol class="etapas etapas--fluxo" aria-label="Etapas">
         <li><span data-feita="true"><b>1</b><span>Quem é</span></span></li>
-        {guiado ? (
-          TRILHA.map((p, n) => (
-            <li>
-              <span aria-current={p === passo ? 'step' : undefined} data-feita={String(n < TRILHA.indexOf(passo))}>
-                <b>{n + 2}</b>
-                <span>{NOMES_DOS_PASSOS[p]}</span>
-              </span>
-            </li>
-          ))
-        ) : (
-          <li><span aria-current="step"><b>2</b><span>Laços</span></span></li>
-        )}
+        <li>
+          <span aria-current="step">
+            <b>2</b>
+            <span>
+              Laços{contaDaPergunta && <span class="etapas__pergunta">, {contaDaPergunta}</span>}
+            </span>
+          </span>
+        </li>
       </ol>
     )
   }
@@ -335,6 +329,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
     guiado && passo !== 'fim' && passo !== 'inicio' && (
       <section class="painel guia" id="guia">
         <h2>{PERGUNTAS[passo].titulo}</h2>
+        <p class="dica etapa-opcional">{PERGUNTAS[passo].opcional}</p>
         <p class="dica">{PERGUNTAS[passo].dica}</p>
         {jaNoPasso(passo).length > 0 && (
           <ul class="lacos">
@@ -349,7 +344,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
           </ul>
         )}
         {passo === 'parentes' && !deFora ? (
-          <p class="dica">{chamar} já é de uma das famílias, e dentro delas o caminho é cadastrado inteiro, pelos pais e filhos. Siga para a próxima pergunta.</p>
+          <p class="dica">{chamar} já é de uma das famílias, e dentro delas o caminho é cadastrado inteiro, pelos pais e filhos.</p>
         ) : (
         <form method="post" action="/api/lacos" class="casal guia__form">
           <input type="hidden" name="acao" value="adicionar" />
@@ -416,12 +411,12 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
               </div>
             </>
           )}
-          {/* Uma ação principal por tela: antes de adicionar alguém, é "Adicionar"; depois, "Próxima pergunta".
+          {/* Uma ação principal por tela: antes de adicionar alguém, é "Adicionar"; depois, "Continuar".
               Seguir fica na mesma linha da ação principal, à vista, e não no pé, longe da pergunta
               (observação do Gui, 18/11/2026) */}
           <div class="acoes acoes--pergunta">
             <button class={jaNoPasso(passo).length > 0 ? 'botao botao--leve' : 'botao'} type="submit">Adicionar</button>
-            <a class={jaNoPasso(passo).length > 0 ? 'botao' : 'botao botao--leve'} href={enderecoDoPasso(proximoPasso(passo))} data-seguir>{jaNoPasso(passo).length > 0 ? 'Próxima pergunta' : 'Pular esta pergunta'}</a>
+            <a class={jaNoPasso(passo).length > 0 ? 'botao' : 'botao botao--leve'} href={enderecoDoPasso(proximoPasso(passo))} data-seguir>Continuar</a>
           </div>
         </form>
         )}
@@ -429,7 +424,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
           <p class="acoes acoes--guia">
             {passoAnterior(passo) && <a class="botao botao--leve" href={enderecoDoPasso(passoAnterior(passo)!)}>Voltar</a>}
             {/* Sem formulário nesta pergunta (parentes de quem já é das famílias), seguir é a ação principal */}
-            {passo === 'parentes' && !deFora && <a class="botao" href={enderecoDoPasso(proximoPasso(passo))} data-seguir>Próxima pergunta</a>}
+            {passo === 'parentes' && !deFora && <a class="botao" href={enderecoDoPasso(proximoPasso(passo))} data-seguir>Continuar</a>}
           </p>
         )}
         <p class="guia__completo"><a href={`/pessoas/${pessoa.id}/editar?novo=1&passo=outro`}>Ver todos os tipos de laço</a></p>

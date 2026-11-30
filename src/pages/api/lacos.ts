@@ -102,6 +102,10 @@ async function tratar(request: Request, locals: App.Locals, dados: FormData): Pr
 
   // Formulário "Adicionar laço": um seletor escolhe o tipo, e a outra pessoa pode
   // ser alguém da lista ou um nome novo, cadastrado na hora.
+  // O recado usa o verbo do botão: "Adicionar" diz "Laço adicionado", e "Salvar", "salvo" (resposta 10A do
+  // Gui à crítica dos formulários, 30/11/2026). Só o texto muda: o caminho do pedido é o mesmo.
+  const adicionando = acao === 'adicionar';
+  const lacoGravado = adicionando ? 'Laço adicionado' : 'Laço salvo';
   if (acao === 'adicionar') {
     const tipoDeLaco = campo(dados, 'laco', 20);
     const sujeito = campo(dados, 'sujeito', 80);
@@ -197,7 +201,7 @@ async function tratar(request: Request, locals: App.Locals, dados: FormData): Pr
       privado: dados.get('privado') === 'on',
     });
     if (pedida.mexeu) await salvarProximidade(usuario.pessoa, pessoa.id, pedida.valor, null, nivelDoValor(pedida.valor));
-    return voltar(request, volta, { ok: `Laço com ${nome(pessoa.id)} salvo.` });
+    return voltar(request, volta, { ok: adicionando ? `${lacoGravado}: ${nome(pessoa.id)}.` : `Laço com ${nome(pessoa.id)} salvo.` });
   }
 
   // Laço do coração que a família toda reconhece: vira filiação de consideração e vale para os parentes também.
@@ -233,7 +237,7 @@ async function tratar(request: Request, locals: App.Locals, dados: FormData): Pr
     for (const [filho, responsavel] of pares) await salvarFiliacao(filho, responsavel, 'consideracao', usuario);
     const [filho, responsavel] = pares[0];
     const aviso = filho === outra.id ? await sugerirFamilia(filho, { tipo: 'filho-de', com: responsavel }) : await sugerirFamilia(responsavel, { tipo: 'pai-de', com: filho });
-    return voltar(request, volta, { ok: `Laço salvo. A família toda vê ${nome(outra.id)} como ${nomeDoPapel(papel as Papel, outra.tratamento)} de consideração de ${nome(sujeito.id)}.${aviso}` });
+    return voltar(request, volta, { ok: `${lacoGravado}. A família toda vê ${nome(outra.id)} como ${nomeDoPapel(papel as Papel, outra.tratamento)} de consideração de ${nome(sujeito.id)}.${aviso}` });
   }
 
   // Laço resumido: o parente de alguém de fora das famílias, sem cadastrar quem fica no meio ("Caio é sobrinho
@@ -251,7 +255,7 @@ async function tratar(request: Request, locals: App.Locals, dados: FormData): Pr
     }
     await cadastrarPendente();
     await salvarLacoResumido(a.id, b.id, papel as Papel, usuario);
-    return voltar(request, volta, { ok: `Laço salvo: ${nome(b.id)} é ${nomeDoPapel(papel as Papel, b.tratamento)} de ${nome(a.id)}.` });
+    return voltar(request, volta, { ok: `${lacoGravado}: ${nome(b.id)} é ${nomeDoPapel(papel as Papel, b.tratamento)} de ${nome(a.id)}.` });
   }
 
   if (acao === 'resumido-remover') {
@@ -318,7 +322,7 @@ async function tratar(request: Request, locals: App.Locals, dados: FormData): Pr
     await cadastrarPendente();
     await salvarFiliacao(filho.id, responsavel.id, qualidade, usuario, adocao);
     const aviso = (await sugerirFamilia(filho.id, { tipo: 'filho-de', com: responsavel.id })) || (await sugerirFamilia(responsavel.id, { tipo: 'pai-de', com: filho.id }));
-    return voltar(request, volta, { ok: `Laço salvo.${aviso}${await atalhosQueSobraram()}` });
+    return voltar(request, volta, { ok: `${lacoGravado}.${aviso}${await atalhosQueSobraram()}` });
   }
 
   if (acao === 'casal-salvar') {
@@ -366,7 +370,7 @@ async function tratar(request: Request, locals: App.Locals, dados: FormData): Pr
     // O namoro que ainda não é da família e o ex que virou amigo são laços do coração: ninguém vira parente por eles
     const daFamilia = apareceComoCasal({ fases, jaDaFamilia });
     const aviso = daFamilia ? (await sugerirFamilia(b.id, { tipo: 'casal', com: a.id })) || (await sugerirFamilia(a.id, { tipo: 'casal', com: b.id })) : '';
-    return voltar(request, volta, { ok: `Casal salvo.${aviso}` });
+    return voltar(request, volta, { ok: `${adicionando ? 'Laço adicionado' : 'Casal salvo'}.${aviso}` });
   }
 
   if (acao === 'casal-remover') {

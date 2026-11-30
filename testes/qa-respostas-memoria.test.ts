@@ -78,9 +78,10 @@ describe('P54: quem já contou', () => {
   it('vê uma linha quieta, sem botão cheio, e o convite fica para quem ainda não contou', () => {
     const linha = pagina.slice(pagina.indexOf('class="contou miolo"'), pagina.indexOf('!temMeuRelato && ('));
     expect(linha).toContain('Você já contou esse dia.');
-    // O texto do link é o da ação do alto: "Editar meu relato", ou "Continuar meu relato" no rascunho (45-N8)
+    // O texto do link é o da ação do alto: "Contar mais" (resposta 12A do Gui, 30/11/2026; antes, "Editar meu
+    // relato"), ou "Continuar meu relato" no rascunho (45-N8)
     expect(linha).toMatch(/<a class="acao" href=\{`\/memorias\/\$\{memoria\.id\}\/relato`\}>\s*\{textoDaAcao\}/);
-    expect(pagina).toContain(": temMeuRelato ? 'Editar meu relato' : 'Contar como foi';");
+    expect(pagina).toContain(": temMeuRelato ? 'Contar mais' : 'Contar como foi';");
     expect(linha).not.toContain('class="botao"');
     expect(pagina).toMatch(/!temMeuRelato && \(\s*<section class="convite miolo"/);
     // Um só botão cheio na página, e ele é o de escrever

@@ -2,7 +2,8 @@
 // Uma voz da conversa, na página da memória (o relato como conversa; escolha do Gui depois da sessão I):
 // o retrato e o nome à mão no começo, e as mensagens de quem contou, na ordem em que mandou. As dos
 // outros ficam à esquerda, em branco; as de quem olha, à direita, no pastel da família. O resto do relato
-// (o selo de rascunho, a linha para liberar, as reações e o menu) entra pelos slots.
+// (o recado de quem acabou de publicar, o selo de rascunho, a linha para liberar, as reações e o menu)
+// entra pelos slots.
 import Retrato from '../visual/Retrato.astro';
 import Mensagem from './Mensagem.astro';
 import type { MensagemNaTela } from '../../lib/conversa';
@@ -31,6 +32,8 @@ const { id, nome, retrato, familia, falecido = false, registradoPor, mensagens, 
 ---
 
 <article class:list={['voz', { 'voz--minha': minha }]} id={id}>
+  {/* O recado de quem acabou de publicar ("Relato publicado."), acima do nome à mão, onde a página chega */}
+  <slot name="recado" />
   <h3 class="voz__quem">
     <Retrato nome={nome} foto={retrato} familia={familia} falecido={falecido} redondo />
     <span class="mao">{nome}</span>

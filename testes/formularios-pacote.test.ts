@@ -1,0 +1,130 @@
+// O pacote pequeno da crítica dos formulários (MEM-21, respostas do Gui de 30/11/2026 às perguntas do
+// relatório docs/critica/2026-11-30-formularios.md). Só o que não muda rota, permissão nem a forma de gravar.
+// Os casos que só se veem no navegador estão em testes/formularios-navegador.test.ts.
+import { describe, expect, it } from 'vitest';
+
+// O projeto não tem os tipos do Node: o módulo entra assim para o tsc não acusar o import (como em qa-design.test.ts)
+const fs = 'node:fs';
+const { readFileSync } = (await import(/* @vite-ignore */ fs)) as { readFileSync: (caminho: string, codificacao: string) => string };
+const ler = (arquivo: string) => readFileSync(arquivo, 'utf8');
+const nova = ler('src/pages/nova.astro');
+const editarPessoa = ler('src/pages/pessoas/[id]/editar.astro');
+const capitulo = ler('src/components/FichaDoCapitulo.astro');
+const relato = ler('src/pages/memorias/[id]/relato.astro');
+const memoria = ler('src/pages/memorias/[id].astro');
+const css = ler('src/visual/telas/formulario.css');
+
+describe('2A: a etapa opcional diz na pergunta que pode ficar em branco', () => {
+  it('o botão de seguir não troca de nome: "Continuar" sempre, sem a função que olhava se a etapa estava vazia', () => {
+    const etapas = ler('src/lib/cliente/etapas.ts');
+    expect(etapas).not.toContain("'Pular esta etapa'");
+    expect(etapas).not.toContain('const vazia');
+    expect(etapas).not.toContain('continuar.textContent');
+  });
+  it('um jeito só de dizer: a linha curta logo abaixo da pergunta, terminando em “é só continuar”, na nova memória, no capítulo e no guiado', () => {
+    const linhas = [...`${nova}\n${capitulo}`.matchAll(/<p class="dica etapa-opcional">([^<]+)<\/p>/g)].map((m) => m[1]);
+    expect(linhas).toEqual(['Se não tiver, é só continuar.', 'Se quiser contar depois, é só continuar.', 'Se não fizer parte, é só continuar.', 'Se não souber agora, é só continuar.']);
+    expect(nova).toContain('<QuemEstava opcional="Se não lembrar agora, é só continuar."');
+    expect(ler('src/components/QuemEstava.astro')).toContain('{opcional && <p class="dica etapa-opcional">{opcional}</p>}');
+    // No guiado, cada pergunta tem a sua linha, e o seguir diz "Continuar"
+    const doGuiado = [...editarPessoa.matchAll(/opcional: '([^']+)'/g)].map((m) => m[1]);
+    expect(doGuiado).toHaveLength(5);
+    for (const linha of doGuiado) expect(linha).toMatch(/^Se [^,]+, é só continuar\.$/);
+    expect(editarPessoa).toContain('<p class="dica etapa-opcional">{PERGUNTAS[passo].opcional}</p>');
+    expect(editarPessoa).not.toMatch(/Pular esta pergunta|Próxima pergunta|Tudo aqui é opcional/);
+    expect(capitulo).not.toContain('Tudo aqui é opcional');
+  });
+});
+
+describe('3A: “Publicar relato” só com o que publicar', () => {
+  it('nasce escondido com a janela vazia, aparece com a primeira mensagem ou com texto na caixa, e sem script fica à vista', () => {
+    expect(relato).toContain('data-publicar hidden={minhas.length === 0 && !Astro.locals.textoDoRelatoDevolvido?.trim()}');
+    expect(relato).toContain("publicar.hidden = !lista.querySelector('[data-msg]') && !caixa.value.trim();");
+    expect(relato).toContain('new MutationObserver(mostrarPublicar).observe(lista, { childList: true });');
+    expect(relato).toContain("caixa.addEventListener('input', mostrarPublicar);");
+    expect(relato).toMatch(/<noscript>\s*<style is:inline>\s*\[data-publicar\]\[hidden\] \{ display: inline-flex !important; \}/);
+  });
+  it('o perdão continua: o texto que ficou na caixa vai junto ao publicar', () => {
+    expect(ler('src/lib/cliente/conversa.ts')).toMatch(/publicar: async \(\) => \{\s*if \(campo\.value\.trim\(\)\) enviarTexto\(\);/);
+  });
+});
+
+describe('7A: “Relato publicado.” junto da voz de quem publicou', () => {
+  it('a janela manda a voz em ?voz=, e a página põe o recado no slot da voz, acima do nome à mão', () => {
+    expect(relato).toMatch(/const voz = \/\^#relato-\(\\d\+\)\$\/\.exec\(ir\.hash\)\?\.\[1\];\s*if \(voz\) ir\.searchParams\.set\('voz', voz\);/);
+    expect(memoria).toContain("{relato.id === vozDoRecado && <Recado slot=\"recado\">{ok}</Recado>}");
+    const voz = ler('src/components/conversa/Voz.astro');
+    expect(voz.indexOf('<slot name="recado" />')).toBeLessThan(voz.indexOf('<h3 class="voz__quem">'));
+  });
+  it('só uma voz que quem olha registrou e publicou; sem ela na conversa, o recado fica no alto, como antes', () => {
+    expect(memoria).toContain("const meusPublicados = relatos.filter((r) => r.situacao === 'publicada' && r.registradoPor === usuario.pessoa);");
+    expect(memoria).toContain("ok === 'Relato publicado.' && !erro && relatos.length > 0 && !relatoSoNaAbertura");
+    expect(memoria).toContain('const recadoNoAlto = vozDoRecado === undefined ? ok : null;');
+    expect(memoria).toContain('{(recadoNoAlto || erro) && <Recado erro={Boolean(erro)}>{erro ?? recadoNoAlto}</Recado>}');
+  });
+});
+
+describe('9A: a seta só em “Continuar”', () => {
+  it('nas telas de formulário o botão cheio perde a seta, e só o seguir das etapas e do guiado a leva', () => {
+    expect(css).toMatch(/\.pagina-de-formulario \.botao::after \{\s*content: none;\s*\}/);
+    expect(css).toMatch(/\.pagina-de-formulario \.botao\[data-etapa-continuar\]::after,\s*\.pagina-de-formulario \.botao\[data-seguir\]:not\(\.botao--leve\)::after \{\s*content: '→';\s*\}/);
+    // A regra geral de fora (base.css) continua: os links de ir a outra página, fora dos formulários, ficam com a seta
+    expect(ler('src/visual/base.css')).toMatch(/\.botao::after \{\s*content: '→';/);
+  });
+  it('todo “Continuar” dos formulários é um desses dois', () => {
+    for (const arquivo of ['src/pages/nova.astro', 'src/components/FichaDoCapitulo.astro', 'src/pages/pessoas/[id]/editar.astro']) {
+      for (const m of ler(arquivo).matchAll(/<(button|a)\b([^>]*)>Continuar<\/\1>/g)) expect(m[2], arquivo).toMatch(/data-etapa-continuar|data-seguir/);
+    }
+  });
+});
+
+describe('10A: o botão com o mesmo verbo do recado', () => {
+  it('corrigir a memória: “Salvar” e “Salvo”', () => {
+    expect(nova).toContain('data-salvar="publicada">Salvar</button>');
+    expect(nova).not.toContain('>Salvar alterações<');
+    expect(nova).toContain("<h2>{publicada ? 'Salvo' : 'Memória publicada'}</h2>");
+    const rota = ler('src/pages/api/memorias.ts');
+    expect(rota.match(/'Salvo\. A versão anterior está no histórico\.'/g)).toHaveLength(2);
+    expect(rota).not.toContain("'Memória atualizada");
+  });
+  it('pessoa: “Cadastrar pessoa” e “Pessoa cadastrada”; “Salvar página” e “Página salva”', () => {
+    expect(ler('src/components/FichaDoIntegrante.astro')).toContain("{i ? 'Salvar página' : 'Cadastrar pessoa'}");
+    const rota = ler('src/pages/api/integrantes.ts');
+    expect(rota).toContain("{ ok: 'Pessoa cadastrada. Agora, os laços.' }");
+    expect(rota).toContain("{ ok: 'Página salva.' }");
+  });
+  it('laço: “Adicionar” diz “Laço adicionado”, e “Salvar” continua dizendo “salvo”', () => {
+    const rota = ler('src/pages/api/lacos.ts');
+    expect(rota).toContain("const adicionando = acao === 'adicionar';");
+    expect(rota).toContain("const lacoGravado = adicionando ? 'Laço adicionado' : 'Laço salvo';");
+    expect(rota).toContain("{ ok: `${adicionando ? 'Laço adicionado' : 'Casal salvo'}.${aviso}` }");
+  });
+  it('capítulo: os dois salvar da edição continuam com nomes diferentes, e os recados usam o mesmo verbo', () => {
+    const rota = ler('src/pages/api/capitulos.ts');
+    expect(rota).toContain("{ ok: 'Memórias do capítulo salvas.' }");
+    expect(rota).toContain("ok: atual ? 'Capítulo salvo.' :");
+    expect(capitulo).toContain("{c ? 'Salvar capítulo' : 'Criar capítulo'}");
+  });
+});
+
+describe('11A: a trilha da pessoa nova tem sempre duas marcas', () => {
+  it('“Quem é” e “Laços”, do cadastro ao fim do guiado, com a pergunta contada dentro de “Laços”', () => {
+    const trilha = editarPessoa.slice(editarPessoa.indexOf('<ol class="etapas etapas--fluxo"'), editarPessoa.indexOf('</ol>', editarPessoa.indexOf('<ol class="etapas etapas--fluxo"')));
+    expect([...trilha.matchAll(/<b>(\d)<\/b>/g)].map((m) => m[1])).toEqual(['1', '2']);
+    expect(trilha).toContain('<span>Quem é</span>');
+    expect(trilha).toContain('Laços{contaDaPergunta && <span class="etapas__pergunta">, {contaDaPergunta}</span>}');
+    expect(editarPessoa).toContain('`pergunta ${numeroDaPergunta} de ${PASSOS.length}`');
+    expect(editarPessoa).not.toMatch(/TRILHA|NOMES_DOS_PASSOS/);
+    const cadastro = ler('src/pages/pessoas/nova.astro');
+    expect([...cadastro.matchAll(/<span>(Quem é|Laços)<\/span>/g)].map((m) => m[1])).toEqual(['Quem é', 'Laços']);
+  });
+});
+
+describe('12A: “Contar mais” na porta de volta ao relato publicado', () => {
+  it('a ação do alto e a linha do fim da memória, e o recado que manda mudar o próprio relato', () => {
+    expect(memoria).toContain("const textoDaAcao = meuRelatoEmRascunho ? 'Continuar meu relato' : temMeuRelato ? 'Contar mais' : 'Contar como foi';");
+    expect(ler('src/lib/servidor/permissoes.ts')).toContain('mude direto em “Contar mais”.');
+    const fontes = import.meta.glob<string>('../src/**/*.{astro,ts}', { query: '?raw', import: 'default', eager: true });
+    for (const [arquivo, texto] of Object.entries(fontes)) expect(texto.replace(/\/\/.*$/gm, ''), arquivo).not.toContain('Editar meu relato');
+  });
+});

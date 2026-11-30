@@ -1018,14 +1018,14 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       expect(uma<{ lugar: string }>('SELECT lugar FROM memorias WHERE id = ?', id).lugar).toBe('Nova Lima');
       // Sem script: o formulário da memória publicada não tem o campo do relato
       const volta = await semScript('memorias', giovanna, { id, titulo: ficha.titulo, ano: '2017', tipo: 'causo', pessoas: ['giovanna', 'elizete'], lugar: 'Rio Acima' });
-      expect([volta.caminho, volta.ok, volta.erro]).toEqual([`/memorias/${id}`, 'Memória atualizada. A versão anterior está no histórico.', null]);
+      expect([volta.caminho, volta.ok, volta.erro]).toEqual([`/memorias/${id}`, 'Salvo. A versão anterior está no histórico.', null]);
       // E o relato que já existia não foi tocado por nenhuma dessas correções
       expect(doRelato()).toBe(antes);
     });
 
     it('a tela só mostra a etapa do relato enquanto a memória não foi publicada', () => {
       const nova = readFileSync('src/pages/nova.astro', 'utf-8');
-      expect(nova).toMatch(/!publicada && \(\s*<section data-etapa="Relato" data-opcional>/);
+      expect(nova).toMatch(/!publicada && \(\s*<section data-etapa="Relato">/);
       // E o script só manda o relato quando o seletor "quem conta" existe, que mora nessa etapa
       expect(nova).toContain(`const relatoPor = form.querySelector<HTMLSelectElement>('[data-relato-por]');`);
       expect(nova).toMatch(/relato:\s*relatoPor && \(relato\.trim\(\) \|\| mensagensDoRelato\.length\)/);
@@ -1197,7 +1197,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       const [f0, f1, f2] = fotos;
       const antes = fotosDa(id);
       const volta = await semScript('memorias', giovanna, { id, titulo: ficha.titulo, ano: '2014', tipo: 'causo', pessoas: 'giovanna', fotosMostradas: fotos.map(String) });
-      expect(volta.ok).toBe('Memória atualizada. A versão anterior está no histórico.');
+      expect(volta.ok).toBe('Salvo. A versão anterior está no histórico.');
       expect(fotosDa(id)).toEqual(antes);
       // Sem script e sem os campos escondidos (pedido forjado): também não mexe
       expect((await semScript('memorias', giovanna, { id, titulo: ficha.titulo, ano: '2014', tipo: 'causo', pessoas: 'giovanna' })).erro).toBeNull();

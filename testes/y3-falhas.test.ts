@@ -128,7 +128,7 @@ describe.skipIf(!comSqlite)('Y3: o que falha', async () => {
     for (const [k, v] of Object.entries({ id, titulo: ficha.titulo, ano: ficha.ano, tipo: ficha.tipo, pessoas: 'giovanna', visibilidade: 'todos', nucleos: BN })) dados.append(k, String(v));
     const request = new Request('http://localhost/api/memorias', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
     const resposta = await rotas.memorias.POST({ request, locals: { usuario: giovanna, tipos } } as never);
-    expect(decodeURIComponent(resposta.headers.get('Location') ?? '')).toContain('ok=Memória+atualizada');
+    expect(decodeURIComponent(resposta.headers.get('Location') ?? '')).toContain('ok=Salvo.+A+versão+anterior');
     expect(linhas<{ removida_em: string | null }>(`SELECT removida_em FROM fotos WHERE chave = 'teste/y3-foto-da-elizete.jpg'`)[0].removida_em).toBeNull();
   });
 });

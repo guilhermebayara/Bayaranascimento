@@ -63,7 +63,7 @@ describe('Nova memória: as etapas', () => {
     expect(ler('src/lib/cliente/etapas.ts')).toMatch(/let atual = Math\.max\(0, Math\.min\(secoes\.length - 1, Math\.trunc\(inicial\) \|\| 0\)\);/);
   });
   it('P141 e P142: "Fotos" é pergunta, e a etapa do capítulo não abre outra aba', () => {
-    expect(nova).toMatch(/<section data-etapa="Fotos" data-opcional>[\s\S]{0,300}<legend>Tem fotos desse dia\?<\/legend>/);
+    expect(nova).toMatch(/<section data-etapa="Fotos">[\s\S]{0,300}<legend>Tem fotos desse dia\?<\/legend>/);
     expect(nova).not.toMatch(/target="_blank"/);
     expect(nova).toContain('Dá para criar o capítulo depois e colocar esta memória nele.');
   });
