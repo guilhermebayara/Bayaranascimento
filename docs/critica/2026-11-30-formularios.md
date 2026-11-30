@@ -354,7 +354,7 @@ Hoje fogem disso: “Salvar alterações” com “Memória atualizada”; “Ca
 
 ## O quê e onde ver
 
-A prévia da branch só é publicada se o Cloudflare construir um commit que muda só `docs/` (o build ignora esses commits desde 30/11). Se o endereço não abrir, as mesmas telas estão em qualquer prévia de teste e no computador.
+A prévia da branch foi publicada no primeiro push, com o código da `homologa` em `5487038` (marca verde do Cloudflare nesse commit). Os commits desta crítica só mudam `docs/`, que o build ignora desde 30/11, e por isso não têm marca própria. A prévia usa o banco de teste, com o acervo de exemplo; os registros que criei para testar ficaram só no banco do computador da sessão.
 
 | O quê | Onde ver |
 | --- | --- |
