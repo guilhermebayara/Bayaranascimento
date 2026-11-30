@@ -23,6 +23,8 @@ No projeto `bayaranascimento` → Settings:
 
 Para dar acesso a mais alguém: acrescentar o e-mail na política do Access e no segredo `ACESSOS`.
 
+O build ignora commit que só muda `docs/**`, `CLAUDE.md` ou `README.md` (Build watch paths, Exclude paths, na produção, na base das prévias e na homologa; Gui, 30/11). Os testes de documentos rodam no próximo commit com código e em toda sessão.
+
 ### Duração do login
 
 Quanto tempo a pessoa fica logada é do Cloudflare Access, fora do site. O Gui quer o máximo (Gui, 17/11), para a família não precisar pedir código toda hora. No painel Zero Trust, em Access → Applications, abra a aplicação da produção, depois a "memorias homologa", e em "Session Duration" escolha o maior valor da lista (um mês). Se a conta tiver um limite geral de sessão (em Settings → Authentication), ele também precisa ser o máximo. Não gera custo.

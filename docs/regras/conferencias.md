@@ -32,6 +32,7 @@ A regra das exclusões e a regra 13 leem a árvore do código (`scripts/codigo-l
 - `testes/pedido-recusado.test.ts`: para cada rota que grava, o pedido recusado, com a impressão do banco inteiro (todas as tabelas) antes e depois, que precisa sair igual.
 - `testes/aspas-curvas.test.ts`, `testes/sistema.test.ts` e `testes/visual.test.ts`, as regras de escrita e do sistema visual.
 - `testes/documentos-historico.test.ts` e `testes/documentos-referencias.test.ts`, os links e as referências dos documentos.
+- `testes/capitulos-d1.test.ts` roda os agregados de `/capitulos` e `/capitulos/natais` para Gui, Giovanna, Elizete e Lucas Magno, com as migrações e o acervo de exemplo num D1 local descartável. O Miniflare fixa o workerd `1.20261110.1`, que reproduz o limite de expansão de subconsultas encontrado na MEM-15. A conferência roda sem subir o site. [Relatório da MEM-15](../historico/qa/2026-11-27-correcoes.md#capítulos-l1)
 
 ### As conferências com o servidor local
 
