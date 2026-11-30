@@ -1,7 +1,6 @@
 // Cria ou atualiza uma memória: a ficha, as fotos já enviadas, pessoas novas,
 // núcleos, visibilidade e, se houver, o relato de quem está registrando.
 import type { APIRoute } from 'astro';
-import { memoriaDevolvida } from '../../lib/formulario-devolvido';
 import { z } from 'astro/zod';
 import { lerTemas } from '../../lib/capitulos';
 import { SEM_ANO } from '../../lib/datas';
@@ -10,9 +9,9 @@ import { TIPO_OUTRO } from '../../lib/tipos';
 import { AUDIOS_POR_RELATO } from '../../lib/audios';
 import { MENSAGENS_POR_RELATO, paragrafos, soAcrescentou, textoDasMensagens, type Mensagem } from '../../lib/conversa';
 import { pessoasComAcesso } from '../../lib/servidor/acesso';
-import { arrumarTexto, codigoNovo, criarSlug, slugUnico, validarData } from '../../lib/servidor/conteudo';
+import { arrumarTexto, codigoDaIntencao, codigoNovo, codigosDaIntencao, criarSlug, slugUnico, validarData } from '../../lib/servidor/conteudo';
 import { avisosDeQuemEstava, mudancaDeQuemVe } from '../../lib/servidor/avisos';
-import { conflitoNoFormulario, erro, json, mesmaOrigem, voltar } from '../../lib/servidor/http';
+import { erro, json, mesmaOrigem } from '../../lib/servidor/http';
 import { recadoDaValidacao } from '../../lib/servidor/recados-de-validacao';
 import { alcanceDaCorrecao, mudancaDeConteudo, podeEditarMemoria, podeEscreverRelato, podeMudarQuemVe, podeRemoverFoto, publicoMudou, validarVisibilidade } from '../../lib/servidor/permissoes';
 import {
@@ -33,6 +32,8 @@ import {
   obterFotos,
   obterMemoria,
   obterRelato,
+  obterRelatoRegistradoPor,
+  listarMensagensGravadas,
   type DadosDaMemoria,
   type Memoria,
   type Relato,
@@ -102,66 +103,19 @@ const Pedido = z.object({
         .optional(),
     })
     .optional(),
+  // O código da intenção (MEM-24): o navegador gera um a cada toque em "Continuar", na seta da janela ou em
+  // "Publicar memória", e o reusa ao tentar de novo depois de uma resposta perdida. A rota faz dele a chave do
+  // envio (chaveDaIntencao): o mesmo pedido repetido não grava de novo e responde como o primeiro
+  envio: z.string().trim().min(1).max(80).optional(),
 });
 type PedidoLido = ReturnType<typeof Pedido.safeParse>;
 
-export const POST: APIRoute = async ({ request, locals, rewrite }) => {
+export const POST: APIRoute = async ({ request, locals }) => {
   if (!mesmaOrigem(request)) return erro(403, 'Pedido recusado.');
-  // Sem JavaScript, o formulário chega como formulário comum: vira o mesmo pedido, e a resposta vira página
-  if (!(request.headers.get('Content-Type') ?? '').includes('application/json')) {
-    const dados = await request.formData();
-    const id = String(dados.get('id') ?? '') || undefined;
-    const anterior = id ? await obterMemoria(locals.usuario, id) : undefined;
-    if (id && !anterior) return fichaNaoEncontrada();
-    const pedido = pedidoDoFormulario(dados, id);
-    const lido = Pedido.safeParse(pedido);
-    // O código de envio único da página (o toque duplo sem script em "Publicar memória", fila da revisão Z2,
-    // sessão AA): a chave junta o código, quem envia, a memória e o que foi digitado. O segundo toque igual não
-    // grava de novo e responde como o primeiro, como no "Publicar relato". Só para a memória que já existe: a
-    // página da memória nova não tem para onde levar o segundo toque
-    const codigo = String(dados.get('envio') ?? '').slice(0, 80);
-    const envio = id && anterior && codigo ? await chaveDoEnvioUnico(codigo, locals.usuario.pessoa, id, pedido) : undefined;
-    const repetido = async () => {
-      const agora = await obterMemoria(locals.usuario, id!);
-      if (!agora) return fichaNaoEncontrada();
-      const publicada = agora.situacao === 'publicada';
-      const recado = !publicada ? 'Rascunho salvo.' : String(dados.get('pagina')) === 'publicada' ? 'Salvo. A versão anterior está no histórico.' : 'Memória publicada.';
-      return voltar(request, publicada ? `/memorias/${id}` : `/nova?id=${id}`, { ok: recado });
-    };
-    let resposta: Response | RelatoMudou;
-    try {
-      resposta = await tratarComAMemoriaDeAgora(lido, locals, envio);
-    } catch (e) {
-      // Os dois toques passaram juntos pela conferência: o lote do segundo voltou na chave do envio
-      if (envio && envioRepetidoNoLote(e)) return repetido();
-      throw e;
-    }
-    if (resposta instanceof RelatoMudou) {
-      locals.memoriaDevolvida = memoriaDevolvida(dados);
-      const destino = id ? `/nova?${new URLSearchParams({ id })}` : '/nova';
-      return conflitoNoFormulario(request, rewrite, destino, RECADO_MEMORIA_MUDOU);
-    }
-    if (resposta.status === 404) return fichaNaoEncontrada();
-    const corpo = (await resposta.json()) as { erro?: string; url?: string; situacao?: string; repetido?: boolean };
-    if (corpo.repetido) return repetido();
-    if (!resposta.ok) {
-      const recado = corpo.erro ?? 'Não consegui salvar.';
-      // A página do formulário volta com o recado e com o que a pessoa tinha digitado (a regra "Quando o servidor
-      // recusa", sem script; fila da revisão Z2, sessão AA): a resposta é a própria página, preenchida, sem nada
-      // guardado no servidor. Sem a reescrita (os testes das rotas), volta como antes, com o recado
-      const destino = `/nova?${new URLSearchParams({ ...(id ? { id } : {}), erro: recado })}`;
-      if (!rewrite) return voltar(request, destino);
-      locals.memoriaDevolvida = memoriaDevolvida(dados);
-      const pagina = await rewrite(new Request(new URL(destino, request.url), { method: 'GET', headers: request.headers }));
-      const problema = lido.success ? undefined : lido.error.issues[0]?.code;
-      if (pagina.ok && (problema === 'too_big' || problema === 'too_small')) {
-        return new Response(pagina.body, { status: 400, headers: pagina.headers });
-      }
-      return pagina;
-    }
-    const recado = corpo.situacao === 'rascunho' ? 'Rascunho salvo.' : anterior?.situacao === 'publicada' ? 'Salvo. A versão anterior está no histórico.' : 'Memória publicada.';
-    return voltar(request, corpo.url!, { ok: recado });
-  }
+  // Um caminho só de gravação (resposta 4A do Gui à crítica dos formulários, 30/11/2026): a ficha grava só
+  // pelo pedido em JSON, com script. O formulário comum deixou de existir, e o que chega assim é recusado
+  // sem ler nada (sem script, a página mostra o recado "O site ainda não terminou de carregar.")
+  if (!(request.headers.get('Content-Type') ?? '').includes('application/json')) return erro(400, 'Envio inválido.');
   let bruto: unknown;
   try {
     bruto = await request.json();
@@ -181,17 +135,20 @@ export const POST: APIRoute = async ({ request, locals, rewrite }) => {
  * tentativa começa do zero (Y3 do PR #160). Depois de três tentativas, a pessoa recebe o recado, com e
  * sem script.
  */
-async function tratarComAMemoriaDeAgora(lido: PedidoLido, locals: App.Locals, envio?: string): Promise<Response | RelatoMudou> {
+async function tratarComAMemoriaDeAgora(lido: PedidoLido, locals: App.Locals): Promise<Response | RelatoMudou> {
   // O código da memória, da pessoa nova ou do tema novo que outro pedido usou no meio tempo: o lote voltou
-  // inteiro, e o site tenta de novo sozinho, com outro código. Se ainda assim falhar, a pessoa volta para a
-  // página com o recado e com o que digitou (D2 da sessão Z, 22/11/2026)
+  // inteiro, e o site tenta de novo sozinho, com outro código. Se ainda assim falhar, a linha de estado mostra
+  // o recado, com os campos como estavam (D2 da sessão Z, 22/11/2026)
   const conversa = acompanharConversa();
   for (let vez = 1; ; vez++) {
     try {
-      const resposta = await refazerSeAMemoriaMudou(() => tratar(lido, locals, conversa, envio));
+      const resposta = await refazerSeAMemoriaMudou(() => tratar(lido, locals, conversa));
       if (resposta instanceof RelatoMudou) return resposta;
       return resposta instanceof MemoriaMudou ? erro(409, RECADO_MEMORIA_MUDOU) : resposta;
     } catch (e) {
+      // Os dois pedidos com a mesma chave passaram juntos pela conferência: o lote do segundo voltou na chave
+      // do envio, e ele responde como o primeiro, sem gravar
+      if (lido.success && envioRepetidoNoLote(e)) return comoOPrimeiro(lido.data, locals.usuario);
       if (!codigoRepetido(e)) throw e;
       if (vez >= TENTATIVAS_COM_CODIGO_NOVO) return erro(503, 'Não consegui salvar.');
     }
@@ -201,54 +158,27 @@ const TENTATIVAS_COM_CODIGO_NOVO = 3;
 
 const mesmasFamilias = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((n) => b.includes(n));
 
-/**
- * O formulário comum, no formato do pedido em JSON. Fotos só se enviam e se tiram com JavaScript: sem a
- * lista, as que a memória tem na hora de gravar ficam, lidas dentro de cada tentativa (Y3 do PR #160).
- */
-function pedidoDoFormulario(dados: FormData, id: string | undefined): unknown {
-  const texto = (nome: string) => String(dados.get(nome) ?? '').trim();
-  const numero = (nome: string) => (texto(nome) ? Number(texto(nome)) : undefined);
-  const relato = texto('relato');
-  return {
-    id,
-    titulo: texto('titulo'),
-    ano: numero('ano'),
-    mes: numero('mes'),
-    dia: numero('dia'),
-    aproximada: dados.get('aproximada') === 'on',
-    tipo: texto('tipo'),
-    tipoOutro: texto('tipo') === 'outro' ? texto('tipoOutro') || undefined : undefined,
-    pessoas: dados.getAll('pessoas').map(String),
-    lugar: texto('lugar') || undefined,
-    capitulos: dados.getAll('capitulos').map(String),
-    temas: texto('temas'),
-    nucleos: dados.getAll('nucleos').map(String),
-    visibilidade: texto('visibilidade') || 'todos',
-    situacao: texto('situacao') === 'rascunho' ? 'rascunho' : 'publicada',
-    fotosMostradas: dados.getAll('fotosMostradas').map(Number).filter((n) => Number.isInteger(n) && n > 0),
-    relato: relato ? { por: texto('relatoPor'), texto: relato } : undefined,
-  };
-}
-
-async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType<typeof acompanharConversa>, envio?: string): Promise<Response> {
+async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType<typeof acompanharConversa>): Promise<Response> {
   const { usuario } = locals;
-  // O mesmo envio sem script já gravou (o primeiro toque, ou o outro que ganhou a corrida enquanto esta tentativa
-  // esperava): nada é conferido nem gravado, e quem chama responde como o primeiro
-  if (envio && (await envioJaGravado(envio))) return json({ repetido: true }, 200);
   if (!lido.success) return erro(400, recadoDaValidacao(lido.error.issues[0], 'memoria'));
   const pedido = lido.data;
 
-  // O tipo começa sem marcação no formulário. Um rascunho pode ser salvo sem ele; para publicar, é obrigatório.
-  const rascunhoSemTipo = !pedido.tipo && pedido.situacao === 'rascunho';
-  if (!rascunhoSemTipo && !locals.tipos.some((t) => t.id === pedido.tipo)) return erro(400, 'Escolha o tipo de momento.');
-
-  // Edição: a memória precisa existir, ser visível para a pessoa e poder ser alterada por ela
+  // Edição: a memória precisa existir, ser visível para a pessoa e poder ser alterada por ela. Quem não vê a
+  // memória recebe o mesmo que para uma que não existe, também no pedido repetido (ponto 5 da lista fechada)
   const anterior = pedido.id ? await obterMemoria(usuario, pedido.id) : undefined;
   if (pedido.id && !anterior) return erro(404, MEMORIA_NAO_ENCONTRADA);
   if (anterior) {
     const decisao = podeEditarMemoria(usuario, anterior);
     if (!decisao.ok) return erro(403, decisao.motivo);
   }
+  // O mesmo envio já gravou (a resposta do primeiro se perdeu, ou o outro ganhou a corrida enquanto esta
+  // tentativa esperava): nada é conferido nem gravado, e a resposta é a do primeiro
+  const envio = await chaveDaIntencao(pedido, usuario.pessoa);
+  if (envio && (await envioJaGravado(envio))) return comoOPrimeiro(pedido, usuario);
+
+  // O tipo começa sem marcação no formulário. Um rascunho pode ser salvo sem ele; para publicar, é obrigatório.
+  const rascunhoSemTipo = !pedido.tipo && pedido.situacao === 'rascunho';
+  if (!rascunhoSemTipo && !locals.tipos.some((t) => t.id === pedido.tipo)) return erro(400, 'Escolha o tipo de momento.');
   // Numa memória publicada, a tela não tem a etapa do relato: cada pessoa escreve o seu pela tela de relato,
   // com as regras dela (o público que a página mostrava, o relato que nasce esperando, os avisos). O relato
   // que chega por aqui, só por pedido forjado, é recusado (D6 da sessão Z)
@@ -441,8 +371,9 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   const antesDaFicha: Comando[] = [...(envio ? comandosDoEnvio(envio) : []), ...aCadastrar.map((nova) => comandoDeCriarIntegrante(nova.id, nova.nome, usuario.pessoa, nova.tratamento)), ...(temasNovos?.comandos ?? []), ...lacosAbertos];
 
   let id = anterior?.id ?? '';
-  // Um código no endereço, e não o título: ver codigoNovo
-  if (!anterior) id = codigoNovo(await idsDeMemorias());
+  // Um código no endereço, e não o título: ver codigoNovo. Com a chave do envio, o código sai dela
+  // (codigoDaIntencao), para o pedido repetido depois de uma resposta perdida achar a memória que o primeiro criou
+  if (!anterior) id = envio ? codigoDaIntencao(envio, await idsDeMemorias()) : codigoNovo(await idsDeMemorias());
   // Avisos: quem entrou agora em "Quem estava" de uma memória publicada (src/lib/avisos.ts)
   const marcadosAntes = anterior?.situacao === 'publicada' ? anterior.integrantes : [];
   const avisos = comandosDosAvisos(await avisosDeQuemEstava({ id, situacao, visibilidade: dados.visibilidade, nucleos, integrantes, criadaPor: anterior?.criadaPor ?? usuario.pessoa }, marcadosAntes, usuario));
@@ -454,7 +385,7 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   if (relatoPor) {
     const existente = relatoAnterior;
     const situacaoDoRelato = existente?.situacao === 'publicada' ? 'publicada' : situacao;
-    // As mensagens de antes, para o histórico e para o envio sem script, que acrescenta no fim
+    // As mensagens de antes, para o histórico. O pedido sem a lista (só o texto) acrescenta os parágrafos no fim
     const { mensagens: antesDoRelato, audios: audiosAtuais } = await conversa.ler(existente);
     const mensagens: Mensagem[] = pedido.relato?.mensagens
       ? pedido.relato.mensagens.map((m) => ({ ...(m.id ? { id: m.id } : {}), tipo: m.tipo, ...(m.tipo === 'texto' ? { texto: arrumarTexto(m.texto ?? '') } : { audioId: m.audioId }) }))
@@ -510,7 +441,79 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
     await criarMemoria(id, dados, usuario, { antes: antesDaFicha, junto: depoisDaFicha });
   }
 
-  // "esperam": de quem são os relatos que passaram a esperar, para quem ampliou ver ao salvar
-  return json({ id, situacao, url: situacao === 'rascunho' ? `/nova?id=${id}` : `/memorias/${id}`, esperam: esperam.map((r) => r.por) }, anterior ? 200 : 201);
+  // "esperam": de quem são os relatos que passaram a esperar, para quem ampliou ver ao salvar. Os ids criados
+  // vão junto, para a página guardá-los sem recarregar e a etapa seguinte não criar de novo (MEM-24)
+  return respostaDaMemoria(id, usuario, { pessoas: idsNovas, relatoPor, esperam: esperam.map((r) => r.por), status: anterior ? 200 : 201 });
+}
+
+/**
+ * A chave do envio (migração 109, MEM-24): o resumo do código da intenção com quem envia e, numa memória que
+ * já existe, a memória e o pedido inteiro. Na criação, a chave não leva o pedido: a etapa que ficou sem rede
+ * pode chegar depois com o que a pessoa escreveu a mais, e precisa achar a memória que o primeiro pedido criou,
+ * e não criar outra.
+ */
+async function chaveDaIntencao(pedido: z.infer<typeof Pedido>, pessoa: string): Promise<string | undefined> {
+  if (!pedido.envio) return undefined;
+  const { envio, ...resto } = pedido;
+  return pedido.id ? chaveDoEnvioUnico(envio, pessoa, pedido.id, resto) : chaveDoEnvioUnico(envio, pessoa, 'memoria-nova');
+}
+
+/**
+ * O pedido repetido responde como o primeiro, sem gravar: a memória que ele gravou, com os ids de agora. Na
+ * criação, a memória é achada pelo código que sai da chave (codigosDaIntencao), só entre as que quem envia
+ * criou e vê. Quem não vê mais a memória recebe o mesmo que para uma que não existe.
+ */
+async function comoOPrimeiro(pedido: z.infer<typeof Pedido>, usuario: App.Locals['usuario']): Promise<Response> {
+  const envio = await chaveDaIntencao(pedido, usuario.pessoa);
+  let id = pedido.id;
+  if (!id && envio) {
+    for (const codigo of codigosDaIntencao(envio)) {
+      const achada = await obterMemoria(usuario, codigo);
+      if (achada?.criadaPor === usuario.pessoa) {
+        id = codigo;
+        break;
+      }
+    }
+  }
+  if (!id) return erro(404, MEMORIA_NAO_ENCONTRADA);
+  // As pessoas novas: o primeiro pedido cadastrou cada uma (ou achou quem já tinha o nome); a repetição as
+  // acha pelo nome, entre quem quem envia vê, como o primeiro
+  const integrantes = await listarIntegrantesQueVe(usuario);
+  const pessoas = pedido.novasPessoas.map((n) => integrantes.find((i) => criarSlug(i.nome) === criarSlug(n.nome))?.id ?? '');
+  const ref = pedido.relato?.por;
+  const nova = ref ? /^nova:(\d+)$/.exec(ref) : null;
+  const relatoPor = nova ? pessoas[Number(nova[1])] || undefined : ref;
+  return respostaDaMemoria(id, usuario, { pessoas, relatoPor, esperam: [], status: 200, repetido: true });
+}
+
+/**
+ * A resposta de cada gravação da ficha: a memória como ficou e os ids que a página precisa para a próxima
+ * etapa não criar de novo (o que o conceito MEM-22 apontou): o id de cada pessoa nova, na ordem do pedido;
+ * as fotos que estão na memória agora, para a página saber o que mostra (fotosMostradas); e as mensagens
+ * gravadas do relato de quem salva, com o id de cada uma.
+ */
+async function respostaDaMemoria(
+  id: string,
+  usuario: App.Locals['usuario'],
+  { pessoas, relatoPor, esperam, status, repetido }: { pessoas: string[]; relatoPor?: string; esperam: string[]; status: number; repetido?: boolean },
+): Promise<Response> {
+  const memoria = await obterMemoria(usuario, id);
+  if (!memoria) return erro(404, MEMORIA_NAO_ENCONTRADA);
+  const situacao = memoria.situacao;
+  const relato = relatoPor ? await obterRelatoRegistradoPor(id, relatoPor, usuario) : undefined;
+  const mensagens = relato ? ((await listarMensagensGravadas([relato.id])).get(relato.id) ?? []).map((m) => ({ id: m.id, tipo: m.tipo, ...(m.audioId ? { audioId: m.audioId } : {}) })) : undefined;
+  return json(
+    {
+      id,
+      situacao,
+      url: situacao === 'rascunho' ? `/nova?id=${id}` : `/memorias/${id}`,
+      esperam,
+      pessoas,
+      fotos: memoria.fotos.map((f) => f.id),
+      ...(mensagens ? { mensagens } : {}),
+      ...(repetido ? { repetido: true } : {}),
+    },
+    status,
+  );
 }
 

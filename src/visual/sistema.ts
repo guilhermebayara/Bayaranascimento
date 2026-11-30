@@ -18,4 +18,5 @@ import './tokens.css';
 import './fontes.css';
 import './base.css';
 import './pecas.css';
+import './estado.css';
 import './estrutura.css';

@@ -1,0 +1,33 @@
+---
+// A linha de estado dos formulários (escolha do Gui no conceito MEM-22, 30/11/2026): um uso da peça de
+// feedback de estado que o Gui escolheu na E4 (o ponto de cor e o texto em mono, com o fio do progresso).
+// Ela fica parada num lugar da tela e diz em que pé está o que a pessoa fez: "Rascunho · só você vê ·
+// guardado agora", "Guardando…", a falha por extenso com "Tentar de novo", "Na memória · cada mensagem entra
+// na hora". A única ação de decisão da tela ("Publicar relato", "Ver na memória") mora dentro dela, no slot.
+// Quem a move é src/lib/cliente/estado.ts (linhaFixa); o desenho está em src/visual/estado.css.
+interface Props {
+  /** Onde a linha mora na tela: "acoes" (junto da caixa, na janela do relato) ou "alto" (com a frase, na memória) */
+  lugar?: 'acoes' | 'alto';
+  /** O estado com que ela nasce (o repouso) */
+  estado?: 'pendente' | 'guardado' | 'publicado' | 'demorando' | 'enviando' | 'feito' | 'falhou' | 'recusado' | 'sem-rede';
+  texto?: string;
+  /** Nasce escondida: o script a mostra quando tem o que dizer */
+  escondida?: boolean;
+  /** "Tentar de novo" à vista (a falha) */
+  tentar?: boolean;
+  /** Quanto já subiu, de 0 a 1, no enviando */
+  andou?: number;
+}
+
+const { lugar, estado = 'pendente', texto = '', escondida = false, tentar = false, andou = 0 } = Astro.props;
+// O carimbo em partes, como em src/lib/cliente/estado.ts: a linha só quebra num ponto do meio
+const partes = texto.split(' · ');
+---
+
+<div class="estado estado--fixa" role="group" aria-label="Em que pé está" data-linha-de-estado={lugar} data-estado={estado} style={andou ? `--andou: ${Math.round(andou * 100)}%` : undefined} hidden={escondida}>
+  <span class="estado__sinal" aria-hidden="true"></span>
+  <span class="estado__texto" data-estado-texto>{partes.length < 2 ? texto : partes.map((parte, i) => <><span class="estado__parte">{i < partes.length - 1 ? `${parte} ·` : parte}</span>{i < partes.length - 1 ? ' ' : ''}</>)}</span>
+  <button type="button" class="estado__tentar acao" data-estado-tentar hidden={!tentar}>Tentar de novo</button>
+  <span class="estado__acao" data-estado-acao><slot /></span>
+  <span class="estado__fio" aria-hidden="true"></span>
+</div>

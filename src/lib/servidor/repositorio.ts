@@ -2403,8 +2403,8 @@ export async function salvarRelato(
   versao: { guardar: boolean; mensagens?: Mensagem[] },
   // A rota confere a versão que leu. Se a memória mudou, o lote volta por inteiro (MemoriaMudou).
   // `nasce`: o relato novo que espera o sim de quem escreveu (relatoQueNasce), com o pedido
-  // `envio`: a chave do envio único do formulário sem script (migração 109; a rota a faz do código da página, de
-  // quem envia, do relato e do texto): repetida, nada é gravado (EnvioRepetido)
+  // `envio`: a chave do envio único (migração 109; a rota a faz do código da intenção, de quem envia, do relato
+  // e do que foi pedido): repetida, nada é gravado (EnvioRepetido)
   // `junto`: os vínculos e as mensagens que gravam no mesmo lote do relato, depois dele
   { conferir, nasce, envio, junto = [] }: { conferir: number; nasce?: RelatoQueNasceEsperando; envio?: string; junto?: Comando[] },
 ): Promise<void> {
@@ -2418,7 +2418,7 @@ export async function salvarRelato(
   }
 }
 
-/** O mesmo envio chegou de novo (o toque duplo sem script): o lote voltou, e nada foi gravado de novo. */
+/** O mesmo envio chegou de novo (a resposta perdida, o toque duplo): o lote voltou, e nada foi gravado de novo. */
 export class EnvioRepetido extends Error {}
 
 /**
@@ -3742,7 +3742,7 @@ export function acompanharConversa() {
   let primeira: string | undefined;
   return {
     get jaLeu() { return primeira !== undefined; },
-    async ler(relato: Relato | undefined, acrescentar = false) {
+    async ler(relato: Relato | undefined) {
       const id = relato?.id;
       const [gravadas, audios, fotos] = id === undefined ? [[], [], []] as const : await Promise.all([
         listarMensagensGravadas([id]).then((m) => m.get(id) ?? []),
@@ -3751,15 +3751,14 @@ export function acompanharConversa() {
       ]);
       const sons = audios.map((a) => a.id);
       const imagens = fotos.map((f) => f.id);
-      if (!acrescentar) {
-        const atual = JSON.stringify([
-          id, relato?.texto, relato?.situacao, gravadas,
-          audios.map((a) => [a.id, a.transcricao]),
-          fotos.slice().sort((a, b) => a.id - b.id).map((f) => [f.id, f.legenda]),
-        ]);
-        if (primeira !== undefined && primeira !== atual) throw new RelatoMudou();
-        primeira = atual;
-      }
+      // A comparação vale sempre: sem a janela sem script, nenhum pedido só acrescenta no fim (MEM-24)
+      const atual = JSON.stringify([
+        id, relato?.texto, relato?.situacao, gravadas,
+        audios.map((a) => [a.id, a.transcricao]),
+        fotos.slice().sort((a, b) => a.id - b.id).map((f) => [f.id, f.legenda]),
+      ]);
+      if (primeira !== undefined && primeira !== atual) throw new RelatoMudou();
+      primeira = atual;
       return { audios, fotos, mensagens: mensagensDoRelato(gravadas, relato?.texto ?? '', sons, imagens) };
     },
   };

@@ -1,0 +1,17 @@
+---
+// A tela de falha de quando o script não carregou (resposta 4A do Gui à crítica dos formulários, 30/11/2026;
+// conceito MEM-22, construção MEM-24). A ficha e a janela só gravam pelo pedido em JSON, com script: sem
+// ele, a tela lê tudo e, no lugar da caixa e dos botões que gravam, fica este recado. A página o traz de
+// saída, e o script, quando carrega, o tira e mostra a caixa (src/lib/cliente/sem-script.ts). Ele é um link
+// para a própria página: tocar tenta carregar de novo. Usa a peça de estado (o ponto e o texto por extenso).
+import { LINHA } from '../../lib/linha-de-estado';
+
+// "Toque para tentar de novo." vai sublinhado, como toda ação de texto
+const [oQueHouve, ...oQueFazer] = LINHA.semScript.split('. ');
+const endereco = Astro.url.pathname + Astro.url.search;
+---
+
+<a class="sem-script estado" data-estado="falhou" data-recado-sem-script href={endereco}>
+  <span class="estado__sinal" aria-hidden="true"></span>
+  <span class="estado__texto">{oQueHouve}. <u>{oQueFazer.join('. ')}</u></span>
+</a>

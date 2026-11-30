@@ -1,0 +1,160 @@
+/* A peça de feedback de estado, no desenho que o Gui escolheu na exploração E4 (24/11/2026; brief em
+   docs/briefs/feedback-de-estado.md): o ponto de cor e o texto em mono, como o carimbo do verso da foto,
+   com o fio do progresso e "Tentar de novo". O que deu errado se escreve por extenso, na letra do texto.
+   A marcação é a de src/components/visual/LinhaDeEstado.astro, e quem a move é src/lib/cliente/estado.ts.
+
+   A linha de estado dos formulários (escolha do Gui no conceito MEM-22, 30/11/2026) é um uso desta peça: a
+   mesma linha, parada num lugar da tela (.estado--fixa), com um estado de repouso (rascunho guardado,
+   publicado, ainda não guardado) e lugar para a única ação de decisão ("Publicar relato"). */
+
+.estado {
+  --andou: 0%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--e-2);
+  margin: 0;
+}
+.estado[hidden],
+.estado [hidden] {
+  display: none;
+}
+.estado__sinal {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--raio-pilula);
+  background: var(--vivo);
+}
+.estado__texto {
+  flex: 1 1 6rem;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: var(--t-ficha);
+  letter-spacing: 0.02em;
+  color: var(--tinta-suave);
+}
+/* Cada parte do carimbo fica inteira: a linha só quebra num ponto do meio */
+.estado__parte {
+  display: inline-block;
+}
+.estado__texto:empty {
+  display: none;
+}
+.estado__tentar {
+  font-size: var(--t-pequeno);
+}
+/* O fio do progresso: só enquanto algo sobe */
+.estado__fio {
+  display: none;
+  flex-basis: 100%;
+  height: var(--traco);
+  margin-top: var(--e-1);
+  background: linear-gradient(to right, var(--vivo-tinta) var(--andou), var(--fio) var(--andou));
+}
+.estado[data-estado='enviando'] .estado__fio {
+  display: block;
+}
+.estado[data-estado='feito'] .estado__texto {
+  color: var(--tinta);
+}
+/* O que deu errado se escreve por extenso, na letra do texto: o carimbo fica para o que está andando */
+.estado:is([data-estado='falhou'], [data-estado='recusado'], [data-estado='sem-rede']) .estado__texto {
+  font-family: var(--grotesca);
+  font-size: var(--t-pequeno);
+  letter-spacing: 0;
+}
+.estado:is([data-estado='falhou'], [data-estado='recusado']) .estado__texto {
+  color: var(--alerta-tinta);
+}
+.estado:is([data-estado='falhou'], [data-estado='recusado']) .estado__sinal {
+  background: var(--alerta);
+}
+.estado[data-estado='sem-rede'] .estado__sinal {
+  background: none;
+  box-shadow: inset 0 0 0 var(--traco) var(--tinta-suave);
+}
+/* Na fila, ou ainda não guardado: o ponto apagado, ainda sem a cor */
+.estado:is([data-estado='esperando'], [data-estado='pendente']) .estado__sinal {
+  background: var(--fio);
+}
+/* A espera longa: o ponto respira, devagar. Com movimento reduzido, base.css desliga a animação */
+.estado:is([data-estado='demorando'], [data-estado='enviando']) .estado__sinal {
+  animation: estado-respira var(--tempo-lento) ease-in-out infinite alternate;
+}
+@keyframes estado-respira {
+  to {
+    opacity: 0.3;
+  }
+}
+
+/* --- A linha parada num lugar da tela --- */
+
+/* Publicado: o ponto na tinta, como carimbo batido. Rascunho guardado fica na cor viva da tela */
+.estado[data-estado='publicado'] .estado__sinal {
+  background: var(--tinta);
+}
+.estado:is([data-estado='guardado'], [data-estado='publicado']) .estado__texto {
+  color: var(--tinta);
+}
+.estado--fixa {
+  gap: var(--e-2) var(--e-3);
+}
+.estado--fixa .estado__texto {
+  flex: 1 1 6.5rem;
+  line-height: 1.45;
+}
+/* A ação de decisão mora na própria linha: uma só, sem seta, na altura do toque */
+.estado__acao {
+  flex: none;
+  display: inline-flex;
+  margin-left: auto;
+}
+.estado__acao:empty {
+  display: none;
+}
+.estado__acao .botao {
+  min-height: var(--toque);
+  padding-inline: var(--e-4);
+}
+.estado__acao .botao::after {
+  content: none;
+}
+/* Na falha, a frase por extenso ocupa a linha inteira, e embaixo dela ficam "Tentar de novo", do lado do
+   texto, e a ação da linha, na ponta */
+.estado--fixa .estado__tentar {
+  flex: none;
+}
+.estado--fixa:is([data-estado='falhou'], [data-estado='recusado'], [data-estado='sem-rede']) .estado__texto {
+  flex-basis: calc(100% - 0.5rem - var(--e-3));
+}
+.estado--fixa:is([data-estado='falhou'], [data-estado='recusado'], [data-estado='sem-rede']) .estado__tentar {
+  margin-left: calc(0.5rem + var(--e-3));
+}
+
+/* Sem script (4A): o recado no lugar da caixa e dos botões que gravam. É um link para a própria página. A
+   página o traz de saída, e o script o tira quando carrega (src/lib/cliente/sem-script.ts) */
+.sem-script {
+  display: flex;
+  gap: var(--e-2) var(--e-3);
+  align-items: baseline;
+  max-width: var(--coluna, 40rem);
+  padding: var(--e-4);
+  border-radius: var(--raio-moldura);
+  background: var(--branco);
+  text-decoration: none;
+}
+.sem-script[data-estado] .estado__texto {
+  color: var(--tinta);
+  font-size: var(--t-corpo);
+  line-height: 1.4;
+}
+.sem-script .estado__texto u {
+  text-decoration-thickness: var(--traco);
+  text-underline-offset: 0.3em;
+  white-space: nowrap;
+}
+.sem-script:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 3px;
+}

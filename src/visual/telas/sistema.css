@@ -228,6 +228,16 @@
 .sis__peca .vazio {
   padding-block: var(--e-4);
 }
+/* A linha de estado, um estado embaixo do outro, cada um num cartão branco, como na janela do relato */
+.sis__estados {
+  display: grid;
+  gap: var(--e-3);
+}
+.sis__estados > .estado {
+  padding: var(--e-3) var(--e-4);
+  border-radius: var(--raio-moldura);
+  background: var(--branco);
+}
 
 @media (min-width: 40rem) {
   .sis__papeis {

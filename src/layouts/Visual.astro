@@ -125,6 +125,9 @@ const menu = [
   </head>
   <body>
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+    {/* A voz da página (peça de estado, E4; linha de estado dos formulários, MEM-24): a região viva, uma só,
+        que já existe antes de qualquer mudança, para o leitor de tela dizer cada mudança da linha */}
+    <p class="so-leitor" aria-live="polite" data-voz></p>
     {
       teste && !palco && (
         <details class:list={['teste', { 'teste--homologa': homologa }]}>

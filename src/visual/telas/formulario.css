@@ -434,7 +434,8 @@
 .pagina-de-formulario .botao[data-seguir]:not(.botao--leve)::after {
   content: '→';
 }
-/* Ações de etapa: "Voltar" à esquerda; "Salvar rascunho" e a principal à direita */
+/* Ações de etapa: "Voltar" à esquerda e a principal à direita ("Continuar", "Publicar memória"). Na
+   correção, "Voltar para a memória" em texto à esquerda e "Salvar" à direita (MEM-24) */
 .pagina-de-formulario .acoes--etapas {
   justify-content: flex-end;
   padding-top: var(--e-5);
@@ -2799,4 +2800,23 @@
 }
 .pagina-de-formulario .grupo-de-lacos--proximidade > form.proximidade-do-laco {
   margin-top: var(--e-3);
+}
+
+/* --- A linha de estado da nova memória e da correção (escolha do Gui no conceito MEM-22, 30/11/2026) --- */
+/* No alto, dentro do cartão da frase, depois do fio do progresso: "Continuar" leva ao alto da etapa
+   seguinte, e é lá que "guardado agora" precisa estar */
+.pagina-de-formulario .em-frase__alto > [data-linha-de-estado='alto'] {
+  margin-top: var(--e-1);
+}
+/* Na correção, sem "Continuar", a frase é o índice, e esta linha diz como usá-la */
+.pagina-de-formulario .em-frase__indice {
+  margin: 0;
+}
+/* A saída em texto fica do lado de sempre, o esquerdo: "Voltar", "Voltar para a memória" */
+.pagina-de-formulario .acoes--etapas .acoes__saida {
+  margin-right: auto;
+}
+/* Sem script (4A): o recado fica no lugar do formulário, na coluna dele */
+.pagina-de-formulario > .sem-script {
+  margin-top: var(--e-5);
 }

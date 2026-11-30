@@ -123,17 +123,19 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
             )}
           </>
         ) : (
-          <Janela modo="ao-vivo" memoria={memoria.id} publico={chaveDoPublico(memoria)} por={por} mensagens={minhas} publicado={publicado} transcricaoAutomatica={transcricaoAutomatica} comFotos citando={citando} valor={Astro.locals.textoDoRelatoDevolvido}>
+          <Janela modo="ao-vivo" memoria={memoria.id} publico={chaveDoPublico(memoria)} por={por} mensagens={minhas} publicado={publicado} transcricaoAutomatica={transcricaoAutomatica} comFotos citando={citando}>
             <p class="relato-conversa__acoes">
-              {/* "Publicar relato" só aparece quando há o que publicar: uma mensagem na janela ou texto na caixa,
-                  colado ao recado de estado (resposta 3A do Gui à crítica dos formulários, 30/11/2026). O
-                  texto que ficou na caixa vai junto ao publicar. Sem script, fica à vista como sempre. */}
+              {/* "Publicar relato" só aparece quando há o que publicar (resposta 3A do Gui, 30/11/2026), e o script o
+                  leva para dentro da linha de estado, logo abaixo da caixa. Só com script: sem ele, nada grava */}
               {!publicado && (
-                <button type="submit" class="botao" name="publicar" value="1" data-publicar hidden={minhas.length === 0 && !Astro.locals.textoDoRelatoDevolvido?.trim()}>
+                <button type="button" class="botao" data-publicar hidden>
                   Publicar relato
                 </button>
               )}
-              <a class={publicado ? 'botao' : 'acao'} href={`/memorias/${memoria.id}${existente ? `#relato-${existente.id}` : ''}`}>
+              {/* Depois de publicado, a saída é "Ver na memória", na linha (resposta 7 do Gui no conceito): o script
+                  troca este link por ela. Antes, "Voltar para a memória" fica embaixo, em texto. Sem script, o
+                  link continua, com a leitura */}
+              <a class="acao" href={`/memorias/${memoria.id}${existente ? `#relato-${existente.id}` : ''}`} data-voltar-para-a-memoria>
                 Voltar para a memória
               </a>
             </p>
@@ -185,16 +187,14 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     }
   </div>
 
-  <noscript>
-    <style is:inline>
-      [data-publicar][hidden] { display: inline-flex !important; }
-    </style>
-  </noscript>
 </Pagina>
 
 <script>
   import { buscaDePessoa } from '../../../lib/cliente/busca-pessoa';
   import { ligarConversa } from '../../../lib/cliente/conversa';
+  import { linhaFixa } from '../../../lib/cliente/estado';
+  import { scriptCarregou } from '../../../lib/cliente/sem-script';
+  import { LINHA } from '../../../lib/linha-de-estado';
 
   // Quem está contando: escolher abre o relato daquela pessoa
   const quemConta = document.querySelector<HTMLFormElement>('[data-quem-conta]');
@@ -215,6 +215,8 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
 
   const janela = document.querySelector<HTMLElement>('[data-conversa]');
   if (janela) {
+    // O script carregou: sai o recado "O site ainda não terminou de carregar." e aparece a caixa
+    scriptCarregou(janela);
     // "Citar" ao lado: na janela, o botão cita sem sair da página
     for (const citar of document.querySelectorAll<HTMLAnchorElement>('.relato-conversa__memoria a.msg__citar')) {
       const id = new URL(citar.href).searchParams.get('cita') ?? '';
@@ -223,41 +225,55 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       botao.dataset.quem = citar.closest('.voz')?.querySelector('.voz__quem .mao')?.textContent ?? '';
       citar.replaceWith(botao);
     }
-    const conversa = ligarConversa(janela);
-    janela.addEventListener('submit', (e) => e.preventDefault());
+    // A linha de estado, logo abaixo da caixa (resposta 1 do Gui no conceito, 30/11/2026). Ela diz em que pé
+    // o relato está e carrega a única ação de decisão: "Publicar relato" enquanto é rascunho e "Ver na memória"
+    // depois (resposta 7). O estado deixa de ser um recado que passa
+    const lista = janela.querySelector<HTMLElement>('[data-mensagens]')!;
+    const linha = linhaFixa(janela.querySelector<HTMLElement>('[data-linha-de-estado]')!);
+    const jaPublicado = janela.dataset.publicado === 'true';
+    const temMensagem = () => Boolean(lista.querySelector('[data-msg]'));
+    linha.repouso(jaPublicado ? 'publicado' : temMensagem() ? 'guardado' : 'pendente', jaPublicado ? LINHA.naMemoria : temMensagem() ? LINHA.rascunhoAberto : LINHA.relatoVazio);
+    const conversa = ligarConversa(janela, undefined, { linha });
     const publicar = janela.querySelector<HTMLButtonElement>('[data-publicar]');
+    const voltar = janela.querySelector<HTMLAnchorElement>('[data-voltar-para-a-memoria]')!;
+    // Depois de publicado, a saída é a ação da linha, e a barra não repete o mesmo caminho
+    const verNaMemoria = () => {
+      const ver = Object.assign(document.createElement('a'), { className: 'botao', href: voltar.href, textContent: 'Ver na memória' });
+      voltar.remove();
+      linha.acao(ver);
+    };
+    if (publicar) linha.acao(publicar);
+    else verNaMemoria();
     // "Publicar relato" aparece com a primeira mensagem (ou com o texto na caixa, que vai junto) e some se
     // a janela voltar a ficar vazia
     if (publicar) {
-      const lista = janela.querySelector<HTMLElement>('[data-mensagens]')!;
       const caixa = janela.querySelector<HTMLTextAreaElement>('[data-campo]')!;
       const mostrarPublicar = () => {
-        publicar.hidden = !lista.querySelector('[data-msg]') && !caixa.value.trim();
+        publicar.hidden = !temMensagem() && !caixa.value.trim();
       };
       new MutationObserver(mostrarPublicar).observe(lista, { childList: true });
       caixa.addEventListener('input', mostrarPublicar);
       mostrarPublicar();
+      publicar.addEventListener('click', async () => {
+        if (conversa.ocupado()) {
+          // Espera o envio que está a caminho
+          await new Promise((r) => setTimeout(r, 400));
+        }
+        publicar.disabled = true;
+        const destino = await conversa.publicar();
+        if (!destino) {
+          publicar.disabled = false;
+          return;
+        }
+        // Publicar leva à memória, no relato de quem escreve, com o recado junto da voz (crítica C1, 7A): ver a
+        // própria voz entrando na conversa é a recompensa do gesto
+        const ir = new URL(destino, location.href);
+        ir.searchParams.set('ok', 'Relato publicado.');
+        // A voz em que o recado aparece, a mesma da âncora (resposta 7A do Gui, 30/11/2026)
+        const voz = /^#relato-(\d+)$/.exec(ir.hash)?.[1];
+        if (voz) ir.searchParams.set('voz', voz);
+        location.assign(ir);
+      });
     }
-    publicar?.addEventListener('click', async (e) => {
-      e.preventDefault();
-      if (conversa.ocupado()) {
-        // Espera o envio que está a caminho
-        await new Promise((r) => setTimeout(r, 400));
-      }
-      publicar.disabled = true;
-      const destino = await conversa.publicar();
-      if (!destino) {
-        publicar.disabled = false;
-        return;
-      }
-      // Publicar leva à memória, no relato de quem escreve, com o recado junto da voz (crítica C1, 7A): ver a
-      // própria voz entrando na conversa é a recompensa do gesto
-      const ir = new URL(destino, location.href);
-      ir.searchParams.set('ok', 'Relato publicado.');
-      // A voz em que o recado aparece, a mesma da âncora (resposta 7A do Gui, 30/11/2026)
-      const voz = /^#relato-(\d+)$/.exec(ir.hash)?.[1];
-      if (voz) ir.searchParams.set('voz', voz);
-      location.assign(ir);
-    });
   }
 </script>

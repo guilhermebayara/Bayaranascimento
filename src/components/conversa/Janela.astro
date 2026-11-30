@@ -8,11 +8,16 @@
 //
 // Dois modos. "ao-vivo" (Contar como foi): cada mudança é gravada na hora, em /api/relatos; o relato
 // nasce rascunho e entra na memória com "Publicar relato", e depois de publicado cada mensagem nova entra
-// na hora. Sem script, a janela é um formulário que acrescenta a mensagem no fim. "formulario" (a etapa do
-// relato da memória nova): as mensagens vão junto com a memória, e sem script o campo é o texto do relato.
+// na hora. Em que pé está fica na linha de estado, logo abaixo da caixa, com "Publicar relato" ou "Ver na
+// memória" dentro (escolha do Gui no conceito MEM-22, 30/11/2026). "formulario" (a etapa do relato da
+// memória nova): a seta grava a memória como rascunho, como o "Continuar", e a linha é a da página.
+// A janela só grava com script (resposta 4A do Gui, 30/11/2026): sem ele, a leitura fica inteira e, no
+// lugar da caixa, o recado "O site ainda não terminou de carregar." (SemScript.astro), que o script tira.
 // O script está em src/lib/cliente/conversa.ts.
 import '../../visual/telas/conversa.css';
 import Mensagem from './Mensagem.astro';
+import LinhaDeEstado from '../visual/LinhaDeEstado.astro';
+import SemScript from '../formularios/SemScript.astro';
 import type { MensagemNaTela } from '../../lib/conversa';
 
 interface Props {
@@ -28,20 +33,15 @@ interface Props {
   transcricaoAutomatica?: string;
   /** a foto pelo "+": só em "Contar como foi" (a memória nova tem a etapa das fotos) */
   comFotos?: boolean;
-  /** o nome do campo de texto sem script: "texto" no relato, "relato" na memória nova */
-  campo?: string;
   /** a mensagem que já chega citada (pela memória, "Citar") */
   citando?: { id: number; quem: string; resumo: string } | null;
-  /** o que já estava escrito na caixa: o formulário que o servidor recusou sem script volta com ele */
-  valor?: string;
 }
 
-const { modo, memoria, publico = '', por = '', mensagens, publicado = false, transcricaoAutomatica = 'desligada', comFotos = false, campo = 'texto', citando = null, valor = '' } = Astro.props;
-const Caixa = modo === 'ao-vivo' ? 'form' : 'div';
-const doFormulario = modo === 'ao-vivo' ? { method: 'post', action: '/api/relatos' } : {};
+const { modo, memoria, publico = '', por = '', mensagens, publicado = false, transcricaoAutomatica = 'desligada', comFotos = false, citando = null } = Astro.props;
+const aoVivo = modo === 'ao-vivo';
 ---
 
-<Caixa
+<div
   class="janela"
   data-conversa
   data-modo-da-janela={modo}
@@ -50,31 +50,18 @@ const doFormulario = modo === 'ao-vivo' ? { method: 'post', action: '/api/relato
   data-por={por}
   data-publicado={String(publicado)}
   data-transcricao-automatica={transcricaoAutomatica}
-  {...doFormulario}
 >
-  {
-    modo === 'ao-vivo' && (
-      <>
-        <input type="hidden" name="memoria" value={memoria} />
-        <input type="hidden" name="por" value={por} />
-        <input type="hidden" name="acrescentar" value="1" />
-        {publico && <input type="hidden" name="publico" value={publico} />}
-        {/* Sem script, o toque duplo em "Publicar relato" não grava a mensagem duas vezes: um código por página (D3 da sessão Z) */}
-        <input type="hidden" name="envio" value={crypto.randomUUID()} />
-      </>
-    )
-  }
   <ol class="janela__mensagens" data-mensagens aria-live="polite" aria-label="Seu relato, mensagem por mensagem">
     <li class="janela__vazio" data-vazio hidden={mensagens.length > 0}>Conte como foi. Mande um texto, um áudio ou uma foto, quantos quiser e na ordem que vierem.</li>
     {mensagens.map((m) => <Mensagem mensagem={m} minha />)}
   </ol>
-  <p class="janela__citando" data-citando hidden={!citando}>
+  {/* A citação que já chega pela memória ("Citar") aparece quando o script carrega: sem ele não há caixa */}
+  <p class="janela__citando" data-citando hidden data-citando-de-saida={citando ? '' : undefined}>
     <span class="ficha suave">Citando <span data-citando-quem>{citando?.quem}</span></span>
     <span class="janela__citando-texto" data-citando-texto>{citando?.resumo}</span>
     <button type="button" class="acao acao--quieta" data-tirar-citacao>Tirar a citação</button>
-    {citando && modo === 'ao-vivo' && <input type="hidden" name="cita" value={citando.id} data-cita-sem-script />}
   </p>
-  <div class="janela__escrever" data-escrever data-modo="voz">
+  <div class="janela__escrever" data-escrever data-modo="voz" data-espera-o-script hidden>
     <details class="menu-acoes janela__mais" data-menu-acoes data-so-com-script hidden>
       <summary class="menu-acoes__botao" aria-label="Anexar uma foto ou um áudio" title="Anexar">
         <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -87,31 +74,25 @@ const doFormulario = modo === 'ao-vivo' ? { method: 'post', action: '/api/relato
     <input type="file" accept="image/*" multiple hidden data-arquivo="foto" />
     <input type="file" accept="audio/*,.m4a,.mp3,.ogg,.opus,.webm,.wav" multiple hidden data-arquivo="audio" />
     <label class="so-leitor" for={`janela-${modo}`}>Mensagem</label>
-    <textarea id={`janela-${modo}`} class="janela__campo" name={campo} rows="1" maxlength="20000" placeholder="Mensagem" data-campo>{/^[\r\n]/.test(valor) ? `\n${valor}` : valor}</textarea>
+    <textarea id={`janela-${modo}`} class="janela__campo" rows="1" maxlength="20000" placeholder="Mensagem" data-campo></textarea>
     <span class="janela__gravando" data-gravando hidden>Gravando <span data-relogio>0:00</span></span>
     <button type="button" class="janela__cancelar" data-cancelar hidden>Cancelar</button>
-    <button
-      type={modo === 'ao-vivo' ? 'submit' : 'button'}
-      class="janela__botao"
-      data-botao
-      aria-label="Enviar"
-      {...(modo === 'ao-vivo' ? { name: 'situacao', value: publicado ? 'publicada' : 'rascunho' } : {})}
-    >
+    <button type="button" class="janela__botao" data-botao aria-label="Enviar">
       <svg class="janela__mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>
       <svg class="janela__enviar" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" /></svg>
       <svg class="janela__parar" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg>
     </button>
   </div>
-  <p class="dica janela__dica" data-dica>
-    {
-      modo === 'ao-vivo'
-        ? publicado
-          ? 'Seu relato já está na memória. Cada mensagem nova entra na hora.'
-          : 'Só você vê até publicar.'
-        : 'Só você vai poder alterar este relato.'
-    }
-    <span data-so-com-script hidden> Enter envia; Shift e Enter muda de linha.</span>
+  {/* A dica fica só com o que é dica; o estado mora na linha (ao vivo) ou na linha da página (memória nova) */}
+  <p class="dica janela__dica" data-dica data-espera-o-script hidden>
+    {!aoVivo && 'Só você vai poder alterar este relato. '}Enter envia; Shift e Enter muda de linha.
   </p>
+  {/* A linha de estado, logo abaixo da caixa (resposta 1 do Gui no conceito): "Só você vê até publicar", o
+      rascunho guardado com "Publicar relato" e, depois de publicado, "Na memória · cada mensagem entra na hora"
+      com "Ver na memória". Nasce escondida, e o script a mostra */}
+  {aoVivo && <LinhaDeEstado lugar="acoes" estado={publicado ? 'publicado' : mensagens.length ? 'guardado' : 'pendente'} escondida />}
+  {/* Os avisos da janela que não são estado (o áudio que não subiu), na memória nova vão para a linha da página */}
   <p class="situacao" data-situacao role="status" aria-live="polite"></p>
+  {aoVivo && <SemScript />}
   <slot />
-</Caixa>
+</div>

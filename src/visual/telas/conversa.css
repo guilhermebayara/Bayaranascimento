@@ -493,3 +493,24 @@
     align-items: start;
   }
 }
+
+/* --- A linha de estado da janela do relato (escolha do Gui no conceito MEM-22, 30/11/2026) ---------- */
+/* Um cartão branco logo abaixo da caixa, com "Publicar relato" ou "Ver na memória" dentro */
+.janela > [data-linha-de-estado='acoes'] {
+  padding: var(--e-3) var(--e-4);
+  border-radius: var(--raio-moldura);
+  background: var(--branco);
+}
+/* Depois de publicado, "Voltar para a memória" sai da barra, e a barra vazia some */
+.relato-conversa__acoes:not(:has(> :not([hidden]))) {
+  display: none;
+}
+/* A mensagem que ainda não foi guardada: o contorno tracejado, até ir (E4) */
+.msg[data-nao-guardada] .msg__corpo {
+  outline: var(--traco) dashed var(--tinta-suave);
+  outline-offset: 2px;
+}
+/* Sem script (4A): o recado fica no lugar da caixa, com a largura das mensagens */
+.janela > .sem-script {
+  max-width: none;
+}

@@ -4,10 +4,18 @@
 // entram no relato quando a lista é gravada.
 //
 // "ao-vivo": cada mudança grava a lista inteira em /api/relatos, uma gravação por vez (a última espera a
-// anterior). O relato é rascunho até "Publicar relato"; publicado, cada mensagem nova entra na hora.
-// "formulario": nada é gravado aqui; a página pega a lista em mensagens() e manda junto com a memória.
+// anterior). O relato é rascunho até "Publicar relato"; publicado, cada mensagem nova entra na hora. Em que
+// pé está fica na linha de estado (MEM-24): "Rascunho · só você vê · guardado agora", a falha por extenso com
+// "Tentar de novo", "Na memória · cada mensagem entra na hora".
+// "formulario": a janela não grava; cada mudança avisa a página (aoMudar), que grava a memória como rascunho
+// junto com a lista (a seta vale o mesmo que o "Continuar", resposta 5A do Gui), e devolve os ids.
+//
+// Cada gravação leva o código da intenção (envio): a mesma lista que não chegou a ter resposta vai de novo
+// com o mesmo código, e a rota responde como da primeira vez, sem gravar duas vezes.
 import { BITS_POR_SEGUNDO, duracaoEmTexto, LIMITE_POR_ARQUIVO, MINUTOS_POR_GRAVACAO } from '../audios';
 import { resumoDaMensagem, type TipoDeMensagem } from '../conversa';
+import { LINHA } from '../linha-de-estado';
+import { Falha, paraFalha, type LinhaFixa } from './estado';
 import { enviarFoto } from './fotos';
 import { ligarMenus } from './menus';
 
@@ -31,6 +39,24 @@ export interface ControleDaConversa {
   enviarOQueFicou(): void;
   /** publica o relato (só no modo ao vivo); devolve o endereço da memória */
   publicar(): Promise<string | undefined>;
+  /** os ids das mensagens que a gravação devolveu, na ordem: cada mensagem da tela fica com o da gravada do mesmo tipo */
+  aplicarIds(gravadas: MensagemGravada[]): void;
+}
+
+/** Uma mensagem como a rota devolve depois de gravar */
+export interface MensagemGravada {
+  id?: number;
+  tipo: TipoDeMensagem;
+  audioId?: number;
+  fotoId?: number;
+}
+
+export interface OpcoesDaConversa {
+  /**
+   * A linha de estado da tela: com ela, o estado do relato deixa de ser um recado que passa e vira a linha
+   * fixa, e os avisos da janela aparecem nela. Na memória nova, é a linha da página.
+   */
+  linha?: LinhaFixa;
 }
 
 const FORMATOS = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'];
@@ -69,7 +95,8 @@ export function ligarAudioDaMensagem(caixa: HTMLElement): void {
   });
 }
 
-export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void): ControleDaConversa {
+export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: OpcoesDaConversa = {}): ControleDaConversa {
+  const { linha } = opcoes;
   const aoVivo = raiz.dataset.modoDaJanela === 'ao-vivo';
   const memoria = raiz.dataset.memoria ?? '';
   // Quem via a memória quando a página abriu: vai com cada gravação (Y3 do PR #160)
@@ -85,23 +112,30 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void): Controle
   const gravando = raiz.querySelector<HTMLElement>('[data-gravando]')!;
   const relogioEl = raiz.querySelector<HTMLElement>('[data-relogio]')!;
   const situacao = raiz.querySelector<HTMLElement>('[data-situacao]')!;
-  const dica = raiz.querySelector<HTMLElement>('[data-dica]')!;
   const citando = raiz.querySelector<HTMLElement>('[data-citando]')!;
   for (const el of raiz.querySelectorAll<HTMLElement>('[data-so-com-script]')) el.hidden = false;
-  raiz.querySelector('[data-cita-sem-script]')?.remove();
-  // Com script, o botão redondo não envia o formulário: ele grava ou manda a mensagem
-  botao.type = 'button';
-  botao.removeAttribute('name');
   ligarMenus(raiz);
 
   const avisar = (texto: string, tipo: 'normal' | 'erro' = 'normal') => {
+    // Com a linha de estado, o aviso aparece nela: o erro por extenso, o que está andando com o ponto que respira
+    if (linha) {
+      situacao.textContent = '';
+      if (!texto) return linha.voltar();
+      return linha.mostrar(tipo === 'erro' ? 'recusado' : texto.endsWith('…') ? 'demorando' : 'tocado', texto);
+    }
     situacao.textContent = texto;
     situacao.dataset.tipo = tipo;
   };
+  // A mensagem que ainda não foi guardada fica com o contorno tracejado até ir (E4)
+  const marcarNaoGuardadas = (falhou: boolean) => {
+    for (const li of lista.querySelectorAll<HTMLElement>('[data-msg]')) li.toggleAttribute('data-nao-guardada', falhou && !li.dataset.id);
+  };
 
   // --- A citação: a mensagem nova de texto cita a mensagem escolhida ---
-  let citaId: number | null = Number(new URLSearchParams(location.search).get('cita')) || null;
-  if (citando.hidden) citaId = null;
+  // A que já chega pela memória ("Citar") aparece agora, com a caixa
+  const citandoDeSaida = citando.hasAttribute('data-citando-de-saida');
+  citando.hidden = !citandoDeSaida;
+  let citaId: number | null = citandoDeSaida ? Number(new URLSearchParams(location.search).get('cita')) || null : null;
   const citar = (id: number, quem: string, resumo: string) => {
     citaId = id;
     citando.querySelector('[data-citando-quem]')!.textContent = quem;
@@ -146,12 +180,34 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void): Controle
   };
   const mensagens = () => mensagensDaLista().map(lerMensagem);
 
+  // Os ids que a gravação devolveu, na ordem: cada mensagem da tela fica com o id da gravada do mesmo tipo
+  const aplicarIds = (devolvidas: MensagemGravada[]) => {
+    const gravadas = devolvidas.filter((g) => g.id);
+    for (const li of mensagensDaLista()) {
+      const i = gravadas.findIndex((g) => g.tipo === li.dataset.tipo);
+      if (i < 0) continue;
+      li.dataset.id = String(gravadas[i].id);
+      li.id = `mensagem-${gravadas[i].id}`;
+      li.removeAttribute('data-nao-guardada');
+      gravadas.splice(0, i + 1);
+    }
+  };
+
   // --- Gravar a lista (ao vivo), uma gravação por vez ---
   let gravandoLista = false;
   let deNovo = false;
   let situacaoPedida: 'rascunho' | 'publicada' = publicado ? 'publicada' : 'rascunho';
   // Para onde publicar leva: a memória, no relato de quem escreve (o servidor diz o endereço)
   let destino = `/memorias/${memoria}`;
+  // A intenção que ainda não teve resposta: a mesma lista vai de novo com o mesmo código (a resposta perdida)
+  let pendente: { corpo: string; envio: string } | undefined;
+  // A mensagem que ficou sem rede vai sozinha quando a internet voltar (escolha do Gui na E4, para o que é leve)
+  let esperandoARede = false;
+  addEventListener('online', () => {
+    if (!esperandoARede) return;
+    esperandoARede = false;
+    void gravarLista();
+  });
   const gravarLista = async (): Promise<boolean> => {
     if (!aoVivo) return true;
     if (gravandoLista) {
@@ -160,36 +216,58 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void): Controle
     }
     const lidas = mensagens();
     if (!lidas.length) {
-      avisar(publicado ? 'Um relato publicado precisa de pelo menos uma mensagem. A última não foi apagada.' : 'Nenhuma mensagem ainda.', publicado ? 'erro' : 'normal');
+      if (linha && !publicado) linha.repouso('pendente', LINHA.relatoVazio);
+      else avisar(publicado ? 'Um relato publicado precisa de pelo menos uma mensagem. A última não foi apagada.' : 'Nenhuma mensagem ainda.', publicado ? 'erro' : 'normal');
       return false;
     }
     gravandoLista = true;
-    avisar('Salvando…');
+    esperandoARede = false;
+    const publicando = situacaoPedida === 'publicada' && !publicado;
+    // A espera curta não aparece: "Guardando…" só entra depois de 400 ms (E4)
+    const desistir = linha ? linha.guardando(publicando ? LINHA.publicando : LINHA.guardando) : (avisar('Salvando…'), () => {});
+    const corpo = JSON.stringify({ memoria, por, publico, situacao: situacaoPedida, mensagens: lidas });
+    if (pendente?.corpo !== corpo) pendente = { corpo, envio: crypto.randomUUID() };
+    const intencao = pendente;
     try {
       const resposta = await fetch('/api/relatos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ memoria, por, publico, situacao: situacaoPedida, mensagens: lidas }),
+        body: JSON.stringify({ ...JSON.parse(corpo), envio: intencao.envio }),
       });
-      const resultado = (await resposta.json()) as { erro?: string; situacao?: string; url?: string; mensagens?: { id: number; tipo: TipoDeMensagem; audioId?: number; fotoId?: number }[] };
-      if (!resposta.ok) throw new Error(resultado.erro ?? 'Não consegui salvar.');
-      // Os ids das mensagens novas, na ordem: cada mensagem da tela fica com o id da gravada do mesmo tipo
-      const gravadas = [...(resultado.mensagens ?? [])];
-      for (const li of mensagensDaLista()) {
-        const i = gravadas.findIndex((g) => g.tipo === li.dataset.tipo);
-        if (i < 0) continue;
-        li.dataset.id = String(gravadas[i].id);
-        li.id = `mensagem-${gravadas[i].id}`;
-        gravadas.splice(0, i + 1);
-      }
+      const resultado = (await resposta.json()) as { erro?: string; situacao?: string; url?: string; mensagens?: MensagemGravada[] };
+      // A recusa da rota (e o 409 da memória que mudou) traz a própria frase; o servidor que não conseguiu, não
+      if (resposta.status >= 500) throw new Falha('servidor', resultado.erro ?? '');
+      if (!resposta.ok) throw new Falha('recusa', resultado.erro ?? 'Não consegui salvar.');
+      if (pendente === intencao) pendente = undefined;
+      aplicarIds(resultado.mensagens ?? []);
       publicado = resultado.situacao === 'publicada';
       if (resultado.url) destino = resultado.url;
       raiz.dataset.publicado = String(publicado);
-      dica.firstChild!.textContent = publicado ? 'Seu relato já está na memória. Cada mensagem nova entra na hora.' : 'Só você vê até publicar.';
-      avisar(publicado ? 'Salvo na memória.' : 'Rascunho salvo. Só você vê.');
+      desistir();
+      marcarNaoGuardadas(false);
+      // O estado fica na linha: depois de publicado, "Na memória · cada mensagem entra na hora" no lugar de
+      // "Salvo na memória." (ponto 2 do conceito)
+      if (linha) linha.repouso(publicado ? 'publicado' : 'guardado', publicado ? LINHA.naMemoria : LINHA.rascunho, { dizer: true });
+      else avisar(publicado ? 'Na memória.' : 'Rascunho guardado. Só você vê.');
       return true;
     } catch (e) {
-      avisar(e instanceof Error ? e.message : 'Não consegui salvar.', 'erro');
+      desistir();
+      // A recusa e o 409 não se repetem: a próxima gravação é outra intenção
+      const falha = e instanceof Falha ? e : e instanceof SyntaxError ? new Falha('servidor', '') : paraFalha(e);
+      if (falha.tipo === 'recusa' && pendente === intencao) pendente = undefined;
+      if (!linha) {
+        avisar(falha.frase || 'Não consegui salvar.', 'erro');
+        return false;
+      }
+      // A falha por extenso, com "Tentar de novo", e a caixa e as mensagens como estavam. Publicar pede a
+      // pessoa; a mensagem que ficou sem rede vai sozinha quando a rede volta
+      const tentar = () => (publicando ? raiz.querySelector<HTMLButtonElement>('[data-publicar]')?.click() : void gravarLista());
+      marcarNaoGuardadas(true);
+      if (falha.tipo === 'recusa') linha.mostrar('recusado', falha.frase);
+      else if (falha.tipo === 'sem-rede') {
+        linha.mostrar('sem-rede', publicando ? LINHA.publicarSemRede : LINHA.mensagemSemRede, { tentar });
+        if (!publicando) esperandoARede = true;
+      } else linha.mostrar('falhou', publicando ? LINHA.publicarFalhou : LINHA.mensagemFalhou, { tentar });
       return false;
     } finally {
       gravandoLista = false;
@@ -439,7 +517,8 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void): Controle
       const r = (await resposta.json()) as { id: number; src: string; duracao?: number; erro?: string };
       if (!resposta.ok) throw new Error(r.erro ?? 'Não consegui enviar o áudio.');
       novoAudio(r.id, r.src, r.duracao ?? duracao);
-      if (!aoVivo) avisar('Áudio guardado. Ele entra no relato quando você salvar a memória.');
+      // Com a linha de estado, quem diz que está guardado é a linha da página
+      if (!aoVivo && !linha) avisar('Áudio guardado. Ele entra no relato quando você salvar a memória.');
     } catch (e) {
       avisar(e instanceof Error ? e.message : 'Não consegui enviar o áudio.', 'erro');
     } finally {
@@ -531,6 +610,7 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void): Controle
     enviarOQueFicou: () => {
       if (campo.value.trim()) enviarTexto();
     },
+    aplicarIds,
     publicar: async () => {
       if (campo.value.trim()) enviarTexto();
       while (gravandoLista) await new Promise((r) => setTimeout(r, 150));
