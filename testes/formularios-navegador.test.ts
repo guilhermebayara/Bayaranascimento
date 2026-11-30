@@ -1,6 +1,7 @@
 // O pacote pequeno da crítica dos formulários (MEM-21, 30/11/2026), no navegador: o defeito do “Pular esta
-// etapa” com o relato escrito, nos três casos do relatório (texto enviado, áudio, rascunho reaberto), e o
-// “Publicar relato” que só aparece com o que publicar, com o recado junto da voz.
+// etapa” com o relato escrito, nos três casos do relatório (texto enviado, áudio, rascunho reaberto), o
+// “Publicar relato” que só aparece com o que publicar, com o recado junto da voz, e o “Continuar” do guiado
+// de laços que guarda a escolha ainda não adicionada.
 //
 // Precisa do servidor local no ar, com o acervo de exemplo e os áudios de exemplo no bucket de teste, e do
 // Playwright instalado na máquina:
@@ -149,5 +150,33 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     expect(new URL(p.url()).searchParams.get('voz')).toBe(voz.slice('#relato-'.length));
     expect(await p.locator(`${voz} .recado`).textContent()).toBe('Relato publicado.');
     expect(await p.locator('.memoria__recados .recado').count()).toBe(0);
+  }, 60_000);
+
+  it('guiado de laços: “Continuar” com uma pessoa escolhida e não adicionada guarda o laço e abre a pergunta seguinte', async () => {
+    const gio = await como('giovanna');
+    const p = await gio.abrir('/pessoas/nova');
+    const nome = `Tia Guiada ${String(++serie).replace(/\d/g, (d) => 'abcdefghij'[Number(d)]!)}`;
+    await p.fill('input[name="nome"]', nome);
+    await Promise.all([p.waitForURL(/novo=1/), p.click('form[data-ficha] button[type="submit"]')]);
+    const id = new URL(p.url()).pathname.split('/')[2];
+    await Promise.all([p.waitForURL(/passo=pais/), p.click('a.escolha >> nth=0')]);
+    // A Elizete pela busca, como quem usa: escreve e toca na sugestão
+    await p.fill('form.guia__form .busca__campo', 'Elizete');
+    await p.locator('form.guia__form [role="option"]', { hasText: 'Elizete' }).first().dispatchEvent('mousedown');
+    expect(await p.locator('form.guia__form select[name="pessoa"]').inputValue()).toBe('elizete');
+    // Toca em "Continuar" sem "Adicionar": antes, a escolha se perdia
+    await Promise.all([p.waitForURL(/passo=casal/), p.click('form.guia__form a[data-seguir]')]);
+    expect(new URL(p.url()).searchParams.get('ok')).toMatch(/^Laço adicionado/);
+    expect(await p.locator('#guia h2').textContent()).toContain('tem ou teve um casal');
+    // O laço existe: a pergunta dos pais mostra a Elizete
+    const pais = await gio.abrir(`/pessoas/${id}/editar?novo=1&passo=pais&ramo=familia`);
+    expect(await pais.locator('#guia ul.lacos').textContent()).toContain('Elizete');
+    // Sem escolha pendente, "Continuar" só segue, sem pedido nenhum
+    let pedidos = 0;
+    pais.on('request', (r: any) => {
+      if (r.method() === 'POST') pedidos++;
+    });
+    await Promise.all([pais.waitForURL(/passo=casal/), pais.click('form.guia__form a[data-seguir]')]);
+    expect(pedidos).toBe(0);
   }, 60_000);
 });

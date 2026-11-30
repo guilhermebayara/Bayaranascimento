@@ -1318,4 +1318,52 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
     aplicar();
   }
 
+  // Guiado de laços: "Continuar" guarda o que a pessoa fez (o padrão de 1A, Gui, 30/11). Com uma escolha
+  // ainda não adicionada (alguém na lista, um nome novo ou, no laço do coração, o nome do laço), ele faz o
+  // mesmo pedido de "Adicionar" e, dando certo, segue para a próxima pergunta com o recado. Recusado, a
+  // página volta na mesma pergunta, com o recado e o que foi digitado, como no "Adicionar". A rota volta
+  // para um endereço só, o da pergunta, então os dois passos são do script. Sem script, fica como está.
+  for (const form of document.querySelectorAll<HTMLFormElement>('form.guia__form')) {
+    const seguir = form.querySelector<HTMLAnchorElement>('a[data-seguir]');
+    const adicionar = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (!seguir || !adicionar) continue;
+    const valor = (nome: string) => (form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${nome}"]:not(:disabled)`)?.value ?? '').trim();
+    const pendente = () => Boolean(valor('pessoa') || valor('nomeNovo') || valor('nomeDoLaco'));
+    let seguindo = false;
+    seguir.addEventListener('click', (evento) => {
+      if (seguindo) {
+        evento.preventDefault();
+        return;
+      }
+      if (!pendente()) return;
+      evento.preventDefault();
+      if (!form.reportValidity()) return;
+      seguindo = true;
+      form.requestSubmit(adicionar);
+    });
+    // Registrado antes do que guarda o digitado (Pagina.astro), que continua guardando no envio
+    form.addEventListener('submit', async (evento) => {
+      if (!seguindo) return;
+      evento.preventDefault();
+      seguir.setAttribute('aria-disabled', 'true');
+      seguir.textContent = 'Adicionando…';
+      try {
+        const resposta = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+        const chegada = new URL(resposta.url);
+        if (!resposta.ok || chegada.searchParams.has('erro') || chegada.pathname !== location.pathname) {
+          location.assign(resposta.url);
+          return;
+        }
+        const proxima = new URL(seguir.href, location.href);
+        const recado = chegada.searchParams.get('ok');
+        if (recado) proxima.searchParams.set('ok', recado);
+        location.assign(proxima);
+      } catch {
+        // Sem rede: o envio comum de "Adicionar", que fica na mesma pergunta
+        seguindo = false;
+        form.requestSubmit(adicionar);
+      }
+    });
+  }
+
 </script>

@@ -107,6 +107,17 @@ describe('10A: o botão com o mesmo verbo do recado', () => {
   });
 });
 
+describe('o “Continuar” do guiado de laços guarda a escolha ainda não adicionada (1A e 2A)', () => {
+  it('com script, faz o pedido de “Adicionar” e segue; recusado, volta na mesma pergunta; sem escolha, só segue', () => {
+    const script = editarPessoa.slice(editarPessoa.indexOf("for (const form of document.querySelectorAll<HTMLFormElement>('form.guia__form'))"));
+    expect(script).toContain("const pendente = () => Boolean(valor('pessoa') || valor('nomeNovo') || valor('nomeDoLaco'));");
+    expect(script).toMatch(/if \(!pendente\(\)\) return;\s*evento\.preventDefault\(\);\s*if \(!form\.reportValidity\(\)\) return;\s*seguindo = true;\s*form\.requestSubmit\(adicionar\);/);
+    expect(script).toContain("if (!resposta.ok || chegada.searchParams.has('erro') || chegada.pathname !== location.pathname) {");
+    // A rota de laços não mudou: o pedido é o mesmo formulário de "Adicionar"
+    expect(script).toContain("await fetch(form.action, { method: 'POST', body: new FormData(form) });");
+  });
+});
+
 describe('11A: a trilha da pessoa nova tem sempre duas marcas', () => {
   it('“Quem é” e “Laços”, do cadastro ao fim do guiado, com a pergunta contada dentro de “Laços”', () => {
     const trilha = editarPessoa.slice(editarPessoa.indexOf('<ol class="etapas etapas--fluxo"'), editarPessoa.indexOf('</ol>', editarPessoa.indexOf('<ol class="etapas etapas--fluxo"')));
