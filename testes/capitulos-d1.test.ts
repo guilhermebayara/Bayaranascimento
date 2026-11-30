@@ -21,11 +21,13 @@ const miniflare = new Miniflare(convertV4MiniflareOptions({
   r2Buckets: ['FOTOS'],
 }));
 
+// Subir o Miniflare e preparar o banco passa dos 10 s de sempre quando a suíte inteira disputa a CPU,
+// como no build do Cloudflare (13,7 s em 30/11/2026, e a publicação parou): o gancho tem 60 s.
 beforeAll(async () => {
   env.DB = await miniflare.getD1Database('DB');
   env.FOTOS = await miniflare.getR2Bucket('FOTOS');
   await prepararBanco();
-});
+}, 60_000);
 
 afterAll(() => miniflare.dispose());
 
