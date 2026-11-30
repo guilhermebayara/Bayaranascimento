@@ -169,15 +169,18 @@ describe.skipIf(!comSqlite)('Y3: as correções', async () => {
       expect(removida('teste/y3-antes-a.jpg')).toBeNull();
     });
 
-    it('sem script, o formulário diz as fotos que mostrava, e a foto que entrou depois fica', async () => {
-      const id = (await pedir('memorias', giovanna, base('Y3: sem script com as mostradas'))).corpo.id as string;
+    it('a etapa que diz as fotos que mostrava não tira a foto que entrou depois, com ou sem a lista das que ficam', async () => {
+      // Antes era o formulário sem script, que mandava só "fotosMostradas". O caminho único (4A, MEM-24) manda
+      // as duas listas a cada etapa: a foto que outra pessoa trouxe depois não está em nenhuma, e fica
+      const id = (await pedir('memorias', giovanna, base('Y3: etapa com as mostradas'))).corpo.id as string;
       const a = fotoNa(id, 'teste/y3-form-a.jpg', 'giovanna', 1, 0);
       fotoNa(id, 'teste/y3-form-b.jpg', 'elizete', 0, 1);
-      const dados = new FormData();
-      for (const [k, v] of Object.entries({ id, titulo: 'Y3: sem script com as mostradas', ano: '2021', tipo: 'causo', pessoas: 'giovanna', visibilidade: 'nucleos', nucleos: BN, lugar: 'Mariana', fotosMostradas: String(a) })) dados.append(k, v);
-      const request = new Request('http://localhost/api/memorias', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
-      const resposta = await rotas.memorias.POST({ request, locals: { usuario: giovanna, tipos } } as never);
-      expect(decodeURIComponent(resposta.headers.get('Location') ?? '')).toContain('ok=Salvo.+A+versão+anterior');
+      const etapa = { ...base('Y3: etapa com as mostradas'), id, lugar: 'Mariana', fotosMostradas: [a] };
+      expect((await pedir('memorias', giovanna, { ...etapa, fotos: [{ id: a, principal: true }] })).status).toBe(200);
+      expect(removida('teste/y3-form-a.jpg')).toBeNull();
+      expect(removida('teste/y3-form-b.jpg')).toBeNull();
+      // Sem a lista das que ficam, as fotos ficam como estão no banco, lidas a cada tentativa
+      expect((await pedir('memorias', giovanna, etapa)).status).toBe(200);
       expect(removida('teste/y3-form-a.jpg')).toBeNull();
       expect(removida('teste/y3-form-b.jpg')).toBeNull();
     });
@@ -251,13 +254,11 @@ describe.skipIf(!comSqlite)('Y3: as correções', async () => {
       expect(pedidoAberto(id, 'elizete')).toHaveLength(1);
     });
 
-    it('sem script, a janela manda o público que a página mostrava', async () => {
-      const id = await abertaDepois('Y3: sem script, página de antes');
-      const dados = new FormData();
-      for (const [k, v] of Object.entries({ memoria: id, por: 'elizete', texto: 'Sem script, com a página de antes.', acrescentar: '1', situacao: 'publicada', publico: SO_BN })) dados.append(k, v);
-      const request = new Request('http://localhost/api/relatos', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
-      const resposta = await rotas.relatos.POST({ request, locals: { usuario: elizete, tipos } } as never);
-      expect(resposta.status).toBe(303);
+    it('a janela manda, com a lista de mensagens e a chave do envio, o público que a página mostrava', async () => {
+      // Antes era a janela sem script; com um caminho só (4A, MEM-24), é o pedido em JSON da janela, como ela manda
+      const id = await abertaDepois('Y3: janela, página de antes');
+      const r = await pedir('relatos', elizete, { memoria: id, por: 'elizete', situacao: 'publicada', publico: SO_BN, envio: 'y3-janela', mensagens: [{ tipo: 'texto', texto: 'Na janela, com a página de antes.' }] });
+      expect(r.status).toBe(201);
       expect(await textosQueVe(lucio, id)).toEqual([]);
       expect(pedidoAberto(id, 'elizete')).toHaveLength(1);
     });

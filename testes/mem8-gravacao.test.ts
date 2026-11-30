@@ -191,20 +191,21 @@ describe.skipIf(!(await temSqlite()))('Relato como conversa em um lote', async (
     expect(contar()).toBe(3);
   });
 
-  it('confere cada lote para o envio sem script e o envio antigo sem lista', async () => {
+  it('confere cada lote para o pedido com o código da intenção e o envio antigo sem lista', async () => {
+    // O envio sem script saiu (MEM-24, resposta 4A do Gui): a janela grava só pelo pedido em JSON, com o código
+    // da intenção. O lote continua um só, com a chave do envio dentro dele
     const id = memoria('mem8-formulario');
     const { audio, foto } = midias();
-    const campos = new URLSearchParams({ memoria: id, por: 'elizete', texto: 'Sem script.\r\n\r\nOutro parágrafo.', acrescentar: '1', envio: 'mem8-formulario', situacao: 'rascunho' });
-    const resp = await conferirCadaLote(id, () => postar(relatos, '/api/relatos', campos));
-    expect(resp.status).toBe(303);
+    const resp = await conferirCadaLote(id, () => salvar(id, { mensagens: [texto('Com o código.'), texto('Outro parágrafo.')], envio: 'mem8-formulario', situacao: 'rascunho' }));
+    expect(resp.status).toBe(201);
+    expect(linha<{ n: number }>('SELECT COUNT(*) AS n FROM envios').n).toBeGreaterThan(0);
     const antiga = await conferirCadaLote(id, () => salvar(id, { texto: 'Texto de formulário antigo.\n\nSegundo parágrafo.', audios: [{ id: audio.audioId }], fotos: [{ id: foto.fotoId }], situacao: 'rascunho' }));
     expect(antiga.status).toBe(200);
     expect(mensagens(relato(id).id).map((m) => m.tipo)).toEqual(['audio', 'texto', 'texto', 'foto']);
     expect(await antiga.json()).not.toHaveProperty('mensagens');
-    campos.set('texto', '');
-    campos.set('publicar', '1');
-    campos.set('situacao', 'publicada');
-    await conferirCadaLote(id, () => postar(relatos, '/api/relatos', campos));
+    const lista = mensagens(relato(id).id).map((m) => (m.tipo === 'audio' ? { id: m.id, ...audio } : m.tipo === 'foto' ? { id: m.id, ...foto } : { id: m.id, tipo: m.tipo, texto: m.texto ?? '' }));
+    const publicada = await conferirCadaLote(id, () => salvar(id, { mensagens: lista, envio: 'mem8-publicar', situacao: 'publicada' }));
+    expect(publicada.status).toBe(200);
     expect(linha('SELECT memoria_id, principal FROM fotos WHERE id = ?', foto.fotoId)).toEqual({ memoria_id: id, principal: 1 });
   });
 
@@ -262,26 +263,32 @@ describe.skipIf(!(await temSqlite()))('Relato como conversa em um lote', async (
     }
   });
 
-  it('sem script, refaz o acréscimo no fim depois que outra gravação põe texto e mídias', async () => {
+  it('a gravação que encontra a conversa mudada por outra recebe 409, sem refazer nem fundir (MEM-24)', async () => {
+    // Antes, o envio sem script só acrescentava no fim e refazia o acréscimo sobre a conversa nova. Sem ele, a
+    // comparação da conversa vale sempre: quem perde a corrida recebe o recado de hoje, e nada do que mandou fica
+    const { RECADO_MEMORIA_MUDOU } = await import('../src/lib/servidor/repositorio');
     const id = memoria('mem10-acrescentar');
     const [base] = await gravar(id, [texto('Base.')]);
     const { audio, foto } = midias();
-    const campos = new URLSearchParams({ memoria: id, por: 'elizete', texto: 'Depois, sem script.', acrescentar: '1', envio: 'mem10-acrescentar', situacao: 'publicada' });
     let tentativas = 0;
+    let depoisDaOutra = '';
+    const tudo = () => JSON.stringify(['relatos', 'relato_mensagens', 'audios', 'fotos', 'envios', 'memorias', 'versoes'].map((t) => banco.sqlite.prepare(`SELECT * FROM "${t}" ORDER BY rowid`).all()));
     banco.batch = async (comandos) => {
       if (comandos.some((c) => /^INSERT INTO envios\b/.test(c.sql)) && ++tentativas === 1) {
         const r = await salvar(id, { mensagens: [base, texto('A primeira gravação.'), { ...audio, transcricao: 'A fala.' }, { ...foto, legenda: 'A imagem.' }] });
         expect(r.status).toBe(200);
         conferirRelatos(banco.sqlite, id);
+        depoisDaOutra = tudo();
       }
       return lote(comandos);
     };
     try {
-      const r = await postar(relatos, '/api/relatos', campos);
-      expect(r.status).toBe(303);
-      expect(new URL(r.headers.get('location')!, 'http://localhost').searchParams.get('ok')).toBe('Mensagem enviada. Ela já está na memória.');
-      expect(tentativas).toBe(2);
-      expect(mensagens(relato(id).id).map((m) => m.texto ?? m.tipo)).toEqual(['Base.', 'A primeira gravação.', 'audio', 'foto', 'Depois, sem script.']);
+      const r = await salvar(id, { mensagens: [base, texto('Depois, de outra aba.')], envio: 'mem10-acrescentar', situacao: 'publicada' });
+      expect(r.status).toBe(409);
+      expect(await r.json()).toEqual({ erro: RECADO_MEMORIA_MUDOU });
+      expect(tentativas).toBe(1);
+      expect(tudo()).toBe(depoisDaOutra);
+      expect(mensagens(relato(id).id).map((m) => m.texto ?? m.tipo)).toEqual(['Base.', 'A primeira gravação.', 'audio', 'foto']);
       expect(linha('SELECT transcricao, removido_em FROM audios WHERE id = ?', audio.audioId)).toEqual({ transcricao: 'A fala.', removido_em: null });
       expect(linha('SELECT legenda, removida_em FROM fotos WHERE id = ?', foto.fotoId)).toEqual({ legenda: 'A imagem.', removida_em: null });
       conferirRelatos(banco.sqlite, id);
@@ -290,19 +297,21 @@ describe.skipIf(!(await temSqlite()))('Relato como conversa em um lote', async (
     }
   });
 
-  it('sem script, acrescentar um parágrafo e publicar preservam a transcrição e a legenda', async () => {
+  it('acrescentar uma mensagem e publicar pelo pedido em JSON preservam a transcrição e a legenda', async () => {
+    // Antes, pelo envio sem script, que só acrescentava. Agora a janela manda a lista inteira, com os ids que a
+    // gravação devolveu e a transcrição e a legenda que ela guarda na tela
     const id = memoria('mem10-legendas');
     const { audio, foto } = midias();
-    expect((await salvar(id, { situacao: 'rascunho', mensagens: [texto('Base.'), { ...audio, transcricao: 'A voz anotada.' }, { ...foto, legenda: 'O retrato.' }] })).status).toBe(201);
-    const campos = new URLSearchParams({ memoria: id, por: 'elizete', acrescentar: '1', texto: 'Mais um parágrafo.', situacao: 'rascunho' });
-    expect((await conferirCadaLote(id, () => postar(relatos, '/api/relatos', campos))).status).toBe(303);
-    campos.set('texto', '');
-    campos.set('situacao', 'publicada');
-    campos.set('publicar', '1');
-    expect((await conferirCadaLote(id, () => postar(relatos, '/api/relatos', campos))).status).toBe(303);
+    const primeira = await salvar(id, { situacao: 'rascunho', mensagens: [texto('Base.'), { ...audio, transcricao: 'A voz anotada.' }, { ...foto, legenda: 'O retrato.' }] });
+    expect(primeira.status).toBe(201);
+    const [a, som, imagem] = ((await primeira.json()) as { mensagens: Mensagem[] }).mensagens;
+    const lista = [{ ...a, texto: 'Base.' }, { ...som, transcricao: 'A voz anotada.' }, { ...imagem, legenda: 'O retrato.' }, texto('Mais um parágrafo.')];
+    expect((await conferirCadaLote(id, () => salvar(id, { situacao: 'rascunho', mensagens: lista, envio: 'mem10-legendas-1' }))).status).toBe(200);
+    expect((await conferirCadaLote(id, () => salvar(id, { situacao: 'publicada', mensagens: lista, envio: 'mem10-legendas-2' }))).status).toBe(200);
     expect(linha('SELECT transcricao FROM audios WHERE id = ?', audio.audioId)).toEqual({ transcricao: 'A voz anotada.' });
     expect(linha('SELECT memoria_id, legenda FROM fotos WHERE id = ?', foto.fotoId)).toEqual({ memoria_id: id, legenda: 'O retrato.' });
     expect(relato(id).texto).toBe('Base.\n\nMais um parágrafo.');
+    expect(mensagens(relato(id).id).map((m) => m.id).slice(0, 3)).toEqual([a.id, som.id, imagem.id]);
   });
 
   it('o lote de 200 mensagens com as mídias e 61 avisos cabe nos limites do D1', async () => {
@@ -338,7 +347,7 @@ describe.skipIf(!(await temSqlite()))('Relato como conversa em um lote', async (
         expect((await salvar(id, { mensagens: [{ ...lista[0], texto: 'Versão publicada.' }, ...lista.slice(1)] })).status).toBe(caso === 'publicar' ? 200 : 201);
         expect(linha('SELECT versao FROM memorias WHERE id = ?', id)).toEqual({ versao: antes + 1 });
         expect(mensagens(relato(id).id)).toHaveLength(200);
-        expect((await salvar(id, { acrescentar: true, texto: 'A 201ª.' })).status).toBe(400);
+        expect((await salvar(id, { mensagens: [...lista, texto('A 201ª.')] })).status).toBe(400);
         conferirRelatos(banco.sqlite, id);
       }
       expect(medidas).toHaveLength(2);

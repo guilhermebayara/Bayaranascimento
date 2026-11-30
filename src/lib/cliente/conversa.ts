@@ -245,8 +245,8 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
       raiz.dataset.publicado = String(publicado);
       desistir();
       marcarNaoGuardadas(false);
-      // O estado fica na linha: depois de publicado, "Na memória · cada mensagem entra na hora" no lugar de
-      // "Salvo na memória." (ponto 2 do conceito)
+      // O estado fica na linha: depois de publicado, "Na memória · cada mensagem entra na hora" no lugar do
+      // recado que passava a cada mensagem (ponto 2 do conceito)
       if (linha) linha.repouso(publicado ? 'publicado' : 'guardado', publicado ? LINHA.naMemoria : LINHA.rascunho, { dizer: true });
       else avisar(publicado ? 'Na memória.' : 'Rascunho guardado. Só você vê.');
       return true;

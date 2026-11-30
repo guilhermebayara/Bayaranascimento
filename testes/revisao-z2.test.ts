@@ -64,6 +64,17 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
     const destino = new URL(resposta.headers.get('Location') ?? '/', 'http://localhost');
     return { status: resposta.status, caminho: destino.pathname, ok: destino.searchParams.get('ok'), erro: destino.searchParams.get('erro'), destino };
   };
+  /**
+   * O formulário comum, como o navegador mandava sem script, na ficha e na janela. Desde a MEM-24 (um caminho só
+   * de gravação, resposta 4A do Gui), as duas rotas recusam esse pedido sem ler nada: 400 com "Envio inválido."
+   */
+  const formularioComum = async (rota: Rota, quem: Usuario, campos: Record<string, string | string[]>) => {
+    const dados = new FormData();
+    for (const [k, v] of Object.entries(campos)) for (const valor of [v].flat()) dados.append(k, valor);
+    const request = new Request(`http://localhost/api/${rota}`, { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
+    const resposta = await rotas[rota].POST({ request, locals: { usuario: quem, tipos } } as never);
+    return { status: resposta.status, erro: ((await resposta.json().catch(() => ({}))) as { erro?: string }).erro, location: resposta.headers.get('Location') };
+  };
   /** A impressão do banco inteiro: todas as linhas de todas as tabelas, em ordem */
   const impressao = () => {
     const tabelas = linhas<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'marca_da_copia' ORDER BY name`).map((t) => t.name).filter(foraDoIndiceDaBusca);
@@ -510,28 +521,39 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
         expect(r.corpo).toEqual({ erro: 'Não consegui salvar.' });
         expect(tentativas).toBe(3);
         expect(impressao()).toBe(antes);
-        // Sem script: volta para o formulário, com o recado
+        // Com o código da intenção, o código da memória sai da chave (codigoDaIntencao): o mesmo 503, em três tentativas
         tentativas = 0;
-        const volta = await comLote(falha, () => semScript('memorias', giovanna, { titulo: ficha.titulo, ano: '2011', tipo: 'causo', pessoas: 'giovanna', relato: 'Texto.', relatoPor: 'giovanna', situacao: 'publicada' }));
-        expect(volta).toMatchObject({ status: 303, caminho: '/nova', erro: 'Não consegui salvar.', ok: null });
+        const comChave = await comLote(falha, () => pedir('memorias', giovanna, { ...ficha, envio: `z2-sem-sorte-${tabela}` }));
+        expect(comChave.status).toBe(503);
+        expect(comChave.corpo).toEqual({ erro: 'Não consegui salvar.' });
         expect(tentativas).toBe(3);
+        expect(impressao()).toBe(antes);
+        // O formulário comum (o caminho sem script, que saiu na MEM-24) nem chega ao banco
+        tentativas = 0;
+        const comum = await comLote(falha, () => formularioComum('memorias', giovanna, { titulo: ficha.titulo, ano: '2011', tipo: 'causo', pessoas: 'giovanna', relato: 'Texto.', relatoPor: 'giovanna', situacao: 'publicada' }));
+        expect([comum.status, comum.erro]).toEqual([400, 'Envio inválido.']);
+        expect(tentativas).toBe(0);
         expect(impressao()).toBe(antes);
       });
     }
 
-    it('sem script, a correção que falha volta para o formulário da própria memória', async () => {
+    it('a correção que falha responde 503 com o recado, para a linha de estado, e o banco fica igual', async () => {
       const id = (await pedir('memorias', giovanna, { titulo: 'Z2: correção sem sorte', ano: 2011, tipo: 'causo', pessoas: ['giovanna'] })).corpo.id as string;
       const antes = impressao();
-      const volta = await comLote(
+      const corpo = { id, titulo: 'Z2: correção sem sorte', ano: 2011, tipo: 'causo', pessoas: ['giovanna'], lugar: 'Caeté', fotosMostradas: [], envio: 'z2-correcao-sem-sorte' };
+      const r = await comLote(
         async (lista) => {
           if (!grava(lista)) return lote(lista);
           throw new Error('D1_ERROR: UNIQUE constraint failed: integrantes.id: SQLITE_CONSTRAINT');
         },
-        () => semScript('memorias', giovanna, { id, titulo: 'Z2: correção sem sorte', ano: '2011', tipo: 'causo', pessoas: 'giovanna', lugar: 'Caeté' }),
+        () => pedir('memorias', giovanna, corpo),
       );
-      expect(volta.caminho + volta.destino.search.replace(/&erro=.*/, '')).toBe(`/nova?id=${id}`);
-      expect(volta.erro).toBe('Não consegui salvar.');
+      expect([r.status, r.corpo.erro]).toEqual([503, 'Não consegui salvar.']);
       expect(impressao()).toBe(antes);
+      // A recusa não gastou o código: o mesmo pedido, com o banco de volta, grava
+      const deNovo = await pedir('memorias', giovanna, corpo);
+      expect([deNovo.status, deNovo.corpo.repetido]).toEqual([200, undefined]);
+      expect(uma<{ lugar: string }>('SELECT lugar FROM memorias WHERE id = ?', id).lugar).toBe('Caeté');
     });
 
     it('outra falha do banco não é tentada de novo nem vira recado de código: continua sendo erro, com o banco igual', async () => {
@@ -552,27 +574,48 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
   });
 
   // ---------------------------------------------------------------------------------------------------
-  describe('ponto 7 (D3): o toque duplo sem script na janela do relato', () => {
-    /** A janela sem script: o que o navegador manda ao tocar no botão */
-    const janela = (quem: Usuario, campos: Record<string, string>) => semScript('relatos', quem, { por: quem.pessoa, acrescentar: '1', situacao: 'publicada', ...campos });
+  describe('ponto 7 (D3): o toque duplo e a resposta perdida na janela do relato (pedido em JSON, MEM-24)', () => {
+    /**
+     * O que a janela manda a cada gravação: a lista inteira, com as mensagens já gravadas (com o id) e a nova no
+     * fim, e o código da intenção. O mesmo corpo mandado de novo é o toque duplo ou a resposta perdida.
+     */
+    const corpoDa = (quem: Usuario, campos: { memoria: string; por?: string; texto?: string; cita?: number; situacao?: string; envio?: string }) => {
+      const por = campos.por ?? quem.pessoa;
+      const gravadas = linhas<{ id: number; texto: string; cita_id: number | null }>(
+        'SELECT m.id, m.texto, m.cita_id FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = ? AND r.registrado_por = ? ORDER BY m.ordem',
+        campos.memoria,
+        por,
+        quem.pessoa,
+      );
+      return {
+        memoria: campos.memoria,
+        por,
+        situacao: campos.situacao ?? 'publicada',
+        mensagens: [...gravadas.map((m) => ({ id: m.id, tipo: 'texto', texto: m.texto, citaId: m.cita_id })), ...(campos.texto ? [{ tipo: 'texto', texto: campos.texto, citaId: campos.cita ?? null }] : [])],
+        ...(campos.envio ? { envio: campos.envio } : {}),
+      };
+    };
+    const janela = (quem: Usuario, campos: Parameters<typeof corpoDa>[1]) => pedir('relatos', quem, corpoDa(quem, campos));
     const novaMemoria = async (titulo: string, quem = giovanna) => (await pedir('memorias', quem, { titulo, ano: 2012, tipo: 'causo', pessoas: [quem.pessoa] })).corpo.id as string;
     const textos = (memoria: string, por: string) => linhas<{ texto: string }>('SELECT m.texto FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = ? ORDER BY m.ordem', memoria, por).map((m) => m.texto);
     const avisosDa = (memoria: string) => uma<{ n: number }>('SELECT COUNT(*) AS n FROM avisos WHERE memoria_id = ?', memoria).n;
+    const idsDe = (corpo: Record<string, unknown>) => (corpo.mensagens as { id: number }[]).map((m) => m.id);
 
     it('dois envios iguais do relato que nasce: um relato, uma mensagem, um aviso, e a mesma resposta', async () => {
       const id = await novaMemoria('Z2: toque duplo no relato novo');
-      const envio = { memoria: id, texto: 'Eu lembro desse dia.', envio: 'z2-toque-duplo-novo' };
-      const primeiro = await janela(elizete, envio);
-      expect(primeiro.ok).toBe('Mensagem enviada. Ela já está na memória.');
+      const corpo = corpoDa(elizete, { memoria: id, texto: 'Eu lembro desse dia.', envio: 'z2-toque-duplo-novo' });
+      const primeiro = await pedir('relatos', elizete, corpo);
+      expect([primeiro.status, primeiro.corpo.situacao]).toEqual([201, 'publicada']);
       const depois = impressao();
       const avisos = avisosDa(id);
       expect(avisos).toBeGreaterThan(0);
-      const segundo = await janela(elizete, envio);
+      const segundo = await pedir('relatos', elizete, corpo);
       expect(impressao()).toBe(depois);
       expect(relatosDa(id)).toHaveLength(1);
       expect(textos(id, 'elizete')).toEqual(['Eu lembro desse dia.']);
       expect(avisosDa(id)).toBe(avisos);
-      expect([segundo.status, segundo.caminho, segundo.ok, segundo.erro]).toEqual([primeiro.status, primeiro.caminho, primeiro.ok, primeiro.erro]);
+      expect([segundo.status, segundo.corpo.repetido]).toEqual([200, true]);
+      expect([segundo.corpo.url, segundo.corpo.situacao, idsDe(segundo.corpo)]).toEqual([primeiro.corpo.url, primeiro.corpo.situacao, idsDe(primeiro.corpo)]);
     });
 
     it('dois toques em "Publicar relato" no rascunho: publica uma vez, com um aviso só', async () => {
@@ -580,34 +623,34 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       await janela(elizete, { memoria: id, texto: 'Primeiro em rascunho.', situacao: 'rascunho', envio: 'z2-publicar-a' });
       expect(relatosDa(id)[0].situacao).toBe('rascunho');
       const semAviso = avisosDa(id);
-      const publicar = { memoria: id, texto: '', situacao: 'publicada', envio: 'z2-publicar-b' };
-      const primeiro = await janela(elizete, publicar);
-      expect(primeiro.ok).toBe('Relato publicado.');
+      const publicar = corpoDa(elizete, { memoria: id, situacao: 'publicada', envio: 'z2-publicar-b' });
+      const primeiro = await pedir('relatos', elizete, publicar);
+      expect(primeiro.corpo.situacao).toBe('publicada');
       const depois = impressao();
       expect(avisosDa(id)).toBeGreaterThan(semAviso);
-      const segundo = await janela(elizete, publicar);
+      const segundo = await pedir('relatos', elizete, publicar);
       expect(impressao()).toBe(depois);
       expect(relatosDa(id).map((r) => r.situacao)).toEqual(['publicada']);
       expect(textos(id, 'elizete')).toEqual(['Primeiro em rascunho.']);
-      expect(segundo.ok).toBe('Relato publicado.');
+      expect([segundo.corpo.situacao, segundo.corpo.repetido]).toEqual(['publicada', true]);
     });
 
-    it('sessão AA: "Publicar relato" sem script, com o texto que ficou na caixa, leva à memória, no relato, também no toque duplo', async () => {
+    it('sessão AA: "Publicar relato" com o texto que ficou na caixa leva à memória, no relato, também no toque duplo', async () => {
       const id = await novaMemoria('AA: publicar com o texto na caixa');
       await janela(elizete, { memoria: id, texto: 'Em rascunho, antes.', situacao: 'rascunho', envio: 'aa-publicar-a' });
-      // O botão "Publicar relato" manda publicar=1, sem a situação
-      const publicar = { memoria: id, texto: 'E o que ficou na caixa.', situacao: '', publicar: '1', envio: 'aa-publicar-b' };
-      const primeiro = await janela(elizete, publicar);
+      // O texto que ficou na caixa vira a última mensagem da lista que publica (conversa.publicar)
+      const publicar = corpoDa(elizete, { memoria: id, texto: 'E o que ficou na caixa.', situacao: 'publicada', envio: 'aa-publicar-b' });
+      const primeiro = await pedir('relatos', elizete, publicar);
       const relato = relatosDa(id)[0];
       expect(relato.situacao).toBe('publicada');
-      expect([primeiro.caminho, primeiro.ok, primeiro.destino.hash]).toEqual([`/memorias/${id}`, 'Relato publicado.', `#relato-${relato.id}`]);
+      expect(primeiro.corpo.url).toBe(`/memorias/${id}#relato-${relato.id}`);
       expect(textos(id, 'elizete')).toEqual(['Em rascunho, antes.', 'E o que ficou na caixa.']);
-      const segundo = await janela(elizete, publicar);
-      expect([segundo.status, segundo.caminho, segundo.ok, segundo.destino.hash]).toEqual([primeiro.status, primeiro.caminho, primeiro.ok, primeiro.destino.hash]);
+      const segundo = await pedir('relatos', elizete, publicar);
+      expect([segundo.corpo.url, segundo.corpo.situacao]).toEqual([primeiro.corpo.url, primeiro.corpo.situacao]);
       expect(textos(id, 'elizete')).toEqual(['Em rascunho, antes.', 'E o que ficou na caixa.']);
     });
 
-    it('dois envios diferentes e legítimos seguidos, cada um da sua página: os dois gravam, na ordem', async () => {
+    it('dois envios diferentes e legítimos seguidos, cada um com o seu código: os dois gravam, na ordem', async () => {
       const id = await novaMemoria('Z2: dois envios legítimos');
       await janela(elizete, { memoria: id, texto: 'A primeira mensagem.', envio: 'z2-legitimo-1' });
       await janela(elizete, { memoria: id, texto: 'A segunda mensagem.', envio: 'z2-legitimo-2' });
@@ -615,7 +658,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       expect(textos(id, 'elizete')).toEqual(['A primeira mensagem.', 'A segunda mensagem.', 'A primeira mensagem.']);
     });
 
-    it('a página de antes, sem o código, continua gravando cada envio', async () => {
+    it('o pedido sem o código continua gravando cada envio', async () => {
       const id = await novaMemoria('Z2: página sem código');
       await janela(elizete, { memoria: id, texto: 'Sem código, a primeira.' });
       await janela(elizete, { memoria: id, texto: 'Sem código, a segunda.' });
@@ -628,6 +671,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       const antes = impressao();
       const guardados = () => uma<{ n: number }>('SELECT COUNT(*) AS n FROM envios').n;
       const antesDoEnvio = guardados();
+      const corpo = corpoDa(elizete, { memoria: id, texto: 'Depois da corrida.', envio: 'z2-corrida' });
       // A memória muda na porta de cada lote do relato: MemoriaMudou nas três tentativas
       let tentativas = 0;
       const recusado = await comLote(
@@ -638,34 +682,36 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
           }
           return lote(lista);
         },
-        () => janela(elizete, { memoria: id, texto: 'Depois da corrida.', envio: 'z2-corrida' }),
+        () => pedir('relatos', elizete, corpo),
       );
-      expect(recusado.erro).toBe(repo.RECADO_MEMORIA_MUDOU);
+      expect([recusado.status, recusado.corpo.erro]).toEqual([409, repo.RECADO_MEMORIA_MUDOU]);
       expect(tentativas).toBe(3);
       // Nada ficou além da versão que o outro pedido subiu: nem o código, nem o relato
       expect(impressao().replace(/"versao":\d+/g, '"versao":0')).toBe(antes.replace(/"versao":\d+/g, '"versao":0'));
       expect(guardados()).toBe(antesDoEnvio);
-      expect((await janela(elizete, { memoria: id, texto: 'Depois da corrida.', envio: 'z2-corrida' })).ok).toBe('Mensagem enviada. Ela já está na memória.');
+      const deNovo = await pedir('relatos', elizete, corpo);
+      expect([deNovo.status, deNovo.corpo.repetido]).toEqual([201, undefined]);
       expect(textos(id, 'elizete')).toEqual(['Depois da corrida.']);
     });
 
-    it('o mesmo código com outro texto (a mesma página enviada de novo) grava a mensagem nova; com o mesmo texto, não repete', async () => {
-      // Antes da Z2 o código só guardava que a página já tinha enviado: o segundo envio, com outro texto, não
-      // entrava, e o recado era o de sucesso. Agora o código vale junto com o texto
+    it('o mesmo código com outra lista grava a mensagem nova; com a mesma lista, não repete', async () => {
+      // O código vale junto com o que foi pedido: o código reaproveitado com outra lista é outra gravação
       const id = await novaMemoria('Z2: mesmo código, outro texto');
-      await janela(elizete, { memoria: id, texto: 'A que entrou.', envio: 'z2-mesma-pagina' });
-      const segundo = await janela(elizete, { memoria: id, texto: 'A que eu escrevi depois, na mesma página.', envio: 'z2-mesma-pagina' });
-      expect(segundo.ok).toBe('Mensagem enviada. Ela já está na memória.');
-      expect(textos(id, 'elizete')).toEqual(['A que entrou.', 'A que eu escrevi depois, na mesma página.']);
+      const primeiro = corpoDa(elizete, { memoria: id, texto: 'A que entrou.', envio: 'z2-mesma-pagina' });
+      await pedir('relatos', elizete, primeiro);
+      const segundo = corpoDa(elizete, { memoria: id, texto: 'A que eu escrevi depois.', envio: 'z2-mesma-pagina' });
+      const r = await pedir('relatos', elizete, segundo);
+      expect([r.status, r.corpo.repetido]).toEqual([200, undefined]);
+      expect(textos(id, 'elizete')).toEqual(['A que entrou.', 'A que eu escrevi depois.']);
       // O toque duplo em cada uma continua sem repetir
       const depois = impressao();
-      await janela(elizete, { memoria: id, texto: 'A que entrou.', envio: 'z2-mesma-pagina' });
-      await janela(elizete, { memoria: id, texto: 'A que eu escrevi depois, na mesma página.', envio: 'z2-mesma-pagina' });
+      expect((await pedir('relatos', elizete, primeiro)).corpo.repetido).toBe(true);
+      expect((await pedir('relatos', elizete, segundo)).corpo.repetido).toBe(true);
       expect(impressao()).toBe(depois);
-      // "Publicar relato" (sem texto) na mesma página de uma mensagem: é outro envio, e não acrescenta nada
-      const rascunho = await novaMemoria('Z2: enviar e publicar na mesma página');
+      // "Publicar relato" com o mesmo código de uma mensagem: é outra lista (outra situação), e não acrescenta nada
+      const rascunho = await novaMemoria('Z2: enviar e publicar com o mesmo código');
       await janela(elizete, { memoria: rascunho, texto: 'Em rascunho.', situacao: 'rascunho', envio: 'z2-enviar-e-publicar' });
-      expect((await janela(elizete, { memoria: rascunho, texto: '', situacao: 'publicada', envio: 'z2-enviar-e-publicar' })).ok).toBe('Relato publicado.');
+      expect((await janela(elizete, { memoria: rascunho, situacao: 'publicada', envio: 'z2-enviar-e-publicar' })).corpo.situacao).toBe('publicada');
       expect(relatosDa(rascunho).map((r) => r.situacao)).toEqual(['publicada']);
       expect(textos(rascunho, 'elizete')).toEqual(['Em rascunho.']);
     });
@@ -674,13 +720,18 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       const id = await novaMemoria('Z2: código de outra pessoa');
       const outra = await novaMemoria('Z2: código em outro relato');
       const texto = 'O mesmo texto, com o mesmo código.';
-      await janela(elizete, { memoria: id, texto, envio: 'z2-codigo-da-elizete' });
+      // Os corpos são montados antes de qualquer gravação: a mesma lista e o mesmo código para todos
+      const daElizete = corpoDa(elizete, { memoria: id, texto, envio: 'z2-codigo-da-elizete' });
+      const daGiovanna = corpoDa(giovanna, { memoria: id, texto, envio: 'z2-codigo-da-elizete' });
+      const emOutra = corpoDa(elizete, { memoria: outra, texto, envio: 'z2-codigo-da-elizete' });
+      const peloAguilar = corpoDa(elizete, { memoria: id, por: 'aguilar', texto, envio: 'z2-codigo-da-elizete' });
+      expect((await pedir('relatos', elizete, daElizete)).status).toBe(201);
       // Outra pessoa, na mesma memória, com o código e o texto da Elizete: o envio dela grava, no relato dela
-      expect((await janela(giovanna, { memoria: id, texto, envio: 'z2-codigo-da-elizete' })).ok).toBe('Mensagem enviada. Ela já está na memória.');
+      expect((await pedir('relatos', giovanna, daGiovanna)).status).toBe(201);
       // A mesma pessoa, em outra memória (outro relato): grava
-      expect((await janela(elizete, { memoria: outra, texto, envio: 'z2-codigo-da-elizete' })).ok).toBe('Mensagem enviada. Ela já está na memória.');
+      expect((await pedir('relatos', elizete, emOutra)).status).toBe(201);
       // A mesma pessoa, na mesma memória, em nome de quem não acessa o site (outro relato): grava
-      expect((await janela(elizete, { memoria: id, por: 'aguilar', texto, envio: 'z2-codigo-da-elizete' })).ok).toBe('Mensagem enviada. Ela já está na memória.');
+      expect((await pedir('relatos', elizete, peloAguilar)).status).toBe(201);
       expect(relatosDa(id).map((r) => [r.por, r.registrado_por, r.texto])).toEqual([
         ['elizete', 'elizete', texto],
         ['giovanna', 'giovanna', texto],
@@ -689,45 +740,52 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       expect(relatosDa(outra).map((r) => [r.por, r.texto])).toEqual([['elizete', texto]]);
       // E o toque duplo de cada um continua sem repetir
       const depois = impressao();
-      await janela(giovanna, { memoria: id, texto, envio: 'z2-codigo-da-elizete' });
-      await janela(elizete, { memoria: outra, texto, envio: 'z2-codigo-da-elizete' });
-      await janela(elizete, { memoria: id, por: 'aguilar', texto, envio: 'z2-codigo-da-elizete' });
+      await pedir('relatos', giovanna, daGiovanna);
+      await pedir('relatos', elizete, emOutra);
+      await pedir('relatos', elizete, peloAguilar);
       expect(impressao()).toBe(depois);
     });
 
-    it('se o banco falha ao gravar as mensagens do envio sem script, nada fica pela metade, e a nova tentativa com o mesmo código grava a mensagem (sessão AA)', async () => {
-      // Era um defeito da fila: as mensagens iam num lote depois do relato e do código, e a nova tentativa era
-      // tratada como toque duplo, com a mensagem só no texto do relato. Agora vão no mesmo lote
+    it('se o banco falha ao gravar as mensagens, nada fica pela metade, e a nova tentativa com o mesmo código grava a mensagem (sessão AA)', async () => {
+      // As mensagens vão no mesmo lote do relato e do código: a nova tentativa não é tratada como repetida
       const id = await novaMemoria('Z2: falha depois do lote');
       await janela(elizete, { memoria: id, texto: 'A primeira, inteira.', envio: 'z2-falha-0' });
       const antes = impressao();
-      const envio = { memoria: id, texto: 'A segunda, que falhou no meio.', envio: 'z2-falha-1' };
+      const corpo = corpoDa(elizete, { memoria: id, texto: 'A segunda, que falhou no meio.', envio: 'z2-falha-1' });
       const falhou = await comLote(
         async (lista) => {
           if (lista.some((c) => /INSERT INTO relato_mensagens/.test(c.sql))) throw new Error('D1_ERROR: falha de teste');
           return lote(lista);
         },
-        () => janela(elizete, envio).catch((e: Error) => e),
+        () => pedir('relatos', elizete, corpo).catch((e: Error) => e),
       );
       expect(falhou).toBeInstanceOf(Error);
       // Nada ficou: nem o texto do relato, nem o código do envio
       expect(impressao()).toBe(antes);
-      const deNovo = await janela(elizete, envio);
-      expect(deNovo.ok).toBe('Mensagem enviada. Ela já está na memória.');
+      const deNovo = await pedir('relatos', elizete, corpo);
+      expect([deNovo.status, deNovo.corpo.repetido]).toEqual([200, undefined]);
       expect(relatosDa(id)[0].texto).toContain('A segunda, que falhou no meio.');
       expect(textos(id, 'elizete')).toEqual(['A primeira, inteira.', 'A segunda, que falhou no meio.']);
       // E o toque duplo depois disso continua sem repetir
       const depois = impressao();
-      await janela(elizete, envio);
+      await pedir('relatos', elizete, corpo);
       expect(impressao()).toBe(depois);
     });
 
-    it('sessão AA: o envio sem script com citação grava a citação no mesmo lote, e o relato novo nasce com a mensagem', async () => {
+    it('sessão AA: o envio com citação grava a citação no mesmo lote, e o relato novo nasce com a mensagem', async () => {
       const id = await novaMemoria('AA: citação no lote', giovanna);
       await janela(giovanna, { memoria: id, texto: 'O que a Giovanna contou.', envio: 'aa-cita-0' });
       const citada = uma<{ id: number }>(`SELECT m.id FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = 'giovanna'`, id).id;
-      await janela(elizete, { memoria: id, texto: 'Respondendo a ela.', cita: String(citada), envio: 'aa-cita-1' });
+      await janela(elizete, { memoria: id, texto: 'Respondendo a ela.', cita: citada, envio: 'aa-cita-1' });
       expect(linhas<{ texto: string; cita: number | null }>(`SELECT m.texto, m.cita_id AS cita FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = 'elizete'`, id)).toEqual([{ texto: 'Respondendo a ela.', cita: citada }]);
+    });
+
+    it('a janela sem script deixou de gravar: o formulário comum é recusado sem ler nada, com o banco igual (MEM-24)', async () => {
+      const id = await novaMemoria('Z2: janela sem script recusada');
+      const antes = impressao();
+      const r = await formularioComum('relatos', elizete, { memoria: id, por: 'elizete', acrescentar: '1', situacao: 'publicada', texto: 'Pelo formulário comum.', envio: 'z2-formulario-comum' });
+      expect([r.status, r.erro, r.location]).toEqual([400, 'Envio inválido.', null]);
+      expect(impressao()).toBe(antes);
     });
   });
 
@@ -746,7 +804,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       const id = (await pedir('memorias', giovanna, { titulo: 'Z2: o que o envio guarda', ano: 2013, tipo: 'causo', pessoas: ['giovanna'] })).corpo.id as string;
       const texto = 'Um texto que só pode estar no relato: abacaxi-roxo-da-z2.';
       const antes = new Set(linhas<{ codigo: string }>('SELECT codigo FROM envios').map((l) => l.codigo));
-      await semScript('relatos', elizete, { memoria: id, por: 'elizete', acrescentar: '1', situacao: 'publicada', texto, envio: 'z2-so-o-codigo' });
+      await pedir('relatos', elizete, { memoria: id, por: 'elizete', situacao: 'publicada', mensagens: [{ tipo: 'texto', texto }], envio: 'z2-so-o-codigo' });
       const guardado = linhas<{ codigo: string; em: string }>('SELECT * FROM envios').filter((l) => !antes.has(l.codigo));
       expect(guardado).toHaveLength(1);
       expect(guardado[0].em).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
@@ -763,7 +821,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       const id = (await pedir('memorias', giovanna, { titulo: 'Z2: a limpeza dos códigos', ano: 2013, tipo: 'causo', pessoas: ['giovanna'] })).corpo.id as string;
       sql.prepare(`INSERT INTO envios (codigo, em) VALUES ('z2-de-tres-dias', datetime('now', '-3 days')), ('z2-de-ontem', datetime('now', '-1 days'))`).run();
       const antes = uma<{ n: number }>('SELECT COUNT(*) AS n FROM envios').n;
-      await semScript('relatos', elizete, { memoria: id, por: 'elizete', acrescentar: '1', situacao: 'publicada', texto: 'Limpa.', envio: 'z2-de-agora' });
+      await pedir('relatos', elizete, { memoria: id, por: 'elizete', situacao: 'publicada', mensagens: [{ tipo: 'texto', texto: 'Limpa.' }], envio: 'z2-de-agora' });
       // Saiu o de três dias, ficou o de ontem e entrou o de agora
       expect(linhas<{ codigo: string }>(`SELECT codigo FROM envios WHERE codigo LIKE 'z2-de-%'`).map((l) => l.codigo)).toEqual(['z2-de-ontem']);
       expect(uma<{ n: number }>('SELECT COUNT(*) AS n FROM envios').n).toBe(antes);
@@ -940,9 +998,13 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
         expect([r.status, r.corpo.erro], publico).toEqual([400, 'Envio inválido.']);
         expect(impressao() === antes, publico).toBe(true);
       }
-      // Sem script também: volta para a página do relato com o recado, sem gravar
-      const volta = await semScript('relatos', elizete, { memoria: id, por: 'elizete', acrescentar: '1', situacao: 'publicada', texto: 'Forjado.', publico: 'nucleos:bracarense', envio: 'z2-d5-recusado' });
-      expect([volta.caminho, volta.erro]).toEqual([`/memorias/${id}/relato`, 'Envio inválido.']);
+      // Com o código da intenção também: a recusa vem antes de qualquer gravação, e o código não fica
+      const comCodigo = await pedir('relatos', elizete, { memoria: id, por: 'elizete', situacao: 'publicada', mensagens: [{ tipo: 'texto', texto: 'Forjado.' }], publico: 'nucleos:bracarense', envio: 'z2-d5-recusado' });
+      expect([comCodigo.status, comCodigo.corpo.erro]).toEqual([400, 'Envio inválido.']);
+      expect(impressao()).toBe(antes);
+      // E o formulário comum, que era o caminho sem script, é recusado sem ler nada (MEM-24)
+      const comum = await formularioComum('relatos', elizete, { memoria: id, por: 'elizete', acrescentar: '1', situacao: 'publicada', texto: 'Forjado.', publico: 'nucleos:bracarense', envio: 'z2-d5-recusado' });
+      expect([comum.status, comum.erro]).toEqual([400, 'Envio inválido.']);
       expect(impressao()).toBe(antes);
     });
 
@@ -1016,9 +1078,9 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       // O relato vazio (nenhum texto, áudio ou mensagem) não é relato: não recusa
       expect((await pedir('memorias', giovanna, { ...ficha, id, lugar: 'Nova Lima', fotosMostradas: [], relato: { por: 'giovanna', texto: '   ', audios: [], mensagens: [] } })).status).toBe(200);
       expect(uma<{ lugar: string }>('SELECT lugar FROM memorias WHERE id = ?', id).lugar).toBe('Nova Lima');
-      // Sem script: o formulário da memória publicada não tem o campo do relato
-      const volta = await semScript('memorias', giovanna, { id, titulo: ficha.titulo, ano: '2017', tipo: 'causo', pessoas: ['giovanna', 'elizete'], lugar: 'Rio Acima' });
-      expect([volta.caminho, volta.ok, volta.erro]).toEqual([`/memorias/${id}`, 'Salvo. A versão anterior está no histórico.', null]);
+      // Com o código da intenção, como a tela manda o "Salvar" da correção: a resposta leva à memória
+      const salvo = await pedir('memorias', giovanna, { ...ficha, id, lugar: 'Rio Acima', fotosMostradas: [], envio: 'z2-d6-corrigir' });
+      expect([salvo.status, salvo.corpo.situacao, salvo.corpo.url]).toEqual([200, 'publicada', `/memorias/${id}`]);
       // E o relato que já existia não foi tocado por nenhuma dessas correções
       expect(doRelato()).toBe(antes);
     });
@@ -1028,12 +1090,12 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       expect(nova).toMatch(/!publicada && \(\s*<section data-etapa="Relato">/);
       // E o script só manda o relato quando o seletor "quem conta" existe, que mora nessa etapa
       expect(nova).toContain(`const relatoPor = form.querySelector<HTMLSelectElement>('[data-relato-por]');`);
-      expect(nova).toMatch(/relato:\s*relatoPor && \(relato\.trim\(\) \|\| mensagensDoRelato\.length\)/);
+      expect(nova).toMatch(/relato:\s*relatoPor && por && \(relato\.trim\(\) \|\| mensagensDoRelato\.length\)/);
       // "Acrescentar fotos" tem rota própria, que não passa pela da memória
       expect(readFileSync('src/pages/memorias/[id]/fotos.astro', 'utf-8')).toContain(`fetch('/api/acrescentar-fotos'`);
     });
 
-    it('o relato forjado numa memória publicada é recusado para todo mundo, com o banco igual, com e sem script', async () => {
+    it('o relato forjado numa memória publicada é recusado para todo mundo, com o banco igual, também com o código de envio', async () => {
       const ficha = { titulo: 'Z2: D6 recusa', ano: 2017, tipo: 'causo', pessoas: ['giovanna', 'elizete'] };
       const id = (await pedir('memorias', giovanna, ficha)).corpo.id as string;
       const audio = await audioSolto(elizete);
@@ -1050,8 +1112,12 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
         const r = await pedir('memorias', quem, { ...ficha, id, fotosMostradas: [], relato });
         expect([r.status, r.corpo.erro], JSON.stringify(relato)).toEqual([400, 'Envio inválido.']);
       }
-      const volta = await semScript('memorias', elizete, { id, titulo: ficha.titulo, ano: '2017', tipo: 'causo', pessoas: ['giovanna', 'elizete'], relato: 'Pelo formulário comum.', relatoPor: 'elizete' });
-      expect([volta.caminho, volta.erro]).toEqual(['/nova', 'Envio inválido.']);
+      // Com o código da intenção, o relato forjado também é recusado, e o código não fica
+      const comCodigo = await pedir('memorias', elizete, { ...ficha, id, fotosMostradas: [], relato: { por: 'elizete', texto: 'Com código.' }, envio: 'z2-d6-forjado' });
+      expect([comCodigo.status, comCodigo.corpo.erro]).toEqual([400, 'Envio inválido.']);
+      // O formulário comum é recusado sem ler nada (MEM-24)
+      const comum = await formularioComum('memorias', elizete, { id, titulo: ficha.titulo, ano: '2017', tipo: 'causo', pessoas: ['giovanna', 'elizete'], relato: 'Pelo formulário comum.', relatoPor: 'elizete' });
+      expect([comum.status, comum.erro]).toEqual([400, 'Envio inválido.']);
       expect(impressao()).toBe(antes);
       expect(audioDe(audio)).toEqual({ relato_id: null, memoria_id: null, removido_em: null });
     });
@@ -1072,73 +1138,115 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       expect(publicada.status).toBe(200);
       expect(relatosDa(id).map((r) => [r.texto, r.situacao])).toEqual([['Segunda versão.\n\nE o fim.', 'publicada']]);
       expect(mensagensDo(relatosDa(id)[0].id).map((m) => m.texto)).toEqual(['Segunda versão.', 'E o fim.']);
-      // Sem script: o rascunho com o campo do relato publica com ele
-      const semScriptId = (await pedir('memorias', giovanna, { ...ficha, titulo: 'Z2: D6 rascunho sem script' })).corpo.id as string;
-      const volta = await semScript('memorias', giovanna, { id: semScriptId, titulo: 'Z2: D6 rascunho sem script', ano: '2017', tipo: 'causo', pessoas: 'giovanna', situacao: 'publicada', relato: 'Pelo formulário comum.', relatoPor: 'giovanna' });
-      expect([volta.caminho, volta.ok]).toEqual([`/memorias/${semScriptId}`, 'Memória publicada.']);
-      expect(relatosDa(semScriptId).map((r) => [r.texto, r.situacao])).toEqual([['Pelo formulário comum.', 'publicada']]);
+      // O pedido só com o texto do relato, sem a lista (a página de antes): o rascunho publica com ele
+      const soTextoId = (await pedir('memorias', giovanna, { ...ficha, titulo: 'Z2: D6 rascunho só com o texto' })).corpo.id as string;
+      const soTexto = await pedir('memorias', giovanna, { ...ficha, id: soTextoId, titulo: 'Z2: D6 rascunho só com o texto', fotosMostradas: [], situacao: 'publicada', relato: { por: 'giovanna', texto: 'Só com o texto.' } });
+      expect([soTexto.status, soTexto.corpo.url]).toEqual([200, `/memorias/${soTextoId}`]);
+      expect(relatosDa(soTextoId).map((r) => [r.texto, r.situacao])).toEqual([['Só com o texto.', 'publicada']]);
     });
 
-    it('sem script, o toque duplo em "Publicar memória" num rascunho com relato publica uma vez só, e a segunda resposta é a mesma da primeira (sessão AA)', async () => {
-      // Era um defeito da fila: o segundo toque chegava com a memória já publicada e o relato no formulário, e
-      // a resposta era a página com "Envio inválido.". Agora a página manda um código de envio, como a janela
-      // do relato, e o segundo toque igual responde como o primeiro, sem gravar
+    it('o toque duplo em "Publicar memória" num rascunho com relato publica uma vez só, e a segunda resposta é a mesma da primeira (sessão AA)', async () => {
+      // O segundo toque chega com a memória já publicada e o relato no pedido: sem a chave, seria "Envio
+      // inválido.". Com o código da intenção, ele responde como o primeiro, sem gravar
       const id = (await pedir('memorias', giovanna, { titulo: 'Z2: D6 toque duplo', ano: 2017, tipo: 'causo', pessoas: ['giovanna'], situacao: 'rascunho' })).corpo.id as string;
-      const campos = { id, titulo: 'Z2: D6 toque duplo', ano: '2017', tipo: 'causo', pessoas: 'giovanna', situacao: 'publicada', relato: 'Uma vez só.', relatoPor: 'giovanna', envio: 'aa-toque-duplo', pagina: 'rascunho' };
-      const primeiro = await semScript('memorias', giovanna, campos);
-      expect([primeiro.caminho, primeiro.ok]).toEqual([`/memorias/${id}`, 'Memória publicada.']);
+      const corpo = { id, titulo: 'Z2: D6 toque duplo', ano: 2017, tipo: 'causo', pessoas: ['giovanna'], situacao: 'publicada', fotosMostradas: [], relato: { por: 'giovanna', texto: 'Uma vez só.', mensagens: [{ tipo: 'texto', texto: 'Uma vez só.' }] }, envio: 'aa-toque-duplo' };
+      const primeiro = await pedir('memorias', giovanna, corpo);
+      expect([primeiro.status, primeiro.corpo.situacao, primeiro.corpo.url]).toEqual([200, 'publicada', `/memorias/${id}`]);
       const depois = impressao();
-      const segundo = await semScript('memorias', giovanna, campos);
+      const segundo = await pedir('memorias', giovanna, corpo);
       expect(impressao()).toBe(depois);
       expect(relatosDa(id).map((r) => r.texto)).toEqual(['Uma vez só.']);
-      expect([segundo.status, segundo.caminho, segundo.ok, segundo.erro]).toEqual([primeiro.status, primeiro.caminho, primeiro.ok, primeiro.erro]);
+      expect([segundo.status, segundo.corpo.repetido]).toEqual([200, true]);
+      expect([segundo.corpo.situacao, segundo.corpo.url, segundo.corpo.mensagens]).toEqual([primeiro.corpo.situacao, primeiro.corpo.url, primeiro.corpo.mensagens]);
     });
 
     it('sessão AA: os dois toques juntos, antes de qualquer um gravar, também gravam uma vez e respondem igual', async () => {
       const id = (await pedir('memorias', giovanna, { titulo: 'AA: toques juntos', ano: 2017, tipo: 'causo', pessoas: ['giovanna'], situacao: 'rascunho' })).corpo.id as string;
-      const campos = { id, titulo: 'AA: toques juntos', ano: '2017', tipo: 'causo', pessoas: 'giovanna', situacao: 'publicada', relato: 'Juntos.', relatoPor: 'giovanna', envio: 'aa-toques-juntos', pagina: 'rascunho' };
-      let segundo: Awaited<ReturnType<typeof semScript>> | undefined;
+      const corpo = { id, titulo: 'AA: toques juntos', ano: 2017, tipo: 'causo', pessoas: ['giovanna'], situacao: 'publicada', fotosMostradas: [], relato: { por: 'giovanna', texto: 'Juntos.' }, envio: 'aa-toques-juntos' };
+      let segundo: Awaited<ReturnType<typeof pedir>> | undefined;
       // O segundo toque passa pela conferência enquanto o primeiro espera na porta do lote, e grava antes dele
       const primeiro = await comOutroPedidoNaPorta(
         /INSERT INTO envios/,
         async () => {
           banco.batch = lote;
-          segundo = await semScript('memorias', giovanna, campos);
+          segundo = await pedir('memorias', giovanna, corpo);
         },
-        () => semScript('memorias', giovanna, campos),
+        () => pedir('memorias', giovanna, corpo),
       );
       expect(relatosDa(id).map((r) => r.texto)).toEqual(['Juntos.']);
-      expect([primeiro.caminho, primeiro.ok]).toEqual([`/memorias/${id}`, 'Memória publicada.']);
-      expect([segundo!.caminho, segundo!.ok]).toEqual([primeiro.caminho, primeiro.ok]);
+      expect([segundo!.status, segundo!.corpo.url]).toEqual([200, `/memorias/${id}`]);
+      // O que perdeu a corrida voltou na chave do envio e responde como o primeiro
+      expect([primeiro.status, primeiro.corpo.url, primeiro.corpo.repetido]).toEqual([200, segundo!.corpo.url, true]);
     });
 
-    it('sessão AA: sem script, a recusa responde com a própria página do formulário, preenchida com o que chegou', async () => {
-      const dados = new FormData();
-      for (const [k, v] of Object.entries({ titulo: 'AA: recusada sem script', ano: '1700', tipo: 'causo', pessoas: 'giovanna', lugar: 'Sabará', temas: 'Quintal', relato: 'O que não pode sumir.', relatoPor: 'giovanna', situacao: 'publicada' })) dados.append(k, v);
-      const request = new Request('http://localhost/api/memorias', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
-      const locals = { usuario: giovanna, tipos } as Record<string, unknown>;
-      let pedida: Request | undefined;
-      const resposta = await rotas.memorias.POST({ request, locals, rewrite: async (r: Request) => ((pedida = r), new Response('a página')) } as never);
-      expect(await resposta.text()).toBe('a página');
-      // A página do formulário, com o recado, pedida com GET, e nada gravado
-      expect(pedida!.method).toBe('GET');
-      expect(new URL(pedida!.url).pathname).toBe('/nova');
-      expect(new URL(pedida!.url).searchParams.get('erro')).toBeTruthy();
-      expect(memoriasChamadas('AA: recusada sem script')).toEqual([]);
-      expect(locals.memoriaDevolvida).toMatchObject({ titulo: 'AA: recusada sem script', ano: 1700, lugar: 'Sabará', pessoas: ['giovanna'], temas: 'Quintal', relato: 'O que não pode sumir.', relatoPor: 'giovanna' });
-      // E a página usa o que voltou em cada campo
+    it('a recusa responde com o recado para a linha de estado, sem gravar; o formulário comum é recusado (MEM-24)', async () => {
+      // A página reescrita pelo servidor, preenchida com o que chegou, saiu com o caminho sem script: com script, a
+      // página não sai do lugar, e o que a pessoa digitou fica nos campos
+      const recusada = await pedir('memorias', giovanna, { titulo: 'AA: recusada', ano: 1700, tipo: 'causo', pessoas: ['giovanna'], lugar: 'Sabará', temas: 'Quintal', relato: { por: 'giovanna', texto: 'O que não pode sumir.' }, envio: 'aa-recusada' });
+      expect(recusada.status).toBe(400);
+      expect(recusada.corpo.erro).toBeTruthy();
+      const comum = await formularioComum('memorias', giovanna, { titulo: 'AA: recusada', ano: '1700', tipo: 'causo', pessoas: 'giovanna', lugar: 'Sabará', temas: 'Quintal', relato: 'O que não pode sumir.', relatoPor: 'giovanna', situacao: 'publicada' });
+      expect([comum.status, comum.erro, comum.location]).toEqual([400, 'Envio inválido.', null]);
+      expect(memoriasChamadas('AA: recusada')).toEqual([]);
       const nova = readFileSync('src/pages/nova.astro', 'utf-8');
-      for (const campo of ['titulo', 'tipoOutro', 'lugar', 'temas']) expect(nova, campo).toContain(`devolvida?.${campo}`);
-      expect(nova).toContain('valor={devolvida?.relato}');
-      expect(nova).toContain('devolvida?.nucleos ?? memoria?.nucleos');
+      expect(nova).not.toContain('devolvida');
+      expect(nova).not.toContain('action="/api/memorias"');
     });
 
-    it('sessão AA: a mesma página enviada de novo com outra coisa digitada não é toque duplo', async () => {
+    it('sessão AA: o mesmo código com outra coisa digitada não é toque duplo', async () => {
       const id = (await pedir('memorias', giovanna, { titulo: 'AA: mesma página', ano: 2017, tipo: 'causo', pessoas: ['giovanna'], situacao: 'rascunho' })).corpo.id as string;
-      const campos = { id, titulo: 'AA: mesma página', ano: '2017', tipo: 'causo', pessoas: 'giovanna', situacao: 'rascunho', envio: 'aa-mesma-pagina', pagina: 'rascunho' };
-      expect((await semScript('memorias', giovanna, campos)).ok).toBe('Rascunho salvo.');
-      expect((await semScript('memorias', giovanna, { ...campos, lugar: 'Sabará' })).ok).toBe('Rascunho salvo.');
+      const corpo = { id, titulo: 'AA: mesma página', ano: 2017, tipo: 'causo', pessoas: ['giovanna'], situacao: 'rascunho', fotosMostradas: [], envio: 'aa-mesma-pagina' };
+      expect((await pedir('memorias', giovanna, corpo)).corpo.situacao).toBe('rascunho');
+      const outro = await pedir('memorias', giovanna, { ...corpo, lugar: 'Sabará' });
+      expect([outro.status, outro.corpo.repetido]).toEqual([200, undefined]);
       expect(uma<{ lugar: string }>('SELECT lugar FROM memorias WHERE id = ?', id).lugar).toBe('Sabará');
+    });
+
+    it('MEM-24: a criação repetida com o mesmo código acha a memória do primeiro pedido, com os mesmos ids, e não cria outra', async () => {
+      // O primeiro "Continuar" cria o rascunho; a resposta se perde, e a etapa vai de novo com o mesmo código
+      const corpo = { titulo: 'MEM-24: criar duas vezes', ano: 2017, tipo: 'causo', pessoas: ['giovanna', 'nova:0'], novasPessoas: [{ nome: 'Criada Uma Vez MEM-24' }], situacao: 'rascunho', fotosMostradas: [], relato: { por: 'giovanna', texto: 'Uma.', mensagens: [{ tipo: 'texto', texto: 'Uma.' }] }, envio: 'mem24-criar-duas-vezes' };
+      const primeiro = await pedir('memorias', giovanna, corpo);
+      expect(primeiro.status).toBe(201);
+      expect((primeiro.corpo.pessoas as string[])[0]).toBeTruthy();
+      expect((primeiro.corpo.mensagens as unknown[]).length).toBe(1);
+      const depois = impressao();
+      const segundo = await pedir('memorias', giovanna, corpo);
+      expect(impressao()).toBe(depois);
+      expect([segundo.status, segundo.corpo.repetido, segundo.corpo.id]).toEqual([200, true, primeiro.corpo.id]);
+      expect([segundo.corpo.pessoas, segundo.corpo.mensagens, segundo.corpo.url]).toEqual([primeiro.corpo.pessoas, primeiro.corpo.mensagens, primeiro.corpo.url]);
+      expect(memoriasChamadas('MEM-24: criar duas vezes')).toEqual([primeiro.corpo.id]);
+      expect(linhas(`SELECT id FROM integrantes WHERE nome = 'Criada Uma Vez MEM-24'`)).toHaveLength(1);
+      // A etapa que ficou sem rede chega com o que a pessoa escreveu a mais: acha a mesma memória, sem criar outra,
+      // e a página grava o resto na etapa seguinte, com outro código
+      const comMais = await pedir('memorias', giovanna, { ...corpo, lugar: 'Sabará' });
+      expect([comMais.status, comMais.corpo.repetido, comMais.corpo.id]).toEqual([200, true, primeiro.corpo.id]);
+      expect(impressao()).toBe(depois);
+      // O mesmo código de outra pessoa é outra intenção: cria a memória dela
+      const daElizete = await pedir('memorias', elizete, { ...corpo, pessoas: ['elizete'], novasPessoas: [], relato: undefined });
+      expect(daElizete.status).toBe(201);
+      expect(daElizete.corpo.id).not.toBe(primeiro.corpo.id);
+    });
+
+    it('MEM-24: o pedido repetido de quem não vê mais a memória responde igual ao de uma memória que não existe', async () => {
+      const naoExiste = await pedir('memorias', elizete, { id: 'memoria-que-nao-existe', titulo: 'X', ano: 2017, tipo: 'causo', pessoas: ['elizete'], situacao: 'rascunho', fotosMostradas: [], envio: 'mem24-nao-existe' });
+      expect(naoExiste.status).toBe(404);
+      // A criação: o rascunho criado com o código vai para a lixeira, e a repetição não o acha
+      const criar = { titulo: 'MEM-24: repetido depois da lixeira', ano: 2017, tipo: 'causo', pessoas: ['elizete'], situacao: 'rascunho', fotosMostradas: [], envio: 'mem24-lixeira-criar' };
+      const criado = await pedir('memorias', elizete, criar);
+      expect(criado.status).toBe(201);
+      // A correção com o código, antes da lixeira
+      const corrigir = { ...criar, id: criado.corpo.id as string, lugar: 'Caeté', envio: 'mem24-lixeira-corrigir' };
+      expect((await pedir('memorias', elizete, corrigir)).status).toBe(200);
+      sql.prepare(`UPDATE memorias SET excluida_em = datetime('now'), excluida_por = 'elizete' WHERE id = ?`).run(criado.corpo.id as string);
+      const antes = impressao();
+      for (const corpo of [criar, corrigir]) {
+        const r = await pedir('memorias', elizete, corpo);
+        expect([r.status, r.corpo], corpo.envio).toEqual([naoExiste.status, naoExiste.corpo]);
+      }
+      // Quem nunca viu o rascunho, com o código e o pedido de quem o criou: a chave leva quem envia, e a resposta é a mesma
+      const r = await pedir('memorias', giovanna, corrigir);
+      expect([r.status, r.corpo]).toEqual([naoExiste.status, naoExiste.corpo]);
+      expect(impressao()).toBe(antes);
     });
   });
 
@@ -1192,15 +1300,12 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       expect(antes.map((f) => f.id)).toEqual([...fotos, daElizete]);
     });
 
-    it('a página de hoje continua tirando e reordenando; sem script, as fotos ficam como estão', async () => {
+    it('a página de hoje continua tirando e reordenando; o formulário comum é recusado e as fotos ficam como estão', async () => {
       const { id, fotos, ficha } = await memoriaComFotos('Z2: D7 página de hoje', giovanna, 3);
       const [f0, f1, f2] = fotos;
       const antes = fotosDa(id);
-      const volta = await semScript('memorias', giovanna, { id, titulo: ficha.titulo, ano: '2014', tipo: 'causo', pessoas: 'giovanna', fotosMostradas: fotos.map(String) });
-      expect(volta.ok).toBe('Salvo. A versão anterior está no histórico.');
-      expect(fotosDa(id)).toEqual(antes);
-      // Sem script e sem os campos escondidos (pedido forjado): também não mexe
-      expect((await semScript('memorias', giovanna, { id, titulo: ficha.titulo, ano: '2014', tipo: 'causo', pessoas: 'giovanna' })).erro).toBeNull();
+      const comum = await formularioComum('memorias', giovanna, { id, titulo: ficha.titulo, ano: '2014', tipo: 'causo', pessoas: 'giovanna', fotosMostradas: fotos.map(String) });
+      expect([comum.status, comum.erro]).toEqual([400, 'Envio inválido.']);
       expect(fotosDa(id)).toEqual(antes);
       // A página de hoje: tira a primeira e inverte as outras
       expect((await pedir('memorias', giovanna, { ...ficha, fotosMostradas: fotos, fotos: [{ id: f2, principal: true }, { id: f1 }] })).status).toBe(200);

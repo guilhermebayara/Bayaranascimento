@@ -446,3 +446,26 @@ A sessão MEM-21 (branch `tst-formularios-pacote`, 30/11/2026) construiu a parte
 - **12A, "Contar mais"** (`regras/formularios.md`, "Páginas de leitura"): no lugar de "Editar meu relato", que prometia mexer no que já foi dito.
 
 As respostas 1A, 4A, 5A, 6A e 8A (gravar a cada etapa, o caminho único de gravação, a etapa do relato na nova memória, "Salvar" como o cheio nas edições e o capítulo numa tela) tocam em rota, permissão ou na forma de gravar, e estão no [brief dos formulários](../briefs/formularios.md), com o porquê de cada uma.
+
+## A escolha do Gui no conceito dos formulários
+
+O conceito MEM-22 (branch `tst-formularios-conceito`, commit `d6d8e80`, relatório em `docs/visual/formularios-conceito/leia-me.md` naquela branch) desenhou o padrão de gravar a cada passo em duas propostas: A, a linha de estado junto das ações, e B, no alto. Em 30/11/2026 o Gui respondeu às oito perguntas, todas na opção recomendada:
+
+1. Janela do relato: a linha de estado abaixo da caixa (proposta A).
+2. Nova memória e correção: a linha no alto, com a frase (proposta B).
+3. Edição do capítulo: uma página e um "Salvar", com as memórias e "Sobre o capítulo" num pedido só (MEM-23).
+4. Edição da pessoa: como está, com a linha "Você mudou este laço · falta salvar" no cartão aberto (MEM-23).
+5. Sem rede no meio das etapas: a etapa anda, e o que ficou vai sozinho quando a internet voltar. "Publicar memória" e "Publicar relato" continuam pedindo a pessoa, pela regra da E4.
+6. Antes do primeiro "Continuar": "Ainda não guardada · “Continuar” guarda como rascunho, e só você vê". Depois, uma vez, "Guardada como rascunho. Só você vê, e dá para continuar de qualquer aparelho.", e fica em "Rascunho · só você vê · guardado agora".
+7. Relato publicado: "Voltar para a memória" some; a saída é "Ver na memória", na linha.
+8. Capítulo novo: "Texto de abertura" recolhido enquanto está vazio (MEM-23).
+
+A construção MEM-24 (branch `tst-formularios-gravar`, GUI-129) fez as respostas 1, 2, 5, 6 e 7, mais as respostas 1A, 4A, 5A e 6A da crítica na memória e no relato, e as regras entraram com a marca "(Gui, 30/11)" em `regras/formularios.md` ("Ações de etapa", "Gravar a cada passo", "A linha de estado", "Sem rede no meio das etapas", "Um caminho só de gravação", "Envio repetido, uma chave só") e em `regras/relatos.md` ("A linha de estado da janela", "Sem script", "O envio repetido", "No banco"). O que mudou no caminho:
+
+- **Saiu o envio comum da ficha e da janela.** As rotas recusam o que não é JSON. Saíram `src/lib/formulario-devolvido.ts`, o `rewrite` das duas rotas, `locals.memoriaDevolvida` e `locals.textoDoRelatoDevolvido`, o campo `acrescentar` e o `cita` sem script de `/api/relatos`, e o desvio que recompunha o acréscimo na conversa atual (a comparação de `acompanharConversa` vale sempre). Antes, sem script, a ficha e a janela voltavam preenchidas pela própria página (sessão AA, 23/11) e o relato acrescentava parágrafos no fim (MEM-8, MEM-15).
+- **"Salvar rascunho" saiu da nova memória**, com a volta para a etapa em que a pessoa estava (P127, 17/11), que recarregava a página.
+- **A correção perdeu o "Continuar"** (6A): antes, "Salvar" em contorno vinha antes de "Continuar" (P135, 17/11).
+- **O envio repetido passou a ter uma chave só**, `chaveDoEnvioUnico`, também na primeira criação da memória, que antes ficava fora da chave. O cálculo duplicado de `relatos.ts` (`chaveDoEnvio`) saiu. O código deixou de morar na página (um por página, D3 da sessão Z) e passou a ser um por intenção, gerado no navegador.
+- **"Salvo na memória."** virou o estado "Na memória · cada mensagem entra na hora".
+
+Ficam para a MEM-23, como a fazer: a edição do capítulo num "Salvar" só (resposta 3), o capítulo novo numa tela com o recolhido (8A e resposta 8) e a linha no cartão do laço na edição da pessoa (resposta 4).

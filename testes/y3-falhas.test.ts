@@ -109,11 +109,13 @@ describe.skipIf(!comSqlite)('Y3: o que falha', async () => {
     expect((await repo.listarRelatos(lucio, id)).map((r) => r.texto)).toEqual([]);
   });
 
-  it('item 2, sem script: a foto que outra pessoa acrescentou entre a primeira tentativa e a segunda não pode sair da memória', async () => {
-    const ficha = base('Y3: foto na janela, sem script');
+  it('item 2, na etapa: a foto que outra pessoa acrescentou entre a primeira tentativa e a segunda não pode sair da memória', async () => {
+    // Antes era o formulário sem script; com um caminho só (4A, MEM-24), é a etapa que a página manda, com as
+    // fotos que ela mostrava (nenhuma) e a chave do envio
+    const ficha = base('Y3: foto na janela, na etapa');
     const id = (await pedir('memorias', giovanna, ficha)).corpo.id as string;
-    // O formulário comum da Giovanna, que abre para todos. Na porta do lote da primeira tentativa, a Elizete
-    // acrescenta uma foto e publica um relato (a versão sobe): a primeira tentativa perde e a rota refaz
+    // A etapa da Giovanna, que abre para todos. Na porta do lote da primeira tentativa, a Elizete acrescenta
+    // uma foto e publica um relato (a versão sobe): a primeira tentativa perde e a rota refaz
     let naPorta = true;
     banco.batch = async (comandos: ComandoDeTeste[]) => {
       if (naPorta && comandos.some((c) => /^\s*UPDATE memorias SET titulo/.test(c.sql))) {
@@ -124,11 +126,8 @@ describe.skipIf(!comSqlite)('Y3: o que falha', async () => {
       }
       return lote(comandos);
     };
-    const dados = new FormData();
-    for (const [k, v] of Object.entries({ id, titulo: ficha.titulo, ano: ficha.ano, tipo: ficha.tipo, pessoas: 'giovanna', visibilidade: 'todos', nucleos: BN })) dados.append(k, String(v));
-    const request = new Request('http://localhost/api/memorias', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
-    const resposta = await rotas.memorias.POST({ request, locals: { usuario: giovanna, tipos } } as never);
-    expect(decodeURIComponent(resposta.headers.get('Location') ?? '')).toContain('ok=Salvo.+A+versão+anterior');
+    const r = await pedir('memorias', giovanna, { ...ficha, id, visibilidade: 'todos', fotos: [], fotosMostradas: [], envio: 'y3-falhas-etapa' });
+    expect(r.status).toBe(200);
     expect(linhas<{ removida_em: string | null }>(`SELECT removida_em FROM fotos WHERE chave = 'teste/y3-foto-da-elizete.jpg'`)[0].removida_em).toBeNull();
   });
 });

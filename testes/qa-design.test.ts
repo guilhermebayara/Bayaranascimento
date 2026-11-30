@@ -82,16 +82,24 @@ describe('formulários em etapas', () => {
   it('sem script, "Remover foto" some com os outros botões que dependem dele', () => {
     expect(ler('src/components/formularios/Pagina.astro')).toMatch(/<noscript>[\s\S]*\[data-remover\][\s\S]*display: none/);
   });
-  it('sem script, o relato já escrito vem como mensagens, e o botão diz o que acontece', () => {
-    // O relato como conversa: as mensagens que já existem vêm na janela, e a caixa manda a próxima
+  it('o relato já escrito vem como mensagens, também sem script, e o botão diz o que acontece', () => {
+    // O relato como conversa: as mensagens que já existem vêm na janela (a leitura fica inteira sem script), e
+    // a caixa manda a próxima. Sem script, nada grava (4A, MEM-24): "Publicar relato" nasce escondido e só o
+    // script o mostra, dentro da linha de estado
     const relato = ler('src/pages/memorias/[id]/relato.astro');
     expect(ler('src/components/conversa/Janela.astro')).toContain('{mensagens.map((m) => <Mensagem mensagem={m} minha />)}');
-    // Sem script o botão fica à vista (o noscript desfaz o hidden de quando a janela está vazia, resposta 3A)
-    expect(relato).toMatch(/\{!publicado && \(\s*<button type="submit" class="botao" name="publicar" value="1" data-publicar hidden=\{[^}]+\}>\s*Publicar relato/);
-    expect(relato).toContain('[data-publicar][hidden] { display: inline-flex !important; }');
+    expect(relato).toMatch(/\{!publicado && \(\s*<button type="button" class="botao" data-publicar hidden>\s*Publicar relato/);
+    expect(relato).not.toContain('[data-publicar][hidden] { display: inline-flex !important; }');
   });
-  it('o recado de rascunho salvo fica no alto da coluna da pergunta', () => {
-    expect(ler('src/pages/nova.astro')).toContain('form.prepend(recado);');
+  it('o rascunho guardado se diz no alto, na linha de estado junto da frase (resposta 2 do Gui no conceito, 30/11/2026)', () => {
+    // Antes, depois de "Salvar rascunho" a página recarregava e o recado ia para o alto da coluna. Agora
+    // "Continuar" guarda sem recarregar, e a linha de estado mora no cartão da frase, no alto
+    const nova = ler('src/pages/nova.astro');
+    const alto = nova.slice(nova.indexOf('<header class="em-frase__alto" data-alto>'), nova.indexOf('</header>'));
+    expect(alto).toContain('<LinhaDeEstado lugar="alto" escondida />');
+    expect(nova).toContain("linha.repouso('guardado', LINHA.rascunho, { dizer: !primeiraGravacao });");
+    expect(nova).toContain('if (primeiraGravacao) linha.mostrar(\'feito\', LINHA.primeiraVez);');
+    expect(nova).not.toContain('form.prepend(recado);');
   });
   it('a lista de sugestões da busca de pessoa não entra na ordem do Tab', () => {
     expect(ler('src/lib/cliente/busca-pessoa.ts')).toMatch(/sugestoes\.tabIndex = -1/);

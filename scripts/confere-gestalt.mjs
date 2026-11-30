@@ -67,8 +67,12 @@ const FORA = '.mapa, astro-dev-toolbar, .topo, .rodape, details.teste';
 const PAINEL_DO_MAPA = '.pm';
 
 // Na Nova memória, a etapa n: pela trilha numerada, quando há (na correção), ou por "Continuar"
+// Na correção de uma memória publicada não há "Continuar" (resposta 6A do Gui, 30/11/2026; MEM-24): a frase é o
+// índice, e cada parte leva à etapa dela
+const PARTES_DA_CORRECAO = ['titulo', 'data', 'pessoas', 'fotos', 'capitulo', 'quemve'];
 const etapa = (n) => async (pagina) => {
   if ((await pagina.locator('ol.etapas button').count()) > 0) return pagina.locator('ol.etapas button').nth(n).click();
+  if (!(await pagina.locator('[data-etapa-continuar]').isVisible())) return pagina.locator(`[data-frase-da-memoria] [data-parte="${PARTES_DA_CORRECAO[n]}"]`).click();
   for (let i = 0; i < n; i++) await pagina.locator('[data-etapa-continuar]').click();
 };
 // No mapa (árvore e círculo), abre o painel no celular e uma das partes dele
@@ -125,6 +129,8 @@ const TELAS = [
   { nome: 'memoria-com-fotos', url: '/memorias/1994-festa-de-aniversario', como: 'giovanna' },
   { nome: 'memoria-sem-foto', url: '/memorias/2026-primeira-noite-em-casa', como: 'giovanna' },
   { nome: 'memoria-relato', url: '/memorias/2025-natal/relato' },
+  // A linha de estado da janela, antes de publicar e vazia (MEM-24)
+  { nome: 'memoria-relato-vazio', url: '/memorias/2025-festa-junina/relato', como: 'elizete' },
   // O rascunho de quem não publicou primeiro (P4 do QA de 23/11/2026): o recado, o texto e a saída
   { nome: 'memoria-relato-que-ficou', url: '/memorias/1996-ferias-em-guarapari/relato?por=aguilar', como: 'elizete' },
   { nome: 'memoria-historico', url: '/memorias/2025-natal/historico' },

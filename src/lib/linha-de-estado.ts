@@ -16,7 +16,7 @@ export const LINHA = {
   // Uma vez, no primeiro "Continuar" que guarda
   primeiraVez: 'Guardada como rascunho. Só você vê, e dá para continuar de qualquer aparelho.',
   relatoVazio: 'Só você vê até publicar',
-  // Depois de publicado, no lugar de "Salvo na memória." (ponto 2 do conceito)
+  // Depois de publicado, no lugar do recado que passava a cada mensagem (ponto 2 do conceito)
   naMemoria: 'Na memória · cada mensagem entra na hora',
   // Andando
   guardando: 'Guardando…',

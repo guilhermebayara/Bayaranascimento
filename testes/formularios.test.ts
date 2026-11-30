@@ -22,7 +22,7 @@ describe('formulários', () => {
     // Antes, só voltava o relato da própria pessoa, e o da Vó Bela ficava em rascunho depois de publicar
     const nova = fonte('src/pages/nova.astro');
     expect(nova).toMatch(/filter\(\(r\) => r\.registradoPor === usuario\.pessoa\)/);
-    expect(nova).toMatch(/selected=\{\(devolvida\?\.relatoPor \?\? meuRelato\?\.por\) === p\.id\}/);
+    expect(nova).toMatch(/selected=\{meuRelato\?\.por === p\.id\}/);
   });
 
   it('nenhuma rolagem animada ignora o movimento reduzido', () => {
@@ -81,15 +81,26 @@ describe('formulários sem JavaScript e depois de um erro', () => {
     expect(base).toMatch(/<noscript>[\s\S]*\[data-etapa-continuar\][\s\S]*display: none[\s\S]*\[data-para\]\[hidden\], \[data-so-epoca\]\[hidden\], \[data-so-periodo\]\[hidden\], \[data-depende\]\[hidden\] \{ display: block/);
   });
 
-  it('nova memória e relato enviam como formulário comum, e as APIs aceitam', () => {
-    expect(fonte('src/pages/nova.astro')).toMatch(/<form class="formulario em-frase" method="post" action="\/api\/memorias"/);
-    // O relato como conversa: sem script, a janela é um formulário que acrescenta a mensagem no fim
-    expect(fonte('src/components/conversa/Janela.astro')).toContain("const doFormulario = modo === 'ao-vivo' ? { method: 'post', action: '/api/relatos' } : {};");
-    expect(fonte('src/components/conversa/Janela.astro')).toContain('<input type="hidden" name="acrescentar" value="1" />');
+  it('nova memória e relato gravam só em JSON; sem script, a página traz o recado no lugar do que grava (4A, MEM-24)', () => {
+    // Antes (QA de 15/11/2026), sem script os dois eram formulário comum. Com a resposta 4A do Gui à crítica dos
+    // formulários (30/11/2026), há um caminho só de gravação: o formulário e a caixa nascem escondidos, com o
+    // recado "O site ainda não terminou de carregar.", e o script os mostra
+    const nova = fonte('src/pages/nova.astro');
+    expect(nova).toContain('<form class="formulario em-frase" data-formulario-memoria data-id={memoria?.id ?? \'\'} data-publicada={publicada ? \'\' : undefined} novalidate hidden data-espera-o-script>');
+    expect(nova).toContain('<SemScript />');
+    expect(nova).not.toMatch(/action="\/api\/memorias"/);
+    const janela = fonte('src/components/conversa/Janela.astro');
+    expect(janela).not.toContain("action: '/api/relatos'");
+    expect(janela).not.toContain('name="acrescentar"');
+    expect(janela).toContain('<div class="janela__escrever" data-escrever data-modo="voz" data-espera-o-script hidden>');
+    expect(janela).toContain('{aoVivo && <SemScript />}');
+    expect(fonte('src/components/formularios/SemScript.astro')).toContain('data-recado-sem-script');
+    expect(fonte('src/lib/cliente/sem-script.ts')).toContain("for (const recado of raiz.querySelectorAll('[data-recado-sem-script]')) recado.remove();");
     for (const api of ['src/pages/api/memorias.ts', 'src/pages/api/relatos.ts']) {
-      expect(fonte(api), api).toMatch(/if \(!\(request\.headers\.get\('Content-Type'\) \?\? ''\)\.includes\('application\/json'\)\) \{\s*const dados = await request\.formData\(\);/);
+      expect(fonte(api), api).toContain("if (!(request.headers.get('Content-Type') ?? '').includes('application/json')) return erro(400, 'Envio inválido.');");
+      expect(fonte(api), api).not.toContain('request.formData()');
     }
-    // Sem JavaScript não há envio de fotos: as que a memória já tem ficam, lidas a cada tentativa (Y3 do PR #160)
+    // O pedido em JSON sem a lista de fotos (a página de antes) não mexe nas fotos que a memória tem (Y3 do PR #160, D7)
     expect(fonte('src/pages/api/memorias.ts')).toContain('const pedidas = pedido.fotos ?? (anterior?.fotos ?? []).map(');
   });
 });

@@ -1,4 +1,5 @@
-// O pacote pequeno da crítica dos formulários (MEM-21, 30/11/2026), no navegador: o defeito do “Pular esta
+// O pacote pequeno da crítica dos formulários (MEM-21, 30/11/2026), no navegador, com o "Continuar" que guarda e
+// a linha de estado da construção (MEM-24): o defeito do “Pular esta
 // etapa” com o relato escrito, nos três casos do relatório (texto enviado, áudio, rascunho reaberto), o
 // “Publicar relato” que só aparece com o que publicar, com o recado junto da voz, e o “Continuar” do guiado
 // de laços que guarda a escolha ainda não adicionada.
@@ -58,7 +59,10 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
   async function ateORelato(p: Pagina, titulo: string) {
     await p.fill('input[name="titulo"]', titulo);
     await p.locator('input[name="tipo"]').first().check({ force: true });
+    // Antes do primeiro "Continuar", a linha diz que nada foi guardado; depois, a frase inteira, uma vez (resposta 6)
+    expect(await p.locator('[data-linha-de-estado="alto"] [data-estado-texto]').textContent()).toBe('Ainda não guardada · “Continuar” guarda como rascunho, e só você vê');
     await continuar(p).click();
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"] [data-estado-texto]').textContent(), { timeout: 15_000 }).toBe('Guardada como rascunho. Só você vê, e dá para continuar de qualquer aparelho.');
     await p.click('[data-hoje]');
     await continuar(p).click();
     // As etapas opcionais vazias: o botão diz "Continuar", e a pergunta avisa que pode ficar em branco
@@ -103,8 +107,14 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     await p.locator('[data-conversa] [data-arquivo="audio"]').setInputFiles('exemplos/audios/vo-bela-canja.m4a');
     await expect.poll(() => p.locator('[data-conversa] [data-msg][data-tipo="audio"]').count(), { timeout: 20_000 }).toBe(1);
     expect(await textoDoBotao(p)).toBe('Continuar');
-    // Salvar o rascunho volta na mesma etapa, com o relato lá: o terceiro caso, o rascunho reaberto
-    await Promise.all([p.waitForURL(/\/nova\?id=/), p.locator('[data-salvar="rascunho"]').click()]);
+    // Não há "Salvar rascunho" (1A): o primeiro "Continuar" criou o rascunho, e o áudio entrou nele pela janela,
+    // sem recarregar. O endereço já é o do rascunho, e a linha do alto diz que está guardado
+    expect(await p.locator('[data-salvar="rascunho"]').count()).toBe(0);
+    expect(new URL(p.url()).searchParams.get('id')).toMatch(/^[a-z0-9]{8}$/);
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    expect(await p.locator('[data-linha-de-estado="alto"] [data-estado-texto]').textContent()).toBe('Rascunho · só você vê · guardado agora');
+    await expect.poll(() => p.locator('[data-conversa] [data-msg][data-tipo="audio"]').getAttribute('data-id')).toMatch(/^\d+$/);
+    // O terceiro caso, o rascunho reaberto
     const id = new URL(p.url()).searchParams.get('id');
     const reaberta = await gui.abrir(`/nova?id=${id}`);
     await reaberta.locator('section[data-etapa="Relato"]').waitFor({ state: 'attached' });
@@ -140,7 +150,11 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     await expect.poll(() => publicar.isVisible()).toBe(false);
     await p.fill('[data-conversa] [data-campo]', 'Chorei no brinde.');
     await p.click('[data-conversa] [data-botao]');
-    await expect.poll(() => p.locator('[data-situacao]').textContent()).toContain('Rascunho salvo');
+    // O estado mora na linha, logo abaixo da caixa, com "Publicar relato" dentro (resposta 1 do Gui no conceito)
+    const linha = p.locator('.janela [data-linha-de-estado]');
+    await expect.poll(() => linha.getAttribute('data-estado')).toBe('guardado');
+    expect(await linha.locator('[data-estado-texto]').textContent()).toBe('Rascunho · só você vê · guardado agora');
+    expect(await linha.locator('[data-estado-acao] [data-publicar]').count()).toBe(1);
     expect(await publicar.isVisible()).toBe(true);
     // A seta só em "Continuar": "Publicar relato" é fim
     expect(await publicar.evaluate((b: Element) => getComputedStyle(b, '::after').content)).toBe('none');

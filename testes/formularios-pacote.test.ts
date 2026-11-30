@@ -37,12 +37,16 @@ describe('2A: a etapa opcional diz na pergunta que pode ficar em branco', () => 
 });
 
 describe('3A: “Publicar relato” só com o que publicar', () => {
-  it('nasce escondido com a janela vazia, aparece com a primeira mensagem ou com texto na caixa, e sem script fica à vista', () => {
-    expect(relato).toContain('data-publicar hidden={minhas.length === 0 && !Astro.locals.textoDoRelatoDevolvido?.trim()}');
-    expect(relato).toContain("publicar.hidden = !lista.querySelector('[data-msg]') && !caixa.value.trim();");
+  it('nasce escondido, aparece com a primeira mensagem ou com texto na caixa, dentro da linha de estado, e sem script não aparece', () => {
+    // Nasce escondido e só o script o mostra: sem script nada grava (resposta 4A do Gui, MEM-24), e a tela é a
+    // de leitura, com o recado. Com script, ele mora na linha de estado (resposta 1 do Gui no conceito)
+    expect(relato).toContain('<button type="button" class="botao" data-publicar hidden>');
+    expect(relato).toContain('if (publicar) linha.acao(publicar);');
+    expect(relato).toContain("const temMensagem = () => Boolean(lista.querySelector('[data-msg]'));");
+    expect(relato).toContain('publicar.hidden = !temMensagem() && !caixa.value.trim();');
     expect(relato).toContain('new MutationObserver(mostrarPublicar).observe(lista, { childList: true });');
     expect(relato).toContain("caixa.addEventListener('input', mostrarPublicar);");
-    expect(relato).toMatch(/<noscript>\s*<style is:inline>\s*\[data-publicar\]\[hidden\] \{ display: inline-flex !important; \}/);
+    expect(relato).not.toContain('<noscript>');
   });
   it('o perdão continua: o texto que ficou na caixa vai junto ao publicar', () => {
     expect(ler('src/lib/cliente/conversa.ts')).toMatch(/publicar: async \(\) => \{\s*if \(campo\.value\.trim\(\)\) enviarTexto\(\);/);
@@ -80,11 +84,13 @@ describe('9A: a seta só em “Continuar”', () => {
 
 describe('10A: o botão com o mesmo verbo do recado', () => {
   it('corrigir a memória: “Salvar” e “Salvo”', () => {
-    expect(nova).toContain('data-salvar="publicada">Salvar</button>');
+    expect(nova).toContain('<button type="submit" class="botao" data-salvar="publicada">Salvar</button>');
     expect(nova).not.toContain('>Salvar alterações<');
     expect(nova).toContain("<h2>{publicada ? 'Salvo' : 'Memória publicada'}</h2>");
+    // O recado "Salvo. A versão anterior está no histórico." era do formulário sem script, que saiu (4A,
+    // MEM-24): com script, quem diz "Salvo" é a confirmação da página, com o lembrete do histórico
+    expect(nova).toContain("<p>{publicada ? 'A versão anterior ficou guardada no histórico da memória.' : 'Ela já está na linha do tempo.'}</p>");
     const rota = ler('src/pages/api/memorias.ts');
-    expect(rota.match(/'Salvo\. A versão anterior está no histórico\.'/g)).toHaveLength(2);
     expect(rota).not.toContain("'Memória atualizada");
   });
   it('pessoa: “Cadastrar pessoa” e “Pessoa cadastrada”; “Salvar página” e “Página salva”', () => {

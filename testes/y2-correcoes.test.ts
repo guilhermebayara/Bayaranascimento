@@ -199,7 +199,7 @@ describe.skipIf(!comSqlite)('W3: o que sobrou da revisão Y2', async () => {
       expect(pedidosAbertos(id)).toEqual(['elizete']);
     });
 
-    it('quem perde a corrida três vezes seguidas recebe o recado, com e sem script, e nada é gravado', async () => {
+    it('quem perde a corrida três vezes seguidas recebe o recado, também com a chave do envio, e nada é gravado', async () => {
       const base = { titulo: 'Sempre mudando', ano: 2020, tipo: 'causo', pessoas: ['giovanna'], visibilidade: 'nucleos', nucleos: [BN] };
       const id = (await pedir('memorias', giovanna, base)).corpo.id as string;
       await pedir('relatos', elizete, { memoria: id, por: 'elizete', texto: 'Da Elizete.' });
@@ -214,8 +214,14 @@ describe.skipIf(!comSqlite)('W3: o que sobrou da revisão Y2', async () => {
         const comScript = await pedir('memorias', giovanna, { ...base, id, visibilidade: 'todos' });
         expect(comScript.status).toBe(409);
         expect(comScript.corpo.erro).toBe('Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.');
-        const semScript = await pedir('memorias', giovanna, { id, titulo: base.titulo, ano: base.ano, tipo: base.tipo, pessoas: base.pessoas, visibilidade: 'todos', nucleos: [BN] }, true);
-        expect(semScript.erro).toBe('Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.');
+        // O formulário sem script saiu (4A, MEM-24): a etapa que a página manda com o código da intenção também
+        // recebe o recado, e o 409 não gasta o código: a mesma intenção, de novo, recebe o recado de novo
+        const comChave = { ...base, id, visibilidade: 'todos', envio: 'y2-perde-sempre' };
+        for (let vez = 0; vez < 2; vez++) {
+          const r = await pedir('memorias', giovanna, comChave);
+          expect(r.status).toBe(409);
+          expect(r.corpo.erro).toBe('Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.');
+        }
         // A impressão muda só na versão, que o teste subiu
         const semVersao = (t: string) => t.replace(/"versao":\d+/g, '');
         expect(semVersao(impressao())).toBe(semVersao(antes));
@@ -226,18 +232,22 @@ describe.skipIf(!comSqlite)('W3: o que sobrou da revisão Y2', async () => {
     });
   });
   describe('3: um relato tem no máximo um pedido aberto', () => {
-    it('o toque duplo sem script de quem criou, ao abrir a memória, deixa um pedido só', async () => {
+    it('o pedido repetido com a mesma chave de quem criou, ao abrir a memória, deixa um pedido só', async () => {
+      // Antes era o toque duplo sem script; com um caminho só (4A, MEM-24), é a mesma intenção mandada duas vezes
+      // (a resposta perdida, o toque duplo), com o mesmo código no JSON
       const base = { titulo: 'Toque duplo', ano: 2021, tipo: 'causo', pessoas: ['giovanna'], visibilidade: 'nucleos', nucleos: [BN] };
       const id = (await pedir('memorias', giovanna, base)).corpo.id as string;
       await pedir('relatos', elizete, { memoria: id, por: 'elizete', texto: 'Da Elizete, no toque duplo.' });
-      const formulario = { id, titulo: base.titulo, ano: base.ano, tipo: base.tipo, pessoas: base.pessoas, visibilidade: 'todos', nucleos: [BN] };
+      const intencao = { ...base, id, visibilidade: 'todos', envio: 'y2-toque-duplo' };
       let segundo: Awaited<ReturnType<typeof pedir>> | undefined;
       const primeiro = await cruzar(
-        () => pedir('memorias', giovanna, formulario, true),
-        async () => (segundo = await pedir('memorias', giovanna, formulario, true)),
+        () => pedir('memorias', giovanna, intencao),
+        async () => (segundo = await pedir('memorias', giovanna, intencao)),
       );
-      expect(primeiro.erro).toBeNull();
-      expect(segundo?.erro).toBeNull();
+      expect(primeiro.status).toBe(200);
+      expect(segundo?.status).toBe(200);
+      expect([primeiro.corpo.repetido, segundo?.corpo.repetido].filter(Boolean)).toEqual([true]);
+      expect(segundo?.corpo.id).toBe(id);
       expect(visibilidadeDa(id)).toBe('todos');
       expect(pedidosAbertos(id)).toEqual(['elizete']);
     });

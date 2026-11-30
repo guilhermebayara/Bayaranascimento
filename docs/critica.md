@@ -106,7 +106,7 @@ A crítica não reabre nenhuma decisão desta lista. Onde discordar, diz qual e 
 - Acervo vazio da pessoa, memória sem foto, memória só com áudio, relato muito longo, título longo, nome longo.
 - Rascunho de memória e de relato, relato que espera, pedido de liberação, relato recusado.
 - Memória restrita a uma família, pessoa falecida ("em memória"), laço encerrado, bichinho.
-- Sem JavaScript (as peças que funcionam sem), movimento reduzido, teclado, zoom de 200%.
+- Sem JavaScript (as peças que funcionam sem; a nova memória e a janela do relato mostram o recado de que o site não carregou), movimento reduzido, teclado, zoom de 200%.
 - Rede lenta e sem rede (a prévia `tst-feedback`, quando existir).
 - O dia: `?hoje=2026-12-25` para o cartão "Na TV da sala"; a data real para o resto.
 

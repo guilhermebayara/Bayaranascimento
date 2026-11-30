@@ -34,7 +34,7 @@ export interface OpcoesDasEtapas {
   semTrilha?: HTMLElement;
 }
 
-/** `inicial` abre o formulário numa etapa que não a primeira: a volta depois de "Salvar rascunho". */
+/** `inicial` abre o formulário numa etapa que não a primeira: um ponto de partida que não o começo. */
 export function montarEtapas(form: HTMLElement, aoEntrar?: (indice: number, secao: HTMLElement) => void, inicial = 0, opcoes: OpcoesDasEtapas = {}): Etapas | undefined {
   const secoes = [...form.querySelectorAll<HTMLElement>('[data-etapa]')];
   if (secoes.length < 2) return undefined;
