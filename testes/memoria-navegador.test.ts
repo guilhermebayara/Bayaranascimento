@@ -112,7 +112,9 @@ describe.skipIf(!B)('a memória como lugar de ler e contar, no navegador (MEM-30
     await lugarB.locator('[data-campo]').fill(textoB);
     await lugarB.locator('[data-campo]').press('Enter');
     await expect.poll(() => lugarB.locator('[data-linha-de-estado]').textContent()).toContain('Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.');
-    expect(await abaB.locator(`#relato-${relato} .voz__mensagens > .msg`).last().getAttribute('data-nao-guardada')).not.toBeNull();
+    // O espelho da voz se refaz no quadro seguinte: espera o tracejado no balão da mensagem desta aba (revisão MEM-32)
+    const daAbaB = abaB.locator(`#relato-${relato} .voz__mensagens > .msg`).filter({ hasText: textoB });
+    await expect.poll(() => daAbaB.getAttribute('data-nao-guardada')).not.toBeNull();
     // Recarregada, a página tem a mensagem da primeira aba, e a da segunda não foi gravada
     await abaB.reload();
     const voz = abaB.locator(`#relato-${relato}`);
