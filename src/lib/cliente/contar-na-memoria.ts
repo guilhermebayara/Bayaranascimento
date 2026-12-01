@@ -88,7 +88,15 @@ export function ligarContarNaMemoria(): void {
     const espelhar = () => {
       marcado = 0;
       espelharNaVoz(lista, mensagensDaVoz, voz.querySelector('.voz__quem .mao')?.textContent ?? '');
-      voz.hidden = false;
+      // A voz que coube na abertura aparece com a primeira mensagem nova, e a linha passa a apontar para ela
+      if (voz.hidden) {
+        voz.hidden = false;
+        const onde = bloco.querySelector<HTMLElement>('[data-ja-onde]');
+        if (onde) {
+          const ir = Object.assign(document.createElement('a'), { href: `#relato-${relato}`, textContent: 'na sua voz' });
+          onde.replaceChildren(ir, ', acima.');
+        }
+      }
       const quantas = lista.querySelectorAll('[data-msg]').length;
       const texto = bloco.querySelector<HTMLElement>('[data-ja-quantas]');
       if (texto) texto.textContent = quantas === 1 ? 'A mensagem que você já mandou está' : `As ${quantas} mensagens que você já mandou estão`;
@@ -175,6 +183,8 @@ export function espelharNaVoz(lista: HTMLElement, voz: HTMLElement, de: string):
     copia.classList.remove('msg--nova');
     copia.removeAttribute('data-msg');
     copia.dataset.espelho = '';
+    // A âncora da mensagem mora na voz (a janela não repete o id)
+    if (copia.dataset.id) copia.id = `mensagem-${copia.dataset.id}`;
     for (const fora of copia.querySelectorAll('.msg__menu, [data-edicao], [data-transcricao-painel], audio')) fora.remove();
     for (const escondido of copia.querySelectorAll<HTMLElement>('[data-texto][hidden], .msg__texto[hidden]')) escondido.hidden = false;
     // A transcrição guardada continua à vista, em "Ler a transcrição"

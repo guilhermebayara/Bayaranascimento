@@ -71,7 +71,7 @@ describe('as telas da conversa', () => {
     const pagina = ler('src/components/memoria/Vozes.astro');
     expect(ler('src/pages/memorias/[id].astro')).toContain('<Vozes');
     expect(pagina).toContain('<Voz');
-    expect(pagina).toMatch(/<div slot="pe" class="acoes-do-item vozes__acoes">\s*<Reacoes memoria=\{memoria\.id\} alvo="relato"/);
+    expect(pagina).toMatch(/<div slot="acoes" class="acoes-do-item vozes__acoes">\s*<Reacoes memoria=\{memoria\.id\} alvo="relato"/);
     // "Citar" fica na própria memória: o endereço leva à memória com ?cita=, e o script cita sem sair da página
     expect(pagina).toContain('`/memorias/${memoria.id}?cita=`');
   });

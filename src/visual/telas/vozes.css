@@ -19,6 +19,9 @@
   padding-block: var(--e-5);
   border-top: 1px solid var(--fio);
 }
+.vozes .voz[hidden] {
+  display: none;
+}
 .vozes .voz > * {
   grid-column: 1 / -1;
 }

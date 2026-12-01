@@ -74,6 +74,28 @@ describe.skipIf(!B)('a memória como lugar de ler e contar, no navegador (MEM-30
     expect(await p.locator(`#relato-${await lugar.getAttribute('data-relato')}`).textContent()).not.toContain(texto);
   }, 90_000);
 
+  it('o relato que coube inteiro na abertura: a voz fica escondida e aparece com a mensagem nova', async () => {
+    const p = await abrir('giovanna', '/memorias/2001-carro-quebrou');
+    const lugar = p.locator('[data-contar]');
+    const voz = p.locator(`#relato-${await lugar.getAttribute('data-relato')}`);
+    expect(await voz.isVisible()).toBe(false);
+    expect(await lugar.locator('[data-ja-onde]').textContent()).toContain('no alto da página');
+    const texto = `Mensagem do teste de navegador ${Date.now()}`;
+    await lugar.locator('[data-campo]').fill(texto);
+    await lugar.locator('[data-campo]').press('Enter');
+    await expect.poll(() => voz.isVisible()).toBe(true);
+    expect(await voz.textContent()).toContain(texto);
+    expect(await lugar.locator('[data-ja-onde]').textContent()).toContain('na sua voz');
+    // Volta como estava: apaga a mensagem pela janela
+    await expect.poll(() => voz.locator('.voz__mensagens > .msg').last().getAttribute('data-id')).toMatch(/^\d+$/);
+    await lugar.locator('[data-mostrar-as-minhas]').click();
+    const minha = lugar.locator('.janela__mensagens [data-msg]').filter({ hasText: texto });
+    await minha.locator('.msg__menu summary').click();
+    await minha.locator('[data-apagar]').click();
+    await expect.poll(() => voz.textContent()).not.toContain(texto);
+    await expect.poll(() => lugar.locator('[data-linha-de-estado]').textContent()).toContain('Na memória');
+  }, 90_000);
+
   it('escolha 3: "Citar um trecho no meu relato" mostra "Citar" na voz e leva a citação para a caixa, sem sair da página', async () => {
     const p = await abrir('lucas-magno', '/memorias/2025-natal');
     // Sem escolher pelo menu, nenhum "Citar" à vista

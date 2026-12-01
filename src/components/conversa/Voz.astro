@@ -42,6 +42,9 @@ const { id, nome, retrato, familia, falecido = false, registradoPor, mensagens, 
     {falecido && <span class="so-leitor">, já faleceu</span>}
     {registradoPor && <span class="ficha suave">registrado por {registradoPor}</span>}
   </h3>
+  {/* Reagir e o menu, na linha do nome (página da memória, MEM-30): logo depois do nome também no HTML, para o
+      Tab seguir a ordem da leitura */}
+  <slot name="acoes" />
   <slot name="antes" />
   <ol class="voz__mensagens">
     {mensagens.map((m) => <Mensagem mensagem={m} minha={minha} de={nome} citar={citarEm && m.id ? `${citarEm}${m.id}` : undefined} />)}

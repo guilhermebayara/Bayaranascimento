@@ -117,7 +117,7 @@ const relatoDe = (r: Relato) => `/memorias/${memoria.id}/relato?por=${encodeURIC
             )}
           </Fragment>
           {publicada && (
-            <div slot="pe" class="acoes-do-item vozes__acoes">
+            <div slot="acoes" class="acoes-do-item vozes__acoes">
               <Reacoes memoria={memoria.id} alvo="relato" alvoId={relato.id} marcas={reacoes.get(`relato:${relato.id}`)} eu={eu.pessoa} nome={nome} volta={`/memorias/${memoria.id}#relato-${relato.id}`} sobre={`o relato de ${nome(relato.por)}`} />
               <MenuDeAcoes rotulo={`Mais ações do relato de ${nome(relato.por)}`}>
                 {/* "Citar" mora no menu da voz (escolha 3 do Gui, 1º/12): mostra "Citar" em cada mensagem desta voz,

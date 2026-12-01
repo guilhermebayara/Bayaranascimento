@@ -187,7 +187,7 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
       const i = gravadas.findIndex((g) => g.tipo === li.dataset.tipo);
       if (i < 0) continue;
       li.dataset.id = String(gravadas[i].id);
-      li.id = `mensagem-${gravadas[i].id}`;
+      if (!('semAncoras' in raiz.dataset)) li.id = `mensagem-${gravadas[i].id}`;
       li.removeAttribute('data-nao-guardada');
       gravadas.splice(0, i + 1);
     }

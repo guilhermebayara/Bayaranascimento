@@ -79,7 +79,17 @@ const ditas = minhas.filter((m) => m.id).length;
     estado === 'publicado' && meu && (
       <p class="lugar__ja ficha suave" data-ja>
         <span>
-          <span data-ja-quantas>{ditas === 1 ? 'A mensagem que você já mandou está' : `As ${ditas} mensagens que você já mandou estão`}</span> <a href={`#relato-${meu.id}`}>na sua voz</a>, acima.
+          <span data-ja-quantas>{ditas === 1 ? 'A mensagem que você já mandou está' : `As ${ditas} mensagens que você já mandou estão`}</span>{' '}
+          {/* O relato que coube inteiro na abertura não repete a voz: as mensagens estão no alto da página */}
+          {p.semRepetir ? (
+            <span data-ja-onde>
+              <a href="#alto">no alto da página</a>.
+            </span>
+          ) : (
+            <span data-ja-onde>
+              <a href={`#relato-${meu.id}`}>na sua voz</a>, acima.
+            </span>
+          )}
         </span>
         <button type="button" class="acao acao--quieta" data-mostrar-as-minhas hidden>
           Mostrar aqui, para editar
@@ -87,7 +97,7 @@ const ditas = minhas.filter((m) => m.id).length;
       </p>
     )
   }
-  <Janela modo="ao-vivo" memoria={memoria.id} publico={p.publico} por={eu.pessoa} mensagens={minhas} publicado={estado === 'publicado'} transcricaoAutomatica={p.transcricaoAutomatica} comFotos citando={p.citando}>
+  <Janela modo="ao-vivo" memoria={memoria.id} publico={p.publico} por={eu.pessoa} mensagens={minhas} publicado={estado === 'publicado'} transcricaoAutomatica={p.transcricaoAutomatica} comFotos citando={p.citando} semAncoras>
     {
       // "Publicar relato" só aparece quando há o que publicar, e o script o leva para dentro da linha de estado
       estado !== 'publicado' && (
