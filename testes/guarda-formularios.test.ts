@@ -95,7 +95,10 @@ describe('as peças da construção (MEM-24)', () => {
     const nova = ler('src/pages/nova.astro');
     expect(nova).toContain("return { pedido, envio: idDaMemoria ? crypto.randomUUID() : envioDaCriacao, novas, fotos: fotos.map((f) => f.id), etapa: passo };");
     // A etapa sem resposta vai de novo, igual, antes da etapa nova; a nova sai com o id e a versão de agora
-    expect(nova).toContain('const intencao = (incerta ?? pendente)!;');
+    expect(nova).toContain('const proxima = () => incerta ?? (idDaMemoria ? publicoPendente : undefined) ?? pendente;');
+    // A escolha de "Quem pode ver" no rascunho vai num pedido próprio, nunca junto de uma etapa (Gui, 1º/12)
+    expect(nova).toContain("const pedido: Pedido = { escolha: 'publico',");
+    expect(nova).toContain("...(passo ? {} : { nucleos: dados.getAll('nucleos').map(String), visibilidade: dados.get('visibilidade') ?? 'todos' }),");
     expect(nova).toContain('if (idDaMemoria) intencao.pedido = { ...intencao.pedido, id: idDaMemoria, versao: versaoConhecida };');
     expect(nova).toContain("addEventListener('online', () => {\n      if (esperandoARede) void rodar();");
     const conversa = ler('src/lib/cliente/conversa.ts');

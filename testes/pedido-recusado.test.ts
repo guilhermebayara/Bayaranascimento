@@ -689,6 +689,76 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     });
   });
 
+  // "Quem pode ver" e as famílias num rascunho gravam na hora da escolha, num pedido próprio, com a chave e a
+  // versão, nunca junto de uma etapa, e só para quem criou (Gui, 1º/12)
+  describe('MEM-25: a escolha de quem vê no rascunho, num pedido próprio', () => {
+    const RECADO_MEMORIA_MUDOU = 'Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.';
+    const familia = () => elizete.nucleos[0]!;
+    const publico = (id: string) => [
+      linha<{ v: string }>('SELECT visibilidade AS v FROM memorias WHERE id = ?', id).v,
+      (banco.sqlite.prepare('SELECT nucleo_id AS n FROM memoria_nucleos WHERE memoria_id = ? ORDER BY n').all(id) as { n: string }[]).map((x) => x.n),
+    ];
+    const rascunho = async (titulo: string) => {
+      const r = await salvar(elizete, { titulo, ano: 2020, tipo, situacao: 'rascunho', envio: `${titulo} criação` });
+      return { id: r.corpo.id as string, versao: r.corpo.versao as number };
+    };
+
+    it('a escolha feita e a página fechada fica, e a etapa velha que chega depois não a desfaz', async () => {
+      const titulo = 'MEM-25 escolha e página fechada';
+      const { id, versao } = await rascunho(titulo);
+      // A etapa que a página montou antes da escolha (e que fica na fila sem rede)
+      const etapaVelha = { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Antes da escolha', versao, envio: `${titulo} etapa velha` };
+      // A pessoa escolhe as famílias na última etapa e fecha a página, sem publicar
+      const escolha = await salvar(elizete, { escolha: 'publico', id, versao, visibilidade: 'nucleos', nucleos: [familia()], envio: `${titulo} escolha` });
+      expect(escolha.status).toBe(200);
+      expect(escolha.corpo.versao).toBe(versao + 1);
+      expect(publico(id)).toEqual(['nucleos', [familia()]]);
+      // A etapa velha chega depois: 409, e a escolha fica
+      const antes = impressao();
+      expect(await salvar(elizete, etapaVelha)).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      expect(impressao()).toBe(antes);
+      expect(publico(id)).toEqual(['nucleos', [familia()]]);
+      // A etapa nova, com a versão de agora, grava a ficha e não toca na escolha
+      const etapaNova = await salvar(elizete, { ...etapaVelha, lugar: 'Depois da escolha', versao: versao + 1, envio: `${titulo} etapa nova` });
+      expect(etapaNova.status).toBe(200);
+      expect(publico(id)).toEqual(['nucleos', [familia()]]);
+      // A mesma escolha repetida responde como a primeira, sem gravar
+      const repetida = impressao();
+      expect((await salvar(elizete, { escolha: 'publico', id, versao, visibilidade: 'nucleos', nucleos: [familia()], envio: `${titulo} escolha` })).corpo.repetido).toBe(true);
+      expect(impressao()).toBe(repetida);
+    });
+
+    it('a escolha recusada deixa o banco igual: de quem não criou, de quem não vê, velha, numa memória publicada e com família de fora', async () => {
+      const titulo = 'MEM-25 escolha recusada';
+      const { id, versao } = await rascunho(titulo);
+      const giovanna = usuarioDe('giovanna');
+      const escolha = (extra: Record<string, unknown>) => ({ escolha: 'publico', id, versao, visibilidade: 'nucleos', nucleos: [familia()], envio: `${titulo} ${JSON.stringify(extra)}`, ...extra });
+      const antes = impressao();
+      // Outra pessoa não vê o rascunho: o mesmo que para uma memória que não existe
+      expect(await salvar(giovanna, escolha({}))).toEqual({ status: 404, corpo: { erro: 'Memória não encontrada.' } });
+      // A versão velha
+      expect(await salvar(elizete, escolha({ versao: versao + 5 }))).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      // Uma família de que ela não faz parte
+      const deFora = (banco.sqlite.prepare('SELECT id FROM nucleos').all() as { id: string }[]).map((n) => n.id).find((n) => !elizete.nucleos.includes(n))!;
+      expect((await salvar(elizete, escolha({ nucleos: [deFora] }))).status).toBe(400);
+      // Sem o código da intenção
+      expect((await salvar(elizete, { ...escolha({}), envio: undefined })).status).toBe(400);
+      expect(impressao()).toBe(antes);
+      // Na memória publicada, a escolha vai com "Salvar": o pedido próprio recebe 409
+      const publicada = await salvar(elizete, { id, titulo, ano: 2020, tipo, situacao: 'publicada', visibilidade: 'todos', nucleos: [], envio: `${titulo} publicar` });
+      expect(publicada.status).toBe(200);
+      const agora = linha<{ v: number }>('SELECT versao AS v FROM memorias WHERE id = ?', id).v;
+      const depois = impressao();
+      expect(await salvar(elizete, escolha({ versao: agora, envio: `${titulo} na publicada` }))).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      expect(impressao()).toBe(depois);
+      // Na memória de outra pessoa que ela vê e corrige, só quem criou escolhe
+      const daGiovanna = await salvar(giovanna, { titulo: 'MEM-25 da Giovanna', ano: 2020, tipo, situacao: 'publicada', pessoas: ['elizete'], visibilidade: 'todos', nucleos: [], envio: 'MEM-25 da Giovanna' });
+      const outra = impressao();
+      expect((await salvar(elizete, { escolha: 'publico', id: daGiovanna.corpo.id, versao: 0, visibilidade: 'nucleos', nucleos: [familia()], envio: 'MEM-25 escolha na da Giovanna' })).status).toBe(403);
+      expect(impressao()).toBe(outra);
+    });
+  });
+
   const todosOsDados = () => {
     const tabelas = banco.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[];
     return JSON.stringify(tabelas.map(({ name }) => [

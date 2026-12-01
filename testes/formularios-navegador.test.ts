@@ -197,6 +197,31 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     expect(await reaberta.locator('input[name="lugar"]').inputValue()).toBe('Lugar da outra aba');
   }, 90_000);
 
+  it('Gui, 1º/12: “Quem pode ver” no rascunho grava na hora da escolha, e quem fecha a página sem publicar não a perde', async () => {
+    const gui = await como('gui');
+    const p = await gui.abrir('/nova');
+    const corpos: any[] = [];
+    p.on('request', (r: any) => new URL(r.url()).pathname === '/api/memorias' && corpos.push(r.postDataJSON()));
+    await ateORelato(p, `Formulários navegador: quem vê ${++serie}`);
+    await continuar(p).click();
+    await continuar(p).click();
+    await expect.poll(() => p.locator('section[data-etapa="Quem vê"]').isVisible()).toBe(true);
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    const antes = corpos.length;
+    // A escolha vai sozinha, num pedido próprio, com a versão
+    await p.locator('input[name="visibilidade"][value="nucleos"]').check({ force: true });
+    await expect.poll(() => corpos.length, { timeout: 15_000 }).toBeGreaterThan(antes);
+    const escolha = corpos.at(-1);
+    expect(escolha).toMatchObject({ escolha: 'publico', visibilidade: 'nucleos', versao: expect.any(Number), envio: expect.any(String) });
+    expect(escolha.titulo).toBeUndefined();
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    // A página fecha sem publicar; reaberta, a escolha está lá
+    const endereco = new URL(p.url()).pathname + new URL(p.url()).search;
+    await p.close();
+    const reaberta = await gui.abrir(endereco);
+    expect(await reaberta.locator('input[name="visibilidade"][value="nucleos"]').isChecked()).toBe(true);
+  }, 90_000);
+
   it('guiado de laços: “Continuar” com uma pessoa escolhida e não adicionada guarda o laço e abre a pergunta seguinte', async () => {
     const gio = await como('giovanna');
     const p = await gio.abrir('/pessoas/nova');

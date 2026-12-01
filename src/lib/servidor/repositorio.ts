@@ -1346,6 +1346,22 @@ export async function criarMemoria(id: string, dados: DadosDaMemoria, usuario: U
   ]);
 }
 
+/**
+ * "Quem pode ver" e as famílias de um rascunho, gravados na hora da escolha, num pedido próprio (Gui, 1º/12):
+ * só eles mudam. O lote confere a versão que a página conhecia e que a memória ainda é rascunho (comandoDaEtapa):
+ * a escolha velha que chega fora de ordem volta inteira (MemoriaMudou). `antes`: a chave do envio.
+ */
+export async function gravarPublicoDoRascunho(memoriaId: string, versao: number, publico: Publico, { antes = [] }: { antes?: Comando[] } = {}): Promise<void> {
+  await loteDaMemoria([
+    conferirVersao(memoriaId, versao),
+    comandoDaEtapa(memoriaId),
+    ...antes,
+    db().prepare(`UPDATE memorias SET visibilidade = ?, atualizada_em = datetime('now') WHERE id = ?`).bind(publico.visibilidade, memoriaId),
+    db().prepare('DELETE FROM memoria_nucleos WHERE memoria_id = ?').bind(memoriaId),
+    ...publico.nucleos.map((n) => db().prepare('INSERT OR IGNORE INTO memoria_nucleos (memoria_id, nucleo_id) VALUES (?, ?)').bind(memoriaId, n)),
+  ]);
+}
+
 /** A data de publicação é a da primeira vez que a memória sai do rascunho, e não muda depois. */
 const marcarPublicacao = (id: string) =>
   db().prepare(`UPDATE memorias SET publicada_em = datetime('now') WHERE id = ? AND situacao = 'publicada' AND publicada_em IS NULL`).bind(id);

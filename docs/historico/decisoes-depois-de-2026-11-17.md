@@ -483,3 +483,8 @@ A revisão de outra família da MEM-24 (MEM-25, 1º/12/2026; relatório em `docs
 **Decisão do Gui (1º/12), ponto 1 da revisão:** a pessoa cadastrada pelo nome em "Quem estava" entra no acervo na hora, mesmo vinda de um rascunho; a memória continua só de quem escreve. O relatório sugeria um cadastro provisório preso ao rascunho até publicar; o Gui ficou com o comportamento de hoje, que virou regra em `regras/integrantes.md`.
 
 Ficaram de fora, como casos de borda que o uso real não percorre, anotados no brief dos formulários: o público forjado por um cliente alterado (ponto 4), a ocupação de código revelada por colisão e a ambiguidade de duas intenções da mesma autora (ponto 5), a criação repetida depois de dois dias (ponto 8) e a perda de acesso no meio de uma correção (ponto 8).
+
+**As respostas do Gui às duas escolhas da sessão (1º/12/2026).** A sessão das correções tinha decidido que "Quem pode ver" num rascunho só gravava com "Publicar memória", e que "Publicar sem citar" com quem conta "só eu vejo" deixava o relato em rascunho. O Gui respondeu:
+
+1. **"Quem pode ver" e as famílias num rascunho gravam na hora da escolha**, num pedido próprio, com a chave e a versão, nunca junto de uma etapa, e só para quem criou. Assim, quem muda na última etapa e sai sem publicar não perde a escolha.
+2. **"Publicar sem citar" com quem conta "só eu vejo" fica como a sessão fez:** a memória sai, e o relato dessa pessoa continua em rascunho, só de quem escreve.

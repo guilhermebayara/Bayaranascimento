@@ -1044,6 +1044,9 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     // resposta: esta vai de novo, igual, antes da nova, para a rota responder como da primeira vez
     let pendente: Intencao | undefined;
     let incerta: Intencao | undefined;
+    // A escolha de "Quem pode ver" e das famílias num rascunho, que grava na hora, num pedido próprio, nunca
+    // junto de uma etapa (Gui, 1º/12): ela não toma o lugar da etapa que espera, nem a etapa o dela
+    let publicoPendente: Intencao | undefined;
     let gravando = false;
     let esperandoARede = false;
 
@@ -1174,8 +1177,11 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       gravando = true;
       esperandoARede = false;
       try {
-        while (incerta || pendente) {
-          const intencao = (incerta ?? pendente)!;
+        // A que ficou sem resposta vai primeiro, igual; a escolha do público precisa da memória criada
+        const proxima = () => incerta ?? (idDaMemoria ? publicoPendente : undefined) ?? pendente;
+        while (proxima()) {
+          const intencao = proxima()!;
+          if (intencao === publicoPendente) intencao.pedido = { ...intencao.pedido, id: idDaMemoria, versao: versaoConhecida };
           if (intencao === pendente) {
             // Ao sair, a etapa leva o id e a versão de agora. A que nasceu antes de a memória ter id deixa de
             // criar e passa a gravar a etapa, com outro código
@@ -1192,12 +1198,14 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
             if (enviado.falha.tipo === 'recusa') {
               if (incerta === intencao) incerta = undefined;
               if (pendente === intencao) pendente = undefined;
+              if (publicoPendente === intencao) publicoPendente = undefined;
               linha.mostrar('recusado', enviado.falha.frase);
             } else if (enviado.falha.tipo === 'sem-rede') {
               // Sem resposta, não se sabe se gravou: ela vai de novo, igual, antes de qualquer etapa nova
-              if (pendente === intencao) {
+              if (pendente === intencao || publicoPendente === intencao) {
                 incerta = intencao;
-                pendente = undefined;
+                if (pendente === intencao) pendente = undefined;
+                else publicoPendente = undefined;
               }
               // Resposta 5 do Gui: a etapa anda, e o que ficou vai sozinho quando a internet voltar
               linha.mostrar('sem-rede', LINHA.etapaSemRede, { tentar });
@@ -1212,12 +1220,13 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
           guardarOsIds(intencao, resultado);
           if (incerta === intencao) incerta = undefined;
           if (pendente === intencao) pendente = undefined;
+          if (publicoPendente === intencao) publicoPendente = undefined;
           // A criação repetida achou a memória do primeiro pedido, que pode não ter tudo o que a tela tem agora
           if (criou && resultado.repetido && !pendente) {
             const deNovo = montarPedido('rascunho', true);
             if (!('erro' in deNovo)) pendente = deNovo;
           }
-          if (!pendente && !incerta) {
+          if (!pendente && !incerta && !publicoPendente) {
             linha.repouso('guardado', LINHA.rascunho, { dizer: !primeiraGravacao });
             // Na primeira vez, a frase inteira, uma vez: a memória já existe, e dá para sair sem perder (resposta 6)
             if (primeiraGravacao) linha.mostrar('feito', LINHA.primeiraVez);
@@ -1231,6 +1240,18 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     addEventListener('online', () => {
       if (esperandoARede) void rodar();
     });
+
+    // "Quem pode ver" e as famílias num rascunho gravam na hora da escolha (Gui, 1º/12), num pedido próprio, com o
+    // código da intenção e a versão: quem muda na última etapa e sai sem publicar não perde a escolha. Só quem
+    // criou escolhe (para os outros, os campos vêm travados). Na correção, a escolha vai com "Salvar"
+    const escolherOPublico = (evento: Event) => {
+      if (corrigindo || !evento.isTrusted || (evento.target as HTMLInputElement).disabled) return;
+      const dados = new FormData(form);
+      const pedido: Pedido = { escolha: 'publico', id: idDaMemoria, situacao: 'rascunho', visibilidade: dados.get('visibilidade') ?? 'todos', nucleos: dados.getAll('nucleos').map(String) };
+      publicoPendente = { pedido, envio: crypto.randomUUID(), novas: [], fotos: [], etapa: false };
+      void rodar();
+    };
+    for (const campo of form.querySelectorAll<HTMLInputElement>('input[name="visibilidade"], input[name="nucleos"]')) campo.addEventListener('change', escolherOPublico);
 
     /** Cada passo adiante guarda o rascunho. Na correção não há rascunho: só "Salvar" grava. */
     function guardarPasso() {
@@ -1279,6 +1300,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       // ficou sem resposta não vai mais; se ela chegar depois, a rota a recusa, porque a memória já é outra
       pendente = undefined;
       incerta = undefined;
+      publicoPendente = undefined;
       await enviar(intencao);
     });
 

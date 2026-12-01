@@ -46,6 +46,7 @@ import {
   comandosDoEnvio,
   comandoDaEtapa,
   comandoDasFotosSoltas,
+  gravarPublicoDoRascunho,
   envioJaGravado,
   envioRepetidoNoLote,
   MemoriaMudou,
@@ -118,6 +119,20 @@ const Pedido = z.object({
 });
 type PedidoLido = ReturnType<typeof Pedido.safeParse>;
 
+/**
+ * A escolha de "Quem pode ver" e das famílias num rascunho, gravada na hora em que é feita, num pedido próprio,
+ * nunca junto de uma etapa (Gui, 1º/12): quem muda na última etapa e sai sem publicar não perde a escolha. Leva o
+ * código da intenção e a versão que a página conhecia, como as etapas, e só vale para quem criou.
+ */
+const PedidoDoPublico = z.object({
+  escolha: z.literal('publico'),
+  id: z.string().max(120),
+  versao: z.number().int().min(0),
+  envio: z.string().trim().min(1).max(80),
+  visibilidade: z.enum(['todos', 'nucleos']),
+  nucleos: z.array(z.string().max(80)).max(20),
+});
+
 export const POST: APIRoute = async ({ request, locals }) => {
   if (!mesmaOrigem(request)) return erro(403, 'Pedido recusado.');
   // Um caminho só de gravação (resposta 4A do Gui à crítica dos formulários, 30/11/2026): a ficha grava só
@@ -130,9 +145,46 @@ export const POST: APIRoute = async ({ request, locals }) => {
   } catch {
     return erro(400, 'Envio inválido.');
   }
+  if ((bruto as { escolha?: unknown } | null)?.escolha === 'publico') return escolherOPublico(PedidoDoPublico.safeParse(bruto), locals.usuario);
   const resposta = await tratarComAMemoriaDeAgora(Pedido.safeParse(bruto), locals);
   return resposta instanceof RelatoMudou ? erro(409, RECADO_MEMORIA_MUDOU) : resposta;
 };
+
+/**
+ * Grava a escolha de "Quem pode ver" de um rascunho (Gui, 1º/12). Quem não vê a memória recebe o mesmo que para
+ * uma que não existe; só quem criou escolhe; a escolha velha (outra gravação mais nova, ou a memória já
+ * publicada, que muda o público por "Salvar") recebe 409 sem gravar nada; o pedido repetido responde como o
+ * primeiro.
+ */
+async function escolherOPublico(lido: ReturnType<typeof PedidoDoPublico.safeParse>, usuario: App.Locals['usuario']): Promise<Response> {
+  if (!lido.success) return erro(400, recadoDaValidacao(lido.error.issues[0], 'memoria'));
+  const pedido = lido.data;
+  const anterior = await obterMemoria(usuario, pedido.id);
+  if (!anterior) return erro(404, MEMORIA_NAO_ENCONTRADA);
+  const decisao = podeEditarMemoria(usuario, anterior);
+  if (!decisao.ok) return erro(403, decisao.motivo);
+  if (anterior.criadaPor !== usuario.pessoa) return erro(403, 'Só quem criou muda quem pode ver.');
+  const { envio: codigo, ...resto } = pedido;
+  const envio = await chaveDoEnvioUnico(codigo, usuario.pessoa, pedido.id, resto);
+  const comoAntes = () => respostaDaMemoria(pedido.id, usuario, { pessoas: [], esperam: [], status: 200, repetido: true });
+  if (await envioJaGravado(envio)) return comoAntes();
+  if (anterior.situacao !== 'rascunho' || anterior.versao !== pedido.versao) return erro(409, RECADO_MEMORIA_MUDOU);
+  const nucleos = [...new Set(pedido.nucleos)];
+  const existentes = new Set((await listarNucleos()).map((n) => n.id));
+  const permitidos = new Set([...usuario.nucleos, ...anterior.nucleos]);
+  if (nucleos.some((n) => !existentes.has(n) || !permitidos.has(n))) return erro(400, 'Você só pode marcar famílias de que faz parte.');
+  const visivel = validarVisibilidade(usuario, pedido.visibilidade, nucleos);
+  if (!visivel.ok) return erro(400, visivel.motivo);
+  try {
+    await gravarPublicoDoRascunho(pedido.id, pedido.versao, { visibilidade: pedido.visibilidade, nucleos }, { antes: comandosDoEnvio(envio) });
+  } catch (e) {
+    // A mesma escolha passou junto pela conferência: a segunda responde como a primeira
+    if (envioRepetidoNoLote(e)) return comoAntes();
+    if (e instanceof MemoriaMudou) return erro(409, RECADO_MEMORIA_MUDOU);
+    throw e;
+  }
+  return respostaDaMemoria(pedido.id, usuario, { pessoas: [], esperam: [], status: 200 });
+}
 
 /**
  * Mudar quem vê conta com os relatos que a rota leu. Se outro lote mudou a memória ou os relatos dela no
