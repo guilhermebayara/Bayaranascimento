@@ -16,7 +16,7 @@ Origem: [histórico, "Decidido, a construir"](../historico/decisoes-ate-2026-11-
 
 (Gui, 17 e 18/11) Migrações `075-reacoes` e `081-reacoes-na-memoria`. As regras estão em `src/lib/reacoes.ts`, a peça em `src/components/visual/Reacoes.astro` (também na página do sistema), o script em `src/lib/cliente/reacoes.ts`, a rota em `src/pages/api/reacoes.ts` e o teste em `testes/reacoes.test.ts`.
 
-- **Onde:** na memória inteira (logo abaixo das ações do alto), em cada relato publicado (no pé do bilhete, depois da assinatura) e em cada foto da parede (memória com mais de uma foto). A foto única do alto e a galeria não têm: a reação à memória faz esse papel.
+- **Onde:** na memória inteira (logo abaixo das ações do alto), em cada relato publicado (na linha do nome da voz) e em cada foto, na foto aberta, na galeria (memória com mais de uma foto). A parede fica sem símbolo nenhum (Gui, 1º/12, MEM-30): embaixo da foto que já recebeu reações, só a conta, pequena ("2 pessoas reagiram"), contando quem quem olha vê. Numa memória de uma foto só, a galeria não tem reagir: a reação à memória faz esse papel.
 - **Os quatro símbolos**, desenhados com os rabiscos do site, nunca emoji do aparelho: **coração** (o rabisco do coração), **riso** (uma carinha de olhos em arco e boca bem aberta, que se lê como riso a 20 px ao lado dos outros), **saudade** (a flor) e **"eu estava lá"** (a câmera). Uma pessoa pode marcar mais de um.
 - **Como nas redes:** o coração fica à vista, e um toque marca ou desmarca o seu, com uma animação curta (com movimento reduzido, nada se mexe), sem recarregar e sem perder a rolagem. Segurar o coração, no toque, ou parar o mouse em cima abre uma paleta por cima com os quatro, cada um com o nome; o toque longo não marca o coração. A paleta tem respiro: fica a `--e-3` do botão, com folga por dentro e entre os símbolos, para não encostar no que está em volta. Esc e o toque fora fecham. Pelo teclado, "Outras reações" aparece com o foco, logo depois do coração.
 - **As recebidas**, ao lado: até três símbolos encostados e o número total. Tocar no número abre, por cima, quem marcou cada símbolo ("você e Elizete"). Não há mais o link "Quem marcou".
@@ -24,19 +24,18 @@ Origem: [histórico, "Decidido, a construir"](../historico/decisoes-ate-2026-11-
 - **"Eu estava lá"** numa memória em que a pessoa não está marcada mostra, no alto do corpo da memória, "Você disse que estava lá. Quer entrar em Quem estava?" com "Entrar em Quem estava", que põe a pessoa na memória, com a versão de antes no histórico. Depois do toque, a oferta aparece no lugar.
 - **Privacidade:** só reage quem vê a memória, o relato ou a foto; quem não vê recebe o mesmo que para um item que não existe. Os nomes e a conta só contam quem a pessoa vê. O espelho apaga as reações, e "Apagar de vez" leva as da memória.
 
-Origem: [histórico, "Decidido, a construir"](../historico/decisoes-ate-2026-11-17.md#decidido-a-construir) (a onda 2); [depois de 17/11](../historico/decisoes-depois-de-2026-11-17.md#reações).
+Origem: [histórico, "Decidido, a construir"](../historico/decisoes-ate-2026-11-17.md#decidido-a-construir) (a onda 2); [depois de 17/11](../historico/decisoes-depois-de-2026-11-17.md#reações); [MEM-30, 1º/12](../historico/decisoes-depois-de-2026-11-17.md#mem-30-a-memória-como-lugar-de-ler-e-contar).
 
 ## Botão de menu nas memórias
 
 (Gui, 18/11) Ver "Padrões que as pessoas já conhecem", em `docs/visual.md`. A peça é `src/components/visual/MenuDeAcoes.astro`, com o script em `src/lib/cliente/menus.ts`; teste em `testes/menu-de-acoes.test.ts`.
 
-- A memória, cada relato e cada foto da parede têm um botão de menu (os três pontos), na mesma linha das reações, à direita. Reagir fica à vista; o resto mora no menu. No alto da memória, no computador, tudo fica numa linha só, nesta ordem: reagir, "Contar como foi", "Acrescentar fotos" e o menu (Gui, 18/11). No celular: os dois atalhos e, embaixo, reagir à esquerda e o menu à direita.
+- A memória e cada relato têm um botão de menu (os três pontos), na mesma linha das reações, à direita. A foto da parede deixou de ter (Gui, 1º/12, MEM-30): "Ver a foto inteira" é o toque na foto, e "Baixar a foto" mora na foto aberta, na galeria. Reagir fica à vista; o resto mora no menu. No alto da memória, no computador, tudo fica numa linha só, nesta ordem: reagir, "Contar como foi", "Acrescentar fotos" e o menu (Gui, 18/11). No celular: os dois atalhos e, embaixo, reagir à esquerda e o menu à direita.
 - **Memória:** "Compartilhar como imagem", "Sugerir uma correção" (ou "Corrigir esta memória", para quem criou) e "Histórico de alterações". O pé da página fica com corrigir, as sugestões abertas, o histórico e excluir.
-- **Relato:** "Deixar um recado para Fulano" (no relato de outra pessoa; leva à página do recado, `/memorias/<id>/recado?relato=<id>`, à parte da sugestão de dados) e "Compartilhar como imagem".
-- **Foto:** "Ver a foto inteira" e "Baixar a foto".
+- **Relato:** "Citar um trecho no meu relato" (no relato de outra pessoa, só com script; Gui, 1º/12, ver ["Responder citando"](relatos.md#relato-como-conversa)), "Deixar um recado para Fulano" (no relato de outra pessoa; leva à página do recado, `/memorias/<id>/recado?relato=<id>`, à parte da sugestão de dados), "Contar mais" (no próprio, que leva ao lugar de contar) ou "Continuar o relato de Fulano" (no que quem olha registrou por outra pessoa), e "Compartilhar como imagem".
 - Sem script, abre e fecha pelo próprio botão. Com script, Esc fecha e devolve o foco ao botão, as setas andam entre as ações, tocar fora fecha e abrir um menu fecha os outros. O bilhete ou a foto com algo aberto fica por cima dos vizinhos.
 
-Origem: [histórico, "Decidido, a construir"](../historico/decisoes-ate-2026-11-17.md#decidido-a-construir) (a observação do Gui de 18/11/2026 entrou direto como regra); [depois de 17/11](../historico/decisoes-depois-de-2026-11-17.md#botão-de-menu-nas-memórias).
+Origem: [histórico, "Decidido, a construir"](../historico/decisoes-ate-2026-11-17.md#decidido-a-construir) (a observação do Gui de 18/11/2026 entrou direto como regra); [depois de 17/11](../historico/decisoes-depois-de-2026-11-17.md#botão-de-menu-nas-memórias); [MEM-30, 1º/12](../historico/decisoes-depois-de-2026-11-17.md#mem-30-a-memória-como-lugar-de-ler-e-contar).
 
 ## Compartilhar como imagem
 
