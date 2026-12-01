@@ -22,6 +22,7 @@ import {
   listarMensagensDosRelatos,
   listarNucleos,
   marcaDoRelato,
+  conversaDeAgora,
   envioJaGravado,
   EnvioRepetido,
   MemoriaMudou,
@@ -171,12 +172,23 @@ async function tratar(bruto: unknown, locals: App.Locals, conversa: ReturnType<t
   // mesmo código com outro conteúdo grava (revisão Z2). Nem o código nem o texto ficam na tabela
   const { envio: codigo, ...pedido } = lido.data;
   const envio = codigo ? await chaveDoEnvioUnico(codigo, usuario.pessoa, memoriaId, por, pedido) : undefined;
+  // A resposta do pedido repetido: o relato, as mensagens e a marca de um estado só, o de agora, lidos de novo
+  // (revisão MEM-32), e não as leituras guardadas no começo deste pedido, de antes da gravação que se repete
   const repetirResposta = async () => {
-    const agora = await obterRelatoRegistradoPor(memoriaId, por, usuario);
-    const gravadas = agora ? ((await listarMensagensDosRelatos([agora])).get(agora.id) ?? []) : [];
-    return json({ url: noRelato(memoriaId, agora?.id), situacao: agora?.situacao ?? situacao, editado: true, repetido: true, mensagens: gravadas, marca: await marcaDoRelato(agora) }, 200);
+    const { relato: agora, mensagens: gravadas, marca } = await conversaDeAgora(memoriaId, por, usuario);
+    return json({ url: noRelato(memoriaId, agora?.id), situacao: agora?.situacao ?? situacao, editado: true, repetido: true, mensagens: gravadas, marca }, 200);
   };
-  const { mensagens: antes, audios: audiosAtuais, marca: marcaLida } = await conversa.ler(existente);
+  // O reenvio da própria mensagem nunca vira conflito (revisão MEM-32; a rede ruim, a resposta que se perde e a
+  // janela que manda de novo). A nova tentativa, depois de perder a versão para a primeira cópia do mesmo pedido,
+  // encontra a conversa que ela mesma mudou: antes de responder conflito, confere se a intenção já foi gravada
+  let lidos: Awaited<ReturnType<typeof conversa.ler>>;
+  try {
+    lidos = await conversa.ler(existente);
+  } catch (e) {
+    if (e instanceof RelatoMudou && envio && (await envioJaGravado(envio))) return repetirResposta();
+    throw e;
+  }
+  const { mensagens: antes, audios: audiosAtuais, marca: marcaLida } = lidos;
   // Se a leitura já trouxe a mensagem que completou a conversa, o código que gravou junto com ela também existe.
   if (envio && await envioJaGravado(envio)) return repetirResposta();
   // A conversa de partida da janela: se ela não é a que o banco tem agora, outra gravação chegou antes (a outra

@@ -330,6 +330,94 @@ describe.skipIf(!(await temSqlite()))('MEM-30: a memória como lugar de ler e co
     });
   });
 
+  describe('revisão MEM-32: o reenvio da própria mensagem não vira conflito', () => {
+    // A rede ruim: a resposta se perde, e a janela manda de novo a mesma intenção, com a mesma marca e o mesmo
+    // código. As duas cópias chegam juntas, em duas ordens; nas duas, a segunda responde como repetição, com a
+    // marca de agora, e o banco mostra uma gravação só
+    const marcaDe = (html: string) => { const m = /data-marca(?:="([^"]*)")?[\s>]/.exec(lugarDe(html)); return m ? (m[1] ?? '') : undefined; };
+    const preparar = async (codigo: string) => {
+      const meu = relatoCom('lucas-magno', 'lucas-magno', 'publicada', 'Antes do reenvio.');
+      const marca = marcaDe((await abrir(lucas)).html)!;
+      const corpo = { memoria: M, por: lucas.pessoa, publico: 'todos', situacao: 'publicada', envio: codigo, marca, mensagens: [{ id: meu.mensagem, tipo: 'texto', texto: 'Antes do reenvio.' }, { tipo: 'texto', texto: 'A mensagem que se repete.' }] };
+      return { meu, corpo };
+    };
+    const limpar = (relatoId: number) => {
+      sql('DELETE FROM relato_mensagens WHERE relato_id = ?', relatoId);
+      sql('DELETE FROM envios');
+      sql('DELETE FROM relatos WHERE id = ?', relatoId);
+    };
+    const textos = (relatoId: number) => (banco.sqlite.prepare('SELECT texto FROM relato_mensagens WHERE relato_id = ? ORDER BY ordem').all(relatoId) as { texto: string }[]).map((m) => m.texto);
+
+    it('primeira ordem: a primeira cópia grava na entrada do lote da segunda; a segunda perde a versão e responde como repetição', async () => {
+      const { meu, corpo } = await preparar('mem32-ordem-do-lote');
+      const lote = banco.batch.bind(banco);
+      let vez = 0;
+      let primeira: { status: number; marca: string } | undefined;
+      let depoisDaPrimeira = '';
+      banco.batch = async (comandos) => {
+        // As duas cópias já leram a marca; a primeira grava inteira na entrada do lote da segunda
+        if (comandos.some((c) => /^INSERT INTO envios\b/.test(c.sql)) && ++vez === 1) {
+          const r = await postar(relatos, '/api/relatos', lucas, corpo);
+          primeira = { status: r.status, marca: ((await r.json()) as { marca: string }).marca };
+          depoisDaPrimeira = impressao();
+        }
+        return lote(comandos);
+      };
+      try {
+        const segunda = await postar(relatos, '/api/relatos', lucas, corpo);
+        expect(primeira?.status).toBe(200);
+        expect(segunda.status).toBe(200);
+        expect(await segunda.json()).toMatchObject({ repetido: true, marca: primeira!.marca });
+        // Uma gravação só: o banco é o que a primeira cópia deixou
+        expect(impressao()).toBe(depoisDaPrimeira);
+        expect(textos(meu.relato)).toEqual(['Antes do reenvio.', 'A mensagem que se repete.']);
+      } finally {
+        banco.batch = lote;
+        limpar(meu.relato);
+      }
+    });
+
+    it('segunda ordem: a primeira cópia termina entre a leitura da conversa da segunda e a consulta dos envios; a resposta repetida traz a marca de agora', async () => {
+      const { meu, corpo } = await preparar('mem32-ordem-dos-envios');
+      // A consulta dos envios passa pela guarda de leituras do pedido, que a faz com all() ou first()
+      const originais = { all: ComandoDeTeste.prototype.all, first: ComandoDeTeste.prototype.first };
+      let rodou = false;
+      let primeira: { status: number; marca: string } | undefined;
+      let depoisDaPrimeira = '';
+      const antesDoEnvio = (metodo: 'all' | 'first') =>
+        vi.spyOn(ComandoDeTeste.prototype, metodo).mockImplementation(async function (this: ComandoDeTeste, ...a: [string?]) {
+          // A segunda cópia já leu a conversa (de antes); a primeira grava inteira antes de ela perguntar pelo envio
+          if (!rodou && this.sql.includes('FROM envios WHERE codigo')) {
+            rodou = true;
+            const r = await postar(relatos, '/api/relatos', lucas, corpo);
+            primeira = { status: r.status, marca: ((await r.json()) as { marca: string }).marca };
+            depoisDaPrimeira = impressao();
+          }
+          return (originais[metodo] as (...x: unknown[]) => unknown).apply(this, a);
+        } as never);
+      const espioes = [antesDoEnvio('all'), antesDoEnvio('first')];
+      try {
+        const segunda = await postar(relatos, '/api/relatos', lucas, corpo);
+        expect(rodou).toBe(true);
+        expect(primeira?.status).toBe(200);
+        expect(segunda.status).toBe(200);
+        const resposta = (await segunda.json()) as { repetido: boolean; marca: string; mensagens: { texto?: string }[] };
+        expect(resposta.repetido).toBe(true);
+        // A marca e as mensagens são do estado de agora, e não das leituras guardadas no começo do pedido
+        expect(resposta.marca).toBe(primeira!.marca);
+        expect(resposta.mensagens.map((m) => m.texto)).toEqual(['Antes do reenvio.', 'A mensagem que se repete.']);
+        expect(impressao()).toBe(depoisDaPrimeira);
+        // E a mesma aba segue: a próxima mensagem, com a marca da resposta repetida, grava sem 409
+        const ids = (banco.sqlite.prepare('SELECT id FROM relato_mensagens WHERE relato_id = ? ORDER BY ordem').all(meu.relato) as { id: number }[]).map((m) => m.id);
+        const seguinte = await postar(relatos, '/api/relatos', lucas, { ...corpo, envio: 'mem32-seguinte', marca: resposta.marca, mensagens: [{ id: ids[0], tipo: 'texto', texto: 'Antes do reenvio.' }, { id: ids[1], tipo: 'texto', texto: 'A mensagem que se repete.' }, { tipo: 'texto', texto: 'A próxima, da mesma aba.' }] });
+        expect(seguinte.status).toBe(200);
+      } finally {
+        for (const e of espioes) e.mockRestore();
+        limpar(meu.relato);
+      }
+    });
+  });
+
   describe('ponto 4: "Citar" no menu da voz, só mensagem publicada de outra pessoa que quem escreve vê', () => {
     it('o menu da voz traz "Citar um trecho no meu relato" só nas vozes dos outros, e nenhum rascunho vira voz para citar', async () => {
       const { html } = await abrir(lucas);
