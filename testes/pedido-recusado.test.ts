@@ -326,6 +326,30 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(impressao()).toBe(antes);
   });
 
+  it('/api/capitulos, o pedido único da edição (MEM-23, ponto 6): as memórias e "Sobre o capítulo" recusados deixam o banco igual', async () => {
+    const gui = usuarioDe('gui');
+    const capitulos = (await import('../src/pages/api/capitulos')) as { POST: (contexto: never) => Promise<Response> };
+    // O formulário da edição: as caixas de mesmo nome vão todas, por isso os pares
+    const editar = async (quem: Usuario, campos: [string, string][]) => {
+      const dados = new FormData();
+      for (const [k, v] of campos) dados.append(k, v);
+      const request = new Request('http://localhost/api/capitulos', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
+      const resposta = await capitulos.POST({ request, locals: { usuario: quem, tipos } } as never);
+      return new URL(resposta.headers.get('Location') ?? '/', 'http://localhost').searchParams.get('erro');
+    };
+    const dentro = (banco.sqlite.prepare(`SELECT memoria_id FROM capitulo_memorias WHERE capitulo_id = 'natais'`).all() as { memoria_id: string }[]).map((m) => m.memoria_id);
+    const fora = linha<{ id: string }>(`SELECT id FROM memorias WHERE criada_por = 'gui' AND id NOT IN (SELECT memoria_id FROM capitulo_memorias WHERE capitulo_id = 'natais') LIMIT 1`).id;
+    const memorias: [string, string][] = [['memoriasNoPedido', '1'], ...[...dentro.slice(1), fora].map((m) => ['memorias', m] as [string, string])];
+    const antes = impressao();
+    // Quem não pode editar o capítulo, com um campo da ficha
+    expect(await editar(elizete, [['acao', 'salvar'], ['id', 'natais'], ...memorias, ['titulo', 'Natais forjados']])).toBe('Só quem criou o capítulo e os administradores podem alterá-lo.');
+    // A ficha sem título, com tema novo e com as memórias mexidas: nem as memórias nem o tema gravam
+    expect(await editar(gui, [['acao', 'salvar'], ['id', 'natais'], ...memorias, ['titulo', ''], ['modo', 'reunido'], ['temas', 'Tema Recusado da MEM-23'], ['visibilidade', 'todos']])).toBe('Dê um título ao capítulo.');
+    // As memórias numa época
+    expect(await editar(gui, [['acao', 'salvar'], ['id', 'os-anos-90'], ['memoriasNoPedido', '1'], ['memorias', fora]])).toBe('Só capítulos reunidos recebem memórias à mão.');
+    expect(impressao()).toBe(antes);
+  });
+
   it('/api/integrantes: o cadastro com retrato recusado não grava a pessoa nem a linha do retrato, nem na recusa comum nem quando o código novo não sai (revisão AA2)', async () => {
     const gui = usuarioDe('gui');
     const integrantes = (await import('../src/pages/api/integrantes')) as { POST: (contexto: never) => Promise<Response> };

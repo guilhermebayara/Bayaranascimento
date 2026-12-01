@@ -23,7 +23,11 @@ describe('2A: a etapa opcional diz na pergunta que pode ficar em branco', () => 
   });
   it('um jeito só de dizer: a linha curta logo abaixo da pergunta, terminando em “é só continuar”, na nova memória, no capítulo e no guiado', () => {
     const linhas = [...`${nova}\n${capitulo}`.matchAll(/<p class="dica etapa-opcional">([^<]+)<\/p>/g)].map((m) => m[1]);
-    expect(linhas).toEqual(['Se não tiver, é só continuar.', 'Se quiser contar depois, é só continuar.', 'Se não fizer parte, é só continuar.', 'Se não souber agora, é só continuar.']);
+    expect(linhas).toEqual(['Se não tiver, é só continuar.', 'Se quiser contar depois, é só continuar.', 'Se não fizer parte, é só continuar.']);
+    // O capítulo ficou numa tela (MEM-23): sem "Continuar", a linha "Se não souber agora, é só continuar." saiu,
+    // e o opcional fica no recolhido com o valor de sempre
+    expect(capitulo).not.toContain('é só continuar');
+    expect(capitulo).toContain('<details class="recolhido" data-recolhido>');
     expect(nova).toContain('<QuemEstava opcional="Se não lembrar agora, é só continuar."');
     expect(ler('src/components/QuemEstava.astro')).toContain('{opcional && <p class="dica etapa-opcional">{opcional}</p>}');
     // No guiado, cada pergunta tem a sua linha, e o seguir diz "Continuar"
@@ -105,11 +109,17 @@ describe('10A: o botão com o mesmo verbo do recado', () => {
     expect(rota).toContain("const lacoGravado = adicionando ? 'Laço adicionado' : 'Laço salvo';");
     expect(rota).toContain("{ ok: `${adicionando ? 'Laço adicionado' : 'Casal salvo'}.${aviso}` }");
   });
-  it('capítulo: os dois salvar da edição continuam com nomes diferentes, e os recados usam o mesmo verbo', () => {
+  it('capítulo: a edição tem um "Salvar" só, com o recado "Salvo.", e o novo diz "Criar capítulo" (MEM-23)', () => {
     const rota = ler('src/pages/api/capitulos.ts');
-    expect(rota).toContain("{ ok: 'Memórias do capítulo salvas.' }");
-    expect(rota).toContain("ok: atual ? 'Capítulo salvo.' :");
-    expect(capitulo).toContain("{c ? 'Salvar capítulo' : 'Criar capítulo'}");
+    // Os dois salvar da edição viraram um, no pedido único: o recado é um só
+    expect(rota).not.toContain('Memórias do capítulo salvas.');
+    expect(rota).not.toContain('Capítulo salvo.');
+    expect(rota).toContain("ok: atual ? 'Salvo.' :");
+    expect(rota).toContain("return voltar(request, `/capitulos/${atual.id}`, { ok: 'Salvo.' });");
+    const editar = ler('src/pages/capitulos/[id]/editar.astro');
+    expect(editar.match(/<button[^>]*type="submit"[^>]*>([^<]+)<\/button>/g)).toEqual(['<button class="botao" type="submit">Salvar</button>']);
+    expect(ler('src/pages/capitulos/novo.astro')).toContain('<button type="submit" class="botao">Criar capítulo</button>');
+    expect(capitulo).not.toMatch(/Salvar capítulo|Salvar memórias do capítulo/);
   });
 });
 

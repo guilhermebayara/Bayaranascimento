@@ -1543,7 +1543,12 @@ export interface DadosDoCapitulo {
   familias: string[];
 }
 
-export async function salvarCapitulo(id: string, dados: DadosDoCapitulo, usuario: Usuario, novo: boolean, antes: Comando[] = []): Promise<void> {
+/**
+ * Grava a ficha do capítulo num lote só. `antes` leva os temas novos; `depois`, as memórias que entram e saem
+ * de um capítulo reunido, quando a edição manda as duas partes num pedido só (MEM-23): se o lote volta,
+ * nem a ficha nem as memórias ficam gravadas.
+ */
+export async function salvarCapitulo(id: string, dados: DadosDoCapitulo, usuario: Usuario, novo: boolean, antes: Comando[] = [], depois: Comando[] = []): Promise<void> {
   const valores = [
     dados.titulo,
     dados.abertura ?? null,
@@ -1582,15 +1587,21 @@ export async function salvarCapitulo(id: string, dados: DadosDoCapitulo, usuario
     db().prepare('DELETE FROM capitulo_familias WHERE capitulo_id = ?').bind(id),
     ...(dados.modo === 'epoca' ? dados.pessoas : []).map((p) => db().prepare('INSERT OR IGNORE INTO capitulo_pessoas (capitulo_id, integrante_id) VALUES (?, ?)').bind(id, p)),
     ...(dados.modo === 'epoca' ? dados.familias : []).map((f) => db().prepare('INSERT OR IGNORE INTO capitulo_familias (capitulo_id, nucleo_id) VALUES (?, ?)').bind(id, f)),
+    ...depois,
   ];
   await db().batch(comandos);
 }
 
-export async function mudarMemoriasDoCapitulo(capituloId: string, colocar: string[], tirar: string[]): Promise<void> {
-  const comandos = [
+/** Os comandos que colocam e tiram memórias de um capítulo reunido, para ir no lote de quem chama. */
+export function comandosDasMemoriasDoCapitulo(capituloId: string, colocar: string[], tirar: string[]): Comando[] {
+  return [
     ...colocar.map((m) => db().prepare('INSERT OR IGNORE INTO capitulo_memorias (capitulo_id, memoria_id) VALUES (?, ?)').bind(capituloId, m)),
     ...tirar.map((m) => db().prepare('DELETE FROM capitulo_memorias WHERE capitulo_id = ? AND memoria_id = ?').bind(capituloId, m)),
   ];
+}
+
+export async function mudarMemoriasDoCapitulo(capituloId: string, colocar: string[], tirar: string[]): Promise<void> {
+  const comandos = comandosDasMemoriasDoCapitulo(capituloId, colocar, tirar);
   if (comandos.length) await db().batch(comandos);
 }
 

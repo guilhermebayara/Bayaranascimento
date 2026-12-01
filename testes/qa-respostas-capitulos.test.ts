@@ -130,12 +130,10 @@ describe('novo capítulo, editar e excluir', () => {
   const ficha = ler('src/components/FichaDoCapitulo.astro');
   const editar = ler('src/pages/capitulos/[id]/editar.astro');
   const formulario = ler('src/visual/telas/formulario.css');
-  it('P75: as etapas são perguntas', () => {
-    for (const pergunta of ['Que capítulo é esse?', 'Onde ele se encaixa?']) {
-      expect(ficha).toContain(`data-etapa="${pergunta}"`);
-      expect(ficha).toContain(`<legend>${pergunta}</legend>`);
-    }
-    expect(ficha).toContain('<legend>Quem pode ver?</legend>');
+  it('P75: as partes são perguntas (numa tela só desde a MEM-23, sem etapas)', () => {
+    for (const pergunta of ['Que capítulo é esse?', 'Onde ele se encaixa?', 'Quem pode ver?']) expect(ficha).toContain(`<legend>${pergunta}</legend>`);
+    expect(ficha).not.toContain('data-etapa');
+    expect(ficha).not.toContain('montarEtapas');
   });
   it('P76: o exemplo do título cabe no celular', () => {
     expect(ficha).toContain('placeholder="Ex.: Natais na casa da vó"');
@@ -148,8 +146,8 @@ describe('novo capítulo, editar e excluir', () => {
     }
     expect(ficha).not.toMatch(/<option value="">Mês, se souber<\/option>/);
   });
-  it('P78: "Sobre o capítulo" vem antes das memórias, e a lista mostra as que já estão no capítulo', () => {
-    expect(editar.indexOf('<h2>Sobre o capítulo</h2>')).toBeLessThan(editar.indexOf('<h2>Memórias do capítulo</h2>'));
+  it('P78 (revista pela 8A, MEM-23): as memórias vêm antes de "Sobre o capítulo", e a lista mostra as que já estão no capítulo', () => {
+    expect(editar.indexOf('<h2>Memórias do capítulo</h2>')).toBeLessThan(editar.indexOf('<h2>Sobre o capítulo</h2>'));
     const memorias = [
       { id: 'a', capitulos: [] as string[] },
       { id: 'b', capitulos: ['natais'] },
@@ -169,11 +167,10 @@ describe('novo capítulo, editar e excluir', () => {
     expect(achaNaBusca(linha, 'guarapari 1997')).toBe(false);
     expect(achaNaBusca(linha, '   ')).toBe(false);
   });
-  it('P79: na edição, a trilha de "Sobre o capítulo" vai para a coluna da esquerda', () => {
-    expect(editar).toContain('<section class="painel painel--com-trilha">');
-    const computador = formulario.slice(formulario.indexOf('@media (min-width: 62rem)'));
-    expect(computador).toMatch(/\.pagina-de-formulario > \.painel--com-trilha \{\s*grid-column: 1 \/ -1;\s*grid-template-columns: subgrid;/);
-    expect(computador).toMatch(/\.pagina-de-formulario > \.painel--com-trilha > \.formulario\.com-etapas \{\s*grid-column: 1 \/ -1;/);
+  it('P79 (revista pela MEM-23): sem etapas, a edição não tem trilha, e "Sobre o capítulo" fica na coluna do formulário', () => {
+    expect(editar).not.toContain('painel--com-trilha');
+    expect(formulario).not.toContain('painel--com-trilha');
+    expect(editar).toContain('<details class="recolhido recolhido--parte" data-sobre-o-capitulo>');
   });
   it('P80: a confirmação diz "Nada é apagado de vez" uma vez só, e a ação tem um nome só', () => {
     const excluir = ler('src/pages/capitulos/[id]/excluir.astro');

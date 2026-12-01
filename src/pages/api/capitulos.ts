@@ -1,4 +1,11 @@
 // Capítulos: criar, editar e mandar para a lixeira.
+//
+// A edição é um pedido só (MEM-23, resposta 3 do Gui no conceito dos formulários, 30/11/2026): as memórias
+// que entram e saem do capítulo reunido e "Sobre o capítulo" vão juntas e são gravadas num lote só. O pedido
+// leva as memórias quando traz a marca `memoriasNoPedido` (as caixas desmarcadas não vão no formulário), e
+// leva a ficha quando traz qualquer campo dela. Quem não pode editar o capítulo manda só as memórias; o
+// pedido dele com campo da ficha é recusado inteiro. Tudo é conferido antes de gravar: se uma parte é
+// recusada, nada muda no banco.
 import type { APIRoute } from 'astro';
 import { lerDeQuem, lerModoDoFormulario, lerPeriodoDoCapitulo, lerTemas, validarAninhamento } from '../../lib/capitulos';
 import { arrumarTexto, codigoNovo } from '../../lib/servidor/conteudo';
@@ -7,6 +14,7 @@ import { podeEditarCapitulo, podeEditarMemoria, podeMudarQuemVe, podeSalvarCapit
 import {
   excluirCapitulo,
   listarMemorias,
+  comandosDasMemoriasDoCapitulo,
   mudarMemoriasDoCapitulo,
   SEM_CODIGO,
   comCodigoNovo,
@@ -20,6 +28,10 @@ import {
   salvarCapitulo,
   type DadosDoCapitulo,
 } from '../../lib/servidor/repositorio';
+
+/** Os campos de "Sobre o capítulo": o pedido que traz qualquer um deles grava a ficha. */
+const CAMPOS_DA_FICHA = ['titulo', 'modo', 'abertura', 'inicioAno', 'inicioMes', 'inicioDia', 'fimAno', 'fimMes', 'fimDia', 'pessoas', 'familias', 'dentroDe', 'temas', 'visibilidade', 'nucleos'];
+const SO_REUNIDO = 'Só capítulos reunidos recebem memórias à mão.';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   if (!mesmaOrigem(request)) return new Response('Pedido recusado.', { status: 403 });
@@ -48,27 +60,40 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return voltar(request, '/capitulos', { ok: `“${atual.titulo}” foi para a lixeira. As memórias dele continuam no acervo.` });
   }
 
-  if (acao === 'memorias') {
-    // Cada pessoa coloca e tira do capítulo as memórias que ela mesma pode corrigir
-    if (!atual || atual.modo !== 'reunido') return voltar(request, '/capitulos', { erro: 'Só capítulos reunidos recebem memórias à mão.' });
-    const marcadas = new Set(dados.getAll('memorias').map(String));
-    const minhas = (await listarMemorias(usuario)).filter((m) => podeEditarMemoria(usuario, m).ok);
-    const colocar = minhas.filter((m) => marcadas.has(m.id) && !m.capitulos.includes(atual.id)).map((m) => m.id);
-    const tirar = minhas.filter((m) => !marcadas.has(m.id) && m.capitulos.includes(atual.id)).map((m) => m.id);
-    await mudarMemoriasDoCapitulo(atual.id, colocar, tirar);
-    return voltar(request, `/capitulos/${atual.id}`, { ok: 'Memórias do capítulo salvas.' });
-  }
-
   const origem = atual ? `/capitulos/${atual.id}/editar` : '/capitulos/novo';
   const falhar = (erro: string) => voltar(request, origem, { erro });
-  if (atual) {
+  // A ação "memorias", que gravava as memórias num pedido à parte, saiu com o pedido único: quem manda é uma
+  // página aberta antes da mudança
+  if (acao && acao !== 'salvar') return falhar('Esta página foi aberta antes de uma mudança no site. Recarregue a página para continuar.');
+
+  const comFicha = !atual || CAMPOS_DA_FICHA.some((nome) => dados.has(nome));
+  const comMemorias = dados.has('memoriasNoPedido') || dados.has('memorias');
+  if (atual && comFicha) {
     const editar = podeEditarCapitulo(usuario, atual);
     if (!editar.ok) return voltar(request, `/capitulos/${atual.id}`, { erro: editar.motivo });
+  }
+
+  // As memórias: cada pessoa coloca e tira do capítulo só as que ela mesma pode corrigir. A memória de outra
+  // pessoa, marcada ou desmarcada no pedido, fica como estava, sem recado que diga se ela existe.
+  let colocar: string[] = [];
+  let tirar: string[] = [];
+  if (comMemorias) {
+    if (!atual || atual.modo !== 'reunido') return falhar(SO_REUNIDO);
+    const marcadas = new Set(dados.getAll('memorias').map(String));
+    const minhas = (await listarMemorias(usuario)).filter((m) => podeEditarMemoria(usuario, m).ok);
+    colocar = minhas.filter((m) => marcadas.has(m.id) && !m.capitulos.includes(atual.id)).map((m) => m.id);
+    tirar = minhas.filter((m) => !marcadas.has(m.id) && m.capitulos.includes(atual.id)).map((m) => m.id);
+  }
+  if (atual && !comFicha) {
+    await mudarMemoriasDoCapitulo(atual.id, colocar, tirar);
+    return voltar(request, `/capitulos/${atual.id}`, { ok: 'Salvo.' });
   }
 
   // Época e capítulo por período ficam no mesmo modo do banco; a época é o que não tem ninguém marcado
   const escolha = lerModoDoFormulario(campo(dados, 'modo', 10));
   const modo = escolha === 'reunido' ? 'reunido' : 'epoca';
+  // O capítulo que deixa de ser reunido no mesmo pedido não recebe memórias à mão
+  if (modo !== 'reunido' && colocar.length + tirar.length > 0) return falhar(SO_REUNIDO);
   const salvar = podeSalvarCapitulo(usuario, atual, escolha);
   if (!salvar.ok) return falhar(salvar.motivo);
 
@@ -144,10 +169,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const salvo = await comCodigoNovo(async () => {
     const temas = await resolverTemas(nomesDosTemas, usuario);
     const id = atual?.id ?? codigoNovo(new Set([...(await idsDeCapitulos()), 'novo']));
-    await salvarCapitulo(id, { ...ficha, temas: temas.ids }, usuario, !atual, temas.comandos);
+    await salvarCapitulo(id, { ...ficha, temas: temas.ids }, usuario, !atual, temas.comandos, atual ? comandosDasMemoriasDoCapitulo(atual.id, colocar, tirar) : []);
     return id;
   });
   if (salvo === SEM_CODIGO) return falhar('Não consegui salvar.');
   const idFinal = salvo;
-  return voltar(request, `/capitulos/${idFinal}`, { ok: atual ? 'Capítulo salvo.' : escolha === 'epoca' ? 'Época criada. Tudo o que aconteceu no período entra sozinho.' : escolha === 'periodo' ? 'Capítulo criado. As memórias do período entram sozinhas.' : 'Capítulo criado. Agora é só colocar as memórias nele.' });
+  return voltar(request, `/capitulos/${idFinal}`, { ok: atual ? 'Salvo.' : escolha === 'epoca' ? 'Época criada. Tudo o que aconteceu no período entra sozinho.' : escolha === 'periodo' ? 'Capítulo criado. As memórias do período entram sozinhas.' : 'Capítulo criado. Agora é só colocar as memórias nele.' });
 };

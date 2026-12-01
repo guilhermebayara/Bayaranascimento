@@ -1,6 +1,6 @@
 // Gravar a cada passo (MEM-24; respostas 1A e 5A do Gui à crítica dos formulários, 30/11/2026), com a rota de
 // verdade (src/pages/api/memorias.ts) sobre o banco SQLite em memória com o acervo de exemplo. Prende os pontos
-// 1 e 2 da lista fechada da revisão de outra família (docs/briefs/formularios.md): o rascunho que nasce na
+// 1 e 2 da lista fechada da revisão de outra família (docs/historico/briefs/formularios.md): o rascunho que nasce na
 // primeira etapa é visto só por quem escreve, em toda lista, conta e busca, e nenhuma contagem o denuncia; e as
 // gravações intermediárias nunca ampliam nem restringem quem vê por tabela. E a etapa seguinte não cria de novo
 // a pessoa cadastrada pelo nome nem as mensagens que já têm id.
