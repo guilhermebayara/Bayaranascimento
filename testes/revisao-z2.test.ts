@@ -254,7 +254,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       const id = (await pedir('memorias', giovanna, { ...ficha, relato: { por: 'giovanna', texto: '', audios: [{ id: a1 }, { id: a2 }], mensagens: [{ tipo: 'audio', audioId: a1 }, { tipo: 'audio', audioId: a2 }] } })).corpo.id as string;
       const relato = relatosDa(id)[0].id;
       const gravadas = linhas<{ id: number; audio_id: number }>('SELECT id, audio_id FROM relato_mensagens WHERE relato_id = ? ORDER BY ordem', relato);
-      const r = await pedir('memorias', giovanna, { ...ficha, id, fotosMostradas: [], relato: { por: 'giovanna', texto: '', audios: [{ id: a2 }], mensagens: [{ id: gravadas[1].id, tipo: 'audio', audioId: a2 }, { tipo: 'texto', texto: 'E um texto.' }] } });
+      const r = await pedir('memorias', giovanna, { ...ficha, id, versao: uma<{ versao: number }>('SELECT versao FROM memorias WHERE id = ?', id).versao, fotosMostradas: [], relato: { por: 'giovanna', texto: '', audios: [{ id: a2 }], mensagens: [{ id: gravadas[1].id, tipo: 'audio', audioId: a2 }, { tipo: 'texto', texto: 'E um texto.' }] } });
       expect(r.status).toBe(200);
       expect(relatosDa(id)).toHaveLength(1);
       expect(audioDe(a2)).toMatchObject({ relato_id: relato, memoria_id: id, removido_em: null });
@@ -1132,7 +1132,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       const id = (await pedir('memorias', giovanna, { ...ficha, relato: { por: 'giovanna', texto: 'Primeira versão.' } })).corpo.id as string;
       expect(relatosDa(id).map((r) => [r.texto, r.situacao])).toEqual([['Primeira versão.', 'rascunho']]);
       const mensagem = uma<{ id: number }>('SELECT id FROM relato_mensagens WHERE relato_id = ?', relatosDa(id)[0].id).id;
-      expect((await pedir('memorias', giovanna, { ...ficha, id, fotosMostradas: [], relato: { por: 'giovanna', texto: 'Segunda versão.', mensagens: [{ id: mensagem, tipo: 'texto', texto: 'Segunda versão.' }] } })).status).toBe(200);
+      expect((await pedir('memorias', giovanna, { ...ficha, id, versao: uma<{ versao: number }>('SELECT versao FROM memorias WHERE id = ?', id).versao, fotosMostradas: [], relato: { por: 'giovanna', texto: 'Segunda versão.', mensagens: [{ id: mensagem, tipo: 'texto', texto: 'Segunda versão.' }] } })).status).toBe(200);
       expect(relatosDa(id).map((r) => [r.texto, r.situacao])).toEqual([['Segunda versão.', 'rascunho']]);
       const publicada = await pedir('memorias', giovanna, { ...ficha, id, fotosMostradas: [], situacao: 'publicada', relato: { por: 'giovanna', texto: 'Segunda versão.', mensagens: [{ id: mensagem, tipo: 'texto', texto: 'Segunda versão.' }, { tipo: 'texto', texto: 'E o fim.' }] } });
       expect(publicada.status).toBe(200);
@@ -1195,9 +1195,10 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
 
     it('sessão AA: o mesmo código com outra coisa digitada não é toque duplo', async () => {
       const id = (await pedir('memorias', giovanna, { titulo: 'AA: mesma página', ano: 2017, tipo: 'causo', pessoas: ['giovanna'], situacao: 'rascunho' })).corpo.id as string;
-      const corpo = { id, titulo: 'AA: mesma página', ano: 2017, tipo: 'causo', pessoas: ['giovanna'], situacao: 'rascunho', fotosMostradas: [], envio: 'aa-mesma-pagina' };
+      const corpo = { id, versao: uma<{ versao: number }>('SELECT versao FROM memorias WHERE id = ?', id).versao, titulo: 'AA: mesma página', ano: 2017, tipo: 'causo', pessoas: ['giovanna'], situacao: 'rascunho', fotosMostradas: [], envio: 'aa-mesma-pagina' };
       expect((await pedir('memorias', giovanna, corpo)).corpo.situacao).toBe('rascunho');
-      const outro = await pedir('memorias', giovanna, { ...corpo, lugar: 'Sabará' });
+      // A mesma página, com a versão que a primeira gravação devolveu
+      const outro = await pedir('memorias', giovanna, { ...corpo, versao: corpo.versao + 1, lugar: 'Sabará' });
       expect([outro.status, outro.corpo.repetido]).toEqual([200, undefined]);
       expect(uma<{ lugar: string }>('SELECT lugar FROM memorias WHERE id = ?', id).lugar).toBe('Sabará');
     });
@@ -1235,7 +1236,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       const criado = await pedir('memorias', elizete, criar);
       expect(criado.status).toBe(201);
       // A correção com o código, antes da lixeira
-      const corrigir = { ...criar, id: criado.corpo.id as string, lugar: 'Caeté', envio: 'mem24-lixeira-corrigir' };
+      const corrigir = { ...criar, id: criado.corpo.id as string, versao: criado.corpo.versao as number, lugar: 'Caeté', envio: 'mem24-lixeira-corrigir' };
       expect((await pedir('memorias', elizete, corrigir)).status).toBe(200);
       sql.prepare(`UPDATE memorias SET excluida_em = datetime('now'), excluida_por = 'elizete' WHERE id = ?`).run(criado.corpo.id as string);
       const antes = impressao();
@@ -1284,7 +1285,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       const rascunho = { titulo: 'Z2: D7 rascunho', ano: 2014, tipo: 'causo', pessoas: ['giovanna'], situacao: 'rascunho' };
       const [r1, r2] = [fotoSolta(giovanna), fotoSolta(giovanna)];
       const idDoRascunho = (await pedir('memorias', giovanna, { ...rascunho, fotos: [{ id: r1, principal: true }, { id: r2 }] })).corpo.id as string;
-      expect((await pedir('memorias', giovanna, { ...rascunho, id: idDoRascunho, fotos: [{ id: r2, principal: true }] })).status).toBe(200);
+      expect((await pedir('memorias', giovanna, { ...rascunho, id: idDoRascunho, versao: uma<{ versao: number }>('SELECT versao FROM memorias WHERE id = ?', idDoRascunho).versao, fotos: [{ id: r2, principal: true }] })).status).toBe(200);
       expect(fotosDa(idDoRascunho).map((f) => [f.id, f.principal, f.removida])).toEqual([
         [r1, 1, 0],
         [r2, 0, 0],

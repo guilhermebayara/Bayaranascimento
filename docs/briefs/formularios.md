@@ -125,3 +125,6 @@ O Gui deixou de fora em 1º/12/2026 porque o uso real não passa por eles. Ficam
 - A ocupação de um código de memória revelada por colisão na criação com chave, e a criação repetida ambígua quando duas candidatas são da mesma autora (ponto 5).
 - A criação repetida depois de dois dias, quando a limpeza já tirou a chave: ela volta como nova e cria outra memória (ponto 8).
 - A perda de acesso no meio de uma correção, entre a leitura e o lote: a gravação pode acontecer e a resposta dizer 404 (ponto 8).
+- A marca de foto principal que muda quando o administrador salva só o lugar depois de quem criou restaurar a única foto da memória: a correção só dos dados ainda escolhe a principal no fim do lote (segunda revisão, MEM-26).
+- A foto que já tenha os dois vínculos (um relato em rascunho e uma memória): a ficha da memória ainda a mostra com a legenda. A correção da MEM-25 impede esse estado de nascer (MEM-26).
+- A perda de acesso no meio do pedido da escolha do público: a ida à lixeira não muda a versão nem a situação, e a escolha pode gravar e responder 404 (MEM-26).

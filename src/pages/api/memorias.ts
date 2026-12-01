@@ -57,6 +57,8 @@ import {
 
 const opcional = (maximo: number) => z.string().trim().max(maximo).optional();
 const MEMORIA_NAO_ENCONTRADA = 'Memória não encontrada.';
+/** A etapa sem a versão, de uma página aberta antes da revisão MEM-25 (revisão MEM-26, 1º/12/2026). */
+export const RECADO_PAGINA_ANTIGA = 'Esta página foi aberta antes de uma mudança no site. Recarregue a página para continuar.';
 const fichaNaoEncontrada = () => new Response(MEMORIA_NAO_ENCONTRADA, { status: 404, headers: { 'Cache-Control': 'no-store' } });
 
 const Pedido = z.object({
@@ -166,7 +168,8 @@ async function escolherOPublico(lido: ReturnType<typeof PedidoDoPublico.safePars
   if (anterior.criadaPor !== usuario.pessoa) return erro(403, 'Só quem criou muda quem pode ver.');
   const { envio: codigo, ...resto } = pedido;
   const envio = await chaveDoEnvioUnico(codigo, usuario.pessoa, pedido.id, resto);
-  const comoAntes = () => respostaDaMemoria(pedido.id, usuario, { pessoas: [], esperam: [], status: 200, repetido: true });
+  // A repetição devolve a versão que a primeira escolha gravou (revisão MEM-26, item 2)
+  const comoAntes = () => respostaDaMemoria(pedido.id, usuario, { pessoas: [], esperam: [], status: 200, repetido: true, versao: pedido.versao + 1 });
   if (await envioJaGravado(envio)) return comoAntes();
   if (anterior.situacao !== 'rascunho' || anterior.versao !== pedido.versao) return erro(409, RECADO_MEMORIA_MUDOU);
   const nucleos = [...new Set(pedido.nucleos)];
@@ -239,6 +242,10 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   // etapa velha (outra mais nova gravou antes, ou a memória já foi publicada) recebe o recado de hoje, sem
   // gravar nada. O lote confere de novo, na mesma transação (comandoDaEtapa)
   const etapa = pedido.versao !== undefined;
+  // A gravação de rascunho numa memória que já existe é sempre uma etapa, e a etapa leva a versão. A que chega
+  // sem ela vem de uma aba aberta antes desta regra, que mandava o formulário inteiro, com o público: ela é
+  // recusada sem gravar nada, e a linha pede para recarregar a página (revisão MEM-26, item 1)
+  if (anterior && pedido.situacao === 'rascunho' && !etapa) return erro(409, RECADO_PAGINA_ANTIGA);
   if (etapa && (!anterior || anterior.situacao !== 'rascunho' || anterior.versao !== pedido.versao || pedido.situacao !== 'rascunho')) {
     return erro(409, RECADO_MEMORIA_MUDOU);
   }
@@ -264,14 +271,17 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   const erroData = ano === undefined ? undefined : validarData(ano, pedido.mes, pedido.dia);
   if (erroData) return erro(400, erroData);
 
-  // "Quem pode ver" e as famílias: só a ação que os escolheu os manda. Sem eles (a etapa), valem os que estão
-  // no banco, e nada é conferido nem gravado sobre o público (revisão MEM-25, ponto 2)
-  const escolheuOPublico = pedido.visibilidade !== undefined || pedido.nucleos !== undefined;
-  const visibilidade = pedido.visibilidade ?? anterior?.visibilidade ?? 'todos';
+  // "Quem pode ver" e as famílias: só a ação que os escolheu os grava. Num rascunho, é a escolha, que grava na
+  // hora num pedido próprio (escolherOPublico): a etapa e "Publicar memória" usam o que está gravado, mesmo
+  // que mandem outro (a aba aberta antes da escolha não repõe o público antigo; revisão MEM-26, item 3). Na
+  // criação e na correção de uma memória publicada, o pedido traz a escolha, quando houve
+  const podeTrazerOPublico = !anterior || anterior.situacao === 'publicada';
+  const escolheuOPublico = podeTrazerOPublico && (pedido.visibilidade !== undefined || pedido.nucleos !== undefined);
+  const visibilidade = (escolheuOPublico ? pedido.visibilidade : undefined) ?? anterior?.visibilidade ?? 'todos';
   // Núcleos: a pessoa marca os seus. Numa edição, os que já estavam continuam valendo.
   const nucleosExistentes = new Set((await listarNucleos()).map((n) => n.id));
   const permitidos = new Set([...usuario.nucleos, ...(anterior?.nucleos ?? [])]);
-  const nucleos = [...new Set(pedido.nucleos ?? anterior?.nucleos ?? [])];
+  const nucleos = [...new Set((escolheuOPublico ? pedido.nucleos : undefined) ?? anterior?.nucleos ?? [])];
   if (escolheuOPublico) {
     if (nucleos.some((n) => !nucleosExistentes.has(n) || !permitidos.has(n))) {
       return erro(400, 'Você só pode marcar famílias de que faz parte.');
@@ -567,7 +577,12 @@ async function comoOPrimeiro(pedido: z.infer<typeof Pedido>, usuario: App.Locals
   const ref = pedido.relato?.por;
   const nova = ref ? /^nova:(\d+)$/.exec(ref) : null;
   const relatoPor = nova ? pessoas[Number(nova[1])] || undefined : ref;
-  return respostaDaMemoria(id, usuario, { pessoas, relatoPor, esperam: [], status: 200, repetido: true });
+  // A versão que o primeiro pedido gravou, e não a de agora: se outra aba gravou depois, a próxima etapa desta
+  // página leva a versão velha e recebe 409, em vez de gravar por cima (revisão MEM-26, item 2). A etapa sobe a
+  // versão em um; a criação nasce na zero e sobe um com o relato que nasce junto
+  const comRelatoNaCriacao = Boolean(pedido.relato && (pedido.relato.texto.trim() || pedido.relato.audios?.length || pedido.relato.mensagens?.length));
+  const gravada = pedido.versao !== undefined ? pedido.versao + 1 : !pedido.id ? (comRelatoNaCriacao ? 1 : 0) : undefined;
+  return respostaDaMemoria(id, usuario, { pessoas, relatoPor, esperam: [], status: 200, repetido: true, versao: gravada });
 }
 
 /**
@@ -579,7 +594,7 @@ async function comoOPrimeiro(pedido: z.infer<typeof Pedido>, usuario: App.Locals
 async function respostaDaMemoria(
   id: string,
   usuario: App.Locals['usuario'],
-  { pessoas, relatoPor, esperam, status, repetido }: { pessoas: string[]; relatoPor?: string; esperam: string[]; status: number; repetido?: boolean },
+  { pessoas, relatoPor, esperam, status, repetido, versao }: { pessoas: string[]; relatoPor?: string; esperam: string[]; status: number; repetido?: boolean; versao?: number },
 ): Promise<Response> {
   const memoria = await obterMemoria(usuario, id);
   if (!memoria) return erro(404, MEMORIA_NAO_ENCONTRADA);
@@ -595,7 +610,7 @@ async function respostaDaMemoria(
       pessoas,
       fotos: memoria.fotos.map((f) => f.id),
       // A versão de agora: a próxima etapa a leva, e a etapa velha que chegar depois recebe 409
-      versao: memoria.versao,
+      versao: versao ?? memoria.versao,
       ...(mensagens ? { mensagens } : {}),
       ...(repetido ? { repetido: true } : {}),
     },

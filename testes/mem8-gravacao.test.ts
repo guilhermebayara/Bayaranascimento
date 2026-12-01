@@ -134,11 +134,11 @@ describe.skipIf(!(await temSqlite()))('Relato como conversa em um lote', async (
   it('uma pessoa salva duas vezes o mesmo rascunho com relato pela ficha', async () => {
     const id = memoria('mem11-mesmo-rascunho');
     sql("UPDATE memorias SET situacao = 'rascunho' WHERE id = ?", id);
-    const ficha = { id, titulo: 'Memória de teste', ano: 2001, tipo: 'cotidiano', situacao: 'rascunho', relato: { por: 'gui', texto: 'Base.', mensagens: [texto('Base.')] } };
+    const ficha = { id, versao: versaoDaMemoria(id), titulo: 'Memória de teste', ano: 2001, tipo: 'cotidiano', situacao: 'rascunho', relato: { por: 'gui', texto: 'Base.', mensagens: [texto('Base.')] } };
     expect((await postar(memorias, '/api/memorias', ficha, gui)).status).toBe(200);
     expect(versaoDaMemoria(id)).toBe(1);
     const [base] = mensagens(relato(id, 'gui').id);
-    const segunda = { ...ficha, relato: { ...ficha.relato, mensagens: [{ ...texto('Base.'), id: base.id }] } };
+    const segunda = { ...ficha, versao: versaoDaMemoria(id), relato: { ...ficha.relato, mensagens: [{ ...texto('Base.'), id: base.id }] } };
     expect((await postar(memorias, '/api/memorias', segunda, gui)).status).toBe(200);
     expect(versaoDaMemoria(id)).toBe(2);
     conferirRelatos(banco.sqlite, id);

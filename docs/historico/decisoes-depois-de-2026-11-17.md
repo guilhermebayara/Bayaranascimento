@@ -488,3 +488,11 @@ Ficaram de fora, como casos de borda que o uso real não percorre, anotados no b
 
 1. **"Quem pode ver" e as famílias num rascunho gravam na hora da escolha**, num pedido próprio, com a chave e a versão, nunca junto de uma etapa, e só para quem criou. Assim, quem muda na última etapa e sai sem publicar não perde a escolha.
 2. **"Publicar sem citar" com quem conta "só eu vejo" fica como a sessão fez:** a memória sai, e o relato dessa pessoa continua em rascunho, só de quem escreve.
+
+**A terceira correção (segunda revisão, MEM-26, 1º/12/2026).** O relatório (`docs/historico/qa/2026-12-01-revisao-mem24-rodada2.md`, na branch da revisão, commit `e889bcc`) confirmou dois itens e achou defeito em quatro. O Gui escolheu corrigir e manter a fila automática, em três itens:
+
+- **A etapa sem versão.** Os pedidos como a página de antes realmente mandava, sem a versão e com o público, ainda gravavam com 200. A rota passou a recusar a gravação de rascunho sem versão numa memória que já existe, e a linha pede para recarregar a página.
+- **A fila não perde a vez.** A etapa que chegava enquanto outra esperava a resposta tomava o lugar dela, e a perda da resposta a fazia sumir. A fila foi para `src/lib/cliente/fila-de-gravacao.ts`: a intenção sai da vaga quando é mandada, e a que ficou sem resposta vai de novo antes de qualquer outra. A repetição passou a devolver a versão que o primeiro pedido gravou.
+- **Publicar não reenvia o público.** Com a escolha gravando na hora, "Publicar memória" deixou de levar "Quem pode ver" e as famílias, e na correção "Salvar" só os leva quando a pessoa mexeu neles na página.
+
+Ficaram como borda, no brief: a foto principal que muda quando o administrador salva só o lugar depois de restaurar a única foto, a foto com os dois vínculos (estado que a correção anterior impede de nascer) e a perda de acesso no meio do pedido da escolha.

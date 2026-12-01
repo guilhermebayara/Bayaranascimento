@@ -493,6 +493,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
   import { Falha, FRASES, linhaFixa, paraFalha } from '../lib/cliente/estado';
   import { scriptCarregou } from '../lib/cliente/sem-script';
   import { associarIds, type NomeEnviado, type PessoaResolvida } from '../lib/cliente/pessoas-novas';
+  import { FilaDeGravacao } from '../lib/cliente/fila-de-gravacao';
   import { textoDasMensagens } from '../lib/conversa';
   import { LINHA } from '../lib/linha-de-estado';
 
@@ -1040,15 +1041,15 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     let primeiraGravacao = !idExistente;
     // As pessoas cadastradas pelo nome que já ganharam id: a linha continua na tela, e vai como a pessoa
     const resolvidas = new WeakMap<HTMLElement, PessoaResolvida>();
-    // A etapa nova, ainda não mandada (ganha o id e a versão de agora ao sair), e a que foi mandada e ficou sem
-    // resposta: esta vai de novo, igual, antes da nova, para a rota responder como da primeira vez
-    let pendente: Intencao | undefined;
-    let incerta: Intencao | undefined;
-    // A escolha de "Quem pode ver" e das famílias num rascunho, que grava na hora, num pedido próprio, nunca
-    // junto de uma etapa (Gui, 1º/12): ela não toma o lugar da etapa que espera, nem a etapa o dela
-    let publicoPendente: Intencao | undefined;
-    let gravando = false;
     let esperandoARede = false;
+    // Na correção, "Quem pode ver" vai com "Salvar" só quando a pessoa mexeu nele nesta página: a aba aberta antes
+    // de outra mudar o público não o repõe (revisão MEM-26, item 3)
+    let mexeuNoPublico = false;
+    for (const campo of form.querySelectorAll<HTMLInputElement>('input[name="visibilidade"], input[name="nucleos"]')) {
+      campo.addEventListener('change', (e) => {
+        if (e.isTrusted) mexeuNoPublico = true;
+      });
+    }
 
     /**
      * O pedido com o que está na tela. No passo (rascunho), vai o que já está pronto: a foto que ainda sobe
@@ -1113,8 +1114,10 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         lugar: String(dados.get('lugar') ?? '').trim() || undefined,
         capitulos: dados.getAll('capitulos').map(String),
         temas: String(dados.get('temas') ?? ''),
-        // "Quem pode ver" e as famílias só vão na ação que os escolheu, nunca na etapa (revisão MEM-25, ponto 2)
-        ...(passo ? {} : { nucleos: dados.getAll('nucleos').map(String), visibilidade: dados.get('visibilidade') ?? 'todos' }),
+        // "Quem pode ver" e as famílias só vão na ação que os escolheu: nunca na etapa nem em "Publicar memória"
+        // (no rascunho, a escolha grava na hora, num pedido próprio); na correção, com "Salvar", quando a
+        // pessoa mexeu neles nesta página (revisões MEM-25 e MEM-26)
+        ...(!passo && corrigindo && mexeuNoPublico ? { nucleos: dados.getAll('nucleos').map(String), visibilidade: dados.get('visibilidade') ?? 'todos' } : {}),
         situacao,
         fotosMostradas,
         fotos,
@@ -1171,72 +1174,54 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       if (resultado.mensagens) conversa?.aplicarIds(resultado.mensagens);
     };
 
-    /** Roda as intenções do passo, uma por vez: a que ficou sem resposta vai de novo, igual. */
-    const rodar = async (): Promise<void> => {
-      if (gravando) return;
-      gravando = true;
-      esperandoARede = false;
-      try {
-        // A que ficou sem resposta vai primeiro, igual; a escolha do público precisa da memória criada
-        const proxima = () => incerta ?? (idDaMemoria ? publicoPendente : undefined) ?? pendente;
-        while (proxima()) {
-          const intencao = proxima()!;
-          if (intencao === publicoPendente) intencao.pedido = { ...intencao.pedido, id: idDaMemoria, versao: versaoConhecida };
-          if (intencao === pendente) {
-            // Ao sair, a etapa leva o id e a versão de agora. A que nasceu antes de a memória ter id deixa de
-            // criar e passa a gravar a etapa, com outro código
-            if (idDaMemoria && !intencao.pedido.id) intencao.envio = crypto.randomUUID();
-            if (idDaMemoria) intencao.pedido = { ...intencao.pedido, id: idDaMemoria, versao: versaoConhecida };
-          }
-          const desistir = linha.guardando(LINHA.guardando);
-          const enviado = await mandar(intencao);
-          desistir();
-          if (!enviado.ok) {
-            // A recusa (e o 409 da etapa velha) não se repete sozinha; a falha do site e a falta de rede ficam
-            // para tentar de novo
-            const tentar = () => void rodar();
-            if (enviado.falha.tipo === 'recusa') {
-              if (incerta === intencao) incerta = undefined;
-              if (pendente === intencao) pendente = undefined;
-              if (publicoPendente === intencao) publicoPendente = undefined;
-              linha.mostrar('recusado', enviado.falha.frase);
-            } else if (enviado.falha.tipo === 'sem-rede') {
-              // Sem resposta, não se sabe se gravou: ela vai de novo, igual, antes de qualquer etapa nova
-              if (pendente === intencao || publicoPendente === intencao) {
-                incerta = intencao;
-                if (pendente === intencao) pendente = undefined;
-                else publicoPendente = undefined;
-              }
-              // Resposta 5 do Gui: a etapa anda, e o que ficou vai sozinho quando a internet voltar
-              linha.mostrar('sem-rede', LINHA.etapaSemRede, { tentar });
-              esperandoARede = true;
-            } else {
-              linha.mostrar('falhou', LINHA.etapaFalhou, { tentar });
-            }
-            return;
-          }
-          const { resultado } = enviado;
-          const criou = !intencao.pedido.id;
-          guardarOsIds(intencao, resultado);
-          if (incerta === intencao) incerta = undefined;
-          if (pendente === intencao) pendente = undefined;
-          if (publicoPendente === intencao) publicoPendente = undefined;
-          // A criação repetida achou a memória do primeiro pedido, que pode não ter tudo o que a tela tem agora
-          if (criou && resultado.repetido && !pendente) {
-            const deNovo = montarPedido('rascunho', true);
-            if (!('erro' in deNovo)) pendente = deNovo;
-          }
-          if (!pendente && !incerta && !publicoPendente) {
-            linha.repouso('guardado', LINHA.rascunho, { dizer: !primeiraGravacao });
-            // Na primeira vez, a frase inteira, uma vez: a memória já existe, e dá para sair sem perder (resposta 6)
-            if (primeiraGravacao) linha.mostrar('feito', LINHA.primeiraVez);
-            primeiraGravacao = false;
-          }
+    // A fila: a intenção sem resposta vai de novo, igual, antes de qualquer outra, e não sai até ter resposta;
+    // a escolha do público e a etapa têm cada uma a sua vaga (src/lib/cliente/fila-de-gravacao.ts)
+    const fila: FilaDeGravacao<Intencao, Resultado> = new FilaDeGravacao<Intencao, Resultado>({
+      podeMandarOPublico: () => Boolean(idDaMemoria),
+      preparar: (intencao) => {
+        // Ao sair pela primeira vez, a intenção leva o id e a versão de agora. A etapa que nasceu antes de a
+        // memória ter id deixa de criar e passa a gravar a etapa, com outro código
+        if (!idDaMemoria) return;
+        if (!intencao.pedido.id) intencao.envio = crypto.randomUUID();
+        intencao.pedido = { ...intencao.pedido, id: idDaMemoria, versao: versaoConhecida };
+      },
+      mandar: async (intencao) => {
+        esperandoARede = false;
+        const desistir = linha.guardando(LINHA.guardando);
+        const enviado = await mandar(intencao);
+        desistir();
+        if (enviado.ok) return { ok: true, resultado: enviado.resultado };
+        ultimaFalha = enviado.falha;
+        return { ok: false, falha: enviado.falha.tipo };
+      },
+      aoGravar: (intencao, resultado) => {
+        const criou = !intencao.pedido.id;
+        guardarOsIds(intencao, resultado);
+        // A criação repetida achou a memória do primeiro pedido, que pode não ter tudo o que a tela tem agora
+        if (criou && resultado.repetido && !fila.etapa) {
+          const deNovo = montarPedido('rascunho', true);
+          if (!('erro' in deNovo)) fila.etapa = deNovo;
         }
-      } finally {
-        gravando = false;
-      }
-    };
+      },
+      aoFalhar: (_intencao, tipo) => {
+        const tentar = () => void fila.rodar();
+        // A recusa (e o 409 da etapa velha, e o recado da página antiga) não se repete sozinha
+        if (tipo === 'recusa') linha.mostrar('recusado', ultimaFalha?.frase ?? '');
+        else if (tipo === 'sem-rede') {
+          // Resposta 5 do Gui: a etapa anda, e o que ficou vai sozinho quando a internet voltar
+          linha.mostrar('sem-rede', LINHA.etapaSemRede, { tentar });
+          esperandoARede = true;
+        } else linha.mostrar('falhou', LINHA.etapaFalhou, { tentar });
+      },
+      aoEsvaziar: () => {
+        linha.repouso('guardado', LINHA.rascunho, { dizer: !primeiraGravacao });
+        // Na primeira vez, a frase inteira, uma vez: a memória já existe, e dá para sair sem perder (resposta 6)
+        if (primeiraGravacao) linha.mostrar('feito', LINHA.primeiraVez);
+        primeiraGravacao = false;
+      },
+    });
+    let ultimaFalha: Falha | undefined;
+    const rodar = () => fila.rodar();
     addEventListener('online', () => {
       if (esperandoARede) void rodar();
     });
@@ -1248,8 +1233,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       if (corrigindo || !evento.isTrusted || (evento.target as HTMLInputElement).disabled) return;
       const dados = new FormData(form);
       const pedido: Pedido = { escolha: 'publico', id: idDaMemoria, situacao: 'rascunho', visibilidade: dados.get('visibilidade') ?? 'todos', nucleos: dados.getAll('nucleos').map(String) };
-      publicoPendente = { pedido, envio: crypto.randomUUID(), novas: [], fotos: [], etapa: false };
-      void rodar();
+      void fila.pedirPublico({ pedido, envio: crypto.randomUUID(), novas: [], fotos: [], etapa: false });
     };
     for (const campo of form.querySelectorAll<HTMLInputElement>('input[name="visibilidade"], input[name="nucleos"]')) campo.addEventListener('change', escolherOPublico);
 
@@ -1258,9 +1242,9 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       if (corrigindo) return;
       const intencao = montarPedido('rascunho', true);
       if ('erro' in intencao || !String(intencao.pedido.titulo)) return;
-      // A intenção nova toma o lugar da que esperava: enquanto não há id, as duas criam com o mesmo código
-      pendente = intencao;
-      void rodar();
+      // A intenção nova toma o lugar da etapa que ainda não saiu (nunca da que está em trânsito nem da que ficou
+      // sem resposta): enquanto não há id, as duas criam com o mesmo código
+      void fila.pedirEtapa(intencao);
     }
 
     form.addEventListener('submit', async (evento) => {
@@ -1284,10 +1268,13 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         return avisar('Informe o ano, mesmo que seja aproximado.', 'erro');
       }
       for (const b of botoes) b.disabled = true;
-      // Publicar espera o que o passo ainda está guardando: a memória precisa do id antes, para não nascer duas
-      while (gravando) await new Promise((r) => setTimeout(r, 120));
-      if ((pendente || incerta) && !idDaMemoria) await rodar();
-      if ((pendente || incerta) && !idDaMemoria) {
+      // Publicar espera o que a fila ainda está gravando. A memória precisa do id antes, para não nascer duas; a
+      // etapa que ficou sem resposta vai antes, e a escolha do público também, porque "Publicar" não a leva
+      // (revisão MEM-26, itens 2 e 3). A etapa que ainda não saiu não vai mais: publicar leva o que está na tela
+      while (fila.ocupada) await new Promise((r) => setTimeout(r, 120));
+      if (idDaMemoria) fila.esquecerEtapa();
+      if (!fila.vazia) await fila.rodar();
+      if (fila.incerta || fila.publico || (!idDaMemoria && fila.etapa)) {
         for (const b of botoes) b.disabled = false;
         return;
       }
@@ -1296,11 +1283,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         for (const b of botoes) b.disabled = false;
         return avisar(intencao.erro, 'erro');
       }
-      // A intenção de publicar substitui o passo que esperava: ela leva tudo o que está na tela. A etapa que
-      // ficou sem resposta não vai mais; se ela chegar depois, a rota a recusa, porque a memória já é outra
-      pendente = undefined;
-      incerta = undefined;
-      publicoPendente = undefined;
+      fila.esquecerEtapa();
       await enviar(intencao);
     });
 
@@ -1333,7 +1316,10 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
           return;
         }
         // Cada escolha é uma intenção nova, com o seu código
-        const pedido = qual === 'rascunho' ? { ...pedidoRecusado.pedido, situacao: 'rascunho' as const } : { ...pedidoRecusado.pedido, pessoasPrivadas: qual };
+        // "Continuar em rascunho" é uma etapa: leva a versão de agora (a rota recusa a gravação de rascunho sem ela)
+        const pedido = qual === 'rascunho'
+          ? { ...pedidoRecusado.pedido, situacao: 'rascunho' as const, ...(idDaMemoria ? { id: idDaMemoria, versao: versaoConhecida } : {}) }
+          : { ...pedidoRecusado.pedido, pessoasPrivadas: qual };
         void enviar({ ...pedidoRecusado, pedido, envio: idDaMemoria ? crypto.randomUUID() : envioDaCriacao });
       });
     }

@@ -53,25 +53,32 @@ describe.skipIf(!comSqlite)('gravar a cada passo (MEM-24)', async () => {
       expect([(await repo.listarMemorias(u)).length, [...(await repo.contarMemoriasPorTipo(u)).entries()].sort()]).toEqual(antes[n]);
     }
     // A etapa seguinte, de outra pessoa com o mesmo id, recebe o mesmo que para uma memória que não existe
-    const deOutra = await etapa(giovanna, { ...primeiraEtapa, id, envio: 'p1-outra' });
+    const deOutra = await etapa(giovanna, { ...primeiraEtapa, id, versao: r.corpo.versao, envio: 'p1-outra' });
     expect(deOutra).toEqual({ status: 404, corpo: { erro: 'Memória não encontrada.' } });
   });
 
-  it('ponto 2: as gravações intermediárias levam o público do formulário de quem criou, e nunca o de outra pessoa', async () => {
+  it('ponto 2: as etapas não levam o público, e só quem criou o escolhe, num pedido próprio (Gui, 1º/12)', async () => {
     const r = await etapa(gui, { ...primeiraEtapa, titulo: 'MEM-24: público das etapas', envio: 'p2' });
     const id = r.corpo.id as string;
+    let versao = r.corpo.versao as number;
     const publico = () => [linha<{ v: string }>('SELECT visibilidade AS v FROM memorias WHERE id = ?', id).v, (banco.sqlite.prepare('SELECT nucleo_id AS n FROM memoria_nucleos WHERE memoria_id = ? ORDER BY n').all(id) as { n: string }[]).map((x) => x.n)];
     expect(publico()).toEqual(['todos', []]);
-    // As etapas do meio repetem o que o formulário tem: nada muda por tabela
-    for (const envio of ['p2-a', 'p2-b']) expect((await etapa(gui, { ...primeiraEtapa, titulo: 'MEM-24: público das etapas', id, ano: 2003, envio })).status).toBe(200);
+    // As etapas do meio não mexem no público, mesmo que tragam um (a aba de antes): nada muda por tabela
+    for (const envio of ['p2-a', 'p2-b']) {
+      const e = await etapa(gui, { ...primeiraEtapa, titulo: 'MEM-24: público das etapas', id, ano: 2003, versao, visibilidade: 'nucleos', nucleos: [gui.nucleos[0]!], envio });
+      expect(e.status).toBe(200);
+      versao = e.corpo.versao as number;
+    }
     expect(publico()).toEqual(['todos', []]);
-    // Na etapa "Quem vê", quem criou escolhe; a etapa seguinte guarda o que ele escolheu
+    // Na etapa "Quem vê", quem criou escolhe: a escolha grava na hora, num pedido próprio
     const familia = gui.nucleos[0]!;
-    expect((await etapa(gui, { ...primeiraEtapa, titulo: 'MEM-24: público das etapas', id, ano: 2003, visibilidade: 'nucleos', nucleos: [familia], envio: 'p2-c' })).status).toBe(200);
+    const escolha = { escolha: 'publico', id, versao, visibilidade: 'nucleos', nucleos: [familia], envio: 'p2-c' };
+    expect((await etapa(gui, escolha)).status).toBe(200);
     expect(publico()).toEqual(['nucleos', [familia]]);
-    // O mesmo pedido repetido não grava de novo nem muda nada
+    // O mesmo pedido repetido não grava de novo nem muda nada, e devolve a versão que a escolha gravou
     const copia = banco.sqlite.prepare('SELECT versao, atualizada_em FROM memorias WHERE id = ?').get(id);
-    expect((await etapa(gui, { ...primeiraEtapa, titulo: 'MEM-24: público das etapas', id, ano: 2003, visibilidade: 'nucleos', nucleos: [familia], envio: 'p2-c' })).corpo.repetido).toBe(true);
+    const repetida = await etapa(gui, escolha);
+    expect(repetida.corpo).toMatchObject({ repetido: true, versao: versao + 1 });
     expect(banco.sqlite.prepare('SELECT versao, atualizada_em FROM memorias WHERE id = ?').get(id)).toEqual(copia);
     expect(publico()).toEqual(['nucleos', [familia]]);
   });
@@ -87,10 +94,10 @@ describe.skipIf(!comSqlite)('gravar a cada passo (MEM-24)', async () => {
     expect(contar('integrantes WHERE nome = ?', nome)).toBe(1);
     // A etapa seguinte manda a pessoa pelo id que voltou, com o relato
     const relato = (mensagens: Record<string, unknown>[]) => ({ por: 'elizete', texto: mensagens.map((m) => m.texto).join('\n\n'), mensagens });
-    const segunda = await etapa(elizete, { ...primeiraEtapa, titulo: 'MEM-24: ids devolvidos', id, pessoas: [tia], relato: relato([{ tipo: 'texto', texto: 'Um.' }]), envio: 'p3-b' });
+    const segunda = await etapa(elizete, { ...primeiraEtapa, titulo: 'MEM-24: ids devolvidos', id, versao: primeira.corpo.versao, pessoas: [tia], relato: relato([{ tipo: 'texto', texto: 'Um.' }]), envio: 'p3-b' });
     const [um] = segunda.corpo.mensagens as { id: number }[];
     expect(um!.id).toBeGreaterThan(0);
-    const terceira = await etapa(elizete, { ...primeiraEtapa, titulo: 'MEM-24: ids devolvidos', id, pessoas: [tia], relato: relato([{ id: um!.id, tipo: 'texto', texto: 'Um.' }, { tipo: 'texto', texto: 'Dois.' }]), envio: 'p3-c' });
+    const terceira = await etapa(elizete, { ...primeiraEtapa, titulo: 'MEM-24: ids devolvidos', id, versao: segunda.corpo.versao, pessoas: [tia], relato: relato([{ id: um!.id, tipo: 'texto', texto: 'Um.' }, { tipo: 'texto', texto: 'Dois.' }]), envio: 'p3-c' });
     expect((terceira.corpo.mensagens as { id: number }[]).map((m) => m.id)[0]).toBe(um!.id);
     expect(contar('integrantes WHERE nome = ?', nome)).toBe(1);
     expect(contar('relato_mensagens WHERE relato_id IN (SELECT id FROM relatos WHERE memoria_id = ?)', id)).toBe(2);
