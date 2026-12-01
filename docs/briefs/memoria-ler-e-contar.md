@@ -28,7 +28,7 @@ As críticas de design C1 e C2 de 22/11/2026 e as respostas do Gui no item "Crí
 - **Primeiro publicar.** O relato nasce rascunho, cada envio é guardado na hora só para quem escreve, e tudo entra na memória com "Publicar relato". Depois de publicado, cada mensagem nova entra na hora.
 - As regras de "Relato como conversa": uma mensagem por envio (texto, áudio ou foto), editar com versão, a ordem, "Contou mais em…", citar só mensagem publicada de outra pessoa que quem escreve vê, "registrado por" e os rascunhos paralelos de quem registra por quem não acessa o site.
 - As regras das reações (os quatro símbolos, um toque no coração, segurar para os outros) e do botão de menu. A exploração pode mudar onde e como eles aparecem, sem mudar o que fazem.
-- A ordem da página da memória (fundação "Organização", em `docs/visual.md`): abertura, ficha, quem estava, relatos, parede, convite, antes e depois.
+- A ordem da página da memória (fundação "Organização", em `docs/visual.md`) vale para a abertura, a ficha, quem estava e os antes e depois no fim. A posição do convite em relação aos relatos e à parede passou a ser assunto da exploração (Gui, 1º/12; ver o item 8 de "O que a exploração decide"). Antes, a ordem inteira estava fechada: abertura, ficha, quem estava, relatos, parede, convite, antes e depois.
 - Da sessão AA, que vem antes: "Quem estava" com retratos menores; "Contar como foi" no lugar de "Escrever meu relato"; publicar leva à memória, no relato da pessoa; a linha do rascunho no Início diz de qual memória ele é e que ninguém viu ainda. A foto no alto da página de escrever ficou esperando esta exploração.
 - O relato que nasce depois de a memória abrir espera (`relatoQueNasce`): a janela manda o público que a página mostrava (`chaveDoPublico`). Escrever na página da memória manda o mesmo, com e sem script.
 - A janela de escrever da memória nova (etapa do relato) continua existindo; se a janela mudar, ela acompanha.
@@ -43,6 +43,7 @@ As críticas de design C1 e C2 de 22/11/2026 e as respostas do Gui no item "Crí
 5. **O que acontece com `/memorias/<id>/relato`:** sai, ou fica só para "Estou escrevendo por outra pessoa". E onde fica "Citar", que hoje mora numa coluna ao lado da janela no computador.
 6. **O teclado do celular:** escrever no pé de uma página longa, com o teclado aberto, em 390 × 844, sem peça presa.
 7. **A parede de fotos** com a calma da caixa na mesa.
+8. **O sinal, junto dos relatos, de que dá para contar** (Gui, 1º/12). Olhando a homologação, o Gui notou que "Contar como foi" aparece só no alto, na abertura, e no fim, no bilhete "Cada pessoa conta o dia do jeito que lembra", que vem depois das fotos, que vêm depois dos relatos. Quando já há mais de uma pessoa relatando, os relatos ficam sozinhos, sem sinal de que dá para mandar mais coisas, e isso confunde. As duas propostas respondem: onde fica o convite em relação aos relatos e à parede, e como os relatos dizem que dá para contar a sua parte ou contar mais, para quem ainda não contou, para quem já contou e para quem só lê.
 
 ## As duas propostas
 
