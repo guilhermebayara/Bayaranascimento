@@ -352,7 +352,9 @@ describe.skipIf(!(await temSqlite()))('MEM-30: a memória como lugar de ler e co
 
 describe('MEM-30: as contas dos relatos e as escolhas do Gui (sem banco)', async () => {
   const { estadoDoLugar, vozesDaConversa, contaDeQuemContou, textoDoSinal } = await import('../src/lib/vozes');
-  const { readFileSync } = await import('node:fs');
+  // O nome do módulo fica numa variável porque o projeto não tem os tipos do Node (como em pedido-recusado.test.ts)
+  const fs = 'node:fs';
+  const { readFileSync } = (await import(/* @vite-ignore */ fs)) as { readFileSync: (caminho: string, codificacao: 'utf8') => string };
   const ler = (c: string) => readFileSync(c, 'utf8');
   const r = (id: number, por: string, registradoPor: string, situacao: 'rascunho' | 'publicada') => ({ id, por, registradoPor, situacao });
 
