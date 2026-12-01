@@ -1,0 +1,391 @@
+// A memória como lugar de ler e contar (MEM-30, a aplicação da E3; escolha do Gui de 1º/12/2026). O rascunho
+// passa a ser desenhado numa página que outras pessoas abrem, então cada ponto da lista da revisão de
+// permissão tem aqui a sua prova, com "ponto N" no título do caso. A página roda de verdade (testes/apoio/
+// pagina-astro.ts), com todos os componentes e consultas, sobre o banco SQLite com o acervo de exemplo; as
+// rotas também são as de verdade.
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { abrirBancoDeExemplo } from './apoio/banco-de-exemplo';
+import { ComandoDeTeste, temSqlite } from './apoio/d1';
+import { foraDoIndiceDaBusca } from './apoio/indice-da-busca';
+import { paginaAstro } from './apoio/pagina-astro';
+
+const env = vi.hoisted(() => ({ AMBIENTE: 'previa', DB: undefined as unknown, FOTOS: undefined as unknown }));
+vi.mock('cloudflare:workers', () => ({ env }));
+vi.mock('astro:middleware', () => ({ defineMiddleware: <T>(f: T) => f }));
+
+describe.skipIf(!(await temSqlite()))('MEM-30: a memória como lugar de ler e contar', async () => {
+  const { banco, sql, linha, usuarioDe } = await abrirBancoDeExemplo(env);
+  const repo = await import('../src/lib/servidor/repositorio');
+  const { chaveDoPublico } = await import('../src/lib/servidor/permissoes');
+  const relatos = await import('../src/pages/api/relatos');
+  const reacoes = await import('../src/pages/api/reacoes');
+  const { noPedido } = await import('../src/lib/servidor/ambiente');
+  type Usuario = import('../src/lib/servidor/permissoes').Usuario;
+  const tipos = await repo.listarTipos();
+  let memoria: Awaited<ReturnType<typeof paginaAstro>>;
+  let relato: Awaited<ReturnType<typeof paginaAstro>>;
+  beforeAll(async () => {
+    memoria = await paginaAstro('src/pages/memorias/[id].astro', env);
+    relato = await paginaAstro('src/pages/memorias/[id]/relato.astro', env);
+  }, 120_000);
+
+  const [gui, giovanna, elizete, lucas] = ['gui', 'giovanna', 'elizete', 'lucas-magno'].map(usuarioDe);
+  const id = (r: { lastInsertRowid: number | bigint }) => Number(r.lastInsertRowid);
+
+  // --- A memória de teste: o Gui criou, aberta a todos, com duas fotos da memória -------------------------
+  const M = 'mem30-vozes';
+  sql(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao) VALUES (?, 'As vozes da MEM-30', 2003, 'outro', 'gui', 'publicada')`, M);
+  for (const quem of ['gui', 'giovanna', 'elizete', 'lucas-magno']) sql('INSERT INTO memoria_integrantes (memoria_id, integrante_id) VALUES (?, ?)', M, quem);
+  const fotoDaMemoria = id(sql(`INSERT INTO fotos (memoria_id, chave, principal, ordem, enviada_por) VALUES (?, 'teste/mem30-principal.jpg', 1, 0, 'gui')`, M));
+  sql(`INSERT INTO fotos (memoria_id, chave, principal, ordem, enviada_por) VALUES (?, 'teste/mem30-segunda.jpg', 0, 1, 'gui')`, M);
+
+  const relatoCom = (por: string, registradoPor: string, situacao: 'rascunho' | 'publicada', texto: string, quando = '-2 days') => {
+    const r = id(sql(`INSERT INTO relatos (memoria_id, por, registrado_por, texto, situacao, criado_em) VALUES (?, ?, ?, ?, ?, datetime('now', ?))`, M, por, registradoPor, texto, situacao, quando));
+    const m = id(sql(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto) VALUES (?, 0, 'texto', ?)`, r, texto));
+    return { relato: r, mensagem: m };
+  };
+  // A voz publicada da Giovanna
+  const daGiovanna = relatoCom('giovanna', 'giovanna', 'publicada', 'A voz publicada da Giovanna, que todos leem.', '-3 days');
+  // Uma segunda voz, para a conversa não caber inteira na abertura
+  relatoCom('aguilar', 'aguilar', 'publicada', 'O Aguilar também contou.', '-3 days');
+  // O rascunho da Elizete: um texto, um áudio e uma foto presa a ele (a foto fica sem memória até publicar)
+  const daElizete = relatoCom('elizete', 'elizete', 'rascunho', 'SEGREDO-DO-RASCUNHO-DA-ELIZETE');
+  const audioDoRascunho = id(sql(`INSERT INTO audios (relato_id, memoria_id, chave, tipo, tamanho, ordem, enviado_por) VALUES (?, ?, 'audios/mem30-segredo.m4a', 'audio/mp4', 10, 0, 'elizete')`, daElizete.relato, M));
+  const fotoDoRascunho = id(sql(`INSERT INTO fotos (memoria_id, chave, ordem, enviada_por, relato_id) VALUES (NULL, 'teste/mem30-foto-do-rascunho.jpg', 9, 'elizete', ?)`, daElizete.relato));
+  sql(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, audio_id) VALUES (?, 1, 'audio', ?)`, daElizete.relato, audioDoRascunho);
+  sql(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, foto_id) VALUES (?, 2, 'foto', ?)`, daElizete.relato, fotoDoRascunho);
+  // Os rascunhos paralelos do relato da Vó Bela, que não acessa o site: um da Elizete e um do Gui
+  relatoCom('vo-bela', 'elizete', 'rascunho', 'SEGREDO-DA-VO-BELA-PELA-ELIZETE');
+  const voBelaPeloGui = relatoCom('vo-bela', 'gui', 'rascunho', 'SEGREDO-DA-VO-BELA-PELO-GUI');
+  const SEGREDOS_DA_ELIZETE = ['SEGREDO-DO-RASCUNHO-DA-ELIZETE', 'mem30-segredo.m4a', 'mem30-foto-do-rascunho', 'SEGREDO-DA-VO-BELA-PELA-ELIZETE'];
+
+  /** A página como a pessoa a recebe: o HTML, o que cada consulta devolveu e quantas consultas foram */
+  async function abrir(quem: Usuario, caminho = `/memorias/${M}`) {
+    const devolvido: string[] = [];
+    const deOnde: string[] = [];
+    const espioes = (['executar', 'first', 'raw'] as const).map((metodo) => {
+      const original = ComandoDeTeste.prototype[metodo] as (...a: unknown[]) => unknown;
+      return vi.spyOn(ComandoDeTeste.prototype, metodo).mockImplementation(function (this: ComandoDeTeste, ...a: unknown[]) {
+        const r = original.apply(this, a);
+        if (r instanceof Promise) return r.then((v) => (devolvido.push(JSON.stringify(v)), deOnde.push(this.sql), v));
+        devolvido.push(JSON.stringify(r));
+        deOnde.push(this.sql);
+        return r;
+      } as never);
+    });
+    try {
+      const url = new URL(caminho, 'http://localhost');
+      const request = new Request(url);
+      // Como no site: as pessoas, as famílias e os laços ficam guardados do começo ao fim do pedido
+      const html = await noPedido(request, () => memoria.render({ params: { id: url.pathname.split('/')[2] }, locals: { usuario: quem, tipos }, request }));
+      return { html, devolvido, deOnde, consultas: devolvido.length };
+    } finally {
+      for (const e of espioes) e.mockRestore();
+    }
+  }
+  /** O trecho do HTML do lugar de contar (a janela de quem olha) */
+  const lugarDe = (html: string) => (html.includes('data-contar') ? html.slice(html.indexOf('<article class="lugar"'), html.indexOf('</article>', html.indexOf('<article class="lugar"'))) : '');
+  const impressao = () => {
+    const tabelas = (banco.sqlite.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'marca_da_copia' ORDER BY name`).all() as { name: string }[]).map((t) => t.name).filter(foraDoIndiceDaBusca);
+    return JSON.stringify(tabelas.map((t) => [t, banco.sqlite.prepare(`SELECT * FROM "${t}" ORDER BY rowid`).all()]));
+  };
+  const postar = async (rota: { POST: (c: never) => Promise<Response> | Response }, caminho: string, quem: Usuario, corpo: Record<string, unknown> | FormData) => {
+    const form = corpo instanceof FormData;
+    const request = new Request('http://localhost' + caminho, { method: 'POST', headers: { Origin: 'http://localhost', ...(form ? {} : { 'Content-Type': 'application/json' }) }, body: form ? corpo : JSON.stringify(corpo) });
+    return noPedido(request, () => rota.POST({ request, locals: { usuario: quem, tipos } } as never));
+  };
+
+  describe('ponto 1: o rascunho desenhado na página só chega ao HTML de quem o registrou', () => {
+    it('quem registrou recebe o próprio rascunho dentro da janela, acima da caixa, com o áudio e a foto; o que ela registra pela Vó Bela vira só uma linha', async () => {
+      const { html } = await abrir(elizete);
+      const lugar = lugarDe(html);
+      expect(lugar).toContain('data-estado="rascunho"');
+      expect(lugar).toContain('SEGREDO-DO-RASCUNHO-DA-ELIZETE');
+      expect(lugar).toContain(`data-audio-id="${audioDoRascunho}"`);
+      expect(lugar).toContain(`data-foto-id="${fotoDoRascunho}"`);
+      // Sem script, a página é este mesmo HTML: o rascunho fica na lista da janela, que se lê sem script
+      expect(lugar).toMatch(/<ol class="janela__mensagens" data-mensagens[\s\S]*SEGREDO-DO-RASCUNHO-DA-ELIZETE/);
+      // Fora da janela, o rascunho não aparece como voz
+      expect(html.replace(lugar, '')).not.toContain('SEGREDO-DO-RASCUNHO-DA-ELIZETE');
+      // O rascunho que ela registra pela Vó Bela não é desenhado: fica a linha que leva à página do relato
+      expect(html).not.toContain('SEGREDO-DA-VO-BELA-PELA-ELIZETE');
+      expect(html).toContain('O relato de Vó Bela que você está registrando está em rascunho.');
+      expect(html).toContain(`href="/memorias/${M}/relato?por=vo-bela"`);
+      // E o rascunho paralelo do Gui pela Vó Bela nunca chega a ela
+      expect(html).not.toContain('SEGREDO-DA-VO-BELA-PELO-GUI');
+    });
+
+    for (const quem of [gui, giovanna, lucas]) {
+      it(`${quem.nome} nunca recebe o rascunho de outra pessoa nem a janela com as mensagens dela, consulta por consulta`, async () => {
+        const { html, devolvido } = await abrir(quem);
+        for (const segredo of SEGREDOS_DA_ELIZETE) {
+          expect(html, segredo).not.toContain(segredo);
+          // Nem uma consulta da página devolve o rascunho dela: nada dele chega ao servidor da página
+          expect(devolvido.filter((d) => d.includes(segredo)), segredo).toEqual([]);
+        }
+        expect(html).not.toContain(`data-audio-id="${audioDoRascunho}"`);
+        expect(html).not.toContain(`data-foto-id="${fotoDoRascunho}"`);
+        // A janela que chega a quem olha é a dela mesma, com o "por" dela
+        const lugar = lugarDe(html);
+        expect(lugar).toContain(`data-por="${quem.pessoa}"`);
+        expect(lugar).not.toContain('data-por="elizete"');
+      });
+    }
+
+    it('o rascunho paralelo do Gui pela Vó Bela chega só a ele, como linha, e nunca à Elizete, que tem o dela', async () => {
+      const doGui = await abrir(gui);
+      expect(doGui.html).not.toContain('SEGREDO-DA-VO-BELA-PELO-GUI');
+      expect(doGui.html).toContain('O relato de Vó Bela que você está registrando está em rascunho.');
+      const daElizete = await abrir(elizete);
+      expect(daElizete.devolvido.filter((d) => d.includes('SEGREDO-DA-VO-BELA-PELO-GUI'))).toEqual([]);
+      expect(voBelaPeloGui.relato).toBeGreaterThan(0);
+    });
+  });
+
+  describe('ponto 2: as fotos presas a um relato em rascunho ficam fora da parede, da galeria e do arquivo para os outros', () => {
+    it('nem a parede nem a galeria trazem a foto do rascunho, também para quem o registrou', async () => {
+      for (const quem of [gui, giovanna, elizete, lucas]) {
+        const { html } = await abrir(quem);
+        const parede = html.slice(html.indexOf('<section class="parte parede-calma"'), html.indexOf('</section>', html.indexOf('<section class="parte parede-calma"')));
+        const galeria = html.slice(html.indexOf('<dialog class="galeria"'), html.indexOf('</dialog>'));
+        expect(parede).toContain('mem30-segunda');
+        expect(parede, quem.pessoa).not.toContain('mem30-foto-do-rascunho');
+        expect(galeria, quem.pessoa).not.toContain('mem30-foto-do-rascunho');
+      }
+    });
+    it('o endereço do arquivo só é entregue a quem enviou a foto', async () => {
+      expect(await repo.podeVerFoto(elizete, 'teste/mem30-foto-do-rascunho.jpg')).toBe(true);
+      for (const quem of [gui, giovanna, lucas]) expect(await repo.podeVerFoto(quem, 'teste/mem30-foto-do-rascunho.jpg'), quem.pessoa).toBe(false);
+    });
+  });
+
+  describe('ponto 3: o público mandado pela janela é o que a página da memória mostrava', () => {
+    it('a janela leva o público da página; o relato que nasce depois de a memória abrir espera o sim de quem escreve', async () => {
+      const R = 'mem30-publico';
+      sql(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao, visibilidade) VALUES (?, 'O público da página', 2004, 'outro', 'gui', 'publicada', 'nucleos')`, R);
+      const familia = lucas.nucleos[0];
+      sql('INSERT INTO memoria_nucleos (memoria_id, nucleo_id) VALUES (?, ?)', R, familia);
+      sql(`INSERT INTO versoes (tipo, item_id, dados, autor) VALUES ('memoria', ?, ?, 'gui')`, R, JSON.stringify({ visibilidade: 'nucleos', nucleos: [familia] }));
+      const { html } = await abrir(lucas, `/memorias/${R}`);
+      const publico = /data-publico="([^"]*)"/.exec(lugarDe(html))?.[1];
+      expect(publico).toBe(chaveDoPublico({ visibilidade: 'nucleos', nucleos: [familia] }));
+      // A página ficou aberta; enquanto isso, o Gui abriu a memória para toda a família
+      sql(`UPDATE memorias SET visibilidade = 'todos', versao = versao + 1 WHERE id = ?`, R);
+      sql('DELETE FROM memoria_nucleos WHERE memoria_id = ?', R);
+      const r = await postar(relatos, '/api/relatos', lucas, { memoria: R, por: lucas.pessoa, publico, situacao: 'rascunho', envio: 'mem30-publico', mensagens: [{ tipo: 'texto', texto: 'Escrevi com a página aberta.' }] });
+      expect(r.ok).toBe(true);
+      const novo = linha<{ so_para_nucleos: string | null }>('SELECT so_para_nucleos FROM relatos WHERE memoria_id = ? AND por = ?', R, lucas.pessoa);
+      // O relato nasce só para o público que a página mostrava, e espera
+      expect(JSON.parse(novo.so_para_nucleos ?? 'null')).toEqual([familia]);
+    });
+
+    it('a memória que mudou enquanto a página estava aberta responde 409 com o recado de hoje', async () => {
+      const { RECADO_MEMORIA_MUDOU } = await import('../src/lib/servidor/repositorio');
+      const meu = relatoCom('lucas-magno', 'lucas-magno', 'publicada', 'A primeira mensagem do Lucas.');
+      const { html } = await abrir(lucas);
+      const lugar = lugarDe(html);
+      const publico = /data-publico="([^"]*)"/.exec(lugar)![1];
+      // A janela lê a lista da página: a mensagem que já estava, com o id
+      expect(lugar).toContain(`data-id="${meu.mensagem}"`);
+      const lote = banco.batch.bind(banco);
+      let outra = 0;
+      banco.batch = async (comandos) => {
+        // A outra aba grava primeiro, no meio desta gravação
+        if (comandos.some((c) => /^INSERT INTO envios\b/.test(c.sql)) && ++outra === 1) {
+          const r = await postar(relatos, '/api/relatos', lucas, { memoria: M, por: lucas.pessoa, publico, situacao: 'publicada', envio: 'mem30-outra-aba', mensagens: [{ id: meu.mensagem, tipo: 'texto', texto: 'A primeira mensagem do Lucas.' }, { tipo: 'texto', texto: 'Da outra aba.' }] });
+          expect(r.status).toBe(200);
+        }
+        return lote(comandos);
+      };
+      try {
+        const r = await postar(relatos, '/api/relatos', lucas, { memoria: M, por: lucas.pessoa, publico, situacao: 'publicada', envio: 'mem30-esta-aba', mensagens: [{ id: meu.mensagem, tipo: 'texto', texto: 'A primeira mensagem do Lucas.' }, { tipo: 'texto', texto: 'Desta página.' }] });
+        expect(r.status).toBe(409);
+        expect(await r.json()).toEqual({ erro: RECADO_MEMORIA_MUDOU });
+      } finally {
+        banco.batch = lote;
+        sql('DELETE FROM relato_mensagens WHERE relato_id = ?', meu.relato);
+        sql('DELETE FROM envios');
+        sql('DELETE FROM relatos WHERE id = ?', meu.relato);
+      }
+    });
+  });
+
+  describe('ponto 4: "Citar" no menu da voz, só mensagem publicada de outra pessoa que quem escreve vê', () => {
+    it('o menu da voz traz "Citar um trecho no meu relato" só nas vozes dos outros, e nenhum rascunho vira voz para citar', async () => {
+      const { html } = await abrir(lucas);
+      const vozDaGiovanna = html.slice(html.indexOf(`id="relato-${daGiovanna.relato}"`), html.indexOf('</article>', html.indexOf(`id="relato-${daGiovanna.relato}"`)));
+      expect(vozDaGiovanna).toContain('data-escolher-trecho');
+      expect(vozDaGiovanna).toContain(`href="/memorias/${M}?cita=${daGiovanna.mensagem}"`);
+      // Os "Citar" de cada mensagem nascem escondidos pelo CSS até a voz ser escolhida no menu
+      expect(html).not.toContain(`cita=${daElizete.mensagem}`);
+      // Na própria voz, nada de citar
+      const doGiovanna = await abrir(giovanna);
+      const propria = doGiovanna.html.slice(doGiovanna.html.indexOf(`id="relato-${daGiovanna.relato}"`), doGiovanna.html.indexOf('</article>', doGiovanna.html.indexOf(`id="relato-${daGiovanna.relato}"`)));
+      expect(propria).not.toContain('data-escolher-trecho');
+      expect(propria).not.toContain('msg__citar');
+    });
+
+    it('?cita= chega pronto à caixa só quando a mensagem pode ser citada; o rascunho de outra pessoa nunca', async () => {
+      const valida = await abrir(lucas, `/memorias/${M}?cita=${daGiovanna.mensagem}`);
+      expect(lugarDe(valida.html)).toContain('data-citando-de-saida');
+      expect(lugarDe(valida.html)).toContain('A voz publicada da Giovanna');
+      const doRascunho = await abrir(lucas, `/memorias/${M}?cita=${daElizete.mensagem}`);
+      expect(lugarDe(doRascunho.html)).not.toContain('data-citando-de-saida');
+      expect(doRascunho.html).not.toContain('SEGREDO-DO-RASCUNHO-DA-ELIZETE');
+      // A própria mensagem também não
+      const propria = await abrir(giovanna, `/memorias/${M}?cita=${daGiovanna.mensagem}`);
+      expect(lugarDe(propria.html)).not.toContain('data-citando-de-saida');
+    });
+
+    it('a rota continua conferindo: a citação de um rascunho de outra pessoa não fica no relato', async () => {
+      const r = await postar(relatos, '/api/relatos', giovanna, { memoria: M, por: giovanna.pessoa, publico: 'todos', situacao: 'publicada', envio: 'mem30-cita', mensagens: [{ id: daGiovanna.mensagem, tipo: 'texto', texto: 'A voz publicada da Giovanna, que todos leem.' }, { tipo: 'texto', texto: 'Citando um rascunho.', citaId: daElizete.mensagem }] });
+      expect(r.status).toBe(200);
+      const citou = linha<{ cita_id: number | null }>(`SELECT cita_id FROM relato_mensagens WHERE relato_id = ? AND texto = 'Citando um rascunho.'`, daGiovanna.relato);
+      expect(citou.cita_id).toBeNull();
+    });
+  });
+
+  describe('ponto 5: o relato que espera', () => {
+    const E = 'mem30-espera';
+    sql(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao) VALUES (?, 'O relato que espera', 2005, 'outro', 'gui', 'publicada')`, E);
+    // O relato da Giovanna só para a família dela, e a memória aberta a todos
+    const familia = giovanna.nucleos[0];
+    const espera = id(sql(`INSERT INTO relatos (memoria_id, por, registrado_por, texto, situacao, so_para_nucleos, publico_conhecido) VALUES (?, 'giovanna', 'giovanna', 'O-RELATO-QUE-ESPERA', 'publicada', ?, ?)`, E, JSON.stringify([familia]), JSON.stringify([familia])));
+    sql(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto) VALUES (?, 0, 'texto', 'O-RELATO-QUE-ESPERA')`, espera);
+    const outro = id(sql(`INSERT INTO relatos (memoria_id, por, registrado_por, texto, situacao) VALUES (?, 'gui', 'gui', 'Uma voz aberta a todos, do Gui.\n\nEm dois parágrafos, para não caber inteira na abertura.', 'publicada')`, E));
+    sql(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto) VALUES (?, 0, 'texto', 'Uma voz aberta a todos, do Gui.\n\nEm dois parágrafos, para não caber inteira na abertura.')`, outro);
+    // Quem passou a ver: alguém de fora da família do relato
+    const passouAVer = () => [gui, elizete, lucas].find((u) => !u.nucleos.includes(familia))!;
+
+    it('a linha de liberar aparece só para quem registrou', async () => {
+      const { html } = await abrir(giovanna, `/memorias/${E}`);
+      expect(html).toContain('Visível só para quem via antes.');
+      expect(html).toContain('O-RELATO-QUE-ESPERA');
+      for (const quem of [gui, elizete, lucas]) expect((await abrir(quem, `/memorias/${E}`)).html, quem.pessoa).not.toContain('Visível só para quem via antes.');
+    });
+    it('quem passou a ver não recebe nada dele, nem na conta de quem contou', async () => {
+      const quem = passouAVer();
+      expect(quem).toBeDefined();
+      const { html, devolvido, deOnde } = await abrir(quem, `/memorias/${E}`);
+      expect(html).not.toContain('O-RELATO-QUE-ESPERA');
+      // Só a leitura dos relatos da memória o encontra, e ela o tira antes de chegar à página (listarRelatos, com
+      // veORelato, como antes da MEM-30); nenhuma outra consulta, nem as mensagens, os áudios ou as fotos dele
+      const onde = devolvido.flatMap((d, i) => (d.includes('O-RELATO-QUE-ESPERA') ? [deOnde[i]] : []));
+      expect(onde.every((sql) => sql.includes('SELECT r.* FROM relatos r JOIN memorias m'))).toBe(true);
+      expect((await repo.listarRelatos(quem, E)).some((r) => r.id === espera)).toBe(false);
+      // Uma voz só, a do Gui: o relato que espera não entra na conta
+      expect(html).not.toContain('2 pessoas contaram.');
+      if (quem.pessoa !== 'gui') expect(html).toContain('1 pessoa contou.');
+      // E quem ainda via conta as duas
+      expect((await abrir(giovanna, `/memorias/${E}`)).html).toContain('2 pessoas contaram.');
+    });
+  });
+
+  describe('ponto 6: o redirecionamento de /memorias/<id>/relato', () => {
+    const resposta = async (quem: Usuario, caminho: string) => {
+      const url = new URL(caminho, 'http://localhost');
+      return relato.response({ params: { id: url.pathname.split('/')[2] }, locals: { usuario: quem, tipos }, request: new Request(url) });
+    };
+    const R = 'mem30-restrita';
+    sql(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao, visibilidade) VALUES (?, 'Restrita', 2006, 'outro', 'gui', 'publicada', 'nucleos')`, R);
+
+    it('sem ?por=, leva ao lugar de contar da própria memória, com a citação junto', async () => {
+      const r = await resposta(lucas, `/memorias/${M}/relato`);
+      expect(r.status).toBe(302);
+      expect(r.headers.get('Location')).toBe(`/memorias/${M}#contar`);
+      const comCita = await resposta(lucas, `/memorias/${M}/relato?cita=${daGiovanna.mensagem}`);
+      expect(comCita.headers.get('Location')).toBe(`/memorias/${M}?cita=${daGiovanna.mensagem}#contar`);
+    });
+    it('com ?por=, continua como era: o relato de quem não acessa o site e o próprio, registrado por outra pessoa', async () => {
+      const r = await resposta(elizete, `/memorias/${M}/relato?por=vo-bela`);
+      expect(r.status).toBe(200);
+      expect(await r.text()).toContain('SEGREDO-DA-VO-BELA-PELA-ELIZETE');
+      expect((await resposta(lucas, `/memorias/${M}/relato?por=lucas-magno`)).status).toBe(200);
+    });
+    it('quem não vê a memória recebe o mesmo que para uma memória que não existe', async () => {
+      const familias = (banco.sqlite.prepare('SELECT id FROM nucleos').all() as { id: string }[]).map((n) => n.id);
+      const deFora = familias.find((f) => !lucas.nucleos.includes(f))!;
+      sql('INSERT INTO memoria_nucleos (memoria_id, nucleo_id) VALUES (?, ?)', R, deFora);
+      const naoVe = await resposta(lucas, `/memorias/${R}/relato`);
+      const naoExiste = await resposta(lucas, '/memorias/mem30-nao-existe/relato');
+      expect(naoVe.status).toBe(404);
+      expect(naoVe.headers.get('Location')).toBeNull();
+      expect(naoVe.status).toBe(naoExiste.status);
+      expect(await naoVe.text()).toBe(await naoExiste.text());
+    });
+  });
+
+  describe('ponto 7: reagir a uma foto, na galeria', () => {
+    const reagir = async (quem: Usuario, memoriaId: string, fotoId: number) => {
+      const dados = new FormData();
+      for (const [k, v] of Object.entries({ memoria: memoriaId, acao: 'reagir', alvo: 'foto', alvoId: String(fotoId), simbolo: 'coracao', volta: `/memorias/${memoriaId}#foto-${fotoId}` })) dados.set(k, v);
+      const r = await postar(reacoes, '/api/reacoes', quem, dados);
+      return new URL(r.headers.get('Location') ?? '/', 'http://localhost').searchParams.get('erro');
+    };
+
+    it('a galeria traz reagir só nas fotos que quem olha vê, e a parede, nenhum símbolo', async () => {
+      const { html } = await abrir(lucas);
+      const galeria = html.slice(html.indexOf('<dialog class="galeria"'), html.indexOf('</dialog>'));
+      expect(galeria).toContain(`name="alvoId" value="${fotoDaMemoria}"`);
+      expect(galeria).not.toContain(`name="alvoId" value="${fotoDoRascunho}"`);
+      expect(galeria).toContain('Baixar a foto');
+      const parede = html.slice(html.indexOf('<section class="parte parede-calma"'), html.indexOf('</section>', html.indexOf('<section class="parte parede-calma"')));
+      expect(parede).not.toContain('class="reacoes');
+      expect(parede).not.toContain('menu-acoes');
+    });
+
+    it('a foto do rascunho de outra pessoa e a de uma memória que não se vê são recusadas, e o banco fica igual', async () => {
+      const antes = impressao();
+      expect(await reagir(lucas, M, fotoDoRascunho)).toBe('Foto não encontrada.');
+      const restrita = id(sql(`INSERT INTO fotos (memoria_id, chave, principal, ordem, enviada_por) VALUES ('mem30-restrita', 'teste/mem30-restrita.jpg', 1, 0, 'gui')`));
+      const comFoto = impressao();
+      expect(await reagir(lucas, 'mem30-restrita', restrita)).toBe('Memória não encontrada.');
+      expect(impressao()).toBe(comFoto);
+      sql('DELETE FROM fotos WHERE id = ?', restrita);
+      expect(impressao()).toBe(antes);
+      // E quem vê a foto reage
+      expect(await reagir(lucas, M, fotoDaMemoria)).toBeNull();
+      expect(linha<{ n: number }>(`SELECT COUNT(*) AS n FROM reacoes WHERE alvo = 'foto' AND alvo_id = ? AND pessoa = 'lucas-magno'`, fotoDaMemoria).n).toBe(1);
+    });
+  });
+});
+
+describe('MEM-30: as contas dos relatos e as escolhas do Gui (sem banco)', async () => {
+  const { estadoDoLugar, vozesDaConversa, contaDeQuemContou, textoDoSinal } = await import('../src/lib/vozes');
+  const { readFileSync } = await import('node:fs');
+  const ler = (c: string) => readFileSync(c, 'utf8');
+  const r = (id: number, por: string, registradoPor: string, situacao: 'rascunho' | 'publicada') => ({ id, por, registradoPor, situacao });
+
+  it('o lugar de contar edita só o relato que quem olha registrou sobre ela mesma', () => {
+    expect(estadoDoLugar([], 'lucas-magno')).toEqual({ meu: undefined, registraramPorMim: false, estado: 'branco' });
+    expect(estadoDoLugar([r(1, 'elizete', 'elizete', 'rascunho')], 'elizete').estado).toBe('rascunho');
+    expect(estadoDoLugar([r(1, 'gui', 'gui', 'publicada')], 'gui').estado).toBe('publicado');
+    // O relato que outra pessoa registrou em nome de quem olha não é dela para editar aqui
+    const porOutra = estadoDoLugar([r(1, 'aguilar', 'gui', 'publicada')], 'aguilar');
+    expect(porOutra).toMatchObject({ meu: undefined, registraramPorMim: true });
+  });
+  it('nenhum rascunho vira voz: o de quem olha fica na janela, o que ela registra por outra pessoa vira uma linha', () => {
+    const lista = [r(1, 'gui', 'gui', 'publicada'), r(2, 'elizete', 'elizete', 'rascunho'), r(3, 'vo-bela', 'elizete', 'rascunho')];
+    const { vozes, rascunhosPorOutros } = vozesDaConversa(lista, lista[1], false);
+    expect(vozes.map((v) => v.id)).toEqual([1]);
+    expect(rascunhosPorOutros.map((v) => v.id)).toEqual([3]);
+    expect(vozesDaConversa(lista, lista[1], true).vozes).toEqual([]);
+  });
+  it('"4 pessoas contaram" conta uma vez cada pessoa', () => {
+    expect(contaDeQuemContou([{ por: 'gui' }, { por: 'giovanna' }, { por: 'gui' }])).toBe(2);
+    expect(textoDoSinal(1)).toBe('1 pessoa contou.');
+    expect(textoDoSinal(4)).toBe('4 pessoas contaram.');
+  });
+  it('escolhas 4 e 8: depois de publicado, a linha não tem ação; a dica do Enter some no toque', () => {
+    const cliente = ler('src/lib/cliente/contar-na-memoria.ts');
+    expect(cliente).not.toContain('Ver na memória');
+    expect(cliente).toContain('linha.repouso(jaPublicado ? \'publicado\'');
+    expect(ler('src/visual/telas/vozes.css')).toMatch(/@media \(hover: none\) and \(pointer: coarse\) \{\s*\.lugar \.janela__dica \{\s*display: none;/);
+  });
+  it('escolha 7: a etapa do relato da nova memória continua com a janela como era', () => {
+    expect(ler('src/pages/nova.astro')).not.toContain('LugarDeContar');
+  });
+  it('nada novo fica preso na borda da tela (a regra das peças paradas no Safari, pino-novo)', () => {
+    expect(ler('src/visual/telas/vozes.css')).not.toMatch(/position:\s*(sticky|fixed)/);
+  });
+});

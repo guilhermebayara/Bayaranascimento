@@ -125,12 +125,21 @@ const TELAS = [
   { nome: 'pessoa-falecida', url: '/pessoas/ex-vo-tonho' },
   { nome: 'pessoa-historico', url: '/pessoas/vo-bela/historico' },
   { nome: 'pessoa-excluir', url: '/pessoas/ex-caio-amigo/excluir' },
+  // A página da memória com várias vozes, quem já contou e o lugar de contar no pé (MEM-30)
   { nome: 'memoria', url: '/memorias/2025-natal', como: 'giovanna' },
+  // Quem estava lá e ainda não contou: o lugar de contar em branco
+  { nome: 'memoria-sem-meu-relato', url: '/memorias/2025-natal', como: 'lucas-magno' },
+  // Uma voz só, e nenhuma voz (MEM-30)
+  { nome: 'memoria-uma-voz', url: '/memorias/2001-carro-quebrou', como: 'giovanna' },
+  { nome: 'memoria-nenhuma-voz', url: '/memorias/2010-formatura-do-gui', como: 'giovanna' },
+  // O relato que espera o sim de quem registrou (a linha de liberar na voz)
+  { nome: 'memoria-relato-que-espera', url: '/memorias/2012-casamento-carol-davi', como: 'giovanna' },
   { nome: 'memoria-com-fotos', url: '/memorias/1994-festa-de-aniversario', como: 'giovanna' },
   { nome: 'memoria-sem-foto', url: '/memorias/2026-primeira-noite-em-casa', como: 'giovanna' },
-  { nome: 'memoria-relato', url: '/memorias/2025-natal/relato' },
-  // A linha de estado da janela, antes de publicar e vazia (MEM-24)
-  { nome: 'memoria-relato-vazio', url: '/memorias/2025-festa-junina/relato', como: 'elizete' },
+  // A página do relato fica para quem registra por outra pessoa (?por=); sem ele, leva à memória (MEM-30)
+  { nome: 'memoria-relato', url: '/memorias/2025-natal/relato?por=vo-bela', como: 'elizete' },
+  // A linha de estado da janela, antes de publicar e vazia (MEM-24), agora no pé da memória (MEM-30)
+  { nome: 'memoria-relato-vazio', url: '/memorias/2025-festa-junina', como: 'elizete' },
   // O rascunho de quem não publicou primeiro (P4 do QA de 23/11/2026): o recado, o texto e a saída
   { nome: 'memoria-relato-que-ficou', url: '/memorias/1996-ferias-em-guarapari/relato?por=aguilar', como: 'elizete' },
   { nome: 'memoria-historico', url: '/memorias/2025-natal/historico' },

@@ -173,6 +173,13 @@
   background: var(--papel-recuo);
   scroll-margin-top: var(--e-6);
 }
+/* Sem nenhuma voz, o título "Contar como foi" fica colado no lugar de contar, como em qualquer parte */
+.vozes > .parte__titulo + .vozes__fio:empty + .lugar {
+  margin-top: 0;
+}
+.vozes__fio:empty {
+  display: none;
+}
 .lugar__alto {
   display: flex;
   flex-wrap: wrap;
@@ -235,6 +242,10 @@
 }
 .lugar .janela__vazio,
 .lugar .janela__mensagens:not(:has([data-msg])) {
+  display: none;
+}
+/* Sem script, a caixa não aparece: fica o recado de que o site não terminou de carregar (SemScript.astro) */
+.lugar [data-espera-o-script][hidden] {
   display: none;
 }
 .lugar__publicar:not(:has(:not([hidden]))) {
