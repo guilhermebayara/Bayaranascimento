@@ -21,6 +21,7 @@ import {
   listarIntegrantesQueVe,
   listarMensagensDosRelatos,
   listarNucleos,
+  marcaDoRelato,
   envioJaGravado,
   EnvioRepetido,
   MemoriaMudou,
@@ -78,6 +79,10 @@ const Pedido = z.object({
   // O código da intenção (D3 da sessão Z; MEM-24): a janela gera um a cada gravação (a seta, "Publicar relato")
   // e o reusa ao tentar de novo depois de uma resposta perdida. O mesmo pedido repetido não grava de novo
   envio: z.string().trim().min(1).max(80).optional(),
+  // A marca da conversa que a janela leu (revisão MEM-31 da MEM-30; marcaDaConversa): vazia quando ainda não
+  // havia relato. A conversa que mudou desde então (a outra aba, o celular esquecido) recebe 409 e nada grava.
+  // A página de antes, sem o campo, fica só com a comparação entre a leitura e o lote
+  marca: z.string().max(64).optional(),
 });
 
 export const POST: APIRoute = async ({ request, locals }) => {
@@ -169,11 +174,17 @@ async function tratar(bruto: unknown, locals: App.Locals, conversa: ReturnType<t
   const repetirResposta = async () => {
     const agora = await obterRelatoRegistradoPor(memoriaId, por, usuario);
     const gravadas = agora ? ((await listarMensagensDosRelatos([agora])).get(agora.id) ?? []) : [];
-    return json({ url: noRelato(memoriaId, agora?.id), situacao: agora?.situacao ?? situacao, editado: true, repetido: true, mensagens: gravadas }, 200);
+    return json({ url: noRelato(memoriaId, agora?.id), situacao: agora?.situacao ?? situacao, editado: true, repetido: true, mensagens: gravadas, marca: await marcaDoRelato(agora) }, 200);
   };
-  const { mensagens: antes, audios: audiosAtuais } = await conversa.ler(existente);
+  const { mensagens: antes, audios: audiosAtuais, marca: marcaLida } = await conversa.ler(existente);
   // Se a leitura já trouxe a mensagem que completou a conversa, o código que gravou junto com ela também existe.
   if (envio && await envioJaGravado(envio)) return repetirResposta();
+  // A conversa de partida da janela: se ela não é a que o banco tem agora, outra gravação chegou antes (a outra
+  // aba, o celular esquecido), e esta perde, com o recado de hoje, sem gravar nada (Gui, 28/11). A leitura que a
+  // marca confere é a mesma que o lote confere pela versão da memória: o que mudar depois dela faz o lote voltar,
+  // e a nova tentativa relê e compara de novo (acompanharConversa). A espera do relato que nasce (relatoQueNasce)
+  // não entra na marca: quando só o público mudou, a conta continua a de sempre
+  if (lido.data.marca !== undefined && lido.data.marca !== marcaLida) throw new RelatoMudou();
   const texto = mensagens ? textoDasMensagens(mensagens) : lido.data.texto;
   // O relato precisa de texto ou de pelo menos um áudio; na conversa, de pelo menos uma mensagem
   if (mensagens) {
@@ -226,7 +237,8 @@ async function tratar(bruto: unknown, locals: App.Locals, conversa: ReturnType<t
   const salvo = await obterRelatoRegistradoPor(memoriaId, por, usuario);
   // As mensagens gravadas, com os ids: a janela os guarda, e a próxima gravação não cria de novo as que não tinham
   const gravadas = salvo && mensagens ? ((await listarMensagensDosRelatos([salvo])).get(salvo.id) ?? []) : undefined;
-  return json({ url: noRelato(memoriaId, salvo?.id), situacao, editado: Boolean(existente), ...(gravadas ? { mensagens: gravadas } : {}) }, existente ? 200 : 201);
+  // A marca da conversa gravada: a janela a manda na próxima gravação, para seguir mandando mensagens em sequência
+  return json({ url: noRelato(memoriaId, salvo?.id), situacao, editado: Boolean(existente), ...(gravadas ? { mensagens: gravadas } : {}), marca: await marcaDoRelato(salvo) }, existente ? 200 : 201);
 }
 
 /** A memória, no relato que acabou de ser gravado: publicar leva a ele (crítica C1, resposta do Gui de 22/11/2026) */

@@ -1126,6 +1126,25 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
   });
 
   // As cópias menores das fotos (sessão D1b): o envio da foto com as cópias e o ajuste da Administração
+  it('/api/relatos: a outra aba, com a marca da conversa de antes, recebe 409 sem mudar nada (revisão MEM-31 da MEM-30)', async () => {
+    const { RECADO_MEMORIA_MUDOU } = await import('../src/lib/servidor/repositorio');
+    banco.sqlite.prepare(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao) VALUES ('mem31-abas', 'As duas abas', 2010, ?, 'gui', 'publicada')`).run(tipo);
+    const corpo = (envio: string, marca: string, mensagens: Record<string, unknown>[]) => ({ memoria: 'mem31-abas', por: 'elizete', publico: 'todos', situacao: 'publicada', envio, marca, mensagens });
+    // As duas abas partem sem relato (a marca vazia); a primeira grava
+    const primeira = await relatar(elizete, corpo('mem31-abas-a', '', [{ tipo: 'texto', texto: 'Da primeira aba.' }]));
+    expect(primeira.status).toBe(201);
+    const ids = (primeira.corpo.mensagens as { id: number }[]).map((m) => m.id);
+    // A primeira segue com a marca que recebeu
+    const segunda = await relatar(elizete, corpo('mem31-abas-a2', primeira.corpo.marca as string, [{ id: ids[0], tipo: 'texto', texto: 'Da primeira aba.' }, { tipo: 'texto', texto: 'Mais uma.' }]));
+    expect(segunda.status).toBe(200);
+    const antes = impressao();
+    // A aba esquecida, com a marca de quando abriu, perde
+    const velha = await relatar(elizete, corpo('mem31-abas-b', primeira.corpo.marca as string, [{ id: ids[0], tipo: 'texto', texto: 'Da primeira aba.' }, { tipo: 'texto', texto: 'Da aba esquecida.' }]));
+    expect(velha.status).toBe(409);
+    expect(velha.corpo).toEqual({ erro: RECADO_MEMORIA_MUDOU });
+    expect(impressao()).toBe(antes);
+  });
+
   it('/api/fotos: o envio recusado não grava a foto nem as cópias (sessão D1b)', async () => {
     const fotos = await import('../src/pages/api/fotos');
     const gravadas: string[] = [];

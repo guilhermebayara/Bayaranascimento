@@ -49,7 +49,9 @@ import {
   listarFiliacoes,
   listarIntegrantes,
   listarIntegrantesQueVe,
+  listarMensagensGravadas,
   listarNucleos,
+  marcaDaConversa,
   obterMensagem,
   listarRelatos,
   listarTemas,
@@ -97,12 +99,19 @@ const lugar = estadoDoLugar(relatos, usuario.pessoa);
 // Só as do relato de quem olha: o rascunho que ela registra por outra pessoa não é desenhado aqui
 const meuEmRascunho = lugar.estado === 'rascunho' ? lugar.meu : undefined;
 // O que depende dos relatos, numa segunda ida. As mensagens ficam guardadas para a conversa, mais abaixo.
-const [audiosDosRelatos, , reacoes, fotosDoRascunho] = await Promise.all([
+// As fotos do relato de quem olha entram também na marca da conversa (revisão MEM-31), publicado ou não.
+const [audiosDosRelatos, , reacoes, fotosDoMeu] = await Promise.all([
   listarAudiosDosRelatos(relatos.map((r) => r.id)),
   listarMensagensDosRelatos(relatos).then(() => undefined),
   publicada ? listarReacoes(memoria.id, usuario, alvosDasReacoes) : new Map(),
-  meuEmRascunho ? listarFotosDoRelato(meuEmRascunho.id) : [],
+  lugar.meu ? listarFotosDoRelato(lugar.meu.id) : [],
 ]);
+const fotosDoRascunho = meuEmRascunho ? fotosDoMeu : [];
+// A marca da conversa que esta página mostra na janela (marcaDaConversa, revisão MEM-31 da MEM-30): as mesmas
+// leituras da gravação. As mensagens gravadas já foram lidas acima, e esta leitura é a guardada no pedido
+const marca = lugar.meu
+  ? await marcaDaConversa(lugar.meu, (await listarMensagensGravadas(relatos.map((r) => r.id))).get(lugar.meu.id) ?? [], audiosDosRelatos.get(lugar.meu.id) ?? [], fotosDoMeu)
+  : '';
 const achar = (id: string) => integrantes.find((i) => i.id === id);
 const nome = (id: string) => achar(id)?.apelido ?? achar(id)?.nome ?? nomesNaLixeira.get(id) ?? id;
 const faleceu = (id: string) => Boolean(achar(id) && jaFaleceu(achar(id)!));
@@ -433,6 +442,7 @@ if (pedidoDeCitacao && podeCitar && !lugar.registraramPorMim) {
           publico={chaveDoPublico(memoria)}
           transcricaoAutomatica={transcricaoAutomatica}
           porOutros={porOutros}
+          marca={marca}
           citando={citando}
           fotoChave={memoria.fotos[0]}
           carimbo={[carimboDaData(memoria), memoria.lugar]}

@@ -537,3 +537,7 @@ O que a sessão de construção escolheu e o Gui pode rever:
 - A voz de quem olha que coube inteira na abertura fica escondida na página e aparece com a primeira mensagem nova. Antes de mandar, a linha da caixa diz que as mensagens estão "no alto da página".
 - "Estou escrevendo por outra pessoa", no pé da caixa, é uma linha recolhida com a escolha da pessoa e "Abrir o relato", que leva à página do relato com `?por=`, também sem script.
 - A página do relato com `?por=` continua com as vozes em balões na coluna "Na memória": ela ficou só para quem registra por outra pessoa.
+
+### A revisão MEM-31 da MEM-30
+
+A revisão de permissão da MEM-30 (MEM-31, 1º/12, [PR #197](https://github.com/guilhermebayara/Bayaranascimento/pull/197), relatório em `docs/historico/qa/2026-12-01-revisao-mem30.md` daquela branch) achou, no ponto 3, a segunda aba que apaga a mensagem já salva: com a mesma conversa aberta em duas abas, a primeira gravava, e a segunda, com a lista de antes, gravava por cima, e as duas recebiam 200. A comparação de `acompanharConversa` só protegia o que mudasse entre a leitura e o lote. Com a caixa sempre aberta na página da memória, uma aba esquecida no celular passou a ser caso de uso. A correção leva à janela a marca da conversa que a página leu, e a gravação que parte de uma conversa já mudada recebe 409, como na regra de 28/11 ("Conflito no mesmo relato"). Os outros achados ficaram em "Em aberto", sem construir (chat, 1º/12, pela regra do uso de 28/11).

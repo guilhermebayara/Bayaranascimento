@@ -96,6 +96,39 @@ describe.skipIf(!B)('a memória como lugar de ler e contar, no navegador (MEM-30
     await expect.poll(() => lugar.locator('[data-linha-de-estado]').textContent()).toContain('Na memória');
   }, 90_000);
 
+  it('revisão MEM-31: a aba esquecida, com a conversa de antes, recebe o recado e não apaga a mensagem da outra', async () => {
+    const abaA = await abrir('giovanna', '/memorias/2025-natal');
+    const abaB = await abrir('giovanna', '/memorias/2025-natal');
+    const lugarA = abaA.locator('[data-contar]');
+    const lugarB = abaB.locator('[data-contar]');
+    const relato = await lugarA.getAttribute('data-relato');
+    const textoA = `Da primeira aba ${Date.now()}`;
+    const textoB = `Da aba esquecida ${Date.now()}`;
+    // A primeira aba manda e termina de gravar
+    await lugarA.locator('[data-campo]').fill(textoA);
+    await lugarA.locator('[data-campo]').press('Enter');
+    await expect.poll(() => abaA.locator(`#relato-${relato} .voz__mensagens > .msg`).last().getAttribute('data-id')).toMatch(/^\d+$/);
+    // A segunda, aberta antes, manda depois: recebe o recado de hoje, e a mensagem dela fica tracejada, sem ir
+    await lugarB.locator('[data-campo]').fill(textoB);
+    await lugarB.locator('[data-campo]').press('Enter');
+    await expect.poll(() => lugarB.locator('[data-linha-de-estado]').textContent()).toContain('Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.');
+    expect(await abaB.locator(`#relato-${relato} .voz__mensagens > .msg`).last().getAttribute('data-nao-guardada')).not.toBeNull();
+    // Recarregada, a página tem a mensagem da primeira aba, e a da segunda não foi gravada
+    await abaB.reload();
+    const voz = abaB.locator(`#relato-${relato}`);
+    expect(await voz.textContent()).toContain(textoA);
+    expect(await voz.textContent()).not.toContain(textoB);
+    // E a primeira aba continua mandando em sequência: apaga a mensagem de teste pela janela
+    await lugarA.locator('[data-mostrar-as-minhas]').click();
+    const minha = lugarA.locator('.janela__mensagens [data-msg]').filter({ hasText: textoA });
+    await minha.locator('.msg__menu summary').click();
+    await minha.locator('[data-apagar]').click();
+    await expect.poll(() => abaA.locator(`#relato-${relato}`).textContent()).not.toContain(textoA);
+    await expect.poll(() => lugarA.locator('[data-linha-de-estado]').textContent()).toContain('Na memória');
+    await abaA.reload();
+    expect(await abaA.locator(`#relato-${relato}`).textContent()).not.toContain(textoA);
+  }, 90_000);
+
   it('escolha 3: "Citar um trecho no meu relato" mostra "Citar" na voz e leva a citação para a caixa, sem sair da página', async () => {
     const p = await abrir('lucas-magno', '/memorias/2025-natal');
     // Sem escolher pelo menu, nenhum "Citar" à vista

@@ -37,9 +37,12 @@ interface Props {
   citando?: { id: number; quem: string; resumo: string } | null;
   /** na página da memória, as mensagens já estão na voz, com o id da âncora: a janela não repete o id (MEM-30) */
   semAncoras?: boolean;
+  /** a marca da conversa que a página leu (marcaDaConversa; vazia sem relato): vai em cada gravação, e a conversa
+   * que mudou desde então recebe 409 (revisão MEM-31). Só no modo ao vivo */
+  marca?: string;
 }
 
-const { modo, memoria, publico = '', por = '', mensagens, publicado = false, transcricaoAutomatica = 'desligada', comFotos = false, citando = null, semAncoras = false } = Astro.props;
+const { modo, memoria, publico = '', por = '', mensagens, publicado = false, transcricaoAutomatica = 'desligada', comFotos = false, citando = null, semAncoras = false, marca } = Astro.props;
 const aoVivo = modo === 'ao-vivo';
 ---
 
@@ -53,6 +56,7 @@ const aoVivo = modo === 'ao-vivo';
   data-publicado={String(publicado)}
   data-transcricao-automatica={transcricaoAutomatica}
   data-sem-ancoras={semAncoras ? '' : undefined}
+  data-marca={aoVivo ? marca : undefined}
 >
   <ol class="janela__mensagens" data-mensagens aria-live="polite" aria-label="Seu relato, mensagem por mensagem">
     <li class="janela__vazio" data-vazio hidden={mensagens.length > 0}>Conte como foi. Mande um texto, um áudio ou uma foto, quantos quiser e na ordem que vierem.</li>

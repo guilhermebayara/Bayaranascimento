@@ -49,6 +49,8 @@ export interface Props {
   transcricaoAutomatica: string;
   /** quem não acessa o site e quem olha vê: por eles, quem olha registra o relato ("Estou escrevendo por outra pessoa") */
   porOutros: { id: string; nome: string }[];
+  /** a marca da conversa de quem olha, que a janela manda em cada gravação (marcaDaConversa, revisão MEM-31) */
+  marca: string;
   /** a citação que já chega pelo endereço (?cita=, do redirecionamento da página do relato) */
   citando: { id: number; quem: string; resumo: string } | null;
   /** a memória à vista de quem escreve: a foto, o carimbo e quem estava */

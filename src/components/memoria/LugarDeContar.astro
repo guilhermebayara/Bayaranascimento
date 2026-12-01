@@ -97,7 +97,7 @@ const ditas = minhas.filter((m) => m.id).length;
       </p>
     )
   }
-  <Janela modo="ao-vivo" memoria={memoria.id} publico={p.publico} por={eu.pessoa} mensagens={minhas} publicado={estado === 'publicado'} transcricaoAutomatica={p.transcricaoAutomatica} comFotos citando={p.citando} semAncoras>
+  <Janela modo="ao-vivo" memoria={memoria.id} publico={p.publico} por={eu.pessoa} mensagens={minhas} publicado={estado === 'publicado'} transcricaoAutomatica={p.transcricaoAutomatica} comFotos citando={p.citando} semAncoras marca={p.marca}>
     {
       // "Publicar relato" só aparece quando há o que publicar, e o script o leva para dentro da linha de estado
       estado !== 'publicado' && (

@@ -3790,6 +3790,37 @@ export async function listarMensagensDosRelatos(relatos: Pick<Relato, 'id' | 'te
   );
 }
 
+/**
+ * A conversa de um relato como o banco a tem: o relato, as mensagens gravadas, os áudios com a transcrição e as
+ * fotos com a legenda. É o que a gravação compara entre a leitura e o lote, e o que a marca resume.
+ */
+function retratoDaConversa(relato: Pick<Relato, 'id' | 'texto' | 'situacao'> | undefined, gravadas: readonly ReturnType<typeof lerMensagem>[], audios: readonly Pick<Audio, 'id' | 'transcricao'>[], fotos: readonly Pick<Foto, 'id' | 'legenda'>[]): string {
+  // A comparação vale sempre: sem a janela sem script, nenhum pedido só acrescenta no fim (MEM-24)
+  return JSON.stringify([
+    relato?.id, relato?.texto, relato?.situacao, gravadas,
+    audios.map((a) => [a.id, a.transcricao]),
+    fotos.slice().sort((a, b) => a.id - b.id).map((f) => [f.id, f.legenda]),
+  ]);
+}
+
+/**
+ * A marca da conversa que uma página leu (revisão MEM-31 da MEM-30): o resumo da conversa do relato, com as
+ * mesmas leituras da gravação (`acompanharConversa`). A janela recebe a marca com a página, devolve-a em cada
+ * gravação e recebe a nova a cada gravação aceita. A aba que ficou com a conversa de antes (a outra aba, o celular
+ * esquecido) manda a marca velha e recebe 409, sem gravar nada (Gui, 28/11: a gravação que perde recebe 409, e
+ * nada se perde). Sem relato, a marca é vazia. Só a conversa entra: a espera do relato e o público, não.
+ */
+export async function marcaDaConversa(relato: Pick<Relato, 'id' | 'texto' | 'situacao'> | undefined, gravadas: readonly ReturnType<typeof lerMensagem>[], audios: readonly Pick<Audio, 'id' | 'transcricao'>[], fotos: readonly Pick<Foto, 'id' | 'legenda'>[]): Promise<string> {
+  if (!relato) return '';
+  const resumo = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(retratoDaConversa(relato, gravadas, audios, fotos)));
+  return [...new Uint8Array(resumo).slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** A marca da conversa de um relato, lida do banco agora (a resposta de cada gravação aceita a leva). */
+export async function marcaDoRelato(relato: Relato | undefined): Promise<string> {
+  return (await acompanharConversa().ler(relato)).marca;
+}
+
 /** Guarda o que o pedido leu antes de tentar gravar. As regras de visibilidade são relidas a cada tentativa. */
 export function acompanharConversa() {
   let primeira: string | undefined;
@@ -3804,15 +3835,10 @@ export function acompanharConversa() {
       ]);
       const sons = audios.map((a) => a.id);
       const imagens = fotos.map((f) => f.id);
-      // A comparação vale sempre: sem a janela sem script, nenhum pedido só acrescenta no fim (MEM-24)
-      const atual = JSON.stringify([
-        id, relato?.texto, relato?.situacao, gravadas,
-        audios.map((a) => [a.id, a.transcricao]),
-        fotos.slice().sort((a, b) => a.id - b.id).map((f) => [f.id, f.legenda]),
-      ]);
+      const atual = retratoDaConversa(relato, gravadas, audios, fotos);
       if (primeira !== undefined && primeira !== atual) throw new RelatoMudou();
       primeira = atual;
-      return { audios, fotos, mensagens: mensagensDoRelato(gravadas, relato?.texto ?? '', sons, imagens) };
+      return { audios, fotos, mensagens: mensagensDoRelato(gravadas, relato?.texto ?? '', sons, imagens), marca: await marcaDaConversa(relato, gravadas, audios, fotos) };
     },
   };
 }

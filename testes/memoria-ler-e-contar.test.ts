@@ -20,6 +20,9 @@ describe.skipIf(!(await temSqlite()))('MEM-30: a memória como lugar de ler e co
   const relatos = await import('../src/pages/api/relatos');
   const reacoes = await import('../src/pages/api/reacoes');
   const { noPedido } = await import('../src/lib/servidor/ambiente');
+  const { RECADO_MEMORIA_MUDOU } = await import('../src/lib/servidor/repositorio');
+  const { readFileSync } = await import(/* @vite-ignore */ 'node:fs' as string) as { readFileSync: (caminho: string, codificacao: 'utf8') => string };
+  const ler = (c: string) => readFileSync(c, 'utf8');
   type Usuario = import('../src/lib/servidor/permissoes').Usuario;
   const tipos = await repo.listarTipos();
   let memoria: Awaited<ReturnType<typeof paginaAstro>>;
@@ -207,6 +210,123 @@ describe.skipIf(!(await temSqlite()))('MEM-30: a memória como lugar de ler e co
         sql('DELETE FROM envios');
         sql('DELETE FROM relatos WHERE id = ?', meu.relato);
       }
+    });
+  });
+
+  describe('revisão MEM-31: a segunda aba com a conversa de antes', () => {
+    // O Astro escreve o atributo vazio sem o valor (data-marca): a marca vazia, de quem ainda não tem relato
+    const marcaDe = (html: string) => { const m = /data-marca(?:="([^"]*)")?[\s>]/.exec(lugarDe(html)); return m ? (m[1] ?? '') : undefined; };
+    const texto = (t: string) => ({ tipo: 'texto', texto: t });
+    const gravar = (quem: Usuario, marca: string | undefined, envio: string, mensagens: Record<string, unknown>[], situacao: 'rascunho' | 'publicada' = 'publicada', memoriaId = M) =>
+      postar(relatos, '/api/relatos', quem, { memoria: memoriaId, por: quem.pessoa, publico: 'todos', situacao, envio, mensagens, ...(marca !== undefined ? { marca } : {}) });
+
+    it('a primeira aba grava, e a segunda, com a lista de antes, recebe 409 sem apagar nada; a primeira segue mandando em sequência', async () => {
+      const meu = relatoCom('lucas-magno', 'lucas-magno', 'publicada', 'A primeira mensagem, das duas abas.');
+      try {
+        // As duas abas abrem a mesma conversa
+        const [abaA, abaB] = [await abrir(lucas), await abrir(lucas)];
+        const marcaLida = marcaDe(abaA.html)!;
+        expect(marcaLida).toMatch(/^[0-9a-f]{24}$/);
+        expect(marcaDe(abaB.html)).toBe(marcaLida);
+        const base = { id: meu.mensagem, ...texto('A primeira mensagem, das duas abas.') };
+        // A primeira aba manda uma mensagem e termina antes de a segunda mandar
+        const a1 = await gravar(lucas, marcaLida, 'mem31-aba-a-1', [base, texto('Da primeira aba.')]);
+        expect(a1.status).toBe(200);
+        const { marca: marcaNova, mensagens } = (await a1.json()) as { marca: string; mensagens: { id: number }[] };
+        expect(marcaNova).not.toBe(marcaLida);
+        // A segunda, com a lista de antes, perde: o recado de hoje, e nada muda no banco
+        const antes = impressao();
+        const b1 = await gravar(lucas, marcaLida, 'mem31-aba-b-1', [base, texto('Da segunda aba, que ficou esquecida.')]);
+        expect(b1.status).toBe(409);
+        expect(await b1.json()).toEqual({ erro: RECADO_MEMORIA_MUDOU });
+        expect(impressao()).toBe(antes);
+        expect((banco.sqlite.prepare('SELECT texto FROM relato_mensagens WHERE relato_id = ? ORDER BY ordem').all(meu.relato) as { texto: string }[]).map((m) => m.texto)).toEqual(['A primeira mensagem, das duas abas.', 'Da primeira aba.']);
+        // A primeira segue, com a marca que recebeu, mandando em sequência
+        const a2 = await gravar(lucas, marcaNova, 'mem31-aba-a-2', [base, { id: mensagens[1].id, ...texto('Da primeira aba.') }, texto('E mais uma, em sequência.')]);
+        expect(a2.status).toBe(200);
+        // Depois de recarregar, a segunda aba recebe a marca de agora e grava
+        const recarregada = marcaDe((await abrir(lucas)).html);
+        expect(recarregada).toBe(((await a2.json()) as { marca: string }).marca);
+      } finally {
+        sql('DELETE FROM relato_mensagens WHERE relato_id = ?', meu.relato);
+        sql('DELETE FROM envios');
+        sql('DELETE FROM relatos WHERE id = ?', meu.relato);
+      }
+    });
+
+    it('sem relato, as duas abas partem da marca vazia: a primeira cria o rascunho, e a segunda recebe 409', async () => {
+      try {
+        const [abaA, abaB] = [await abrir(lucas), await abrir(lucas)];
+        expect(marcaDe(abaA.html)).toBe('');
+        expect(marcaDe(abaB.html)).toBe('');
+        expect((await gravar(lucas, '', 'mem31-novo-a', [texto('Começou na primeira aba.')], 'rascunho')).status).toBe(201);
+        const antes = impressao();
+        const b = await gravar(lucas, '', 'mem31-novo-b', [texto('Começou na segunda aba.')], 'rascunho');
+        expect(b.status).toBe(409);
+        expect(impressao()).toBe(antes);
+      } finally {
+        const r = linha<{ id: number } | undefined>('SELECT id FROM relatos WHERE memoria_id = ? AND por = ?', M, lucas.pessoa);
+        if (r) {
+          sql('DELETE FROM relato_mensagens WHERE relato_id = ?', r.id);
+          sql('DELETE FROM relatos WHERE id = ?', r.id);
+        }
+        sql('DELETE FROM envios');
+      }
+    });
+
+    it('a resposta perdida mandada de novo, com a marca de antes, responde como a primeira e devolve a marca de agora', async () => {
+      const meu = relatoCom('lucas-magno', 'lucas-magno', 'publicada', 'A mensagem antes da resposta perdida.');
+      try {
+        const marcaLida = marcaDe((await abrir(lucas)).html)!;
+        const lista = [{ id: meu.mensagem, ...texto('A mensagem antes da resposta perdida.') }, texto('A que perdeu a resposta.')];
+        const primeira = await gravar(lucas, marcaLida, 'mem31-repetido', lista);
+        expect(primeira.status).toBe(200);
+        const marcaNova = ((await primeira.json()) as { marca: string }).marca;
+        const repetida = await gravar(lucas, marcaLida, 'mem31-repetido', lista);
+        expect(repetida.status).toBe(200);
+        expect(await repetida.json()).toMatchObject({ repetido: true, marca: marcaNova });
+      } finally {
+        sql('DELETE FROM relato_mensagens WHERE relato_id = ?', meu.relato);
+        sql('DELETE FROM envios');
+        sql('DELETE FROM relatos WHERE id = ?', meu.relato);
+      }
+    });
+
+    it('quando só o público mudou, a marca continua valendo, e a espera do relato que nasce segue a conta de sempre', async () => {
+      const R = 'mem31-publico';
+      const familia = lucas.nucleos[0];
+      sql(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao, visibilidade) VALUES (?, 'Só o público mudou', 2004, 'outro', 'gui', 'publicada', 'nucleos')`, R);
+      sql('INSERT INTO memoria_nucleos (memoria_id, nucleo_id) VALUES (?, ?)', R, familia);
+      sql(`INSERT INTO versoes (tipo, item_id, dados, autor) VALUES ('memoria', ?, ?, 'gui')`, R, JSON.stringify({ visibilidade: 'nucleos', nucleos: [familia] }));
+      const { html } = await abrir(lucas, `/memorias/${R}`);
+      const publico = /data-publico="([^"]*)"/.exec(lugarDe(html))![1];
+      sql(`UPDATE memorias SET visibilidade = 'todos', versao = versao + 1 WHERE id = ?`, R);
+      sql('DELETE FROM memoria_nucleos WHERE memoria_id = ?', R);
+      const r = await postar(relatos, '/api/relatos', lucas, { memoria: R, por: lucas.pessoa, publico, situacao: 'rascunho', envio: 'mem31-publico', marca: marcaDe(html), mensagens: [texto('Escrevi com a página aberta.')] });
+      expect(r.ok).toBe(true);
+      expect(JSON.parse(linha<{ s: string }>('SELECT so_para_nucleos AS s FROM relatos WHERE memoria_id = ? AND por = ?', R, lucas.pessoa).s)).toEqual([familia]);
+    });
+
+    it('a página do relato com ?por= leva a mesma marca, e a aba de antes também recebe 409', async () => {
+      const rel = await relato.render({ params: { id: M }, locals: { usuario: elizete, tipos }, request: new Request(`http://localhost/memorias/${M}/relato?por=vo-bela`) });
+      const marcaLida = /data-marca="([^"]*)"/.exec(rel)![1];
+      const daVo = linha<{ id: number }>(`SELECT id FROM relatos WHERE memoria_id = ? AND por = 'vo-bela' AND registrado_por = 'elizete'`, M).id;
+      const mensagem = linha<{ id: number }>('SELECT id FROM relato_mensagens WHERE relato_id = ?', daVo).id;
+      const lista = (extra: string) => [{ id: mensagem, ...texto('SEGREDO-DA-VO-BELA-PELA-ELIZETE') }, texto(extra)];
+      const corpo = (envio: string, extra: string) => ({ memoria: M, por: 'vo-bela', publico: 'todos', situacao: 'rascunho', envio, marca: marcaLida, mensagens: lista(extra) });
+      const primeira = await postar(relatos, '/api/relatos', elizete, corpo('mem31-por-a', 'Da primeira aba.'));
+      expect(primeira.status).toBe(200);
+      const antes = impressao();
+      const segunda = await postar(relatos, '/api/relatos', elizete, corpo('mem31-por-b', 'Da segunda aba.'));
+      expect(segunda.status).toBe(409);
+      expect(impressao()).toBe(antes);
+    });
+
+    it('o script manda a marca em cada gravação e guarda a que volta de cada gravação aceita', () => {
+      const cliente = ler('src/lib/cliente/conversa.ts');
+      expect(cliente).toContain('let marca = raiz.dataset.marca;');
+      expect(cliente).toContain('...(marca !== undefined ? { marca } : {})');
+      expect(cliente).toContain('if (marca !== undefined && resultado.marca !== undefined) marca = resultado.marca;');
     });
   });
 
