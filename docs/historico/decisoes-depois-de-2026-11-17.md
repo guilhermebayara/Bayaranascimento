@@ -445,7 +445,7 @@ A sessão MEM-21 (branch `tst-formularios-pacote`, 30/11/2026) construiu a parte
 - **11A, a trilha da pessoa nova** (`regras/integrantes.md`, "Cadastro guiado"): duas marcas sempre; antes ela crescia de duas para quatro e para seis, e os nomes ("Ligação", "Perguntas", "Pronto") não batiam com a regra.
 - **12A, "Contar mais"** (`regras/formularios.md`, "Páginas de leitura"): no lugar de "Editar meu relato", que prometia mexer no que já foi dito.
 
-As respostas 1A, 4A, 5A, 6A e 8A (gravar a cada etapa, o caminho único de gravação, a etapa do relato na nova memória, "Salvar" como o cheio nas edições e o capítulo numa tela) tocam em rota, permissão ou na forma de gravar, e estão no [brief dos formulários](../briefs/formularios.md), com o porquê de cada uma.
+As respostas 1A, 4A, 5A, 6A e 8A (gravar a cada etapa, o caminho único de gravação, a etapa do relato na nova memória, "Salvar" como o cheio nas edições e o capítulo numa tela) tocam em rota, permissão ou na forma de gravar, e estão no [brief dos formulários](briefs/formularios.md), com o porquê de cada uma.
 
 ## A escolha do Gui no conceito dos formulários
 
@@ -496,3 +496,13 @@ Ficaram de fora, como casos de borda que o uso real não percorre, anotados no b
 - **Publicar não reenvia o público.** Com a escolha gravando na hora, "Publicar memória" deixou de levar "Quem pode ver" e as famílias, e na correção "Salvar" só os leva quando a pessoa mexeu neles na página.
 
 Ficaram como borda, no brief: a foto principal que muda quando o administrador salva só o lugar depois de restaurar a única foto, a foto com os dois vínculos (estado que a correção anterior impede de nascer) e a perda de acesso no meio do pedido da escolha.
+
+## MEM-23: o capítulo numa tela e a edição com um "Salvar"
+
+A MEM-23 (1º/12/2026, branch `tst-capitulo-numa-tela`, [GUI-145](https://linear.app/gui-bayara/issue/GUI-145/mem-23-capitulo-numa-tela-edicao-com-um-salvar-e-o-primeiro-clique-da)) construiu o que a escolha do Gui no conceito deixou para ela: as respostas 3, 4 e 8, mais a 8A da crítica. As regras entraram com a marca "(Gui, 30/11)" em `regras/capitulos.md` ("O capítulo novo numa tela", "A edição numa página e um Salvar", "Um pedido só"), `regras/formularios.md` ("Ações de etapa", "A linha de estado", "O verbo do botão é o do recado") e `regras/integrantes.md` ("Editar laço"). O que mudou no caminho:
+
+- **O capítulo deixou de ter etapas.** Antes, três etapas com trilha ("Que capítulo é esse?", "Onde ele se encaixa?", "Quem vê"), "Continuar" e a linha "Se não souber agora, é só continuar." (MEM-21). Agora uma tela, com o recolhido no valor de sempre. A trilha de "Sobre o capítulo" na coluna da esquerda (P79 do QA de design, 17/11) saiu junto.
+- **A edição virou um formulário só.** Antes, dois formulários, cada um com o seu salvar ("Salvar capítulo" e "Salvar memórias do capítulo", com os recados "Capítulo salvo." e "Memórias do capítulo salvas.", MEM-21), com "Sobre o capítulo" primeiro (P78). Agora as memórias vêm antes, e "Salvar" e "Salvo." são um só. A ação `memorias` de `/api/capitulos` saiu: a ficha e as memórias vão num pedido e gravam num lote. O conceito mandava dois pedidos em sequência e anotou que a falha do segundo deixava a página salva pela metade.
+- **A linha no cartão do laço é a peça da página.** No conceito, o script criava a linha no cartão (`criarLinhaFixa`); na construção, cada cartão que salva traz o `LinhaDeEstado.astro` escondido. A guarda da regra 16 (`scripts/formularios-gravar.mjs`) barrava `capituloMudou` e `lacoMudou` como coisas da MEM-23; com ela, esses dois textos entraram em `src/lib/linha-de-estado.ts`, e a guarda passou a barrar só a linha criada pelo script.
+- **Na época e no capítulo por período, "Sobre o capítulo" não tem título de parte.** É a página inteira, e o título ficava empilhado logo acima de "Que capítulo é esse?". Escolha da sessão, que o Gui pode rever.
+- **O defeito do primeiro clique.** Na edição, com mouse, o primeiro clique numa memória achada pela busca não marcava a caixa. A causa confirmada: o campo de busca disparava `change` ao perder o foco, entre o `mousedown` e o `mouseup` do clique; o ouvinte de `change` da lista rodava `aplicar()`, e o `lista.prepend(...)` tirava e punha de volta as linhas (42 nós num caso medido), o que cancelava o `click`. No toque e pelo teclado o clique chegava, como o Gui tinha visto. O `change` vindo da busca deixou de arrumar a lista.

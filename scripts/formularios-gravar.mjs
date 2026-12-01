@@ -1,12 +1,12 @@
 // A regra 16 da guarda da produção (scripts/confere-producao.mjs): o padrão dos formulários que grava a cada
-// passo (MEM-24, escolha do Gui no conceito MEM-22, 30/11/2026; brief em docs/briefs/formularios.md). Separada
+// passo (MEM-24, escolha do Gui no conceito MEM-22, 30/11/2026; brief em docs/historico/briefs/formularios.md). Separada
 // num módulo para o teste (testes/guarda-formularios.test.ts) conferir cada recusa.
 //
 // - Nada do que era só da exploração chega ao site: a troca de proposta (`?proposta`, `data-proposta`), o
 //   simulador da linha (`?simular`, `data-simular`, o evento `conceito:simular`, o guardar de mentira), a tela
 //   sem script simulada (`?sem-script=1`), a faixa do conceito e o módulo src/lib/cliente/formularios-conceito.ts.
-//   O que era de capítulo e de pessoa (a linha "falta salvar" do capítulo e do laço, a linha criada no cartão
-//   do laço) é da MEM-23 e também não entra por aqui.
+//   A linha "falta salvar" do capítulo e do laço chegou com a MEM-23 (1º/12/2026), com a peça de sempre
+//   (LinhaDeEstado.astro, na página): a linha criada pelo script no cartão do laço, do conceito, continua de fora.
 // - Um caminho só de gravação (4A): a ficha da memória e a janela do relato gravam só pelo pedido em JSON.
 //   As rotas não leem formulário comum nem reescrevem a página, e as telas não têm formulário que mande
 //   para elas.
@@ -30,9 +30,7 @@ export const DA_EXPLORACAO = [
   ['sem-script=1', 'a tela sem script simulada'],
   [/(?<![\w-])data-sem-script\b/, 'a tela sem script simulada'],
   ['dataset.semScript', 'a tela sem script simulada'],
-  ['capituloMudou', 'a linha do capítulo (MEM-23)'],
-  ['lacoMudou', 'a linha do laço (MEM-23)'],
-  ['criarLinhaFixa', 'a linha do cartão do laço (MEM-23)'],
+  ['criarLinhaFixa', 'a linha criada pelo script no cartão do laço (a MEM-23 usa a peça da página)'],
 ];
 
 const ROTAS = ['src/pages/api/memorias.ts', 'src/pages/api/relatos.ts'];

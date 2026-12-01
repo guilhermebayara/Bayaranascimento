@@ -1299,24 +1299,6 @@
   .pagina-de-formulario .painel .formulario.com-etapas > .etapas {
     margin-bottom: var(--e-6);
   }
-  /* Na edição do capítulo, a parte "Sobre o capítulo" usa a largura inteira e a trilha dela vai para
-     a coluna da esquerda, na altura dessa parte, como no capítulo novo */
-  .pagina-de-formulario > .painel--com-trilha {
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    max-width: none;
-    border-top: 0;
-    padding-top: 0;
-  }
-  .pagina-de-formulario > .painel--com-trilha > * {
-    grid-column: 5 / -1;
-  }
-  .pagina-de-formulario > .painel--com-trilha > .formulario.com-etapas {
-    grid-column: 1 / -1;
-  }
-  .pagina-de-formulario > .painel--com-trilha > .formulario.com-etapas > .etapas {
-    margin-bottom: 0;
-  }
   .pagina-de-formulario .etapas button {
     justify-content: start;
     width: 100%;
@@ -2820,3 +2802,101 @@
 .pagina-de-formulario > .sem-script {
   margin-top: var(--e-5);
 }
+
+/* --- O capítulo numa tela e a edição com um "Salvar" (respostas 3 e 8 do Gui no conceito; MEM-23) ----- */
+
+/* As partes da ficha do capítulo, sem etapas: o vão entre perguntas é o de sempre entre grupos */
+.pagina-de-formulario .ficha-do-capitulo {
+  display: grid;
+  gap: var(--e-6);
+}
+.pagina-de-formulario .ficha-do-capitulo__parte {
+  display: grid;
+  gap: var(--e-5);
+}
+
+/* O recolhido com o valor de sempre (8A): uma linha quieta, com o valor em mono e "Mudar". Aberto, mostra
+   as perguntas no lugar, um degrau abaixo da pergunta da tela */
+.pagina-de-formulario .recolhido {
+  display: grid;
+  border-top: 1px solid var(--fio);
+}
+.pagina-de-formulario .recolhido > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--e-4);
+  min-height: var(--toque);
+  padding-block: var(--e-2);
+  list-style: none;
+  cursor: pointer;
+}
+.pagina-de-formulario .recolhido > summary::-webkit-details-marker {
+  display: none;
+}
+.pagina-de-formulario .recolhido > summary:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 3px;
+}
+.pagina-de-formulario .recolhido__valor {
+  flex: 1 1 12rem;
+  color: var(--tinta);
+  text-transform: none;
+}
+.pagina-de-formulario .recolhido__mudar {
+  margin-left: auto;
+}
+.pagina-de-formulario .recolhido[open] > summary .recolhido__abrir,
+.pagina-de-formulario .recolhido:not([open]) > summary .recolhido__fechar {
+  display: none;
+}
+.pagina-de-formulario .recolhido[open] > section {
+  margin-top: var(--e-5);
+}
+.pagina-de-formulario .recolhido[open] > section + section {
+  margin-top: var(--e-7);
+}
+.pagina-de-formulario .recolhido fieldset legend {
+  margin-bottom: var(--e-3);
+  font-size: var(--t-titulo-3);
+  line-height: 1.15;
+}
+/* "Sobre o capítulo" recolhido: o título da parte fica colado na linha que ele nomeia */
+.pagina-de-formulario .recolhido--parte {
+  border-top: 0;
+}
+.pagina-de-formulario .painel > h2 + .recolhido--parte {
+  margin-top: calc(var(--e-2) - var(--e-5));
+}
+.pagina-de-formulario .recolhido--parte[open] > .ficha-do-capitulo {
+  margin-top: var(--e-5);
+}
+
+/* A edição do capítulo: as memórias antes de "Sobre o capítulo", e um "Salvar" para as duas */
+.pagina-de-formulario .edicao-do-capitulo > .painel:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+.pagina-de-formulario .memorias-do-capitulo {
+  display: grid;
+  gap: var(--e-5);
+  min-width: 0;
+}
+.pagina-de-formulario .memorias-do-capitulo:disabled .lista-de-marcar {
+  opacity: 0.55;
+}
+/* Numa tela só, as ações e o recolhido param na largura dos campos */
+.pagina-de-formulario .formulario--numa-tela > :is(.acoes, .ficha-do-capitulo),
+.pagina-de-formulario .edicao-do-capitulo > :is(.acoes, .painel) {
+  max-width: min(var(--coluna), var(--medida));
+}
+/* A linha de estado junto das ações, logo abaixo da barra: na edição do capítulo e no cartão aberto de um
+   laço, na edição da pessoa */
+.pagina-de-formulario .edicao-do-capitulo > [data-linha-de-estado='acoes'] {
+  max-width: min(var(--coluna), var(--medida));
+  margin-top: calc(var(--e-3) - var(--e-6));
+}
+.pagina-de-formulario .acoes + [data-linha-de-estado='acoes'] {
+  margin-top: calc(-1 * var(--e-2));
+}
+

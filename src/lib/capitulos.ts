@@ -337,3 +337,19 @@ export function resumoDoCapitulo<M extends MemoriaParaCapitulo>(c: Capitulo, cap
     memorias: dele.length,
   };
 }
+
+/** Junta nomes como numa frase: "Bayara", "Bayara e Bracarense", "Bayara, Nascimento e Bracarense". */
+function emFrase(nomes: string[]): string {
+  return nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : (nomes[0] ?? '');
+}
+
+/**
+ * O valor de sempre do recolhido do capítulo (resposta 8A do Gui à crítica dos formulários; MEM-23): onde o
+ * capítulo se encaixa, os temas, quando há, e quem vê, numa linha. "Solto · toda a família vê" é o capítulo
+ * que ninguém mexeu. Vale no servidor, que escreve a linha, e no navegador, que a acompanha.
+ */
+export function valorDoRecolhido(escolha: { maior?: string; temas: string; so: boolean; familias: string[] }): string {
+  const temas = escolha.temas.split(',').map((t) => t.trim()).filter(Boolean).join(', ');
+  const quemVe = !escolha.so ? 'toda a família vê' : escolha.familias.length === 0 ? 'só as famílias marcadas veem' : `só ${emFrase(escolha.familias)} ${escolha.familias.length > 1 ? 'veem' : 'vê'}`;
+  return [escolha.maior ? `Dentro de “${escolha.maior}”` : 'Solto', ...(temas ? [`temas: ${temas}`] : []), quemVe].join(' · ');
+}

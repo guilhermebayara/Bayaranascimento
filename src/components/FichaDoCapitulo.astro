@@ -1,11 +1,17 @@
 ---
-// Formulário de capítulo, em etapas. Serve para criar e para editar.
+// Os campos do capítulo, numa tela só (resposta 8A do Gui à crítica dos formulários, 30/11/2026; conceito
+// MEM-22, construção MEM-23). Serve para criar e para editar, e não traz o formulário nem as ações: o
+// capítulo novo (src/pages/capitulos/novo.astro) e a edição (src/pages/capitulos/[id]/editar.astro), que
+// junta as memórias e estes campos num pedido só, os põem em volta. No uso mais comum o capítulo tem um
+// campo, o título: "onde se encaixa" e "quem vê" ficam recolhidos no valor de sempre ("Solto · toda a
+// família vê"), com "Mudar", no modelo de "Foto e história" da pessoa nova, e o texto de abertura fica
+// recolhido enquanto está vazio. Sem script, os recolhidos abrem ao toque, como todo `details`.
 import CampoAno from './CampoAno.astro';
 import QuemEstava from './QuemEstava.astro';
 import { Familia } from '../lib/parentesco';
 import { comArtigo } from '../lib/servidor/conteudo';
 import { MESES } from '../lib/datas';
-import { modoNoFormulario, type Capitulo } from '../lib/capitulos';
+import { modoNoFormulario, valorDoRecolhido, type Capitulo } from '../lib/capitulos';
 import { familiasDe, listarCapitulos, listarCasais, listarFiliacoes, listarIntegrantes, listarIntegrantesQueVe, listarNucleos, listarTemasVisiveis } from '../lib/servidor/repositorio';
 
 interface Props {
@@ -41,18 +47,23 @@ const proximos = Object.fromEntries(
 const temas = await listarTemasVisiveis(usuario);
 const temasDoCapitulo = (c?.temas ?? []).map((id) => temas.find((t) => t.id === id)?.nome).filter(Boolean).join(', ');
 const modo = modoNoFormulario(c);
+// O valor de sempre do recolhido, escrito no servidor e acompanhado pelo script (valorDoRecolhido, em
+// src/lib/capitulos.ts): onde o capítulo se encaixa, os temas, quando há, e quem vê
+const valor = valorDoRecolhido({
+  maior: c?.dentroDe ? todos.find((x) => x.id === c.dentroDe)?.titulo : undefined,
+  temas: temasDoCapitulo,
+  so: c?.visibilidade === 'nucleos',
+  familias: c?.visibilidade === 'nucleos' ? todosOsNucleos.filter((n) => c.nucleos.includes(n.id)).map((n) => n.nome) : [],
+});
 const datas = [
   { prefixo: 'inicio', rotulo: 'Começou em', mes: 'Mês em que começou', dia: 'Dia em que começou', data: c?.inicio, obrigatorio: true },
   { prefixo: 'fim', rotulo: 'Terminou em', mes: 'Mês em que terminou', dia: 'Dia em que terminou', data: c?.fim, obrigatorio: false },
 ];
 ---
 
-<form class="formulario" method="post" action="/api/capitulos" data-ficha-capitulo>
-  <input type="hidden" name="acao" value="salvar" />
-  {c && <input type="hidden" name="id" value={c.id} />}
-
-  {/* As etapas são perguntas, como nos outros formulários (P75 do QA de design de 17/11/2026) */}
-  <section data-etapa="Que capítulo é esse?">
+<div class="ficha-do-capitulo" data-ficha-capitulo>
+  {/* As partes são perguntas, como nos outros formulários (P75 do QA de design de 17/11/2026) */}
+  <section class="ficha-do-capitulo__parte">
     <fieldset>
       <legend>Que capítulo é esse?</legend>
       <label class="campo">
@@ -138,17 +149,38 @@ const datas = [
         />
         </div>
       </div>
-      <label class="campo">
-        <span>Texto de abertura <small>(opcional)</small></span>
-        <textarea name="abertura" rows="5" maxlength="5000" placeholder="Algumas linhas que apresentam esse momento para quem chegar.">{c?.abertura ?? ''}</textarea>
-      </label>
+      {/* O texto de abertura fica recolhido enquanto está vazio, como "Foto e história" na pessoa nova (resposta 8) */}
+      {
+        c?.abertura ? (
+          <label class="campo">
+            <span>Texto de abertura <small>(opcional)</small></span>
+            <textarea name="abertura" rows="5" maxlength="5000" placeholder="Algumas linhas que apresentam esse momento para quem chegar.">{c.abertura}</textarea>
+          </label>
+        ) : (
+          <details class="mais-opcoes">
+            <summary>Texto de abertura</summary>
+            <label class="campo">
+              <span class="so-leitor">Texto de abertura</span>
+              <textarea name="abertura" rows="5" maxlength="5000" placeholder="Algumas linhas que apresentam esse momento para quem chegar." />
+            </label>
+          </details>
+        )
+      }
     </fieldset>
   </section>
 
-  <section data-etapa="Onde ele se encaixa?">
+  {/* O recolhido com o valor de sempre (8A): quem só quer criar o capítulo não passa por telas sem decidir
+      nada. "Mudar" abre as duas perguntas no lugar, e a linha acompanha o que foi escolhido. */}
+  <details class="recolhido" data-recolhido>
+    <summary>
+      <span class="recolhido__valor ficha" data-recolhido-valor>{valor}</span>
+      <span class="acao recolhido__mudar" aria-hidden="true"><span class="recolhido__abrir">Mudar</span><span class="recolhido__fechar">Fechar</span></span>
+      <span class="so-leitor">Mudar onde o capítulo se encaixa e quem vê</span>
+    </summary>
+
+  <section class="ficha-do-capitulo__parte">
     <fieldset>
       <legend>Onde ele se encaixa?</legend>
-      <p class="dica etapa-opcional">Se não souber agora, é só continuar.</p>
       {
         maiores.length > 0 && (
           <label class="campo">
@@ -173,7 +205,7 @@ const datas = [
     </fieldset>
   </section>
 
-  <section data-etapa="Quem vê">
+  <section class="ficha-do-capitulo__parte">
     <fieldset>
       <legend>Quem pode ver?</legend>
       <p class="dica">Vale para o título e o texto de abertura. Cada memória dentro do capítulo continua com a visibilidade dela.</p>
@@ -202,18 +234,14 @@ const datas = [
       }
     </fieldset>
   </section>
-
-  <div class="acoes acoes--etapas">
-    <button type="button" class="botao botao--leve" data-etapa-voltar>Voltar</button>
-    <button type="button" class="botao" data-etapa-continuar>Continuar</button>
-    <button type="submit" class="botao" data-so-no-fim={c ? undefined : ''}>{c ? 'Salvar capítulo' : 'Criar capítulo'}</button>
-  </div>
-</form>
+  </details>
+</div>
 
 <script>
   import { ligarDatas } from '../lib/cliente/datas';
-  import { ligarCamposDeAno, montarEtapas } from '../lib/cliente/etapas';
+  import { ligarCamposDeAno } from '../lib/cliente/etapas';
   import { ligarQuemEstava } from '../lib/cliente/quem-estava';
+  import { valorDoRecolhido } from '../lib/capitulos';
 
   const form = document.querySelector<HTMLFormElement>('[data-ficha-capitulo]');
   if (form) {
@@ -240,6 +268,32 @@ const datas = [
       { ano: 'inicioAno', mes: 'inicioMes', dia: 'inicioDia' },
       { ano: 'fimAno', mes: 'fimMes', dia: 'fimDia' },
     ]);
-    montarEtapas(form);
+
+    // O recolhido diz o valor de agora
+    const recolhido = form.querySelector<HTMLDetailsElement>('[data-recolhido]');
+    const valor = recolhido?.querySelector<HTMLElement>('[data-recolhido-valor]');
+    if (recolhido && valor) {
+      const dizer = () => {
+        const dentro = form.querySelector<HTMLSelectElement>('select[name="dentroDe"]');
+        const quemVe = form.querySelector<HTMLInputElement>('input[name="visibilidade"]:checked') ?? form.querySelector<HTMLInputElement>('input[type="hidden"][name="visibilidade"]');
+        valor.textContent = valorDoRecolhido({
+          maior: dentro?.value ? dentro.selectedOptions[0]?.textContent?.trim() : undefined,
+          temas: form.querySelector<HTMLInputElement>('input[name="temas"]')?.value ?? '',
+          so: quemVe?.value === 'nucleos',
+          familias: [...recolhido.querySelectorAll<HTMLInputElement>('input[type="checkbox"][name="nucleos"]:checked')].map((caixa) => caixa.nextElementSibling?.textContent?.trim() ?? ''),
+        });
+      };
+      recolhido.addEventListener('input', dizer);
+      recolhido.addEventListener('change', dizer);
+    }
+    // O campo que o navegador segura no envio pode estar num recolhido fechado (o deste capítulo ou, na
+    // edição, "Sobre o capítulo"): abre todos em volta dele, para o aviso aparecer
+    form.addEventListener(
+      'invalid',
+      (evento) => {
+        for (let aberto = (evento.target as Element).closest('details'); aberto; aberto = aberto.parentElement?.closest('details') ?? null) aberto.open = true;
+      },
+      true,
+    );
   }
 </script>

@@ -14,6 +14,7 @@ import Opcoes from '../../../components/Opcoes.astro';
 import ComoSeReferir from '../../../components/ComoSeReferir.astro';
 import CampoData from '../../../components/CampoData.astro';
 import Retrato from '../../../components/visual/Retrato.astro';
+import LinhaDeEstado from '../../../components/visual/LinhaDeEstado.astro';
 import { formatarData, jaFaleceu, vidaSemRotulo } from '../../../lib/datas';
 import { enderecoDoRetrato } from '../../../lib/retratos';
 import { coresDasPessoas } from '../../../lib/familias';
@@ -583,6 +584,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                         <CampoData prefixo="adocao" id={`adocao-${p.responsavel}`} ano={p?.adocao?.ano} mes={p?.adocao?.mes} dia={p?.adocao?.dia} />
                       </div>
                       <div class="acoes"><button class="botao" type="submit">Salvar</button><button class="botao botao--leve" type="button" data-editar-cancelar hidden>Cancelar</button></div>
+                      <LinhaDeEstado lugar="acoes" escondida />
                     </form>
                     <ZonaDePerigo menor nivel={4}>
                     <p>{FRASE_DO_LACO}</p>
@@ -732,6 +734,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                           );
                         })()}
                         <div class="acoes"><button class="botao" type="submit">Salvar o casal</button><button class="botao botao--leve" type="button" data-editar-cancelar hidden>Cancelar</button></div>
+                        <LinhaDeEstado lugar="acoes" escondida />
                       </form>
                       <ZonaDePerigo menor nivel={4}>
                       <p>{FRASE_DO_CASAL}</p>
@@ -780,6 +783,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                         <CampoData prefixo="adocao" id={`adocao-${f.filho}`} ano={f?.adocao?.ano} mes={f?.adocao?.mes} dia={f?.adocao?.dia} />
                       </div>
                       <div class="acoes"><button class="botao" type="submit">Salvar</button><button class="botao botao--leve" type="button" data-editar-cancelar hidden>Cancelar</button></div>
+                      <LinhaDeEstado lugar="acoes" escondida />
                     </form>
                     <ZonaDePerigo menor nivel={4}>
                     <p>{FRASE_DO_LACO}</p>
@@ -837,6 +841,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                         <span>Só eu vejo este laço</span>
                       </label>
                       <div class="acoes"><button class="botao" type="submit">Salvar</button><button class="botao botao--leve" type="button" data-editar-cancelar hidden>Cancelar</button></div>
+                      <LinhaDeEstado lugar="acoes" escondida />
                     </form>
                     <ZonaDePerigo menor nivel={4}>
                     <p>{FRASE_DO_LACO}</p>
@@ -890,6 +895,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                             </select>
                           </label>
                           <div class="acoes"><button class="botao" type="submit">Salvar</button><button class="botao botao--leve" type="button" data-editar-cancelar hidden>Cancelar</button></div>
+                          <LinhaDeEstado lugar="acoes" escondida />
                         </form>
                         <ZonaDePerigo menor nivel={4}>
                         <p>{FRASE_DO_LACO}</p>
@@ -936,6 +942,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                         </select>
                       </label>
                       <div class="acoes"><button class="botao" type="submit">Salvar</button><button class="botao botao--leve" type="button" data-editar-cancelar hidden>Cancelar</button></div>
+                      <LinhaDeEstado lugar="acoes" escondida />
                     </form>
                     <ZonaDePerigo menor nivel={4}>
                     <p>{FRASE_DO_LACO}</p>
@@ -1150,6 +1157,8 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
   import { ligarDatas } from '../../../lib/cliente/datas';
   import { camposDo, devolver, type Guardado } from '../../../lib/cliente/guardar-formulario';
   import { ligarProximidades } from '../../../lib/cliente/proximidade';
+  import { LINHA } from '../../../lib/linha-de-estado';
+  import { linhaFixa } from '../../../lib/cliente/estado';
 
   // O slider de proximidade: a faixa acompanha, e na edição dos laços guarda sozinho, no lugar
   ligarProximidades();
@@ -1235,10 +1244,21 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
 
   // "Cancelar" no editor de um laço: desfaz o que foi mexido nele, fecha o cartão e devolve o foco ao
   // "Editar". Sem JavaScript o botão não aparece, e o "Editar" continua fechando o cartão.
+  // No cartão aberto de um laço, a linha de estado diz que falta salvar assim que a pessoa mexe num campo
+  // (resposta 4 do Gui no conceito dos formulários; MEM-23): laço não tem rascunho e grava uma vez, no
+  // "Salvar" do cartão, enquanto a proximidade, no alto do cartão, guarda sozinha. "Cancelar" desfaz e tira a
+  // linha. O cartão de "Adicionar" não tem a linha: ali não há o que ficar por salvar antes de terminar.
   for (const cancelar of document.querySelectorAll<HTMLButtonElement>('[data-editar-cancelar]')) {
     const edicao = cancelar.closest<HTMLDetailsElement>('[data-editar], [data-adicionar]');
     const formulario = cancelar.form;
     if (!edicao || !formulario) continue;
+    const lugarDaLinha = formulario.querySelector<HTMLElement>('[data-linha-de-estado]');
+    const linha = lugarDaLinha ? linhaFixa(lugarDaLinha) : undefined;
+    const mexeu = () => {
+      if (linha?.el.hidden) linha.repouso('pendente', LINHA.lacoMudou);
+    };
+    formulario.addEventListener('input', mexeu);
+    formulario.addEventListener('change', mexeu);
     cancelar.hidden = false;
     cancelar.addEventListener('click', () => {
       formulario.reset();
@@ -1247,6 +1267,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
       }
+      if (linha) linha.el.hidden = true;
       for (const aberta of edicao.querySelectorAll<HTMLDetailsElement>('details[open]')) aberta.open = false;
       edicao.open = false;
       edicao.querySelector('summary')?.focus();

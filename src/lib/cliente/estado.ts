@@ -1,5 +1,5 @@
 // A peça de feedback de estado, na parte que a linha de estado dos formulários usa (escolha do Gui no
-// conceito MEM-22, 30/11/2026; construção MEM-24, docs/briefs/formularios.md). O módulo inteiro nasceu na
+// conceito MEM-22, 30/11/2026; construção MEM-24, docs/historico/briefs/formularios.md). O módulo inteiro nasceu na
 // exploração E4 (branch tst-feedback, commit bdb8390, docs/briefs/feedback-de-estado.md) e ainda espera a
 // sessão de aplicação: lá estão os pedidos que só devolvem resposta boa (pedir, pedirJson, enviarArquivo), a
 // ação (agir), a fila dos envios e a rede da página. Aqui ficam, com os mesmos nomes e as mesmas frases, os

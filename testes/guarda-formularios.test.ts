@@ -32,9 +32,13 @@ describe('a guarda dos formulários (regra 16)', () => {
     expect(ler('src/pages/nova.astro')).toContain('data-data-sem-script');
   });
 
-  it('a linha do capítulo e a do laço são da MEM-23 e não entram por aqui', () => {
-    expect(problemas({ 'src/lib/linha-de-estado.ts': (t) => t.replace("mudou: 'Você mudou esta memória · falta salvar',", "mudou: 'Você mudou esta memória · falta salvar',\n  capituloMudou: 'Você mudou este capítulo · falta salvar',") }).join()).toContain('a linha do capítulo');
-    expect(problemas({ 'src/lib/cliente/estado.ts': (t) => `${t}\nexport function criarLinhaFixa() {}` }).join()).toContain('a linha do cartão do laço');
+  it('a linha do cartão do laço é a peça da página: a criada pelo script, do conceito, não entra (MEM-23)', () => {
+    expect(problemas({ 'src/lib/cliente/estado.ts': (t) => `${t}\nexport function criarLinhaFixa() {}` }).join()).toContain('a linha criada pelo script no cartão do laço');
+    // A linha do capítulo e a do laço chegaram com a MEM-23: os textos estão em linha-de-estado.ts
+    const linha = ler('src/lib/linha-de-estado.ts');
+    expect(linha).toContain("capituloMudou: 'Você mudou este capítulo · falta salvar',");
+    expect(linha).toContain("lacoMudou: 'Você mudou este laço · falta salvar',");
+    expect(problemas({}).join()).not.toMatch(/capituloMudou|lacoMudou/);
   });
 
   it('o formulário comum nas rotas, a página reescrita e o formulário que manda para elas são recusados', () => {

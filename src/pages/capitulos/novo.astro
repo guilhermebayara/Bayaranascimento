@@ -1,9 +1,20 @@
 ---
+// O capítulo novo numa tela (resposta 8A do Gui à crítica dos formulários, 30/11/2026; MEM-23): o título,
+// "Como as memórias entram?" e o recolhido com o valor de sempre. Uma ação cheia, "Criar capítulo", sem seta,
+// e "Voltar" em texto, do lado de sempre. Sem trilha e sem linha de estado: capítulo não tem rascunho, e o
+// botão diz "Salvando…" enquanto envia, como todo formulário comum. Funciona sem script.
 import Pagina from '../../components/formularios/Pagina.astro';
 import FichaDoCapitulo from '../../components/FichaDoCapitulo.astro';
 ---
 
 <Pagina titulo="Novo capítulo" secao="capitulos">
   <p slot="abertura">Um capítulo junta memórias que formam um momento maior. Só o título é obrigatório.</p>
-  <FichaDoCapitulo />
+  <form class="formulario formulario--numa-tela" method="post" action="/api/capitulos">
+    <input type="hidden" name="acao" value="salvar" />
+    <FichaDoCapitulo />
+    <div class="acoes acoes--etapas">
+      <a class="botao botao--leve acoes__saida" href="/capitulos">Voltar</a>
+      <button type="submit" class="botao">Criar capítulo</button>
+    </div>
+  </form>
 </Pagina>

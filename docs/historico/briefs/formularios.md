@@ -1,8 +1,10 @@
 # Formulários: gravar a cada passo e um caminho só de gravação
 
+> Construído: a MEM-24 (1º/12/2026) fez a memória e o relato, e a MEM-23 (1º/12/2026) fez o capítulo e a linha no cartão do laço. As regras estão em [`regras/formularios.md`](../../regras/formularios.md), [`regras/relatos.md`](../../regras/relatos.md), [`regras/capitulos.md`](../../regras/capitulos.md) e [`regras/integrantes.md`](../../regras/integrantes.md); este brief fica no histórico, com os casos de borda de "A construir, sem sessão".
+
 O brief da parte grande das respostas do Gui à crítica dos formulários (MEM-19, 30/11/2026). Vale para duas sessões: o conceito, com duas propostas e parada ([GUI-128](https://linear.app/gui-bayara/issue/GUI-128/formularios-conceito-do-padrao-que-grava-a-cada-passo-duas-propostas)), e a construção ([GUI-129](https://linear.app/gui-bayara/issue/GUI-129/formularios-gravar-a-cada-passo-e-caminho-unico-de-gravacao-ficha-e)). Escrito para uma sessão construir sem a conversa em que as respostas foram dadas.
 
-Leia antes: o [relatório da crítica](../critica/2026-11-30-formularios.md), inteiro, com o [esboço](../critica/2026-11-30-formularios/padrao-de-acoes.html) aberto no navegador; a [auditoria de simplificação](../auditoria/2026-11-29-simplificacao.md) (MEM-18), seções 1 a 5; e as regras de [`formularios.md`](../regras/formularios.md), [`relatos.md`](../regras/relatos.md), [`capitulos.md`](../regras/capitulos.md), [`integrantes.md`](../regras/integrantes.md) e [`permissoes.md`](../regras/permissoes.md).
+Leia antes: o [relatório da crítica](../../critica/2026-11-30-formularios.md), inteiro, com o [esboço](../../critica/2026-11-30-formularios/padrao-de-acoes.html) aberto no navegador; a [auditoria de simplificação](../../auditoria/2026-11-29-simplificacao.md) (MEM-18), seções 1 a 5; e as regras de [`formularios.md`](../../regras/formularios.md), [`relatos.md`](../../regras/relatos.md), [`capitulos.md`](../../regras/capitulos.md), [`integrantes.md`](../../regras/integrantes.md) e [`permissoes.md`](../../regras/permissoes.md).
 
 ## O padrão escolhido
 
@@ -18,7 +20,7 @@ As doze respostas foram a opção A, a recomendada. O padrão que a pessoa apren
 
 ## O que já está no site (MEM-21, 30/11/2026)
 
-A parte que não muda rota, permissão nem a forma de gravar foi construída na branch `tst-formularios-pacote` e virou regra (marca "(Gui, 30/11)"): a etapa opcional com "Continuar" sempre e a linha "…, é só continuar." na pergunta (2A); "Publicar relato" só com mensagem ou com texto na caixa, colado ao recado de estado que a janela já tinha (3A); "Relato publicado." junto da voz (7A); a seta só em "Continuar" (9A); os verbos da tabela "Como se chamam" onde a troca era só de texto (10A); a trilha da pessoa nova com duas marcas (11A); "Contar mais" (12A). O registro está no [histórico](../historico/decisoes-depois-de-2026-11-17.md#crítica-dos-formulários).
+A parte que não muda rota, permissão nem a forma de gravar foi construída na branch `tst-formularios-pacote` e virou regra (marca "(Gui, 30/11)"): a etapa opcional com "Continuar" sempre e a linha "…, é só continuar." na pergunta (2A); "Publicar relato" só com mensagem ou com texto na caixa, colado ao recado de estado que a janela já tinha (3A); "Relato publicado." junto da voz (7A); a seta só em "Continuar" (9A); os verbos da tabela "Como se chamam" onde a troca era só de texto (10A); a trilha da pessoa nova com duas marcas (11A); "Contar mais" (12A). O registro está no [histórico](../../historico/decisoes-depois-de-2026-11-17.md#crítica-dos-formulários).
 
 ## As respostas que ficam para cá, e o porquê
 
@@ -32,9 +34,9 @@ Os porquês vêm do relatório; as seções citadas são dele.
 
 ## O que o conceito precisa decidir (GUI-128)
 
-Conceito primeiro, com parada ([`regras/telas.md`](../regras/telas.md)): duas propostas numa prévia `tst-`, e a sessão para até o Gui escolher. Nada de rota antes da escolha.
+Conceito primeiro, com parada ([`regras/telas.md`](../../regras/telas.md)): duas propostas numa prévia `tst-`, e a sessão para até o Gui escolher. Nada de rota antes da escolha.
 
-1. **A linha de estado.** Onde fica (junto das ações, no esboço; ou presa ao alto da janela), o que diz em cada estado (rascunho guardado, guardando, falhou, publicado, sem rede) e como conversa com a [peça de feedback de estado](feedback-de-estado.md), que já tem a escolha do Gui e ainda não foi aplicada. As duas devem ser uma peça só, ou a linha de estado é um uso dela.
+1. **A linha de estado.** Onde fica (junto das ações, no esboço; ou presa ao alto da janela), o que diz em cada estado (rascunho guardado, guardando, falhou, publicado, sem rede) e como conversa com a [peça de feedback de estado](../../briefs/feedback-de-estado.md), que já tem a escolha do Gui e ainda não foi aplicada. As duas devem ser uma peça só, ou a linha de estado é um uso dela.
 2. **"Publicar relato" dentro da linha de estado** (quadro 2 do esboço) e "Ver na memória" depois de publicado. O recado de cada mensagem depois de publicado ("Salvo na memória.", hoje) vira o estado "Na memória · cada mensagem entra na hora".
 3. **A nova memória sem "Salvar rascunho"**: a barra de ações de cada etapa ("Voltar" e "Continuar") e a última etapa ("Publicar memória"). Como dizer, na primeira etapa, que a memória já existe como rascunho depois do primeiro "Continuar".
 4. **A edição sem "Continuar"** (6A): a correção da memória com "Salvar" em toda etapa e a frase como índice; a edição do capítulo com um salvar só ou duas páginas. Na edição da pessoa, onde cada cartão tem o seu salvar, o conceito diz se o padrão alcança ou fica como está.
@@ -69,7 +71,7 @@ A construção toca em permissão. Antes de ir para a `homologa`, uma revisão d
 
 ### As provas que mudam (MEM-18)
 
-Da [auditoria](../auditoria/2026-11-29-simplificacao.md), para reescrever ou retirar conforme o caminho, sem perder o que cada uma protege:
+Da [auditoria](../../auditoria/2026-11-29-simplificacao.md), para reescrever ou retirar conforme o caminho, sem perder o que cada uma protege:
 
 - **Ficha sem script (seção 3), nove:** 4 em `testes/revisao-z2.test.ts` (linhas 1082, 1097, 1115 e 1136), 3 em `testes/revisao-aa2.test.ts` (708, 743 e 794), 1 em `testes/pedido-recusado.test.ts` (280) e 1 de navegador em `testes/revisao-z2-navegador.test.ts` (525). As provas gerais de recusa, limites, fotos e lote continuam. Rever `regras/formularios.md`, "Quando o servidor recusa" e "Limites", e `docs/critica.md:109`.
 - **Janela sem script (seção 4), quatro:** 2 de navegador em `testes/revisao-z2-navegador.test.ts` (555 e 576) e 2 de acréscimo com script desligado em `testes/mem8-gravacao.test.ts` (265 e 293), mais 1 mista em `194`. A publicação, a citação e a gravação que falha têm provas em `testes/revisao-z2.test.ts` (595, 698 e 725) que acompanham o comportamento. Rever `regras/relatos.md` ("Sem script" e "No banco") e `regras/formularios.md`.
@@ -102,7 +104,7 @@ O conceito (GUI-128, MEM-22) ficou na branch `tst-formularios-conceito`, commit 
 
 ### O que a construção fez (GUI-129, MEM-24, branch `tst-formularios-gravar`)
 
-As regras estão em [`regras/formularios.md`](../regras/formularios.md#interação-dos-formulários) e [`regras/relatos.md`](../regras/relatos.md#relato-como-conversa), com a marca "(Gui, 30/11)", e a origem no [histórico](../historico/decisoes-depois-de-2026-11-17.md#a-escolha-do-gui-no-conceito-dos-formulários).
+As regras estão em [`regras/formularios.md`](../../regras/formularios.md#interação-dos-formulários) e [`regras/relatos.md`](../../regras/relatos.md#relato-como-conversa), com a marca "(Gui, 30/11)", e a origem no [histórico](../../historico/decisoes-depois-de-2026-11-17.md#a-escolha-do-gui-no-conceito-dos-formulários).
 
 - **A peça.** A linha de estado veio do conceito sem a faixa de troca de proposta, sem o simulador e sem o que era de capítulo e de pessoa: `src/components/visual/LinhaDeEstado.astro`, `src/lib/linha-de-estado.ts`, `src/lib/cliente/estado.ts` (o recorte da E4), `src/visual/estado.css`, `src/components/formularios/SemScript.astro`, as partes de `conversa.css` e `formulario.css` da memória e do relato, a voz da página (`data-voz`) no `Visual.astro` e a peça na página do sistema. A guarda da produção (regra 16, `scripts/formularios-gravar.mjs`) e `testes/guarda-formularios.test.ts` provam que o resto não chegou.
 - **Gravar a cada passo (1A e 5A).** Cada passo adiante da nova memória grava o rascunho; a seta da janela também. A resposta devolve os ids criados (a memória, as pessoas cadastradas pelo nome, as mensagens, as fotos), e a página os guarda sem recarregar: a pessoa cadastrada pelo nome vai como a pessoa na etapa seguinte, a mensagem leva o id e é atualizada no lugar, e `fotosMostradas` passa a ser o que a página mandou e a memória tem. "Salvar rascunho" saiu.
@@ -116,6 +118,8 @@ As regras estão em [`regras/formularios.md`](../regras/formularios.md#interaç�
 - A edição do capítulo numa página e um "Salvar" (resposta 3), com as memórias antes de "Sobre o capítulo" e um pedido só no mesmo lote, com o caso em `testes/pedido-recusado.test.ts`; o recado único "Salvo.".
 - O capítulo novo numa tela (8A), com "onde se encaixa" e "quem vê" recolhidos no valor de sempre ("Solto · toda a família vê · Mudar") e o "Texto de abertura" recolhido enquanto está vazio (resposta 8).
 - Na edição da pessoa, a linha "Você mudou este laço · falta salvar" no cartão aberto (resposta 4), com a peça desta construção.
+
+**Feito na MEM-23** (1º/12/2026, branch `tst-capitulo-numa-tela`, [GUI-145](https://linear.app/gui-bayara/issue/GUI-145/mem-23-capitulo-numa-tela-edicao-com-um-salvar-e-o-primeiro-clique-da)): os três itens acima, com o pedido único em `src/pages/api/capitulos.ts` e as provas da lista fechada em `testes/capitulo-pedido-unico.test.ts`. Junto, o defeito do primeiro clique numa memória achada pela busca da edição do capítulo. O registro está no [histórico](../decisoes-depois-de-2026-11-17.md#mem-23-o-capítulo-numa-tela-e-a-edição-com-um-salvar).
 
 ### A construir, sem sessão (casos de borda da revisão MEM-25)
 
