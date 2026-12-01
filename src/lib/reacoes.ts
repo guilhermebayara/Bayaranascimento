@@ -83,3 +83,11 @@ export function emSobre(sobre: string): string {
   if (/^os\s/i.test(t)) return `nos ${t.slice(3).trimStart()}`;
   return `em ${t}`;
 }
+
+/**
+ * Quantas pessoas reagiram a uma foto, para a conta pequena embaixo dela na parede (MEM-30): a parede fica sem
+ * símbolo nenhum, e reagir acontece na foto aberta. As marcas já vêm só com quem quem olha vê (listarReacoes).
+ */
+export function quantasPessoasReagiram(marcas: ReadonlyMap<SimboloDaReacao, readonly string[]> | undefined): number {
+  return new Set([...(marcas?.values() ?? [])].flat()).size;
+}

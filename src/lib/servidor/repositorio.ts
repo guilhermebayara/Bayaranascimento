@@ -1879,7 +1879,11 @@ export async function listarFotosDoRelato(relatoId: number): Promise<Foto[]> {
     .prepare('SELECT * FROM fotos WHERE relato_id = ? AND removida_em IS NULL ORDER BY memoria_id IS NULL, ordem, id')
     .bind(relatoId)
     .all<Record<string, unknown>>();
-  return results.map((f: Record<string, unknown>) => ({
+  return results.map((f: Record<string, unknown>) => lerFotoDoRelato(f, relatoId));
+}
+
+function lerFotoDoRelato(f: Record<string, unknown>, relatoId: number): Foto {
+  return {
     id: f.id as number,
     chave: f.chave as string,
     legenda: f.legenda as string | null,
@@ -1887,7 +1891,7 @@ export async function listarFotosDoRelato(relatoId: number): Promise<Foto[]> {
     enviadaPor: f.enviada_por as string,
     relatoId,
     copias: lerCopias(f.copias),
-  }));
+  };
 }
 
 type FotoDoRelato = { id: number; memoria_id: string | null; relato_id: number | null; enviada_por: string; legenda: string | null };
@@ -3790,6 +3794,67 @@ export async function listarMensagensDosRelatos(relatos: Pick<Relato, 'id' | 'te
   );
 }
 
+/**
+ * A conversa de um relato como o banco a tem: o relato, as mensagens gravadas, os áudios com a transcrição e as
+ * fotos com a legenda. É o que a gravação compara entre a leitura e o lote, e o que a marca resume.
+ */
+function retratoDaConversa(relato: Pick<Relato, 'id' | 'texto' | 'situacao'> | undefined, gravadas: readonly ReturnType<typeof lerMensagem>[], audios: readonly Pick<Audio, 'id' | 'transcricao'>[], fotos: readonly Pick<Foto, 'id' | 'legenda'>[]): string {
+  // A comparação vale sempre: sem a janela sem script, nenhum pedido só acrescenta no fim (MEM-24)
+  return JSON.stringify([
+    relato?.id, relato?.texto, relato?.situacao, gravadas,
+    audios.map((a) => [a.id, a.transcricao]),
+    fotos.slice().sort((a, b) => a.id - b.id).map((f) => [f.id, f.legenda]),
+  ]);
+}
+
+/**
+ * A marca da conversa que uma página leu (revisão MEM-31 da MEM-30): o resumo da conversa do relato, com as
+ * mesmas leituras da gravação (`acompanharConversa`). A janela recebe a marca com a página, devolve-a em cada
+ * gravação e recebe a nova a cada gravação aceita. A aba que ficou com a conversa de antes (a outra aba, o celular
+ * esquecido) manda a marca velha e recebe 409, sem gravar nada (Gui, 28/11: a gravação que perde recebe 409, e
+ * nada se perde). Sem relato, a marca é vazia. Só a conversa entra: a espera do relato e o público, não.
+ */
+export async function marcaDaConversa(relato: Pick<Relato, 'id' | 'texto' | 'situacao'> | undefined, gravadas: readonly ReturnType<typeof lerMensagem>[], audios: readonly Pick<Audio, 'id' | 'transcricao'>[], fotos: readonly Pick<Foto, 'id' | 'legenda'>[]): Promise<string> {
+  if (!relato) return '';
+  const resumo = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(retratoDaConversa(relato, gravadas, audios, fotos)));
+  return [...new Uint8Array(resumo).slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * A conversa que a própria pessoa registrou, num estado só, o de agora (revisão MEM-32 da MEM-30): o relato, as
+ * mensagens, os áudios e as fotos, lidos num lote só (o D1 lê o lote numa transação), depois de esquecer o que o
+ * pedido guardou no começo. É a resposta do pedido repetido: a resposta que se perdeu é mandada de novo, e a
+ * janela recebe as mensagens e a marca do mesmo estado, sem misturar o de antes com o de agora.
+ */
+export async function conversaDeAgora(memoriaId: string, por: string, usuario: Usuario): Promise<{ relato?: Relato; mensagens: Mensagem[]; marca: string }> {
+  esquecerAsLeiturasDoPedido();
+  const doRelato = `JOIN relatos r ON r.id = x.relato_id WHERE r.memoria_id = ?1 AND r.por = ?2 AND r.registrado_por = ?3 AND r.descartado_em IS NULL`;
+  const valores = [memoriaId, por, usuario.pessoa];
+  const [relatos, gravadas, audios, fotos] = await db().batch<Record<string, unknown>>([
+    db().prepare('SELECT * FROM relatos WHERE memoria_id = ?1 AND por = ?2 AND registrado_por = ?3 AND descartado_em IS NULL ORDER BY id LIMIT 1').bind(...valores),
+    db().prepare(`SELECT x.* FROM relato_mensagens x ${doRelato} ORDER BY x.relato_id, x.ordem, x.id`).bind(...valores),
+    db().prepare(`SELECT x.* FROM audios x ${doRelato} AND x.removido_em IS NULL ORDER BY x.ordem, x.id`).bind(...valores),
+    db().prepare(`SELECT x.* FROM fotos x ${doRelato} AND x.removida_em IS NULL ORDER BY x.memoria_id IS NULL, x.ordem, x.id`).bind(...valores),
+  ]);
+  const linha = (relatos.results as Record<string, unknown>[])[0];
+  if (!linha) return { mensagens: [], marca: '' };
+  const relato = lerRelato(linha);
+  const deste = (r: Record<string, unknown>) => r.relato_id === relato.id;
+  const asGravadas = (gravadas.results as Record<string, unknown>[]).filter(deste).map(lerMensagem);
+  const osAudios = (audios.results as Record<string, unknown>[]).filter(deste).map(lerAudio);
+  const asFotos = (fotos.results as Record<string, unknown>[]).filter(deste).map((f) => lerFotoDoRelato(f, relato.id));
+  return {
+    relato,
+    mensagens: mensagensDoRelato(asGravadas, relato.texto ?? '', osAudios.map((a) => a.id), asFotos.map((f) => f.id)),
+    marca: await marcaDaConversa(relato, asGravadas, osAudios, asFotos),
+  };
+}
+
+/** A marca da conversa de um relato, lida do banco agora (a resposta de cada gravação aceita a leva). */
+export async function marcaDoRelato(relato: Relato | undefined): Promise<string> {
+  return (await acompanharConversa().ler(relato)).marca;
+}
+
 /** Guarda o que o pedido leu antes de tentar gravar. As regras de visibilidade são relidas a cada tentativa. */
 export function acompanharConversa() {
   let primeira: string | undefined;
@@ -3804,15 +3869,10 @@ export function acompanharConversa() {
       ]);
       const sons = audios.map((a) => a.id);
       const imagens = fotos.map((f) => f.id);
-      // A comparação vale sempre: sem a janela sem script, nenhum pedido só acrescenta no fim (MEM-24)
-      const atual = JSON.stringify([
-        id, relato?.texto, relato?.situacao, gravadas,
-        audios.map((a) => [a.id, a.transcricao]),
-        fotos.slice().sort((a, b) => a.id - b.id).map((f) => [f.id, f.legenda]),
-      ]);
+      const atual = retratoDaConversa(relato, gravadas, audios, fotos);
       if (primeira !== undefined && primeira !== atual) throw new RelatoMudou();
       primeira = atual;
-      return { audios, fotos, mensagens: mensagensDoRelato(gravadas, relato?.texto ?? '', sons, imagens) };
+      return { audios, fotos, mensagens: mensagensDoRelato(gravadas, relato?.texto ?? '', sons, imagens), marca: await marcaDaConversa(relato, gravadas, audios, fotos) };
     },
   };
 }

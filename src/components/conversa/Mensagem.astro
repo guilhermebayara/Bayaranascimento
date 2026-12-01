@@ -14,10 +14,12 @@ interface Props {
   de?: string;
   /** a ação de citar, na memória e na janela de escrever (o endereço ou o botão) */
   citar?: string | boolean;
+  /** sem o id da âncora: na janela da página da memória, onde a mesma mensagem já está na voz (MEM-30) */
+  semAncora?: boolean;
 }
 
-const { mensagem: m, minha = false, de, citar } = Astro.props;
-const idDaMensagem = m.id ? `mensagem-${m.id}` : undefined;
+const { mensagem: m, minha = false, de, citar, semAncora = false } = Astro.props;
+const idDaMensagem = m.id && !semAncora ? `mensagem-${m.id}` : undefined;
 ---
 
 {m.contouMais && <li class="msg-dia ficha suave">{m.contouMais}</li>}
@@ -28,6 +30,7 @@ const idDaMensagem = m.id ? `mensagem-${m.id}` : undefined;
   data-tipo={m.tipo}
   data-id={m.id}
   data-cita-id={m.citaId ?? undefined}
+  data-dia={m.dia}
 >
   <div class="msg__corpo">
     {

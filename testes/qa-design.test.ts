@@ -87,7 +87,8 @@ describe('formulários em etapas', () => {
     // a caixa manda a próxima. Sem script, nada grava (4A, MEM-24): "Publicar relato" nasce escondido e só o
     // script o mostra, dentro da linha de estado
     const relato = ler('src/pages/memorias/[id]/relato.astro');
-    expect(ler('src/components/conversa/Janela.astro')).toContain('{mensagens.map((m) => <Mensagem mensagem={m} minha />)}');
+    // Na página da memória, a janela não repete o id da âncora, que mora na voz (MEM-30)
+    expect(ler('src/components/conversa/Janela.astro')).toContain('{mensagens.map((m) => <Mensagem mensagem={m} minha semAncora={semAncoras} />)}');
     expect(relato).toMatch(/\{!publicado && \(\s*<button type="button" class="botao" data-publicar hidden>\s*Publicar relato/);
     expect(relato).not.toContain('[data-publicar][hidden] { display: inline-flex !important; }');
   });

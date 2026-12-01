@@ -1,0 +1,44 @@
+---
+// A parede de fotos da página da memória, com a calma da caixa aberta na mesa (MEM-30; escolha 2 do Gui,
+// 1º/12): todas as fotos como fotos reveladas, um pouco fora de fila, cada uma com a legenda, e nenhum
+// símbolo. Reagir a uma foto e baixá-la acontecem na foto aberta, na galeria da página. A foto que já recebeu
+// reações mostra só a conta, pequena, embaixo dela, contando só quem quem olha vê (listarReacoes).
+import { enderecoDaFoto, fontesDaFoto } from '../../lib/copias-das-fotos';
+import { giroDoId } from '../../lib/visual';
+import { quantasPessoasReagiram } from '../../lib/reacoes';
+import type { SimboloDaReacao } from '../../lib/reacoes';
+import type { Foto } from '../../lib/servidor/repositorio';
+
+interface Props {
+  memoria: string;
+  fotos: Foto[];
+  publicada: boolean;
+  reacoes: Map<string, Map<SimboloDaReacao, string[]>>;
+}
+
+const { memoria, fotos, publicada, reacoes } = Astro.props;
+---
+
+<section class="parte parede-calma" aria-labelledby="fotos">
+  <h2 class="parte__titulo" id="fotos">Fotos</h2>
+  <ul class="parede">
+    {
+      fotos.map((foto, n) => {
+        const quantas = publicada ? quantasPessoasReagiram(reacoes.get(`foto:${foto.id}`)) : 0;
+        return (
+          <li id={`foto-${foto.id}`}>
+            <a class="monte" href={enderecoDaFoto(foto.chave)} data-galeria={n} aria-label={`Ver a foto inteira${foto.legenda ? `: ${foto.legenda}` : ''}`}>
+              <figure class="polaroid" style={`--giro: ${giroDoId(`${memoria}-${n}`)}deg`}>
+                <span class="polaroid__foto">
+                  <img {...fontesDaFoto(foto, 'pequena', '(min-width: 1600px) 250px, (min-width: 1000px) 220px, 150px')} alt={foto.legenda ?? ''} loading="lazy" decoding="async" />
+                </span>
+                <figcaption class="polaroid__legenda">{foto.legenda ?? ''}</figcaption>
+              </figure>
+            </a>
+            {quantas > 0 && <p class="parede-calma__conta ficha suave">{quantas === 1 ? '1 pessoa reagiu' : `${quantas} pessoas reagiram`}</p>}
+          </li>
+        );
+      })
+    }
+  </ul>
+</section>

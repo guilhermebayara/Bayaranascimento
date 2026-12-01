@@ -103,6 +103,9 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
   const publico = raiz.dataset.publico || undefined;
   const por = raiz.dataset.por ?? '';
   let publicado = raiz.dataset.publicado === 'true';
+  // A marca da conversa que esta página leu (revisão MEM-31): vai em cada gravação e acompanha cada uma que foi
+  // aceita. A outra aba que gravou antes deixa esta com a marca velha, e a gravação dela recebe 409, sem gravar
+  let marca = raiz.dataset.marca;
   const lista = raiz.querySelector<HTMLOListElement>('[data-mensagens]')!;
   const vazio = raiz.querySelector<HTMLElement>('[data-vazio]')!;
   const campo = raiz.querySelector<HTMLTextAreaElement>('[data-campo]')!;
@@ -187,7 +190,7 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
       const i = gravadas.findIndex((g) => g.tipo === li.dataset.tipo);
       if (i < 0) continue;
       li.dataset.id = String(gravadas[i].id);
-      li.id = `mensagem-${gravadas[i].id}`;
+      if (!('semAncoras' in raiz.dataset)) li.id = `mensagem-${gravadas[i].id}`;
       li.removeAttribute('data-nao-guardada');
       gravadas.splice(0, i + 1);
     }
@@ -225,7 +228,7 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
     const publicando = situacaoPedida === 'publicada' && !publicado;
     // A espera curta não aparece: "Guardando…" só entra depois de 400 ms (E4)
     const desistir = linha ? linha.guardando(publicando ? LINHA.publicando : LINHA.guardando) : (avisar('Salvando…'), () => {});
-    const corpo = JSON.stringify({ memoria, por, publico, situacao: situacaoPedida, mensagens: lidas });
+    const corpo = JSON.stringify({ memoria, por, publico, situacao: situacaoPedida, mensagens: lidas, ...(marca !== undefined ? { marca } : {}) });
     if (pendente?.corpo !== corpo) pendente = { corpo, envio: crypto.randomUUID() };
     const intencao = pendente;
     try {
@@ -234,11 +237,12 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...JSON.parse(corpo), envio: intencao.envio }),
       });
-      const resultado = (await resposta.json()) as { erro?: string; situacao?: string; url?: string; mensagens?: MensagemGravada[] };
+      const resultado = (await resposta.json()) as { erro?: string; situacao?: string; url?: string; mensagens?: MensagemGravada[]; marca?: string };
       // A recusa da rota (e o 409 da memória que mudou) traz a própria frase; o servidor que não conseguiu, não
       if (resposta.status >= 500) throw new Falha('servidor', resultado.erro ?? '');
       if (!resposta.ok) throw new Falha('recusa', resultado.erro ?? 'Não consegui salvar.');
       if (pendente === intencao) pendente = undefined;
+      if (marca !== undefined && resultado.marca !== undefined) marca = resultado.marca;
       aplicarIds(resultado.mensagens ?? []);
       publicado = resultado.situacao === 'publicada';
       if (resultado.url) destino = resultado.url;

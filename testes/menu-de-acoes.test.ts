@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 const peca = readFileSync('src/components/visual/MenuDeAcoes.astro', 'utf-8');
 const cliente = readFileSync('src/lib/cliente/menus.ts', 'utf-8');
 const pagina = readFileSync('src/pages/memorias/[id].astro', 'utf-8');
+const vozes = readFileSync('src/components/memoria/Vozes.astro', 'utf-8');
 const sugerir = readFileSync('src/pages/memorias/[id]/sugerir.astro', 'utf-8');
 
 describe('o botão de menu', () => {
@@ -26,8 +27,12 @@ describe('o botão de menu', () => {
 describe('a memória, o relato e a foto', () => {
   it('cada um tem o seu menu, ao lado das reações', () => {
     expect(pagina).toContain('<MenuDeAcoes rotulo="Mais ações da memória">');
-    expect(pagina).toContain('<MenuDeAcoes rotulo={`Mais ações do relato de ${nome(relato.por)}`}>');
-    expect(pagina).toContain('<MenuDeAcoes rotulo={`Mais ações da foto ${n + 1}`}>');
+    // Os relatos moram em Vozes.astro desde a MEM-30. A foto da parede deixou de ter menu (escolha 2 do Gui, 1º/12):
+    // "Ver a foto inteira" é o toque na foto, e "Baixar a foto" mora na foto aberta, na galeria
+    expect(vozes).toContain('<MenuDeAcoes rotulo={`Mais ações do relato de ${nome(relato.por)}`}>');
+    expect(pagina).not.toContain('<MenuDeAcoes rotulo={`Mais ações da foto ${n + 1}`}>');
+    expect(readFileSync('src/components/memoria/Parede.astro', 'utf-8')).not.toContain('MenuDeAcoes');
+    expect(pagina).toMatch(/<span class="galeria__acoes">[\s\S]*Baixar a foto/);
     expect(pagina).toContain('ligarMenus();');
   });
   it('compartilhar e sugerir saíram do pé da página e moram no menu da memória', () => {
@@ -40,7 +45,7 @@ describe('a memória, o relato e a foto', () => {
   });
   it('o recado ao autor do relato sai do menu do relato e chega à página dele, com o relato escolhido', () => {
     const recado = readFileSync('src/pages/memorias/[id]/recado.astro', 'utf-8');
-    expect(pagina).toContain('/recado?relato=${relato.id}');
+    expect(vozes).toContain('/recado?relato=${relato.id}');
     expect(recado).toContain("Astro.url.searchParams.get('relato')");
     expect(recado).toContain('<input type="hidden" name="relato" value={relato.id} />');
     // Sem um relato que a pessoa vê e não registrou, a página é a de um relato que não existe

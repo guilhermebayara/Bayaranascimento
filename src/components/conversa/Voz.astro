@@ -26,12 +26,14 @@ interface Props {
   minha?: boolean;
   /** o endereço para citar uma mensagem desta voz no relato de quem olha ("?cita=" entra no fim) */
   citarEm?: string;
+  /** a voz de quem olha que coube inteira na abertura: fica na página, escondida, para a mensagem nova entrar nela */
+  escondida?: boolean;
 }
 
-const { id, nome, retrato, familia, falecido = false, registradoPor, mensagens, minha = false, citarEm } = Astro.props;
+const { id, nome, retrato, familia, falecido = false, registradoPor, mensagens, minha = false, citarEm, escondida = false } = Astro.props;
 ---
 
-<article class:list={['voz', { 'voz--minha': minha }]} id={id}>
+<article class:list={['voz', { 'voz--minha': minha }]} id={id} hidden={escondida}>
   {/* O recado de quem acabou de publicar ("Relato publicado."), acima do nome à mão, onde a página chega */}
   <slot name="recado" />
   <h3 class="voz__quem">
@@ -40,6 +42,9 @@ const { id, nome, retrato, familia, falecido = false, registradoPor, mensagens, 
     {falecido && <span class="so-leitor">, já faleceu</span>}
     {registradoPor && <span class="ficha suave">registrado por {registradoPor}</span>}
   </h3>
+  {/* Reagir e o menu, na linha do nome (página da memória, MEM-30): logo depois do nome também no HTML, para o
+      Tab seguir a ordem da leitura */}
+  <slot name="acoes" />
   <slot name="antes" />
   <ol class="voz__mensagens">
     {mensagens.map((m) => <Mensagem mensagem={m} minha={minha} de={nome} citar={citarEm && m.id ? `${citarEm}${m.id}` : undefined} />)}

@@ -506,3 +506,42 @@ A MEM-23 (1º/12/2026, branch `tst-capitulo-numa-tela`, [GUI-145](https://linear
 - **A linha no cartão do laço é a peça da página.** No conceito, o script criava a linha no cartão (`criarLinhaFixa`); na construção, cada cartão que salva traz o `LinhaDeEstado.astro` escondido. A guarda da regra 16 (`scripts/formularios-gravar.mjs`) barrava `capituloMudou` e `lacoMudou` como coisas da MEM-23; com ela, esses dois textos entraram em `src/lib/linha-de-estado.ts`, e a guarda passou a barrar só a linha criada pelo script.
 - **Na época e no capítulo por período, "Sobre o capítulo" não tem título de parte.** É a página inteira, e o título ficava empilhado logo acima de "Que capítulo é esse?". Escolha da sessão, que o Gui pode rever.
 - **O defeito do primeiro clique.** Na edição, com mouse, o primeiro clique numa memória achada pela busca não marcava a caixa. A causa confirmada: o campo de busca disparava `change` ao perder o foco, entre o `mousedown` e o `mouseup` do clique; o ouvinte de `change` da lista rodava `aplicar()`, e o `lista.prepend(...)` tirava e punha de volta as linhas (42 nós num caso medido), o que cancelava o `click`. No toque e pelo teclado o clique chegava, como o Gui tinha visto. O `change` vindo da busca deixou de arrumar a lista.
+
+## MEM-30: a memória como lugar de ler e contar
+
+A MEM-30 (1º/12/2026, branch `tst-memoria-ler-e-contar`, [GUI-157](https://linear.app/gui-bayara/issue/GUI-157/mem-30-a-memoria-como-lugar-de-ler-e-contar-aplicacao-da-e3-b-com-a)) aplicou a exploração E3 ([brief](briefs/memoria-ler-e-contar.md); a exploração ficou na branch `tst-memoria-vozes`, com o relatório em `docs/visual/memoria-vozes/leia-me.md`). Olhando a prévia, o Gui escolheu a proposta B, a conversa editada, com estas mudanças:
+
+1. A ordem fica a de antes: os relatos, o lugar de contar e, depois, a parede. Na B, a parede subia para antes da conversa.
+2. A parede sem símbolo nenhum. Reagir a uma foto e baixá-la acontecem na foto aberta, na galeria, como na proposta A. Antes, cada foto da parede tinha o coração e os três pontos; na B, só o coração.
+3. "Citar" mora no menu da voz ("Citar um trecho no meu relato"), como na A, e sai do lado de cada mensagem.
+4. Depois de publicado, a linha de estado mostra só "Na memória · cada mensagem entra na hora", sem ação, porque a pessoa já está na memória. Antes, ela carregava "Ver na memória".
+5. A caixa do pé fica sempre aberta, também para quem já contou. A recomendação da exploração era fechá-la e abrir com "Contar mais".
+6. A mensagem nova entra na voz da pessoa na hora, sem recarregar. Na prévia da B, ela aparecia no pé e só entrava na voz ao recarregar: o Gui tratou como defeito, e a MEM-30 corrigiu.
+7. A etapa do relato da nova memória fica como está.
+8. A dica "Enter envia; Shift e Enter muda de linha." some no toque e fica no computador.
+
+O resto da B veio como estava na prévia: a conversa sem balões, o nome na margem no computador, a voz de quem olha numa faixa pastel, as reações e o menu na linha do nome, "4 pessoas contaram. Contar como foi" no alto dos relatos (contando só o que quem olha vê) e o rascunho no pé, acima da caixa, que vira uma voz ao publicar.
+
+O que saiu do site com a aplicação:
+
+- **O convite do fim** ("Cada pessoa conta o dia do jeito que lembra.", o bilhete em branco com o retrato, as linhas vazias e a assinatura apagada, depois da parede) e **a linha quieta de quem já contou** ("Você já contou esse dia." e "Contar mais", resposta do Gui à P54 do QA de design de 17/11). A frase do convite ficou no lugar de contar, em branco.
+- **A conversa num container recuado** (o fundo `--papel-recuo` com até 44rem, observação do Gui depois da sessão K, 18/11), com as vozes como balões, as de quem olha à direita. Passou a ser a conversa editada.
+- **O menu da foto da parede** ("Ver a foto inteira" e "Baixar a foto"): ver é o toque na foto, e baixar mora na galeria.
+- **A página do relato como lugar de contar o próprio relato.** `/memorias/<id>/relato` sem `?por=` passou a levar a `/memorias/<id>#contar`, com `?cita=` junto. Com `?por=`, ela ficou como era.
+- **"A foto no alto da página de escrever"** (crítica C1 e C2, esperando a E3): a escrita na própria memória resolve, com a foto pequena, a data e quem estava no alto do lugar de contar.
+- **"Escrever o relato na própria página da memória"**, que estava em "Em aberto" desde a ideia do Gui de 18/11, virou regra.
+
+O que a sessão de construção escolheu e o Gui pode rever:
+
+- Embaixo da foto da parede que já recebeu reações, a conta pequena ("2 pessoas reagiram"), como na proposta A. É texto, sem símbolo.
+- A voz de quem olha que coube inteira na abertura fica escondida na página e aparece com a primeira mensagem nova. Antes de mandar, a linha da caixa diz que as mensagens estão "no alto da página".
+- "Estou escrevendo por outra pessoa", no pé da caixa, é uma linha recolhida com a escolha da pessoa e "Abrir o relato", que leva à página do relato com `?por=`, também sem script.
+- A página do relato com `?por=` continua com as vozes em balões na coluna "Na memória": ela ficou só para quem registra por outra pessoa.
+
+### A revisão MEM-31 da MEM-30
+
+A revisão de permissão da MEM-30 (MEM-31, 1º/12, [PR #197](https://github.com/guilhermebayara/Bayaranascimento/pull/197), relatório em `docs/historico/qa/2026-12-01-revisao-mem30.md` daquela branch) achou, no ponto 3, a segunda aba que apaga a mensagem já salva: com a mesma conversa aberta em duas abas, a primeira gravava, e a segunda, com a lista de antes, gravava por cima, e as duas recebiam 200. A comparação de `acompanharConversa` só protegia o que mudasse entre a leitura e o lote. Com a caixa sempre aberta na página da memória, uma aba esquecida no celular passou a ser caso de uso. A correção leva à janela a marca da conversa que a página leu, e a gravação que parte de uma conversa já mudada recebe 409, como na regra de 28/11 ("Conflito no mesmo relato"). Os outros achados ficaram em "Em aberto", sem construir (chat, 1º/12, pela regra do uso de 28/11).
+
+### A revisão MEM-32 da marca da conversa
+
+A segunda revisão (MEM-32, 1º/12, [PR #198](https://github.com/guilhermebayara/Bayaranascimento/pull/198), relatório em `docs/historico/qa/2026-12-01-revisao-mem30-conflito.md` daquela branch) confirmou que a aba esquecida recebe 409 e achou que o reenvio da própria mensagem, com a rede ruim, virava conflito: conforme a ordem de chegada, a nova tentativa recebia 409 na hora (ela perdia a versão para a primeira cópia do mesmo pedido e, ao reler, achava a conversa mudada antes de conferir a intenção), ou recebia 200 com a marca das leituras guardadas no começo do pedido, e a próxima mensagem da mesma aba levava 409. Nada se perdia, mas a pessoa via "Esta memória mudou enquanto você editava" sem ninguém ter mexido. A correção confere a intenção antes de responder conflito e faz a resposta repetida ler um estado só, o de agora. Os outros achados ficaram em "Em aberto", sem construir (chat, 1º/12, pela regra do uso de 28/11).

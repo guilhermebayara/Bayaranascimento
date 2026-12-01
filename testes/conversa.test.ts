@@ -66,11 +66,14 @@ describe('os parágrafos que viram mensagens', () => {
 
 describe('as telas da conversa', () => {
   const ler = (c: string) => readFileSync(c, 'utf8');
-  it('a memória mostra cada pessoa como uma voz, com as reações do relato inteiro no fim', () => {
-    const pagina = ler('src/pages/memorias/[id].astro');
+  it('a memória mostra cada pessoa como uma voz, com as reações do relato inteiro na linha do nome (MEM-30)', () => {
+    // Os relatos da página da memória moram em src/components/memoria/Vozes.astro desde a MEM-30
+    const pagina = ler('src/components/memoria/Vozes.astro');
+    expect(ler('src/pages/memorias/[id].astro')).toContain('<Vozes');
     expect(pagina).toContain('<Voz');
-    expect(pagina).toMatch(/<div slot="pe" class="acoes-do-item">\s*<Reacoes memoria=\{memoria\.id\} alvo="relato"/);
-    expect(pagina).toContain('`/memorias/${memoria.id}/relato?cita=`');
+    expect(pagina).toMatch(/<div slot="acoes" class="acoes-do-item vozes__acoes">\s*<Reacoes memoria=\{memoria\.id\} alvo="relato"/);
+    // "Citar" fica na própria memória: o endereço leva à memória com ?cita=, e o script cita sem sair da página
+    expect(pagina).toContain('`/memorias/${memoria.id}?cita=`');
   });
   it('a janela: Enter envia, Shift e Enter muda de linha, e cada mensagem tem editar, subir, descer e apagar', () => {
     const cliente = ler('src/lib/cliente/conversa.ts');

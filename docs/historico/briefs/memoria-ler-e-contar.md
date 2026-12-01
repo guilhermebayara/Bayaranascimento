@@ -1,5 +1,7 @@
 # A memória como lugar de ler e contar (exploração E3)
 
+> Construído: a exploração E3 (MEM-29, branch `tst-memoria-vozes`) fez as duas propostas, e a MEM-30 (1º/12/2026, [GUI-157](https://linear.app/gui-bayara/issue/GUI-157/mem-30-a-memoria-como-lugar-de-ler-e-contar-aplicacao-da-e3-b-com-a)) aplicou a escolha do Gui, que está no fim deste brief. As regras estão em [`regras/relatos.md`](../../regras/relatos.md#relato-como-conversa), [`regras/memoria.md`](../../regras/memoria.md), [`regras/formularios.md`](../../regras/formularios.md) e [`regras/ampliar.md`](../../regras/ampliar.md), e o desenho em [`visual.md`](../../visual.md#página-da-memória), "Página da memória"; a origem, no [histórico](../decisoes-depois-de-2026-11-17.md#mem-30-a-memória-como-lugar-de-ler-e-contar).
+
 Situação: escrito no chat e aprovado pelo Gui em 22/11/2026. Vira a sessão de exploração E3: duas propostas numa prévia `tst-memoria-vozes`, e a sessão para até o Gui escolher. Prazo: antes de 10/12/2026.
 
 ## De onde vem
@@ -66,3 +68,18 @@ Sugestão de partida; a sessão pode trocar por duas mais distintas, explicando 
 - O que custa aplicar: telas, rotas e testes que mudam, e o que acontece com a memória nova.
 - As perguntas que sobrarem, poucas por vez, e a tabela "O quê | Onde ver" com os endereços na prévia.
 - E para. A escolha vira sessão de aplicação, com a revisão de outro modelo, e pode passar antes por uma crítica, se for grande.
+
+## A escolha do Gui (1º/12/2026)
+
+A proposta B, a conversa editada, com estas mudanças:
+
+1. A ordem fica a de antes: os relatos, o lugar de contar e, depois, a parede. A parede não sobe para antes da conversa, como subia na B.
+2. A parede sem símbolo nenhum. Reagir a uma foto e baixá-la acontecem na foto aberta, na galeria, como na A.
+3. "Citar" mora no menu da voz ("Citar um trecho no meu relato"), como na A, e sai do lado de cada mensagem.
+4. Depois de publicado, a linha de estado mostra só o texto "Na memória · cada mensagem entra na hora", sem ação, porque a pessoa já está na memória.
+5. A caixa do pé fica sempre aberta, também para quem já contou.
+6. A mensagem nova entra na voz da pessoa na hora, sem recarregar. Na prévia da B ela aparecia no pé e só entrava na voz ao recarregar: é defeito, e a aplicação corrige.
+7. A etapa do relato da nova memória fica como está.
+8. A dica "Enter envia; Shift e Enter muda de linha." some no toque e fica no computador.
+
+O resto da B veio como estava na prévia: a conversa sem balões, o nome na margem no computador, a voz de quem olha numa faixa pastel, as reações e o menu na linha do nome, "4 pessoas contaram. Contar como foi" no alto dos relatos (contando só o que quem olha vê) e o rascunho no pé, acima da caixa, que vira uma voz ao publicar.

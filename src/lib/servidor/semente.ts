@@ -7,6 +7,7 @@ import { mensagensDerivadas } from '../conversa';
 import { comandoDasDerivadasDoRelatoInserido } from '../sql-da-conversa';
 import { AMBIENTES_COM_EXEMPLOS, ambiente, ehHomologacao } from './ambiente';
 import { TIPOS_DE_EXEMPLO } from '../tipos-de-exemplo';
+import { fotoDeMemoriaDeExemplo } from '../fotos-de-exemplo';
 import { AUDIOS_DE_EXEMPLO, TIPO_DOS_AUDIOS_DE_EXEMPLO, chaveDeAudioDeExemplo } from '../audios-de-exemplo';
 
 interface Exemplo {
@@ -1597,4 +1598,78 @@ export async function semearCeiaRestritaDeExemplo(db: D1Database): Promise<void>
       )
       .bind(id, texto), texto),
   ]);
+}
+
+// As vozes do "Natal de 2025" (MEM-30, a página da memória como lugar de ler e contar; vieram da exploração E3).
+// O Natal ganha vozes para conferir uma memória com várias pessoas contando. A da
+// Giovanna é longa, com uma foto no meio, uma citação do Gui e um "Contou mais" no dia seguinte; a da Vó Bela
+// é só áudio, registrada pela Elizete; a do Aguilar é curta. O rascunho da Elizete, que já era exemplo,
+// continua. O Lucas Magno estava lá e ainda não contou. As prévias dividem o banco: entra uma vez só,
+// protegido pela existência do relato da Giovanna, e nunca apaga nem muda o que já está lá.
+export async function semearVozesDoNatalDeExemplo(db: D1Database): Promise<void> {
+  if (!AMBIENTES_COM_EXEMPLOS.includes(ambiente()) || ehHomologacao()) return;
+  // Os testes conferem o acervo de exemplo de sempre (quantos áudios, quem já contou no Natal de 2025): estas
+  // vozes ficam fora deles, e só entram no banco das prévias e do computador
+  if (import.meta.env.VITEST) return;
+  const memoria = '2025-natal';
+  const existe = await db.prepare(`SELECT 1 AS ok FROM memorias WHERE id = ? AND situacao = 'publicada'`).bind(memoria).first();
+  const ja = await db.prepare(`SELECT 1 AS ok FROM relatos WHERE memoria_id = ? AND por = 'giovanna'`).bind(memoria).first();
+  if (!existe || ja) return;
+  const doGui = await db
+    .prepare(`SELECT m.id FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = 'gui' AND r.situacao = 'publicada' AND m.tipo = 'texto' ORDER BY m.ordem LIMIT 1`)
+    .bind(memoria)
+    .first<{ id: number }>();
+  const relato = async (por: string, registradoPor: string, texto: string, quando: string) => {
+    const r = await db
+      .prepare(
+        `INSERT OR IGNORE INTO relatos (memoria_id, por, registrado_por, texto, situacao, criado_em, atualizado_em, publicado_em)
+         VALUES (?1, ?2, ?3, ?4, 'publicada', datetime('now', ?5), datetime('now', ?5), datetime('now', ?5))`,
+      )
+      .bind(memoria, por, registradoPor, texto, quando)
+      .run();
+    return r.meta.changes ? Number(r.meta.last_row_id) : undefined;
+  };
+  const mensagem = (relatoId: number, ordem: number, tipo: 'texto' | 'audio' | 'foto', campos: { texto?: string; audio?: number; foto?: number; cita?: number }, quando: string) =>
+    db
+      .prepare(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto, audio_id, foto_id, cita_id, enviada_em) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now', ?))`)
+      .bind(relatoId, ordem, tipo, campos.texto ?? null, campos.audio ?? null, campos.foto ?? null, campos.cita ?? null, quando);
+
+  // A Giovanna: um relato longo, com foto, citação e um dia novo
+  const textosDaGiovanna = [
+    'A gente passou a tarde inteira arrumando a mesa, e a Vó Bela desarrumava atrás, porque o garfo tinha que ficar do outro lado. Às oito ninguém tinha chegado e ela já queria servir. Às nove tinha gente sentada no braço do sofá, o Chico de gorro debaixo da mesa esperando cair farofa, e o Magno tentando descobrir quem tinha tirado ele no amigo oculto pela cara de cada um.',
+    'Foi a meia. Ele ganhou uma meia de rena que toca música, usou a noite toda e dormiu com ela.',
+    'Lembrei de mais uma: na hora do pavê, a Vó Vivica perguntou se era pra ver ou pra comer, e a Vó Bela respondeu antes de todo mundo.',
+  ];
+  const giovanna = await relato('giovanna', 'giovanna', textosDaGiovanna.join('\n\n'), '-20 hours');
+  if (giovanna) {
+    const { n } = (await db.prepare(`SELECT COALESCE(MAX(ordem), -1) + 1 AS n FROM fotos WHERE memoria_id = ?`).bind(memoria).first<{ n: number }>()) ?? { n: 0 };
+    const foto = await db
+      .prepare(`INSERT INTO fotos (memoria_id, chave, legenda, principal, ordem, enviada_por, relato_id) VALUES (?, ?, 'O Magno e a meia de rena', 0, ?, 'giovanna', ?)`)
+      .bind(memoria, fotoDeMemoriaDeExemplo(memoria, n), n, giovanna)
+      .run();
+    await db.batch([
+      mensagem(giovanna, 0, 'texto', { texto: textosDaGiovanna[0] }, '-20 hours'),
+      mensagem(giovanna, 1, 'foto', { foto: Number(foto.meta.last_row_id) }, '-20 hours'),
+      mensagem(giovanna, 2, 'texto', { texto: textosDaGiovanna[1], cita: doGui?.id }, '-20 hours'),
+      // "Contou mais em…": a data só aparece quando muda o dia
+      mensagem(giovanna, 3, 'texto', { texto: textosDaGiovanna[2] }, '-2 hours'),
+    ]);
+  }
+
+  // A Vó Bela: só a voz, registrada pela Elizete (o mesmo arquivo de exemplo da canja)
+  const voBela = await relato('vo-bela', 'elizete', '', '-18 hours');
+  if (voBela) {
+    const audio = await db
+      .prepare(`INSERT INTO audios (relato_id, memoria_id, chave, tipo, tamanho, duracao, transcricao, ordem, enviado_por) VALUES (?, ?, ?, ?, 50101, 11.7, ?, 0, 'elizete')`)
+      .bind(voBela, memoria, chaveDeAudioDeExemplo('vo-bela-canja.m4a'), TIPO_DOS_AUDIOS_DE_EXEMPLO, 'Áudio de exemplo, com a voz emprestada de outro relato: a Vó Bela conta do Natal.')
+      .run();
+    await db.batch([mensagem(voBela, 0, 'audio', { audio: Number(audio.meta.last_row_id) }, '-18 hours')]);
+  }
+
+  // O Aguilar: uma linha só
+  const textoDoAguilar = 'Eu só lembro do pavê.';
+  const aguilar = await relato('aguilar', 'aguilar', textoDoAguilar, '-10 hours');
+  if (aguilar) await db.batch([mensagem(aguilar, 0, 'texto', { texto: textoDoAguilar }, '-10 hours')]);
+  // O relato do Gui vem antes dos novos: quem contou primeiro vem antes
+  await db.prepare(`UPDATE relatos SET criado_em = datetime('now', '-1 day') WHERE memoria_id = ? AND por = 'gui' AND criado_em > datetime('now', '-1 day')`).bind(memoria).run();
 }

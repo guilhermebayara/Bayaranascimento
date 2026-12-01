@@ -7,7 +7,7 @@
 import { AMBIENTES_COM_EXEMPLOS, ambiente, banco, cobrirGatilhosQueGravam, cobrirGravacaoEmTodaTabela } from './ambiente';
 import { TABELA_DA_MARCA, garantirGatilhosDaMarca } from './marca-da-copia';
 import { NUCLEO_INICIAL } from '../familias';
-import { semearAcervoDeExemplo, semearAniversariosDeExemplo, semearAvisosDeExemplo, semearPedidoDeExemplo, semearRascunhoQueFicouDeExemplo, semearAudiosDeExemplo, semearCartaDeExemplo, semearCasaisDoCoracaoDeExemplo, semearConsideracoesDeExemplo, semearDeQuemDeExemplo, semearDiaDosCapitulosDeExemplo, semearExemplos, semearNascimentoDaElizeteDeExemplo, semearParentesDeExemplo, semearTiposDeExemplo, semearCeiaRestritaDeExemplo } from './semente';
+import { semearAcervoDeExemplo, semearAniversariosDeExemplo, semearAvisosDeExemplo, semearPedidoDeExemplo, semearVozesDoNatalDeExemplo, semearRascunhoQueFicouDeExemplo, semearAudiosDeExemplo, semearCartaDeExemplo, semearCasaisDoCoracaoDeExemplo, semearConsideracoesDeExemplo, semearDeQuemDeExemplo, semearDiaDosCapitulosDeExemplo, semearExemplos, semearNascimentoDaElizeteDeExemplo, semearParentesDeExemplo, semearTiposDeExemplo, semearCeiaRestritaDeExemplo } from './semente';
 import { limparBucketDeTeste, semearFotosDeExemplo } from './fotos-de-exemplo';
 import { consertarRetratosDaHomologacao } from './retratos-da-homologacao';
 
@@ -1230,6 +1230,8 @@ async function migrar(db: D1Database): Promise<void> {
     await semearAvisosDeExemplo(db);
     await semearPedidoDeExemplo(db);
     await semearRascunhoQueFicouDeExemplo(db);
+    // As vozes do "Natal de 2025" (MEM-30): várias pessoas contando a mesma memória
+    await semearVozesDoNatalDeExemplo(db);
     await limparBucketDeTeste(db);
   }
 

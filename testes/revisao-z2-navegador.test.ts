@@ -578,7 +578,9 @@ describe.skipIf(!B)('Z2 no navegador', () => {
       const id = ficha.corpo.id as string;
       expect((await eli.json('relatos', { memoria: id, por: 'elizete', situacao: 'rascunho', mensagens: [{ tipo: 'texto', texto: 'Já escrito.' }] })).status).toBe(201);
       const semScript = await como('elizete', { script: false });
+      // Desde a MEM-30, a página do relato sem ?por= leva ao lugar de contar da memória, com a mesma janela
       const pagina = await semScript.abrir(`/memorias/${id}/relato`);
+      expect(new URL(pagina.url()).pathname).toBe(`/memorias/${id}`);
       expect(await pagina.locator('[data-recado-sem-script]').isVisible()).toBe(true);
       expect(await pagina.locator('[data-escrever]').isVisible()).toBe(false);
       expect(await pagina.locator('textarea[data-campo]').isVisible()).toBe(false);
@@ -586,7 +588,9 @@ describe.skipIf(!B)('Z2 no navegador', () => {
       expect(await pagina.locator('.janela [data-linha-de-estado]').isVisible()).toBe(false);
       expect(await pagina.locator('form.janela, .janela form').count()).toBe(0);
       expect(await mensagensNaJanela(pagina)).toEqual(['Já escrito.']);
-      expect(await pagina.locator('[data-voltar-para-a-memoria]').isVisible()).toBe(true);
+      // A pessoa já está na memória: "Voltar para a memória" não existe ali, e a leitura da memória fica inteira
+      expect(await pagina.locator('[data-voltar-para-a-memoria]').count()).toBe(0);
+      expect(await pagina.locator('h1').isVisible()).toBe(true);
     }, 60_000);
 
     it('com script, a 201ª mensagem recusada fica na janela, tracejada, com o recado por extenso na linha', async () => {

@@ -41,7 +41,9 @@ describe('P52: o relato que já está inteiro na abertura', () => {
   const semAudio = () => 0;
   it('não repete o bilhete quando é o único, sem áudio, e coube inteiro', () => {
     expect(relatoJaEstaNaAbertura([relato], trechoDoRelato(relato.texto), semAudio)).toBe(true);
-    expect(pagina).toContain('relatos.length > 0 && !relatoSoNaAbertura && (');
+    // As vozes recebem o aviso (MEM-30) e não desenham nenhuma voz quando o relato coube inteiro na abertura
+    expect(pagina).toContain('semRepetir={relatoSoNaAbertura}');
+    expect(ler('src/lib/vozes.ts')).toContain("vozes: semRepetir ? [] : relatos.filter((r) => r.situacao === 'publicada'),");
   });
   it('continua quando o trecho cortou o texto', () => {
     const longo = { ...relato, texto: `${'Uma frase comprida que não acaba nunca mais. '.repeat(6)}\n\nE um segundo parágrafo.` };
@@ -74,19 +76,23 @@ describe('P53: memória sem foto', () => {
   });
 });
 
-describe('P54: quem já contou', () => {
-  it('vê uma linha quieta, sem botão cheio, e o convite fica para quem ainda não contou', () => {
-    const linha = pagina.slice(pagina.indexOf('class="contou miolo"'), pagina.indexOf('!temMeuRelato && ('));
-    expect(linha).toContain('Você já contou esse dia.');
-    // O texto do link é o da ação do alto: "Contar mais" (resposta 12A do Gui, 30/11/2026; antes, "Editar meu
-    // relato"), ou "Continuar meu relato" no rascunho (45-N8)
-    expect(linha).toMatch(/<a class="acao" href=\{`\/memorias\/\$\{memoria\.id\}\/relato`\}>\s*\{textoDaAcao\}/);
-    expect(pagina).toContain(": temMeuRelato ? 'Contar mais' : 'Contar como foi';");
-    expect(linha).not.toContain('class="botao"');
-    expect(pagina).toMatch(/!temMeuRelato && \(\s*<section class="convite miolo"/);
-    // Um só botão cheio na página, e ele é o de escrever
-    expect(pagina.match(/class="botao"/g)).toHaveLength(1);
-    expect(pagina).toMatch(/<a class="botao" href=\{`\/memorias\/\$\{memoria\.id\}\/relato`\}>\s*Contar como foi/);
+describe('P54: quem já contou (desde a MEM-30, a caixa do pé no lugar do convite e da linha quieta)', () => {
+  it('a caixa de escrever fica sempre aberta, também para quem já contou, e o sinal no alto dos relatos diz "Contar mais"', () => {
+    // O convite do fim e a linha "Você já contou esse dia." saíram: o lugar de contar é a caixa do pé dos relatos
+    // (escolha 5 do Gui, 1º/12/2026)
+    expect(pagina).not.toContain('class="convite miolo"');
+    expect(pagina).not.toContain('class="contou miolo"');
+    const vozes = ler('src/components/memoria/Vozes.astro');
+    expect(vozes).toMatch(/registraramPorMim \? \([\s\S]*?\) : \(\s*<LugarDeContar \{\.\.\.p\} meu=\{meu\} estado=\{estado\} minhas=\{minhas\} \/>/);
+    // O texto do atalho é o da ação: "Contar mais" (resposta 12A do Gui, 30/11/2026), ou "Continuar meu relato" no
+    // rascunho (45-N8)
+    expect(pagina).toContain(": lugar.estado === 'publicado' ? 'Contar mais' : 'Contar como foi';");
+    expect(pagina).toMatch(/<a class="acao" href="#contar" data-ir-contar>\s*\{textoDaAcao\}/);
+    // Nenhum botão cheio na página da memória: o único é "Publicar relato", no lugar de contar, quando há o que publicar
+    expect(pagina.match(/class="botao"/g)).toBeNull();
+    const lugar = ler('src/components/memoria/LugarDeContar.astro');
+    expect(lugar.match(/class="botao"/g)).toHaveLength(1);
+    expect(lugar).toContain('<button type="button" class="botao" data-publicar hidden>');
   });
 });
 

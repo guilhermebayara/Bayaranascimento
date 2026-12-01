@@ -60,7 +60,10 @@ describe('3A: “Publicar relato” só com o que publicar', () => {
 describe('7A: “Relato publicado.” junto da voz de quem publicou', () => {
   it('a janela manda a voz em ?voz=, e a página põe o recado no slot da voz, acima do nome à mão', () => {
     expect(relato).toMatch(/const voz = \/\^#relato-\(\\d\+\)\$\/\.exec\(ir\.hash\)\?\.\[1\];\s*if \(voz\) ir\.searchParams\.set\('voz', voz\);/);
-    expect(memoria).toContain("{relato.id === vozDoRecado && <Recado slot=\"recado\">{ok}</Recado>}");
+    // A página passa a voz e o recado às vozes (MEM-30, src/components/memoria/Vozes.astro), que os põem no slot
+    expect(memoria).toContain('vozDoRecado={vozDoRecado}');
+    expect(memoria).toContain('recado={ok}');
+    expect(ler('src/components/memoria/Vozes.astro')).toContain("{relato.id === p.vozDoRecado && <Recado slot=\"recado\">{p.recado}</Recado>}");
     const voz = ler('src/components/conversa/Voz.astro');
     expect(voz.indexOf('<slot name="recado" />')).toBeLessThan(voz.indexOf('<h3 class="voz__quem">'));
   });
@@ -148,8 +151,12 @@ describe('11A: a trilha da pessoa nova tem sempre duas marcas', () => {
 });
 
 describe('12A: “Contar mais” na porta de volta ao relato publicado', () => {
-  it('a ação do alto e a linha do fim da memória, e o recado que manda mudar o próprio relato', () => {
-    expect(memoria).toContain("const textoDaAcao = meuRelatoEmRascunho ? 'Continuar meu relato' : temMeuRelato ? 'Contar mais' : 'Contar como foi';");
+  it('a ação do alto e o sinal dos relatos, e o recado que manda mudar o próprio relato', () => {
+    // A linha do fim ("Você já contou esse dia.") saiu na MEM-30: o lugar de contar é a caixa do pé dos relatos, e
+    // o sinal no alto deles diz "Contar mais" para quem já contou
+    expect(memoria).toContain("const textoDaAcao = lugar.estado === 'rascunho' ? 'Continuar meu relato' : lugar.estado === 'publicado' ? 'Contar mais' : 'Contar como foi';");
+    expect(ler('src/components/memoria/Vozes.astro')).toContain("{estado === 'publicado' ? 'Contar mais' : estado === 'rascunho' ? 'Continuar meu relato' : 'Contar como foi'}");
+    expect(memoria).not.toContain('Você já contou esse dia.');
     expect(ler('src/lib/servidor/permissoes.ts')).toContain('mude direto em “Contar mais”.');
     const fontes = import.meta.glob<string>('../src/**/*.{astro,ts}', { query: '?raw', import: 'default', eager: true });
     for (const [arquivo, texto] of Object.entries(fontes)) expect(texto.replace(/\/\/.*$/gm, ''), arquivo).not.toContain('Editar meu relato');

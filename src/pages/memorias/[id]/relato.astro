@@ -1,6 +1,6 @@
 ---
-// "Contar como foi" (o relato), como conversa (escolha do Gui depois da sessão I, 18/11/2026; regras em
-// src/lib/conversa.ts). À esquerda, a janela de escrever: cada envio vira uma mensagem, gravada na hora.
+// O relato de outra pessoa (?por=), como conversa (escolha do Gui depois da sessão I, 18/11/2026; regras em
+// src/lib/conversa.ts). Sem ?por=, a página leva ao lugar de contar da própria memória (MEM-30). À esquerda, a janela de escrever: cada envio vira uma mensagem, gravada na hora.
 // O relato nasce rascunho e entra na memória com "Publicar relato"; depois, cada mensagem nova entra na
 // hora. Ao lado, no computador (embaixo, no celular), os relatos dos outros, como estão na memória, com
 // "Citar" em cada mensagem: a citação vai no relato de quem cita.
@@ -21,7 +21,10 @@ import {
   listarFotosDoRelato,
   listarIntegrantes,
   listarIntegrantesQueVe,
+  listarAudiosDosRelatos,
+  listarMensagensGravadas,
   listarNucleos,
+  marcaDaConversa,
   listarRelatos,
   nomesDasPessoasExcluidas,
   obterMemoria,
@@ -35,6 +38,15 @@ const { usuario } = Astro.locals;
 const memoria = await obterMemoria(usuario, Astro.params.id ?? '');
 if (!memoria) return new Response('Memória não encontrada', { status: 404 });
 if (memoria.situacao === 'rascunho') return Astro.redirect(`/nova?id=${memoria.id}`);
+// Contar o próprio relato acontece na página da memória, no lugar de contar, no pé dos relatos (MEM-30,
+// escolha do Gui de 1º/12/2026). Sem ?por=, esta página leva para lá, com a citação junto (?cita=). Só
+// depois de conferir a memória: quem não a vê recebe o mesmo que para uma memória que não existe. Com ?por=,
+// ela continua como era: para quem registra o relato de quem não acessa o site e para o relato que outra
+// pessoa registrou em nome de quem olha (o rascunho que ficou)
+if (!Astro.url.searchParams.has('por')) {
+  const cita = Number(Astro.url.searchParams.get('cita')) || 0;
+  return Astro.redirect(`/memorias/${encodeURIComponent(memoria.id)}${cita ? `?cita=${cita}` : ''}#contar`);
+}
 
 const integrantes = await listarIntegrantes();
 const nomesNaLixeira = await nomesDasPessoasExcluidas();
@@ -71,6 +83,12 @@ const tituloDaPagina = por === usuario.pessoa ? 'Meu relato' : `Relato de ${nome
 const fotosDoMeu = existente && !bloqueado ? await listarFotosDoRelato(existente.id) : [];
 const fotos = [...memoria.fotos, ...fotosDoMeu.filter((f) => !memoria.fotos.some((m) => m.id === f.id))];
 const conversa = await conversaDosRelatos([...(existente && !bloqueado ? [existente] : []), ...dosOutros], fotos, nome, undefined, relatos);
+// A marca da conversa que a janela leu (revisão MEM-31 da MEM-30): vai em cada gravação, e a conversa que outra
+// aba mudou desde então recebe 409, sem gravar nada
+const meuRelato = existente && !bloqueado ? existente : undefined;
+const marca = meuRelato
+  ? await marcaDaConversa(meuRelato, (await listarMensagensGravadas([meuRelato.id])).get(meuRelato.id) ?? [], (await listarAudiosDosRelatos([meuRelato.id])).get(meuRelato.id) ?? [], fotosDoMeu)
+  : '';
 const minhas = existente && !bloqueado ? (conversa.get(existente.id) ?? []) : [];
 
 // "Citar", vindo da memória: só uma mensagem publicada de outra pessoa, nesta memória, que quem escreve vê
@@ -123,7 +141,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
             )}
           </>
         ) : (
-          <Janela modo="ao-vivo" memoria={memoria.id} publico={chaveDoPublico(memoria)} por={por} mensagens={minhas} publicado={publicado} transcricaoAutomatica={transcricaoAutomatica} comFotos citando={citando}>
+          <Janela modo="ao-vivo" memoria={memoria.id} publico={chaveDoPublico(memoria)} por={por} mensagens={minhas} publicado={publicado} transcricaoAutomatica={transcricaoAutomatica} comFotos citando={citando} marca={marca}>
             <p class="relato-conversa__acoes">
               {/* "Publicar relato" só aparece quando há o que publicar (resposta 3A do Gui, 30/11/2026), e o script o
                   leva para dentro da linha de estado, logo abaixo da caixa. Só com script: sem ele, nada grava */}

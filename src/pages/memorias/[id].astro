@@ -1,11 +1,14 @@
 ---
 // A página da memória (docs/visual.md, "Página da memória").
 // A ideia da tela: a foto e o verso. A frente é a imagem grande; o verso é a ficha em mono, como
-// o carimbo do laboratório, e os relatos como bilhetes assinados à mão. A ordem é a de docs/visual.md.
+// o carimbo do laboratório, e os relatos como a conversa editada, com o lugar de contar no pé deles
+// (MEM-30). A ordem é a de docs/visual.md: abertura, ficha, quem estava, relatos e o lugar de contar, a
+// parede, antes e depois.
 import { naListaDeQuemOlha } from '../../lib/ex-casal';
 import '../../visual/telas/memoria.css';
 import Visual from '../../layouts/Visual.astro';
-import Voz from '../../components/conversa/Voz.astro';
+import Vozes from '../../components/memoria/Vozes.astro';
+import Parede from '../../components/memoria/Parede.astro';
 import Reacoes from '../../components/visual/Reacoes.astro';
 import MenuDeAcoes from '../../components/visual/MenuDeAcoes.astro';
 import { ofereceEntrar } from '../../lib/reacoes';
@@ -19,7 +22,6 @@ import Recado from '../../components/visual/Recado.astro';
 import { fraseDosRelatosQueEsperam } from '../../lib/avisos';
 import Polaroid from '../../components/visual/Polaroid.astro';
 import { enderecoDaFoto, fontesDaFoto } from '../../lib/copias-das-fotos';
-import Rabisco from '../../components/visual/Rabisco.astro';
 import { memoriaDoCapitulo } from '../../lib/capitulos';
 import { recolheQuemEstava, relatoJaEstaNaAbertura } from '../../lib/memoria';
 import { pedidosDosRelatos } from '../../lib/servidor/pedido-do-relato';
@@ -27,7 +29,11 @@ import { tipoDaMemoria } from '../../lib/tipos';
 import { formatarData, jaFaleceu } from '../../lib/datas';
 import { Familia, possessivo, type Tratamento } from '../../lib/parentesco';
 import { enderecoDoRetrato } from '../../lib/retratos';
-import { chaveDoPublico, podeEditarMemoria, podeExcluirMemoria } from '../../lib/servidor/permissoes';
+import { chaveDoPublico, podeEditarMemoria, podeExcluirMemoria, veORelato } from '../../lib/servidor/permissoes';
+import { pessoasComAcesso } from '../../lib/servidor/acesso';
+import { situacaoDaTranscricaoAgora } from '../../lib/servidor/transcricao';
+import { resumoDaMensagem } from '../../lib/conversa';
+import { estadoDoLugar } from '../../lib/vozes';
 import { comoPublicoAntigo, paraQuemPassouAVer } from '../../lib/servidor/avisos';
 import {
   familiasDe,
@@ -42,14 +48,18 @@ import {
   listarCasais,
   listarFiliacoes,
   listarIntegrantes,
+  listarIntegrantesQueVe,
+  listarMensagensGravadas,
   listarNucleos,
+  marcaDaConversa,
+  obterMensagem,
   listarRelatos,
   listarTemas,
   obterMemoria,
   pessoasQueONaoVe,
   abrirAvisosDaMemoria, nomesDasPessoasExcluidas, vizinhasDaMemoria } from '../../lib/servidor/repositorio';
 import { conversaDosRelatos } from '../../lib/servidor/conversa';
-import { carimboDaData, estiloDoTipo, giroDoId, legendaLugarAno, trechoDoRelato } from '../../lib/visual';
+import { carimboDaData, estiloDoTipo, legendaLugarAno, trechoDoRelato } from '../../lib/visual';
 import { coresDasPessoas } from '../../lib/familias';
 
 const { usuario, tipos } = Astro.locals;
@@ -83,15 +93,25 @@ const [, integrantes, nucleos, relatos, nomesNaLixeira, naoVe, casais, modosDosE
 const ordemDosNucleos = nucleos.map((n) => n.id);
 // Reações (onda 2): só nos relatos publicados e nas fotos que a pessoa vê, e só com quem ela vê
 const alvosDasReacoes = new Set(['memoria:0', ...relatos.filter((r) => r.situacao === 'publicada').map((r) => `relato:${r.id}`), ...memoria.fotos.map((f) => `foto:${f.id}`)]);
-// As fotos do meu relato em rascunho ainda não são da memória: entram à parte na conversa, sem galeria
-const meuEmRascunho = relatos.find((r) => r.situacao === 'rascunho' && r.registradoPor === usuario.pessoa);
+// O lugar de contar de quem olha (src/lib/vozes.ts): o relato que a janela edita e em que pé ele está
+const lugar = estadoDoLugar(relatos, usuario.pessoa);
+// As fotos do meu relato em rascunho ainda não são da memória: entram à parte, na janela do pé, sem galeria.
+// Só as do relato de quem olha: o rascunho que ela registra por outra pessoa não é desenhado aqui
+const meuEmRascunho = lugar.estado === 'rascunho' ? lugar.meu : undefined;
 // O que depende dos relatos, numa segunda ida. As mensagens ficam guardadas para a conversa, mais abaixo.
-const [audiosDosRelatos, , reacoes, fotosDoRascunho] = await Promise.all([
+// As fotos do relato de quem olha entram também na marca da conversa (revisão MEM-31), publicado ou não.
+const [audiosDosRelatos, , reacoes, fotosDoMeu] = await Promise.all([
   listarAudiosDosRelatos(relatos.map((r) => r.id)),
   listarMensagensDosRelatos(relatos).then(() => undefined),
   publicada ? listarReacoes(memoria.id, usuario, alvosDasReacoes) : new Map(),
-  meuEmRascunho ? listarFotosDoRelato(meuEmRascunho.id) : [],
+  lugar.meu ? listarFotosDoRelato(lugar.meu.id) : [],
 ]);
+const fotosDoRascunho = meuEmRascunho ? fotosDoMeu : [];
+// A marca da conversa que esta página mostra na janela (marcaDaConversa, revisão MEM-31 da MEM-30): as mesmas
+// leituras da gravação. As mensagens gravadas já foram lidas acima, e esta leitura é a guardada no pedido
+const marca = lugar.meu
+  ? await marcaDaConversa(lugar.meu, (await listarMensagensGravadas(relatos.map((r) => r.id))).get(lugar.meu.id) ?? [], audiosDosRelatos.get(lugar.meu.id) ?? [], fotosDoMeu)
+  : '';
 const achar = (id: string) => integrantes.find((i) => i.id === id);
 const nome = (id: string) => achar(id)?.apelido ?? achar(id)?.nome ?? nomesNaLixeira.get(id) ?? id;
 const faleceu = (id: string) => Boolean(achar(id) && jaFaleceu(achar(id)!));
@@ -127,14 +147,10 @@ const ofereceQuemEstava = podeEntrarEmQuemEstava && ofereceEntrar(eleDisseQueEst
 // Capítulos: os reunidos em que foi colocada e os por período em que a data cai, se forem de quem está nela
 const capitulos = todosOsCapitulos.filter((c) => memoriaDoCapitulo(memoria, c));
 const temas = todosOsTemas.filter((t) => memoria.temas.includes(t.id));
-const meuRelato = relatos.find((r) => r.por === usuario.pessoa);
-const temMeuRelato = Boolean(meuRelato);
-// Com o relato ainda em rascunho, a linha e a ação dizem isso (resposta do Gui à 45-N8, 17/11/2026,
-// confirmada depois do PR #48: o botão do alto continua "Continuar meu relato")
-const meuRelatoEmRascunho = meuRelato?.situacao === 'rascunho';
-// Depois de publicado, a porta de volta diz a tarefa mais comum ali: contar mais (resposta 12A do Gui à
-// crítica dos formulários, 30/11/2026; antes, "Editar meu relato")
-const textoDaAcao = meuRelatoEmRascunho ? 'Continuar meu relato' : temMeuRelato ? 'Contar mais' : 'Contar como foi';
+// Com o relato ainda em rascunho, a ação diz isso (resposta do Gui à 45-N8, 17/11/2026, confirmada depois do
+// PR #48: o botão do alto continua "Continuar meu relato"). Depois de publicado, a porta de volta diz a tarefa
+// mais comum ali: contar mais (resposta 12A do Gui à crítica dos formulários, 30/11/2026)
+const textoDaAcao = lugar.estado === 'rascunho' ? 'Continuar meu relato' : lugar.estado === 'publicado' ? 'Contar mais' : 'Contar como foi';
 
 // O trecho da abertura vem do primeiro relato publicado que tem texto
 const relatoDaAbertura = relatos.find((r) => r.situacao === 'publicada' && r.texto.trim());
@@ -187,6 +203,35 @@ const conversa = await conversaDosRelatos(relatos, [...memoria.fotos, ...fotosDo
 });
 // "Citar": quem tem página no acervo cita uma mensagem dos outros no próprio relato
 const podeCitar = publicada && temPaginaNoAcervo;
+
+// O lugar de contar, no pé dos relatos (MEM-30): o que a janela precisa e que antes só a página do relato lia.
+// Se a transcrição automática está ligada (um ajuste) e por quem quem olha registra o relato ("Estou escrevendo
+// por outra pessoa": quem não acessa o site, entre quem ela vê). As pessoas e quem ela não vê já vêm guardados
+// do começo do pedido
+const [transcricaoAutomatica, porOutros] = await Promise.all([
+  situacaoDaTranscricaoAgora(),
+  Promise.all([listarIntegrantesQueVe(usuario), pessoasComAcesso()]).then(([visiveis, comAcesso]) =>
+    visiveis.filter((i) => i.tipo === 'pessoa' && !comAcesso.has(i.id) && i.id !== usuario.pessoa).map((i) => ({ id: i.id, nome: i.apelido ?? i.nome })),
+  ),
+]);
+// A linha de liberar de cada relato de quem olha que espera o sim dela, com o público que a página mostra
+const liberar = new Map(
+  relatos
+    .filter((relato) => relato.soParaNucleos && relato.registradoPor === usuario.pessoa)
+    // A ação tem o mesmo nome no aviso e aqui (pedidosDosRelatos, crítica C2)
+    .map((relato) => [relato.id, { acao: pedidosDaPagina.get(relato.id)?.acao ?? `Liberar para ${paraQuemPassouAVer(comoPublicoAntigo(relato.publicoConhecido ?? relato.soParaNucleos), memoria, nucleos)}`, publico: chaveDoPublico(memoria) }] as const),
+);
+// "Citar" que chega pelo endereço (?cita=, o redirecionamento de /memorias/<id>/relato): a mesma conferência
+// da página do relato. Só uma mensagem publicada de outra pessoa, nesta memória, que quem escreve vê; senão,
+// nada fica citado, e a rota confere de novo ao gravar
+const pedidoDeCitacao = Number(Astro.url.searchParams.get('cita')) || 0;
+let citando: { id: number; quem: string; resumo: string } | null = null;
+if (pedidoDeCitacao && podeCitar && !lugar.registraramPorMim) {
+  const citada = await obterMensagem(pedidoDeCitacao);
+  if (citada && citada.memoriaId === memoria.id && citada.situacao === 'publicada' && citada.relatoId !== lugar.meu?.id && citada.registradoPor !== usuario.pessoa && veORelato(citada, usuario, await pessoasQueONaoVe(usuario))) {
+    citando = { id: citada.id!, quem: nome(citada.por), resumo: resumoDaMensagem(citada) };
+  }
+}
 ---
 
 <Visual titulo={memoria.titulo} secao="explorar" nucleos={memoria.nucleos} familia={corDaTela}>
@@ -225,9 +270,9 @@ const podeCitar = publicada && temPaginaNoAcervo;
             numa linha: reagir, os dois atalhos e o menu (sugestão do Gui, 18/11/2026: o menu ficava
             escondido na ponta da coluna, encostado nas fotos) */}
         <div class="abre__acoes">
-        {/* Atalho pequeno no alto para quem chega querendo contar; o convite grande fica no fim */}
+        {/* Atalho pequeno no alto para quem chega querendo contar: desce até o lugar de contar, no pé dos relatos */}
         <p class="abre__atalho">
-          <a class="acao" href={`/memorias/${memoria.id}/relato`}>
+          <a class="acao" href="#contar" data-ir-contar>
             {textoDaAcao}
           </a>
           {/* Mandar fotos sem escrever relato (resposta do Gui ao PR #51, 17/11/2026) */}
@@ -377,158 +422,38 @@ const podeCitar = publicada && temPaginaNoAcervo;
         }
         </div>
 
-        {
-          relatos.length > 0 && !relatoSoNaAbertura && (
-            <section class="parte parte--conversa" aria-labelledby="relatos">
-              <h2 class="parte__titulo" id="relatos">
-                {relatos.length === 1 ? 'Relato' : 'Relatos'}
-              </h2>
-              {/* O relato como conversa (escolha do Gui depois da sessão I, 18/11/2026; src/lib/conversa.ts): cada
-                  pessoa é uma voz, com o retrato e o nome à mão no começo e as mensagens na ordem em que mandou,
-                  quem contou primeiro antes. As de quem olha à direita, no pastel da família. As reações são do
-                  relato inteiro, no fim da voz. "Citar" leva ao relato de quem olha, com a mensagem citada. */}
-              <div class="voz-fio">
-                {relatos.map((relato) => (
-                  <Voz
-                    id={`relato-${relato.id}`}
-                    nome={nome(relato.por)}
-                    retrato={retratoDe(relato.por)}
-                    familia={familiaDe(relato.por)}
-                    falecido={faleceu(relato.por)}
-                    registradoPor={relato.registradoPor !== relato.por ? nome(relato.registradoPor) : null}
-                    mensagens={conversa.get(relato.id) ?? []}
-                    minha={relato.por === usuario.pessoa}
-                    citarEm={podeCitar && relato.situacao === 'publicada' && relato.registradoPor !== usuario.pessoa ? `/memorias/${memoria.id}/relato?cita=` : undefined}
-                  >
-                    {relato.id === vozDoRecado && <Recado slot="recado">{ok}</Recado>}
-                    <Fragment slot="antes">
-                      {relato.situacao === 'rascunho' && <p class="selo bilhete__selo">Rascunho, só você vê</p>}
-                      {relato.soParaNucleos && relato.registradoPor === usuario.pessoa && (
-                        <form class="bilhete__espera" method="post" action="/api/avisos" data-regiao={`liberar-${relato.id}`} data-no-lugar={`liberar-${relato.id} retrato`} data-chave={`liberar-${relato.id}`}>
-                          <input type="hidden" name="relato" value={relato.id} />
-                          <input type="hidden" name="resposta" value="liberar" />
-                          {/* Liberar diz para quem libera, e a rota confere que é esse o público de agora (revisão Y2 do PR #160) */}
-                          <input type="hidden" name="publico" value={chaveDoPublico(memoria)} />
-                          <input type="hidden" name="volta" value={`/memorias/${memoria.id}#relato-${relato.id}`} />
-                          <span class="suave">Visível só para quem via antes.</span>
-                          {/* A ação tem o mesmo nome no aviso e aqui (pedidosDosRelatos, crítica C2) */}
-                          <button type="submit" class="acao acao--quieta">
-                            {pedidosDaPagina.get(relato.id)?.acao ?? `Liberar para ${paraQuemPassouAVer(comoPublicoAntigo(relato.publicoConhecido ?? relato.soParaNucleos), memoria, nucleos)}`}
-                          </button>
-                          <span class="bilhete__sem-volta ficha suave">Liberar não tem volta.</span>
-                        </form>
-                      )}
-                    </Fragment>
-                    {publicada && relato.situacao === 'publicada' && (
-                      <div slot="pe" class="acoes-do-item">
-                        <Reacoes memoria={memoria.id} alvo="relato" alvoId={relato.id} marcas={reacoes.get(`relato:${relato.id}`)} eu={usuario.pessoa} nome={nome} volta={`/memorias/${memoria.id}#relato-${relato.id}`} sobre={`o relato de ${nome(relato.por)}`} />
-                        <MenuDeAcoes rotulo={`Mais ações do relato de ${nome(relato.por)}`}>
-                          {/* O recado ao autor do relato, numa página própria, à parte da sugestão de dados da
-                              memória (observação do Gui, 18/11/2026). No próprio relato, contar mais fica no
-                              atalho do alto e na linha do fim */}
-                          {relato.registradoPor !== usuario.pessoa && (
-                            <a class="menu-acoes__item" href={`/memorias/${memoria.id}/recado?relato=${relato.id}`}>
-                              Deixar um recado para {nome(relato.registradoPor)}
-                            </a>
-                          )}
-                          <a class="menu-acoes__item" href={`/memorias/${memoria.id}/compartilhar`}>
-                            Compartilhar como imagem
-                          </a>
-                        </MenuDeAcoes>
-                      </div>
-                    )}
-                  </Voz>
-                ))}
-              </div>
-            </section>
-          )
-        }
+        {/* Os relatos, como a conversa editada, e o lugar de contar no pé deles (MEM-30, src/components/memoria/) */}
+        <Vozes
+          memoria={memoria}
+          eu={{ pessoa: usuario.pessoa, nome: usuario.nome }}
+          relatos={relatos}
+          semRepetir={relatoSoNaAbertura}
+          conversa={conversa}
+          reacoes={reacoes}
+          nome={nome}
+          retratoDe={retratoDe}
+          familiaDe={familiaDe}
+          faleceu={faleceu}
+          publicada={publicada}
+          podeCitar={podeCitar}
+          vozDoRecado={vozDoRecado}
+          recado={ok}
+          liberar={liberar}
+          publico={chaveDoPublico(memoria)}
+          transcricaoAutomatica={transcricaoAutomatica}
+          porOutros={porOutros}
+          marca={marca}
+          citando={citando}
+          fotoChave={memoria.fotos[0]}
+          carimbo={[carimboDaData(memoria), memoria.lugar]}
+          quemEstava={quemEstava.filter((id) => id !== usuario.pessoa).map(nome)}
+        />
 
-        {
-          // A parede de fotos: todas as fotos da memória como fotos reveladas, com a legenda de cada uma.
-          // Tocar numa abre a galeria, com a foto inteira.
-          outrasFotos && (
-            <section class="parte" aria-labelledby="fotos">
-              <h2 class="parte__titulo" id="fotos">
-                Fotos
-              </h2>
-              <ul class="parede">
-                {memoria.fotos.map((foto, n) => (
-                  <li id={`foto-${foto.id}`}>
-                    <a class="monte" href={enderecoDaFoto(foto.chave)} data-galeria={n} aria-label={`Ver a foto inteira${foto.legenda ? `: ${foto.legenda}` : ''}`}>
-                      <figure class="polaroid" style={`--giro: ${giroDoId(`${memoria.id}-${n}`)}deg`}>
-                        <span class="polaroid__foto">
-                          <img {...fontesDaFoto(foto, 'pequena', '(min-width: 1600px) 250px, (min-width: 1000px) 220px, 150px')} alt={foto.legenda ?? ''} loading="lazy" decoding="async" />
-                        </span>
-                        <figcaption class="polaroid__legenda">{foto.legenda ?? ''}</figcaption>
-                      </figure>
-                    </a>
-                    {publicada && (
-                      <div class="acoes-do-item">
-                        <Reacoes memoria={memoria.id} alvo="foto" alvoId={foto.id} marcas={reacoes.get(`foto:${foto.id}`)} eu={usuario.pessoa} nome={nome} volta={`/memorias/${memoria.id}#foto-${foto.id}`} sobre={`a foto ${n + 1}`} />
-                        <MenuDeAcoes rotulo={`Mais ações da foto ${n + 1}`}>
-                          <a class="menu-acoes__item" href={enderecoDaFoto(foto.chave)} target="_blank" rel="noopener">
-                            Ver a foto inteira
-                          </a>
-                          <a class="menu-acoes__item" href={enderecoDaFoto(foto.chave)} download>
-                            Baixar a foto
-                          </a>
-                        </MenuDeAcoes>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )
-        }
+        {/* A parede de fotos, depois dos relatos, sem símbolo nenhum: reagir e baixar moram na foto aberta */}
+        {outrasFotos && <Parede memoria={memoria.id} fotos={memoria.fotos} publicada={publicada} reacoes={reacoes} />}
       </div>
     </div>
 
-    {/* Quem já contou não precisa do convite: uma linha quieta, e a página termina em "Antes" e "Depois" (P54) */}
-    {
-      temMeuRelato && (
-        <p class="contou miolo">
-          <span class="contou__frase">{meuRelatoEmRascunho ? 'Seu relato está em rascunho.' : 'Você já contou esse dia.'}</span>
-          <a class="acao" href={`/memorias/${memoria.id}/relato`}>
-            {textoDaAcao}
-          </a>
-        </p>
-      )
-    }
-    {/* O convite para contar: um bilhete em branco com o nome de quem está vendo, à espera do relato dela */}
-    {
-      !temMeuRelato && (
-        <section class="convite miolo" aria-labelledby="convite" style={estiloDoTipo(memoria.tipo)}>
-          <div class="convite__mesa">
-            <span class="convite__forma" aria-hidden="true" />
-            <div class="convite__bilhete bilhete">
-              <p class="convite__para rotulo suave">
-                <Retrato nome={usuario.nome} foto={retratoDe(usuario.pessoa)} familia={familiaDe(usuario.pessoa)} />
-                Para {usuario.nome}
-              </p>
-              <h2 class="convite__titulo serifa" id="convite">
-                Cada pessoa conta o dia do jeito que lembra.
-              </h2>
-              <div class="convite__linhas" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-              </div>
-              <p class="convite__pe">
-                <span class="convite__assina">
-                  <span class="mao">{usuario.nome}</span>
-                  <Rabisco desenho="sublinha" />
-                </span>
-                <a class="botao" href={`/memorias/${memoria.id}/relato`}>
-                  Contar como foi
-                </a>
-              </p>
-            </div>
-          </div>
-        </section>
-      )
-    }
   </article>
 
   {/* A galeria: a foto inteira, uma de cada vez, sem sair da página. As fotos ficam numa fila que
@@ -550,6 +475,16 @@ const podeCitar = publicada && temPaginaNoAcervo;
                 <img {...fontesDaFoto(foto, 'inteira')} alt={foto.legenda ?? ''} loading="lazy" decoding="async" />
                 <figcaption>
                   <span class="galeria__legenda">{foto.legenda ?? ''}</span>
+                  {/* Na foto aberta: reagir (memória com mais de uma foto, como na parede de antes) e baixar
+                      (escolha 2 do Gui, 1º/12: a parede fica sem símbolo nenhum) */}
+                  <span class="galeria__acoes">
+                    {publicada && outrasFotos && (
+                      <Reacoes memoria={memoria.id} alvo="foto" alvoId={foto.id} marcas={reacoes.get(`foto:${foto.id}`)} eu={usuario.pessoa} nome={nome} volta={`/memorias/${memoria.id}#foto-${foto.id}`} sobre={`a foto ${n + 1}`} />
+                    )}
+                    <a class="acao" href={enderecoDaFoto(foto.chave)} download>
+                      Baixar a foto
+                    </a>
+                  </span>
                 </figcaption>
               </figure>
             </li>
@@ -620,9 +555,12 @@ const podeCitar = publicada && temPaginaNoAcervo;
   import { ligarMenus } from '../../lib/cliente/menus';
   import { ligarReacoes } from '../../lib/cliente/reacoes';
   import { ligarAudioDaMensagem } from '../../lib/cliente/conversa';
+  import { ligarContarNaMemoria } from '../../lib/cliente/contar-na-memoria';
   // As reações no lugar, sem recarregar, e os menus dos três pontos
   ligarReacoes();
   ligarMenus();
+  // O lugar de contar, no pé dos relatos: a janela de escrever na própria página (ela liga os áudios dela)
+  ligarContarNaMemoria();
   // Os áudios das vozes: o botão de tocar e a onda; sem script, o tocador do aparelho
   for (const audio of document.querySelectorAll<HTMLElement>('.voz [data-audio]')) ligarAudioDaMensagem(audio);
 

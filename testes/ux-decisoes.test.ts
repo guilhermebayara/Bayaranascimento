@@ -81,16 +81,20 @@ describe('escolher pessoa', () => {
 });
 
 describe('ação principal', () => {
-  it('na memória, um atalho no alto para quem chega querendo contar, e o convite grande no fim', () => {
+  it('na memória, um atalho no alto para quem chega querendo contar, e o lugar de contar no pé dos relatos, antes da parede', () => {
     // docs/visual.md, "Página da memória": a ação principal continua ao alcance logo abaixo do título
     const pagina = fonte('src/pages/memorias/[id].astro');
     const atalho = pagina.indexOf('abre__atalho');
     expect(atalho).toBeGreaterThan(pagina.indexOf('<h1'));
     expect(atalho).toBeLessThan(pagina.indexOf('class="corpo grade"'));
-    expect(pagina.indexOf('class="convite miolo"')).toBeGreaterThan(pagina.indexOf('class="parede"'));
-    // Três no código, dois na tela: o atalho do alto e, no fim, o convite ou a linha quieta de quem já
-    // contou (resposta do Gui à P54 do QA de design de 17/11/2026)
-    expect(pagina.match(/href=\{`\/memorias\/\$\{memoria\.id\}\/relato`\}/g)).toHaveLength(3);
+    // A ordem de hoje (escolha 1 do Gui, 1º/12/2026, MEM-30): os relatos, o lugar de contar e, depois, a parede
+    expect(pagina.indexOf('<Parede')).toBeGreaterThan(pagina.indexOf('<Vozes'));
+    const vozes = fonte('src/components/memoria/Vozes.astro');
+    expect(vozes.indexOf('<LugarDeContar')).toBeGreaterThan(vozes.indexOf('<div class="vozes__fio">'));
+    // O atalho desce até o lugar de contar, na própria página; a página do relato fica para ?por=
+    expect(pagina).toContain('<a class="acao" href="#contar" data-ir-contar>');
+    expect(pagina.match(/href=\{`\/memorias\/\$\{memoria\.id\}\/relato`\}/g)).toBeNull();
+    expect(fonte('src/components/memoria/LugarDeContar.astro')).toContain('<article class="lugar" id="contar"');
   });
 
   it('fica no alto da pessoa e do capítulo', () => {
