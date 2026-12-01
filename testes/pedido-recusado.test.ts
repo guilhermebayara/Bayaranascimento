@@ -48,9 +48,18 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     const resposta = await memorias.POST({ request, locals: { usuario: quem, tipos } } as unknown as Parameters<typeof memorias.POST>[0]);
     return { status: resposta.status, corpo: (await resposta.json()) as Record<string, unknown> };
   };
+  /** O pedido em JSON da janela do relato (o caminho só de gravação, MEM-24) */
+  const relatar = async (quem: Usuario, corpo: Record<string, unknown>) => {
+    const rota = await import('../src/pages/api/relatos');
+    const request = new Request('http://localhost/api/relatos', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost' }, body: JSON.stringify(corpo) });
+    const resposta = await rota.POST({ request, locals: { usuario: quem, tipos } } as never);
+    return { status: resposta.status, corpo: (await resposta.json()) as Record<string, unknown> };
+  };
   const pessoasChamadas = (nome: string) => conta('SELECT COUNT(*) AS n FROM integrantes WHERE nome = ?', nome);
   const temasChamados = (nome: string) => conta('SELECT COUNT(*) AS n FROM temas WHERE nome = ?', nome);
   const memoriasChamadas = (titulo: string) => conta('SELECT COUNT(*) AS n FROM memorias WHERE titulo = ?', titulo);
+  /** A versão que a página conhece: a etapa de um rascunho a leva (revisões MEM-25 e MEM-26) */
+  const versaoDe = (id: string) => linha<{ v: number }>('SELECT versao AS v FROM memorias WHERE id = ?', id).v;
 
   /** A impressão do banco inteiro: todas as linhas de todas as tabelas, em ordem */
   const impressao = () => {
@@ -127,7 +136,6 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
         ['mensagens.*.texto', { mensagens: [{ ...texto, texto: longo(20000) }] }, 'O texto da mensagem pode ter até 20.000 caracteres.'],
         ['mensagens.*.transcricao', { mensagens: [{ tipo: 'audio', audioId: 1, transcricao: longo(20000) }] }, 'A transcrição do áudio pode ter até 20.000 caracteres.'],
         ['mensagens.*.legenda', { mensagens: [{ tipo: 'foto', fotoId: 1, legenda: longo(200) }] }, 'A legenda da foto pode ter até 200 caracteres.'],
-        ['cita', { cita: 0 }, 'O código da mensagem citada precisa ser maior que 0.'],
         ['publico', { publico: longo(2000) }, 'O campo de quem vê o relato pode ter até 2.000 caracteres.'],
         ['envio', { envio: longo(80) }, 'O código do envio pode ter até 80 caracteres.'],
       ],
@@ -161,20 +169,21 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       });
     }
 
+    // Um caminho só de gravação (MEM-24, resposta 4A do Gui): a ficha e a janela gravam só pelo pedido em JSON.
+    // O formulário comum, mesmo com um pedido que seria aceito, é recusado sem ler nada, com o banco igual
     it.each([
-      ['memorias', { titulo: longo(120), ano: '2020', tipo }, 'O título pode ter até 120 caracteres.'],
-      ['relatos', { memoria: publicar.memoria, por: relato.por, texto: longo(20000) }, 'O texto do relato pode ter até 20.000 caracteres.'],
-    ] as const)('/api/%s: o formulário também devolve 400 e o recado em português', async (nome, campos, recado) => {
+      ['memorias', { titulo: 'Pelo formulário comum', ano: '2020', tipo, situacao: 'rascunho', envio: 'formulario-comum' }],
+      ['relatos', { memoria: publicar.memoria, por: relato.por, texto: 'Pelo formulário comum.', acrescentar: '1', situacao: 'rascunho', envio: 'formulario-comum' }],
+    ] as const)('/api/%s: o formulário comum (sem JSON) é recusado com 400 "Envio inválido.", sem gravar nada', async (nome, campos) => {
       const antes = impressao();
-      const resposta = await rotas[nome].rota.POST({
-        request: new Request(`http://localhost/api/${nome}`, {
-          method: 'POST', headers: { Origin: 'http://localhost' }, body: new URLSearchParams({ ...campos }),
-        }),
-        locals: { usuario: elizete, tipos },
-        rewrite: async (r: Request) => new Response(new URL(r.url).searchParams.get('erro')),
-      } as never);
-      expect(resposta.status).toBe(400);
-      expect(await resposta.text()).toBe(recado);
+      for (const corpo of [new URLSearchParams({ ...campos }), (() => { const f = new FormData(); for (const [k, v] of Object.entries(campos)) f.set(k, v); return f; })()]) {
+        const resposta = await rotas[nome].rota.POST({
+          request: new Request(`http://localhost/api/${nome}`, { method: 'POST', headers: { Origin: 'http://localhost' }, body: corpo }),
+          locals: { usuario: elizete, tipos },
+        } as never);
+        expect(resposta.status).toBe(400);
+        expect(await resposta.json()).toEqual({ erro: 'Envio inválido.' });
+      }
       expect(impressao()).toBe(antes);
     });
   });
@@ -254,7 +263,7 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     }
   });
 
-  it('/api/memorias: a ficha aberta antes de excluir recusa a edição em JSON e pelo formulário', async () => {
+  it('/api/memorias: a ficha aberta antes de excluir recusa a edição, também com o código da intenção', async () => {
     const gui = usuarioDe('gui');
     const ficha = { titulo: 'Ficha aberta antes de excluir', ano: 2020, tipo, situacao: 'publicada' };
     const criada = await salvar(gui, ficha);
@@ -265,27 +274,28 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     const antes = impressao();
 
     expect(await salvar(gui, { ...ficha, id, titulo: 'Alteração atrasada' })).toEqual({ status: 404, corpo: { erro: 'Memória não encontrada.' } });
-    const resposta = await memorias.POST({
-      request: new Request('http://localhost/api/memorias', {
-        method: 'POST', headers: { Origin: 'http://localhost' },
-        body: new URLSearchParams({ ...ficha, ano: String(ficha.ano), id, titulo: 'Alteração atrasada', pagina: 'publicada', envio: 'ficha-atrasada' }),
-      }),
-      locals: { usuario: gui, tipos },
-    } as never);
-    expect(resposta.status).toBe(404);
-    expect(await resposta.text()).toBe('Memória não encontrada.');
+    // Antes, o formulário sem script com o código da página; agora, o mesmo pedido em JSON com o código da intenção
+    expect(await salvar(gui, { ...ficha, id, titulo: 'Alteração atrasada', envio: 'ficha-atrasada' })).toEqual({ status: 404, corpo: { erro: 'Memória não encontrada.' } });
     expect(impressao()).toBe(antes);
   });
 
-  it('/api/memorias: o formulário sem script recusado não guarda o código de envio nem nada mais (sessão AA)', async () => {
+  it('/api/memorias: o pedido recusado não guarda o código da intenção nem nada mais, e o mesmo código grava depois (sessão AA; MEM-24)', async () => {
     const giovanna = usuarioDe('giovanna');
     const r0 = await salvar(giovanna, { titulo: 'Rascunho para recusar', ano: 2020, tipo, pessoas: ['giovanna'], situacao: 'rascunho' });
     const id = r0.corpo.id as string;
     const antes = impressao();
     // O relato em nome de quem acessa o site é recusado: nem a memória muda, nem o código fica
-    const r = await formulario(memorias, '/api/memorias', giovanna, { id, titulo: 'Rascunho para recusar', ano: '2020', tipo, pessoas: 'giovanna', situacao: 'publicada', relato: 'No lugar do Gui.', relatoPor: 'gui', envio: 'codigo-recusado-da-memoria', pagina: 'rascunho' });
-    expect(r.erro).toBeTruthy();
+    const pedido = { id, titulo: 'Rascunho para recusar', ano: 2020, tipo, pessoas: ['giovanna'], situacao: 'publicada', envio: 'codigo-recusado-da-memoria' };
+    const r = await salvar(giovanna, { ...pedido, relato: { por: 'gui', texto: 'No lugar do Gui.' } });
+    expect(r.status).toBe(403);
     expect(impressao()).toBe(antes);
+    // A criação recusada também não guarda o código nem cria a memória
+    const nova = await salvar(giovanna, { titulo: 'Criação recusada', ano: 2020, tipo, situacao: 'rascunho', envio: 'criacao-recusada', relato: { por: 'gui', texto: 'No lugar do Gui.' } });
+    expect(nova.status).toBe(403);
+    expect(impressao()).toBe(antes);
+    // O código recusado não foi gasto: o pedido corrigido, com o mesmo código, grava
+    expect((await salvar(giovanna, { ...pedido, situacao: 'rascunho', versao: versaoDe(id) })).status).toBe(200);
+    expect(linha<{ n: number }>('SELECT COUNT(*) AS n FROM memorias WHERE titulo = ?', 'Criação recusada').n).toBe(0);
   });
 
   it('/api/duplicados: juntar duas fichas com relato na mesma memória é recusado sem mudar nada, com o recado só do que o administrador vê (sessão AA)', async () => {
@@ -352,61 +362,64 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(impressao()).toBe(antes);
   });
 
-  it('/api/relatos: repete o sucesso da 200ª mensagem e recusa uma mensagem nova no mesmo formulário', async () => {
-    const relatos = await import('../src/pages/api/relatos');
+  it('/api/relatos: repete o sucesso da 200ª mensagem e recusa uma mensagem nova com o mesmo código', async () => {
     const criada = await salvar(elizete, { titulo: 'Relato no limite', ano: 2020, tipo });
     expect(criada.status).toBe(201);
     const memoria = criada.corpo.id as string;
-    const enviar = async (texto: string, envio: string) => {
-      const resposta = await relatos.POST({
-        request: new Request('http://localhost/api/relatos', {
-          method: 'POST', headers: { Origin: 'http://localhost' },
-          body: new URLSearchParams({ memoria, por: 'elizete', acrescentar: '1', situacao: 'rascunho', texto, envio }),
-        }),
-        locals: { usuario: elizete, tipos },
-      } as never);
-      return { status: resposta.status, url: new URL(resposta.headers.get('Location')!, 'http://localhost') };
-    };
-    expect((await enviar(Array.from({ length: 199 }, (_, i) => `Parágrafo ${i + 1}.`).join('\n\n'), 'primeiras')).status).toBe(303);
+    const texto = (t: string) => ({ tipo: 'texto', texto: t });
+    const primeiras = await relatar(elizete, { memoria, por: 'elizete', situacao: 'rascunho', mensagens: Array.from({ length: 199 }, (_, i) => texto(`Parágrafo ${i + 1}.`)), envio: 'primeiras' });
+    expect(primeiras.status).toBe(201);
+    const lista = (primeiras.corpo.mensagens as { id: number }[]).map((m, i) => ({ id: m.id, ...texto(`Parágrafo ${i + 1}.`) }));
+    expect(lista).toHaveLength(199);
     const ultima = 'A última mensagem.';
-    const primeiro = await enviar(ultima, 'ultima');
-    expect(primeiro.status).toBe(303);
-    expect(primeiro.url.searchParams.get('ok')).toBe('Mensagem guardada no rascunho. Só você vê até publicar.');
+    const pedido = { memoria, por: 'elizete', situacao: 'rascunho', mensagens: [...lista, texto(ultima)], envio: 'ultima' };
+    const primeiro = await relatar(elizete, pedido);
+    expect(primeiro.status).toBe(200);
+    expect(primeiro.corpo.situacao).toBe('rascunho');
+    expect(primeiro.corpo.mensagens).toHaveLength(200);
     const antes = impressao();
 
-    expect(await enviar(ultima, 'ultima')).toEqual(primeiro);
-    const novo = await enviar('Uma mensagem nova.', 'ultima');
-    expect(novo.status).toBe(303);
-    expect(novo.url.searchParams.get('erro')).toBe('Um relato pode ter até 200 mensagens.');
+    // A resposta perdida: o mesmo pedido, com o mesmo código, responde como o primeiro, com os ids, sem gravar
+    const repetido = await relatar(elizete, pedido);
+    expect(repetido.status).toBe(200);
+    expect(repetido.corpo).toMatchObject({ url: primeiro.corpo.url, situacao: 'rascunho', repetido: true });
+    expect((repetido.corpo.mensagens as { id: number }[]).map((m) => m.id)).toEqual((primeiro.corpo.mensagens as { id: number }[]).map((m) => m.id));
+    // Uma mensagem nova passaria do limite: recusada com o recado, sem gravar
+    const novo = await relatar(elizete, { ...pedido, mensagens: [...pedido.mensagens, texto('Uma mensagem nova.')] });
+    expect(novo).toEqual({ status: 400, corpo: { erro: 'Um relato pode ter até 200 mensagens.' } });
     const mensagem = 'SELECT COUNT(*) AS n FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ?';
     expect(conta(mensagem, memoria)).toBe(200);
     expect(conta(`${mensagem} AND m.texto = ?`, memoria, ultima)).toBe(1);
     expect(impressao()).toBe(antes);
   });
 
-  it('/api/relatos: o envio sem script recusado não guarda o código de envio nem nada mais (D3 da sessão Z)', async () => {
-    const relatos = await import('../src/pages/api/relatos');
+  it('/api/relatos: o pedido recusado não guarda o código da intenção nem nada mais (D3 da sessão Z; MEM-24)', async () => {
     const antes = impressao();
-    const r = await formulario(relatos, '/api/relatos', elizete, { memoria: 'ninguem-tem-esta', por: 'elizete', acrescentar: '1', texto: 'Nada.', situacao: 'publicada', envio: 'codigo-de-envio-recusado' });
-    expect(r.erro).toBe('Memória não encontrada.');
+    const r = await relatar(elizete, { memoria: 'ninguem-tem-esta', por: 'elizete', texto: 'Nada.', mensagens: [{ tipo: 'texto', texto: 'Nada.' }], situacao: 'publicada', envio: 'codigo-de-envio-recusado' });
+    expect(r).toEqual({ status: 404, corpo: { erro: 'Memória não encontrada.' } });
     expect(impressao()).toBe(antes);
   });
 
-  it('/api/relatos: o envio sem script que falha ao gravar as mensagens não deixa o relato nem o código pela metade (sessão AA)', async () => {
-    const relatos = await import('../src/pages/api/relatos');
+  it('/api/relatos: o pedido que falha ao gravar as mensagens não deixa o relato nem o código pela metade, e o mesmo código grava depois (sessão AA)', async () => {
     const lote = banco.batch.bind(banco);
     banco.batch = async (comandos) => {
       if (comandos.some((c) => /INSERT INTO relato_mensagens/.test(c.sql))) throw new Error('D1_ERROR: falha de teste');
       return lote(comandos);
     };
+    const pedido = { memoria: '2025-natal', por: 'elizete', texto: 'Não entra.', mensagens: [{ tipo: 'texto', texto: 'Não entra.' }], situacao: 'rascunho', envio: 'codigo-que-falha-no-meio' };
+    const antes = impressao();
     try {
-      const antes = impressao();
-      const r = await formulario(relatos, '/api/relatos', elizete, { memoria: '2025-natal', por: 'elizete', acrescentar: '1', texto: 'Não entra.', situacao: 'rascunho', envio: 'codigo-que-falha-no-meio' }).catch((e: Error) => e);
+      const r = await relatar(elizete, pedido).catch((e: Error) => e);
       expect(r).toBeInstanceOf(Error);
       expect(impressao()).toBe(antes);
     } finally {
       banco.batch = lote;
     }
+    // A nova tentativa com o mesmo código grava a mensagem, uma vez
+    const deNovo = await relatar(elizete, pedido);
+    expect([200, 201]).toContain(deNovo.status);
+    expect(deNovo.corpo.repetido).toBeUndefined();
+    expect(conta(`SELECT COUNT(*) AS n FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = '2025-natal' AND r.por = 'elizete' AND m.texto = 'Não entra.'`)).toBe(1);
   });
 
   it('/api/relatos: a falha no meio do lote volta até a versão da memória e a nova tentativa grava o relato com as mídias', async () => {
@@ -474,6 +487,363 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(linha("SELECT r.texto, m.texto AS mensagem FROM relatos r JOIN relato_mensagens m ON m.relato_id = r.id WHERE r.id = ?", r)).toEqual({ texto: 'Antes.', mensagem: 'Antes.' });
   });
 
+  // MEM-24: a ficha e a janela gravam só pelo pedido em JSON, com o código da intenção (envio). O pedido
+  // repetido com a mesma chave responde como o primeiro sem gravar nada, também na criação da memória; quem
+  // não vê mais a memória recebe o mesmo que para uma que não existe; e o 409 deixa o banco igual
+  describe('MEM-24: o envio repetido com a mesma chave e o 409', () => {
+    const ficha = (titulo: string) => ({ titulo, ano: 2020, tipo, situacao: 'rascunho' });
+    const semIds = (corpo: Record<string, unknown>) => ({ ...corpo, repetido: undefined });
+
+    it('/api/memorias: a criação repetida acha a memória do primeiro pedido, com os mesmos ids, sem gravar nada', async () => {
+      const pedido = { ...ficha('MEM-24 criação repetida'), pessoas: ['nova:0'], novasPessoas: [{ nome: 'Pessoa Da Criação Repetida' }], relato: { por: 'nova:0', texto: 'Pela pessoa nova.', mensagens: [{ tipo: 'texto', texto: 'Pela pessoa nova.' }] }, envio: 'mem24-criacao' };
+      const primeiro = await salvar(elizete, pedido);
+      expect(primeiro.status).toBe(201);
+      const antes = impressao();
+      const repetido = await salvar(elizete, pedido);
+      expect(repetido.status).toBe(200);
+      expect(repetido.corpo.repetido).toBe(true);
+      expect(semIds(repetido.corpo)).toEqual(semIds(primeiro.corpo));
+      expect(impressao()).toBe(antes);
+      // Na criação, a chave não leva o pedido: a etapa que chega depois com mais coisa escrita acha a mesma
+      // memória, e não cria outra
+      const comMais = await salvar(elizete, { ...pedido, lugar: 'Escrito sem rede' });
+      expect(comMais.status).toBe(200);
+      expect(comMais.corpo).toMatchObject({ id: primeiro.corpo.id, repetido: true });
+      expect(impressao()).toBe(antes);
+      expect(memoriasChamadas('MEM-24 criação repetida')).toBe(1);
+      expect(pessoasChamadas('Pessoa Da Criação Repetida')).toBe(1);
+      // O mesmo código de outra pessoa não acha a memória da Elizete: é outra intenção, e cria a dela
+      const giovanna = usuarioDe('giovanna');
+      const outra = await salvar(giovanna, { ...ficha('MEM-24 criação repetida'), envio: 'mem24-criacao' });
+      expect(outra.status).toBe(201);
+      expect(outra.corpo.id).not.toBe(primeiro.corpo.id);
+    });
+
+    it('/api/memorias: a etapa repetida responde como a primeira, sem gravar nada', async () => {
+      const criada = await salvar(elizete, { ...ficha('MEM-24 etapa repetida'), envio: 'mem24-etapa-criacao' });
+      const pedido = { ...ficha('MEM-24 etapa repetida'), id: criada.corpo.id, versao: criada.corpo.versao, lugar: 'Sabará', relato: { por: 'elizete', texto: 'Um.', mensagens: [{ tipo: 'texto', texto: 'Um.' }] }, envio: 'mem24-etapa' };
+      const primeiro = await salvar(elizete, pedido);
+      expect(primeiro.status).toBe(200);
+      expect(primeiro.corpo.mensagens).toHaveLength(1);
+      const antes = impressao();
+      const repetido = await salvar(elizete, pedido);
+      expect(repetido.status).toBe(200);
+      expect(repetido.corpo.repetido).toBe(true);
+      expect(semIds(repetido.corpo)).toEqual(semIds(primeiro.corpo));
+      expect(impressao()).toBe(antes);
+    });
+
+    it('/api/relatos: a mensagem repetida responde como a primeira, com os ids, sem gravar nada', async () => {
+      const pedido = { memoria: '2025-natal', por: 'aguilar', situacao: 'rascunho', mensagens: [{ tipo: 'texto', texto: 'Pelo Aguilar, uma vez.' }], envio: 'mem24-relato' };
+      const primeiro = await relatar(elizete, pedido);
+      expect(primeiro.status).toBe(201);
+      const antes = impressao();
+      const repetido = await relatar(elizete, pedido);
+      expect(repetido.status).toBe(200);
+      expect(repetido.corpo).toMatchObject({ url: primeiro.corpo.url, situacao: primeiro.corpo.situacao, repetido: true, mensagens: primeiro.corpo.mensagens });
+      expect(impressao()).toBe(antes);
+    });
+
+    it('o repetido de quem não vê mais a memória recebe o mesmo que para uma memória que não existe, com o banco igual', async () => {
+      const naoExiste = { status: 404, corpo: { erro: 'Memória não encontrada.' } };
+      // A criação e a etapa, pela ficha
+      const criacao = { ...ficha('MEM-24 some depois'), envio: 'mem24-some-criacao' };
+      const criada = await salvar(elizete, criacao);
+      expect(criada.status).toBe(201);
+      const id = criada.corpo.id as string;
+      const etapa = { ...ficha('MEM-24 some depois'), id, versao: criada.corpo.versao, lugar: 'Caeté', envio: 'mem24-some-etapa' };
+      expect((await salvar(elizete, etapa)).status).toBe(200);
+      // A janela, numa memória de outra pessoa
+      banco.sqlite.prepare(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao) VALUES ('mem24-some-relato', 'Some depois', 2001, ?, 'gui', 'publicada')`).run(tipo);
+      const pedidoDoRelato = { memoria: 'mem24-some-relato', por: 'elizete', situacao: 'rascunho', mensagens: [{ tipo: 'texto', texto: 'Antes de sumir.' }], envio: 'mem24-some-relato' };
+      expect((await relatar(elizete, pedidoDoRelato)).status).toBe(201);
+      // As duas memórias vão para a lixeira: a Elizete deixa de vê-las
+      banco.sqlite.prepare(`UPDATE memorias SET excluida_em = datetime('now') WHERE id IN (?, 'mem24-some-relato')`).run(id);
+      const antes = impressao();
+      expect(await salvar(elizete, criacao)).toEqual(naoExiste);
+      expect(await salvar(elizete, etapa)).toEqual(naoExiste);
+      expect(await relatar(elizete, pedidoDoRelato)).toEqual(naoExiste);
+      expect(await salvar(elizete, { ...etapa, id: 'nenhuma-memoria-tem-este-codigo' })).toEqual(naoExiste);
+      expect(await relatar(elizete, { ...pedidoDoRelato, memoria: 'nenhuma-memoria-tem-este-codigo' })).toEqual(naoExiste);
+      expect(impressao()).toBe(antes);
+    });
+
+    it.each(['memorias', 'relatos'] as const)('/api/%s: o 409 da memória que mudou deixa o banco igual e não gasta o código', async (rota) => {
+      const { RECADO_MEMORIA_MUDOU } = await import('../src/lib/servidor/repositorio');
+      const id = `mem24-409-${rota}`;
+      banco.sqlite.prepare(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao) VALUES (?, 'O 409', 2001, ?, 'elizete', 'rascunho')`).run(id, tipo);
+      const pedido = rota === 'memorias'
+        ? { ...ficha('O 409'), id, versao: 0, relato: { por: 'elizete', texto: 'Um.', mensagens: [{ tipo: 'texto', texto: 'Um.' }] }, envio: 'mem24-409' }
+        : { memoria: id, por: 'elizete', situacao: 'rascunho', mensagens: [{ tipo: 'texto', texto: 'Um.' }], envio: 'mem24-409' };
+      const enviar = () => (rota === 'memorias' ? salvar(elizete, pedido) : relatar(elizete, pedido));
+      // Outro pedido sobe a versão da memória antes de cada lote: as três tentativas perdem
+      const lote = banco.batch.bind(banco);
+      let perdas = 0;
+      banco.batch = async (comandos) => {
+        if (comandos.some((c) => /INSERT INTO envios/.test(c.sql))) {
+          perdas++;
+          banco.sqlite.prepare('UPDATE memorias SET versao = versao + 1 WHERE id = ?').run(id);
+        }
+        return lote(comandos);
+      };
+      let antes = '';
+      try {
+        antes = impressao();
+        const r = await enviar();
+        expect(r).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+        // A etapa da ficha leva a versão que a página conhecia: depois da primeira perda, a versão já não é a dela,
+        // e ela recebe o 409 sem tentar de novo (revisão MEM-25). A janela relê e perde as três
+        expect(perdas).toBe(rota === 'memorias' ? 1 : 3);
+      } finally {
+        banco.batch = lote;
+      }
+      // Só a versão que o outro pedido subiu mudou: nem o relato, nem as mensagens, nem o código ficaram
+      expect(impressao()).toBe(antes.replace(new RegExp(`("id":"${id}"[^}]*"versao":)\\d+`), (_t, a: string) => `${a}${perdas}`));
+      expect(conta('SELECT COUNT(*) AS n FROM relatos WHERE memoria_id = ?', id)).toBe(0);
+      // O código não foi gasto: sem o outro pedido, o mesmo envio grava (a etapa, com a versão de agora)
+      if (rota === 'memorias') (pedido as { versao?: number }).versao = versaoDe(id);
+      const deNovo = await enviar();
+      expect([200, 201]).toContain(deNovo.status);
+      expect(deNovo.corpo.repetido).toBeUndefined();
+      expect(conta('SELECT COUNT(*) AS n FROM relatos WHERE memoria_id = ?', id)).toBe(1);
+    });
+  });
+
+  // Revisão MEM-25, ponto 2 (o mais grave): a etapa antiga que sai da fila depois de outra mais nova, ou depois de
+  // publicar, gravava com 200 e voltava o público para "todos" e o lugar para o anterior. Agora a etapa leva a
+  // versão que a página conhecia, o lote confere a versão e que a memória ainda é rascunho, e "Quem pode ver" e
+  // as famílias só são gravados pela ação que os escolheu. A etapa velha recebe 409 e o banco fica igual
+  describe('MEM-25: a etapa fora de ordem', () => {
+    const RECADO_MEMORIA_MUDOU = 'Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.';
+    const familia = () => elizete.nucleos[0]!;
+    const publico = (id: string) => [
+      linha<{ v: string; l: string | null; s: string }>('SELECT visibilidade AS v, lugar AS l, situacao AS s FROM memorias WHERE id = ?', id),
+      (banco.sqlite.prepare('SELECT nucleo_id AS n FROM memoria_nucleos WHERE memoria_id = ? ORDER BY n').all(id) as { n: string }[]).map((x) => x.n),
+    ];
+    /** O rascunho, a etapa velha montada na página antiga e as gravações mais novas, como no relatório */
+    async function comAEtapaVelha(titulo: string) {
+      const criada = await salvar(elizete, { titulo, ano: 2020, tipo, situacao: 'rascunho', envio: `${titulo} criação` });
+      expect(criada.status).toBe(201);
+      const id = criada.corpo.id as string;
+      const versao = criada.corpo.versao as number;
+      // A etapa velha: a página conhecia esta versão e o lugar de antes. Ela leva também o público de antes,
+      // como a página de antes da correção mandava em toda etapa
+      const velha = { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Anterior', visibilidade: 'todos', nucleos: [], versao, envio: `${titulo} velha` };
+      // A etapa mais nova grava o lugar de agora
+      const nova = await salvar(elizete, { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Atual', versao, envio: `${titulo} nova` });
+      expect(nova.status).toBe(200);
+      expect(nova.corpo.versao).toBe(versao + 1);
+      return { id, velha };
+    }
+
+    it('no rascunho: a etapa velha que chega depois da mais nova recebe 409, e o lugar e as famílias ficam', async () => {
+      const { id, velha } = await comAEtapaVelha('MEM-25 etapa velha no rascunho');
+      // A família escolhida, pela ação que a escolheu: a escolha, num pedido próprio (Gui, 1º/12)
+      const escolha = await salvar(elizete, { escolha: 'publico', id, versao: versaoDe(id), visibilidade: 'nucleos', nucleos: [familia()], envio: 'MEM-25 escolha no rascunho' });
+      expect(escolha.status).toBe(200);
+      expect(publico(id)).toEqual([{ v: 'nucleos', l: 'Atual', s: 'rascunho' }, [familia()]]);
+      const antes = impressao();
+      expect(await salvar(elizete, velha)).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      expect(impressao()).toBe(antes);
+      expect(publico(id)).toEqual([{ v: 'nucleos', l: 'Atual', s: 'rascunho' }, [familia()]]);
+    });
+
+    it('na memória publicada: a etapa velha recebe 409, também com a versão de agora, e o público e o lugar ficam', async () => {
+      const { id, velha } = await comAEtapaVelha('MEM-25 etapa velha depois de publicar');
+      expect((await salvar(elizete, { escolha: 'publico', id, versao: versaoDe(id), visibilidade: 'nucleos', nucleos: [familia()], envio: 'MEM-25 escolha antes de publicar' })).status).toBe(200);
+      const publicada = await salvar(elizete, { id, titulo: velha.titulo, ano: 2020, tipo, situacao: 'publicada', lugar: 'Atual', envio: 'MEM-25 publicar' });
+      expect(publicada.status).toBe(200);
+      expect(publico(id)).toEqual([{ v: 'nucleos', l: 'Atual', s: 'publicada' }, [familia()]]);
+      const antes = impressao();
+      expect(await salvar(elizete, velha)).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      // A versão de agora não basta: a etapa só vale enquanto a memória é rascunho
+      const agora = linha<{ v: number }>('SELECT versao AS v FROM memorias WHERE id = ?', id).v;
+      expect(await salvar(elizete, { ...velha, versao: agora, envio: 'MEM-25 velha com a versão de agora' })).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      expect(impressao()).toBe(antes);
+      expect(publico(id)).toEqual([{ v: 'nucleos', l: 'Atual', s: 'publicada' }, [familia()]]);
+    });
+
+    it('a etapa não grava "Quem pode ver" nem as famílias, e o lote confere que a memória ainda é rascunho', async () => {
+      const titulo = 'MEM-25 etapa sem público';
+      const criada = await salvar(elizete, { titulo, ano: 2020, tipo, situacao: 'rascunho', visibilidade: 'nucleos', nucleos: [familia()], envio: `${titulo} criação` });
+      const id = criada.corpo.id as string;
+      let versao = criada.corpo.versao as number;
+      // A etapa sem o público deixa o do banco
+      const etapa = await salvar(elizete, { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Sabará', versao, envio: `${titulo} etapa` });
+      expect(etapa.status).toBe(200);
+      versao = etapa.corpo.versao as number;
+      expect(publico(id)).toEqual([{ v: 'nucleos', l: 'Sabará', s: 'rascunho' }, [familia()]]);
+      // Entre a leitura e o lote, outra página publica a memória: o lote da etapa volta inteiro, e ela recebe 409
+      const lote = banco.batch.bind(banco);
+      let depoisDaOutra = '';
+      banco.batch = async (comandos) => {
+        if (!depoisDaOutra && comandos.some((c) => /INSERT INTO envios/.test(c.sql))) {
+          banco.sqlite.prepare(`UPDATE memorias SET situacao = 'publicada', lugar = 'Publicada' WHERE id = ?`).run(id);
+          depoisDaOutra = impressao();
+        }
+        return lote(comandos);
+      };
+      try {
+        expect(await salvar(elizete, { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Etapa velha', versao, envio: `${titulo} na corrida` })).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      } finally {
+        banco.batch = lote;
+      }
+      // Só o que a outra página gravou mudou: da etapa, nem a ficha, nem a versão, nem o código
+      expect(depoisDaOutra).not.toBe('');
+      expect(impressao()).toBe(depoisDaOutra);
+      expect(publico(id)).toEqual([{ v: 'nucleos', l: 'Publicada', s: 'publicada' }, [familia()]]);
+    });
+  });
+
+  // Segunda revisão (MEM-26, 1º/12): os pedidos como a página de antes realmente mandava (a etapa sem versão,
+  // com o público), a versão que a repetição devolve e o publicar de outra aba
+  describe('MEM-26: a etapa sem versão, a versão da repetição e o publicar que não leva o público', () => {
+    const RECADO_MEMORIA_MUDOU = 'Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.';
+    const RECADO_PAGINA_ANTIGA = 'Esta página foi aberta antes de uma mudança no site. Recarregue a página para continuar.';
+    const familia = () => elizete.nucleos[0]!;
+    const estado = (id: string) => [
+      linha<{ v: string; l: string | null; s: string }>('SELECT visibilidade AS v, lugar AS l, situacao AS s FROM memorias WHERE id = ?', id),
+      (banco.sqlite.prepare('SELECT nucleo_id AS n FROM memoria_nucleos WHERE memoria_id = ? ORDER BY n').all(id) as { n: string }[]).map((x) => x.n),
+    ];
+    /** O rascunho com o lugar de agora e a família escolhida, e o pedido da página de antes: sem versão, com o público */
+    async function comOPedidoHistorico(titulo: string) {
+      const criada = await salvar(elizete, { titulo, ano: 2020, tipo, situacao: 'rascunho', envio: `${titulo} criação` });
+      const id = criada.corpo.id as string;
+      const etapa = await salvar(elizete, { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Atual', versao: criada.corpo.versao, envio: `${titulo} etapa` });
+      expect(etapa.status).toBe(200);
+      expect((await salvar(elizete, { escolha: 'publico', id, versao: etapa.corpo.versao, visibilidade: 'nucleos', nucleos: [familia()], envio: `${titulo} escolha` })).status).toBe(200);
+      const historico = { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Anterior', visibilidade: 'todos', nucleos: [], fotosMostradas: [], envio: `${titulo} histórico` };
+      return { id, historico };
+    }
+
+    it('o pedido histórico no rascunho: a etapa sem versão é recusada, a linha pede para recarregar, e o banco fica igual', async () => {
+      const { id, historico } = await comOPedidoHistorico('MEM-26 histórico no rascunho');
+      expect(estado(id)).toEqual([{ v: 'nucleos', l: 'Atual', s: 'rascunho' }, [familia()]]);
+      const antes = impressao();
+      // Antes da correção: 200, lugar "Anterior", público "todos" e nenhuma família
+      expect(await salvar(elizete, historico)).toEqual({ status: 409, corpo: { erro: RECADO_PAGINA_ANTIGA } });
+      expect(impressao()).toBe(antes);
+      expect(estado(id)).toEqual([{ v: 'nucleos', l: 'Atual', s: 'rascunho' }, [familia()]]);
+    });
+
+    it('o pedido histórico depois de publicar: recusado do mesmo jeito, com o banco igual', async () => {
+      const { id, historico } = await comOPedidoHistorico('MEM-26 histórico depois de publicar');
+      expect((await salvar(elizete, { id, titulo: historico.titulo, ano: 2020, tipo, situacao: 'publicada', lugar: 'Atual', envio: 'MEM-26 publicar' })).status).toBe(200);
+      expect(estado(id)).toEqual([{ v: 'nucleos', l: 'Atual', s: 'publicada' }, [familia()]]);
+      const antes = impressao();
+      expect(await salvar(elizete, historico)).toEqual({ status: 409, corpo: { erro: RECADO_PAGINA_ANTIGA } });
+      expect(impressao()).toBe(antes);
+      expect(estado(id)).toEqual([{ v: 'nucleos', l: 'Atual', s: 'publicada' }, [familia()]]);
+    });
+
+    it('a repetição da etapa devolve a versão que ela gravou: a etapa seguinte, depois de outra aba gravar, recebe 409', async () => {
+      const titulo = 'MEM-26 versão da repetição';
+      const criada = await salvar(elizete, { titulo, ano: 2020, tipo, situacao: 'rascunho', envio: `${titulo} criação` });
+      const id = criada.corpo.id as string;
+      const v = criada.corpo.versao as number;
+      // A etapa A grava, e a resposta se perde
+      const a = { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Da etapa A', versao: v, envio: `${titulo} A` };
+      expect((await salvar(elizete, a)).status).toBe(200);
+      // Outra aba grava depois
+      expect((await salvar(elizete, { ...a, lugar: 'Da outra aba', versao: v + 1, envio: `${titulo} outra aba` })).status).toBe(200);
+      // A repetição de A responde como a primeira, com a versão que A gravou, e não com a de agora
+      const repetida = await salvar(elizete, a);
+      expect(repetida.corpo).toMatchObject({ repetido: true, versao: v + 1 });
+      // A etapa B, com essa versão e o lugar antigo nos campos, recebe 409, e o lugar da outra aba fica
+      const antes = impressao();
+      expect(await salvar(elizete, { ...a, lugar: 'Da etapa B', versao: repetida.corpo.versao, envio: `${titulo} B` })).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      expect(impressao()).toBe(antes);
+      expect(estado(id)[0]).toMatchObject({ l: 'Da outra aba' });
+    });
+
+    it('publicar de outra aba não repõe o público antigo: "Publicar memória" usa o que está gravado', async () => {
+      const titulo = 'MEM-26 publicar de outra aba';
+      const criada = await salvar(elizete, { titulo, ano: 2020, tipo, situacao: 'rascunho', envio: `${titulo} criação` });
+      const id = criada.corpo.id as string;
+      // A primeira aba restringe à família; a segunda, aberta antes, publica com o público que mostrava
+      expect((await salvar(elizete, { escolha: 'publico', id, versao: criada.corpo.versao, visibilidade: 'nucleos', nucleos: [familia()], envio: `${titulo} escolha` })).status).toBe(200);
+      const publicada = await salvar(elizete, { id, titulo, ano: 2020, tipo, situacao: 'publicada', visibilidade: 'todos', nucleos: [], envio: `${titulo} publicar` });
+      expect(publicada.status).toBe(200);
+      // Antes da correção: público "todos" e nenhuma família
+      expect(estado(id)).toEqual([{ v: 'nucleos', l: null, s: 'publicada' }, [familia()]]);
+      // Na correção de uma memória publicada, "Salvar" sem o público deixa o gravado; com ele (quem criou mexeu), muda
+      expect((await salvar(elizete, { id, titulo, ano: 2020, tipo, situacao: 'publicada', lugar: 'Corrigido', envio: `${titulo} corrigir` })).status).toBe(200);
+      expect(estado(id)).toEqual([{ v: 'nucleos', l: 'Corrigido', s: 'publicada' }, [familia()]]);
+      expect((await salvar(elizete, { id, titulo, ano: 2020, tipo, situacao: 'publicada', lugar: 'Corrigido', visibilidade: 'todos', nucleos: [], envio: `${titulo} abrir` })).status).toBe(200);
+      expect(estado(id)).toEqual([{ v: 'todos', l: 'Corrigido', s: 'publicada' }, []]);
+    });
+  });
+
+  // "Quem pode ver" e as famílias num rascunho gravam na hora da escolha, num pedido próprio, com a chave e a
+  // versão, nunca junto de uma etapa, e só para quem criou (Gui, 1º/12)
+  describe('MEM-25: a escolha de quem vê no rascunho, num pedido próprio', () => {
+    const RECADO_MEMORIA_MUDOU = 'Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.';
+    const familia = () => elizete.nucleos[0]!;
+    const publico = (id: string) => [
+      linha<{ v: string }>('SELECT visibilidade AS v FROM memorias WHERE id = ?', id).v,
+      (banco.sqlite.prepare('SELECT nucleo_id AS n FROM memoria_nucleos WHERE memoria_id = ? ORDER BY n').all(id) as { n: string }[]).map((x) => x.n),
+    ];
+    const rascunho = async (titulo: string) => {
+      const r = await salvar(elizete, { titulo, ano: 2020, tipo, situacao: 'rascunho', envio: `${titulo} criação` });
+      return { id: r.corpo.id as string, versao: r.corpo.versao as number };
+    };
+
+    it('a escolha feita e a página fechada fica, e a etapa velha que chega depois não a desfaz', async () => {
+      const titulo = 'MEM-25 escolha e página fechada';
+      const { id, versao } = await rascunho(titulo);
+      // A etapa que a página montou antes da escolha (e que fica na fila sem rede)
+      const etapaVelha = { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Antes da escolha', versao, envio: `${titulo} etapa velha` };
+      // A pessoa escolhe as famílias na última etapa e fecha a página, sem publicar
+      const escolha = await salvar(elizete, { escolha: 'publico', id, versao, visibilidade: 'nucleos', nucleos: [familia()], envio: `${titulo} escolha` });
+      expect(escolha.status).toBe(200);
+      expect(escolha.corpo.versao).toBe(versao + 1);
+      expect(publico(id)).toEqual(['nucleos', [familia()]]);
+      // A etapa velha chega depois: 409, e a escolha fica
+      const antes = impressao();
+      expect(await salvar(elizete, etapaVelha)).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      expect(impressao()).toBe(antes);
+      expect(publico(id)).toEqual(['nucleos', [familia()]]);
+      // A etapa nova, com a versão de agora, grava a ficha e não toca na escolha
+      const etapaNova = await salvar(elizete, { ...etapaVelha, lugar: 'Depois da escolha', versao: versao + 1, envio: `${titulo} etapa nova` });
+      expect(etapaNova.status).toBe(200);
+      expect(publico(id)).toEqual(['nucleos', [familia()]]);
+      // A mesma escolha repetida responde como a primeira, sem gravar
+      const repetida = impressao();
+      expect((await salvar(elizete, { escolha: 'publico', id, versao, visibilidade: 'nucleos', nucleos: [familia()], envio: `${titulo} escolha` })).corpo.repetido).toBe(true);
+      expect(impressao()).toBe(repetida);
+    });
+
+    it('a escolha recusada deixa o banco igual: de quem não criou, de quem não vê, velha, numa memória publicada e com família de fora', async () => {
+      const titulo = 'MEM-25 escolha recusada';
+      const { id, versao } = await rascunho(titulo);
+      const giovanna = usuarioDe('giovanna');
+      const escolha = (extra: Record<string, unknown>) => ({ escolha: 'publico', id, versao, visibilidade: 'nucleos', nucleos: [familia()], envio: `${titulo} ${JSON.stringify(extra)}`, ...extra });
+      const antes = impressao();
+      // Outra pessoa não vê o rascunho: o mesmo que para uma memória que não existe
+      expect(await salvar(giovanna, escolha({}))).toEqual({ status: 404, corpo: { erro: 'Memória não encontrada.' } });
+      // A versão velha
+      expect(await salvar(elizete, escolha({ versao: versao + 5 }))).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      // Uma família de que ela não faz parte
+      const deFora = (banco.sqlite.prepare('SELECT id FROM nucleos').all() as { id: string }[]).map((n) => n.id).find((n) => !elizete.nucleos.includes(n))!;
+      expect((await salvar(elizete, escolha({ nucleos: [deFora] }))).status).toBe(400);
+      // Sem o código da intenção
+      expect((await salvar(elizete, { ...escolha({}), envio: undefined })).status).toBe(400);
+      expect(impressao()).toBe(antes);
+      // Na memória publicada, a escolha vai com "Salvar": o pedido próprio recebe 409
+      const publicada = await salvar(elizete, { id, titulo, ano: 2020, tipo, situacao: 'publicada', visibilidade: 'todos', nucleos: [], envio: `${titulo} publicar` });
+      expect(publicada.status).toBe(200);
+      const agora = linha<{ v: number }>('SELECT versao AS v FROM memorias WHERE id = ?', id).v;
+      const depois = impressao();
+      expect(await salvar(elizete, escolha({ versao: agora, envio: `${titulo} na publicada` }))).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      expect(impressao()).toBe(depois);
+      // Na memória de outra pessoa que ela vê e corrige, só quem criou escolhe
+      const daGiovanna = await salvar(giovanna, { titulo: 'MEM-25 da Giovanna', ano: 2020, tipo, situacao: 'publicada', pessoas: ['elizete'], visibilidade: 'todos', nucleos: [], envio: 'MEM-25 da Giovanna' });
+      const outra = impressao();
+      expect((await salvar(elizete, { escolha: 'publico', id: daGiovanna.corpo.id, versao: 0, visibilidade: 'nucleos', nucleos: [familia()], envio: 'MEM-25 escolha na da Giovanna' })).status).toBe(403);
+      expect(impressao()).toBe(outra);
+    });
+  });
+
   const todosOsDados = () => {
     const tabelas = banco.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[];
     return JSON.stringify(tabelas.map(({ name }) => [
@@ -510,7 +880,7 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
         if (rota === 'relatos' && primeira && perde === 'relatos') mensagens.push({ tipo: 'audio', audioId }, { tipo: 'foto', fotoId });
         const parametros = { por: 'elizete', texto: `Um.\n\n${palavra}`, mensagens };
         const corpo = rota === 'lixeira' ? new URLSearchParams({ acao: 'restaurar-relato', memoria: id, por: 'elizete', versao: String(v) })
-          : JSON.stringify(rota === 'memorias' ? { id, titulo: 'Corrida pelo relato', ano: 2001, tipo, situacao: 'rascunho', relato: parametros }
+          : JSON.stringify(rota === 'memorias' ? { id, titulo: 'Corrida pelo relato', ano: 2001, tipo, situacao: 'rascunho', versao: 0, relato: parametros }
             : { memoria: id, situacao: 'rascunho', ...parametros });
         const request = new Request(`http://localhost/api/${rota}`, {
           method: 'POST', body: corpo, headers: {
@@ -624,10 +994,9 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
   });
 
   it('/api/relatos: o público que a tela não oferece é recusado sem mudar nada (D5 da sessão Z)', async () => {
-    const relatos = await import('../src/pages/api/relatos');
     const antes = impressao();
-    const r = await formulario(relatos, '/api/relatos', elizete, { memoria: 'recusas', por: 'aguilar', acrescentar: '1', texto: 'Forjado.', situacao: 'publicada', publico: 'nucleos:bracarense' });
-    expect(r.erro).toBe('Envio inválido.');
+    const r = await relatar(elizete, { memoria: 'recusas', por: 'aguilar', mensagens: [{ tipo: 'texto', texto: 'Forjado.' }], situacao: 'publicada', publico: 'nucleos:bracarense', envio: 'publico-forjado' });
+    expect(r).toEqual({ status: 400, corpo: { erro: 'Envio inválido.' } });
     expect(impressao()).toBe(antes);
   });
 

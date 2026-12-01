@@ -167,6 +167,23 @@ function conferirVersao(memoriaId: string, lida: number, quando?: { sql: string;
   return db().prepare(`UPDATE memorias SET versao = ? WHERE id = ?${condicao}`).bind(lida + 1, memoriaId, ...(quando?.valores ?? []));
 }
 
+/**
+ * A etapa de um rascunho (revisão MEM-25, ponto 2): o lote volta inteiro (MemoriaMudou) se a memória deixou de
+ * ser rascunho entre a leitura e o lote. A versão que a página conhecia é conferida junto (conferirVersao).
+ */
+export const comandoDaEtapa = (memoriaId: string): Comando =>
+  db().prepare(`UPDATE memorias SET versao = versao + 2 WHERE id = ? AND situacao <> 'rascunho'`).bind(memoriaId);
+
+/**
+ * As fotos que a ficha leu soltas, de quem salva (revisão MEM-25, ponto 7): se um relato em rascunho prendeu
+ * uma delas entre a leitura e o lote, o lote volta inteiro (MemoriaMudou), e a nova tentativa a recusa. Vai no
+ * lote da ficha depois da memória, que já existe nele também na criação.
+ */
+export const comandoDasFotosSoltas = (memoriaId: string, fotos: readonly number[]): Comando =>
+  db()
+    .prepare(`UPDATE memorias SET versao = versao + 2 WHERE id = ? AND EXISTS (SELECT 1 FROM json_each(?) j JOIN fotos f ON f.id = j.value WHERE f.relato_id IS NOT NULL)`)
+    .bind(memoriaId, JSON.stringify(fotos));
+
 /** Sobe a versão sem conferir: um relato novo, que quem leu os relatos antes não viu. */
 const subirVersao = (memoriaId: string) => db().prepare('UPDATE memorias SET versao = versao + 1 WHERE id = ?').bind(memoriaId);
 
@@ -1260,7 +1277,7 @@ export type GravarQuemVe = 'mudou' | 'marcas' | 'nao';
 /** A memória ainda está aberta a todos na hora do lote: só então as marcas de família são gravadas. */
 const AINDA_ABERTA = `EXISTS (SELECT 1 FROM memorias WHERE id = ?1 AND visibilidade = 'todos')`;
 
-function comandosDeLigacao(id: string, dados: DadosDaMemoria, quemVe: GravarQuemVe = 'mudou'): D1PreparedStatement[] {
+function comandosDeLigacao(id: string, dados: DadosDaMemoria, quemVe: GravarQuemVe = 'mudou', { semFotos = false }: { semFotos?: boolean } = {}): D1PreparedStatement[] {
   const comandos = [db().prepare('DELETE FROM memoria_integrantes WHERE memoria_id = ?').bind(id)];
   if (quemVe === 'mudou') {
     comandos.push(db().prepare('DELETE FROM memoria_nucleos WHERE memoria_id = ?').bind(id));
@@ -1284,7 +1301,8 @@ function comandosDeLigacao(id: string, dados: DadosDaMemoria, quemVe: GravarQuem
     comandos.push(db().prepare('DELETE FROM tema_memorias WHERE memoria_id = ?').bind(id));
     for (const t of dados.temas) comandos.push(db().prepare('INSERT OR IGNORE INTO tema_memorias (tema_id, memoria_id) VALUES (?, ?)').bind(t, id));
   }
-  dados.fotos.forEach((foto, ordem) => {
+  // Na correção só dos dados, as fotos ficam como estão no banco: só sai a que o administrador tirou
+  if (!semFotos) dados.fotos.forEach((foto, ordem) => {
     comandos.push(
       db()
         .prepare('UPDATE fotos SET memoria_id = ?, legenda = ?, principal = ?, ordem = ? WHERE id = ?')
@@ -1328,6 +1346,22 @@ export async function criarMemoria(id: string, dados: DadosDaMemoria, usuario: U
   ]);
 }
 
+/**
+ * "Quem pode ver" e as famílias de um rascunho, gravados na hora da escolha, num pedido próprio (Gui, 1º/12):
+ * só eles mudam. O lote confere a versão que a página conhecia e que a memória ainda é rascunho (comandoDaEtapa):
+ * a escolha velha que chega fora de ordem volta inteira (MemoriaMudou). `antes`: a chave do envio.
+ */
+export async function gravarPublicoDoRascunho(memoriaId: string, versao: number, publico: Publico, { antes = [] }: { antes?: Comando[] } = {}): Promise<void> {
+  await loteDaMemoria([
+    conferirVersao(memoriaId, versao),
+    comandoDaEtapa(memoriaId),
+    ...antes,
+    db().prepare(`UPDATE memorias SET visibilidade = ?, atualizada_em = datetime('now') WHERE id = ?`).bind(publico.visibilidade, memoriaId),
+    db().prepare('DELETE FROM memoria_nucleos WHERE memoria_id = ?').bind(memoriaId),
+    ...publico.nucleos.map((n) => db().prepare('INSERT OR IGNORE INTO memoria_nucleos (memoria_id, nucleo_id) VALUES (?, ?)').bind(memoriaId, n)),
+  ]);
+}
+
 /** A data de publicação é a da primeira vez que a memória sai do rascunho, e não muda depois. */
 const marcarPublicacao = (id: string) =>
   db().prepare(`UPDATE memorias SET publicada_em = datetime('now') WHERE id = ? AND situacao = 'publicada' AND publicada_em IS NULL`).bind(id);
@@ -1349,10 +1383,15 @@ export async function atualizarMemoria(
   usuario: Usuario,
   fotosRemovidas: number[],
   {
-    junto = [], antes = [], quemVe = 'nao', conferir = false, conferirLegendas = false,
-  }: { junto?: Comando[]; antes?: Comando[]; quemVe?: GravarQuemVe; conferir?: boolean; conferirLegendas?: boolean } = {},
+    junto = [], antes = [], quemVe = 'nao', conferir = false, conferirLegendas = false, soDados = false,
+  }: { junto?: Comando[]; antes?: Comando[]; quemVe?: GravarQuemVe; conferir?: boolean; conferirLegendas?: boolean; soDados?: boolean } = {},
 ): Promise<void> {
   if (quemVe === 'mudou' && anterior.criadaPor !== usuario.pessoa) throw new Error('Só quem criou muda quem pode ver.');
+  if (soDados && quemVe !== 'nao') throw new Error('A correção só dos dados não grava quem pode ver.');
+  // O administrador que corrige só os dados (alcanceDaCorrecao) grava só as colunas que pode mudar: o título,
+  // as fotos e as legendas ficam como estão no banco, mesmo que quem criou os tenha mudado depois da leitura
+  // (revisão MEM-25, ponto 6)
+  const titulo = soDados ? '' : 'titulo = ?, ';
   const visibilidade = quemVe === 'mudou' ? ', visibilidade = ?' : '';
   const precisaConferir = quemVe === 'mudou' || conferir || (conferirLegendas && dados.fotos.length > 0);
   // Se a conferência já é obrigatória, ela vale também para as legendas no mesmo lote.
@@ -1369,11 +1408,11 @@ export async function atualizarMemoria(
       .bind(anterior.id, JSON.stringify(anterior), usuario.pessoa),
     db()
       .prepare(
-        `UPDATE memorias SET titulo = ?, ano = ?, mes = ?, dia = ?, aproximada = ?, tipo = ?, tipo_outro = ?, lugar = ?,
+        `UPDATE memorias SET ${titulo}ano = ?, mes = ?, dia = ?, aproximada = ?, tipo = ?, tipo_outro = ?, lugar = ?,
            situacao = ?${visibilidade}, atualizada_em = datetime('now') WHERE id = ?`,
       )
       .bind(
-        dados.titulo,
+        ...(soDados ? [] : [dados.titulo]),
         dados.ano,
         dados.mes ?? null,
         dados.dia ?? null,
@@ -1387,7 +1426,7 @@ export async function atualizarMemoria(
       ),
     marcarPublicacao(anterior.id),
     ...fotosRemovidas.map((id) => db().prepare(`UPDATE fotos SET removida_em = datetime('now'), removida_por = ? WHERE id = ?`).bind(usuario.pessoa, id)),
-    ...comandosDeLigacao(anterior.id, dados, quemVe),
+    ...comandosDeLigacao(anterior.id, dados, quemVe, { semFotos: soDados }),
     ...junto,
   ]);
 }
@@ -1977,6 +2016,9 @@ export const sqlDoAcessoAFoto = (): string =>
            -- foto removida: só quem enviou e quem removeu ainda veem, para poder devolvê-la à memória
            (f.removida_em IS NULL OR f.enviada_por = ?1 OR f.removida_por = ?1)
            AND EXISTS (SELECT 1 FROM memorias m WHERE m.id = f.memoria_id AND ${FILTRO_VISIVEL})
+           -- a foto presa a um relato só vale pela memória quando o relato está publicado: a do rascunho fica só
+           -- com quem enviou, pelo ramo de cima (revisão MEM-25, ponto 7)
+           AND (f.relato_id IS NULL OR EXISTS (SELECT 1 FROM relatos rp WHERE rp.id = f.relato_id AND rp.situacao = 'publicada'))
            -- a foto que veio com um relato que espera o sim do autor fica com o público antigo dele
            AND NOT EXISTS (SELECT 1 FROM relatos r WHERE r.id = f.relato_id AND NOT ${sqlEstaNoPublicoDoRelato('r', '?1')})
          )
@@ -2403,8 +2445,8 @@ export async function salvarRelato(
   versao: { guardar: boolean; mensagens?: Mensagem[] },
   // A rota confere a versão que leu. Se a memória mudou, o lote volta por inteiro (MemoriaMudou).
   // `nasce`: o relato novo que espera o sim de quem escreveu (relatoQueNasce), com o pedido
-  // `envio`: a chave do envio único do formulário sem script (migração 109; a rota a faz do código da página, de
-  // quem envia, do relato e do texto): repetida, nada é gravado (EnvioRepetido)
+  // `envio`: a chave do envio único (migração 109; a rota a faz do código da intenção, de quem envia, do relato
+  // e do que foi pedido): repetida, nada é gravado (EnvioRepetido)
   // `junto`: os vínculos e as mensagens que gravam no mesmo lote do relato, depois dele
   { conferir, nasce, envio, junto = [] }: { conferir: number; nasce?: RelatoQueNasceEsperando; envio?: string; junto?: Comando[] },
 ): Promise<void> {
@@ -2418,7 +2460,7 @@ export async function salvarRelato(
   }
 }
 
-/** O mesmo envio chegou de novo (o toque duplo sem script): o lote voltou, e nada foi gravado de novo. */
+/** O mesmo envio chegou de novo (a resposta perdida, o toque duplo): o lote voltou, e nada foi gravado de novo. */
 export class EnvioRepetido extends Error {}
 
 /**
@@ -3742,7 +3784,7 @@ export function acompanharConversa() {
   let primeira: string | undefined;
   return {
     get jaLeu() { return primeira !== undefined; },
-    async ler(relato: Relato | undefined, acrescentar = false) {
+    async ler(relato: Relato | undefined) {
       const id = relato?.id;
       const [gravadas, audios, fotos] = id === undefined ? [[], [], []] as const : await Promise.all([
         listarMensagensGravadas([id]).then((m) => m.get(id) ?? []),
@@ -3751,15 +3793,14 @@ export function acompanharConversa() {
       ]);
       const sons = audios.map((a) => a.id);
       const imagens = fotos.map((f) => f.id);
-      if (!acrescentar) {
-        const atual = JSON.stringify([
-          id, relato?.texto, relato?.situacao, gravadas,
-          audios.map((a) => [a.id, a.transcricao]),
-          fotos.slice().sort((a, b) => a.id - b.id).map((f) => [f.id, f.legenda]),
-        ]);
-        if (primeira !== undefined && primeira !== atual) throw new RelatoMudou();
-        primeira = atual;
-      }
+      // A comparação vale sempre: sem a janela sem script, nenhum pedido só acrescenta no fim (MEM-24)
+      const atual = JSON.stringify([
+        id, relato?.texto, relato?.situacao, gravadas,
+        audios.map((a) => [a.id, a.transcricao]),
+        fotos.slice().sort((a, b) => a.id - b.id).map((f) => [f.id, f.legenda]),
+      ]);
+      if (primeira !== undefined && primeira !== atual) throw new RelatoMudou();
+      primeira = atual;
       return { audios, fotos, mensagens: mensagensDoRelato(gravadas, relato?.texto ?? '', sons, imagens) };
     },
   };

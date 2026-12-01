@@ -53,6 +53,7 @@
 //    cópia só é apagada junto da original, na rota das fotos soltas.
 import { problemasDoSimuladorDeData } from './simulador-de-data.mjs';
 import { problemasDaBusca } from './busca.mjs';
+import { problemasDosFormularios } from './formularios-gravar.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { cascatasPerigosas } from './migracoes.mjs';
@@ -337,6 +338,12 @@ for (const problema of problemasDoSimuladorDeData((caminho) => readFileSync(cami
 // src/lib/servidor/busca.ts não escreve SQL de quem vê o quê. As regras estão em scripts/busca.mjs, com teste
 // em testes/guarda-busca.test.ts.
 for (const problema of problemasDaBusca((caminho) => readFileSync(caminho, 'utf8'), versionados)) falhar(problema);
+
+// 16. Os formulários que gravam a cada passo (MEM-24): nada do que era só da exploração (a troca de proposta, o
+// simulador da linha de estado, a tela sem script simulada, a linha do capítulo e do laço) chega ao site, e a
+// ficha e a janela gravam por um caminho só, o pedido em JSON. As regras estão em scripts/formularios-gravar.mjs,
+// com teste em testes/guarda-formularios.test.ts.
+for (const problema of problemasDosFormularios((caminho) => readFileSync(caminho, 'utf8'), versionados)) falhar(problema);
 
 if (falhas.length) {
   console.error('Guarda da produção: algo que protege o acervo real foi quebrado.\n');

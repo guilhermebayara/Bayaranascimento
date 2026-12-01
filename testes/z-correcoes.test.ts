@@ -173,7 +173,7 @@ describe.skipIf(!comSqlite)('Z: defeitos das revisões do PR #160', async () => 
       expect(linhas<{ titulo: string }>('SELECT titulo FROM memorias WHERE id = ?', usado)).toEqual([{ titulo: 'Do outro pedido' }]);
     });
 
-    it('se o código repete toda vez, nada fica, e a pessoa volta para a página com o recado e o que digitou', async () => {
+    it('se o código repete toda vez, nada fica, e a linha de estado recebe o recado; o formulário comum é recusado', async () => {
       banco.batch = async (comandos: ComandoDeTeste[]) => {
         if (comandos.some((c) => /^\s*INSERT INTO memorias/.test(c.sql))) throw new Error('D1_ERROR: UNIQUE constraint failed: memorias.id: SQLITE_CONSTRAINT');
         return lote(comandos);
@@ -184,14 +184,18 @@ describe.skipIf(!comSqlite)('Z: defeitos das revisões do PR #160', async () => 
         expect(r.status).toBe(503);
         expect(r.corpo.erro).toBe('Não consegui salvar.');
         expect(impressao()).toBe(antes);
-        // Sem script: volta para a página do formulário, com o recado (o que foi digitado volta pela guarda do formulário)
+        // Com a chave do envio, o código sai da chave: três tentativas com códigos diferentes, e o mesmo 503
+        const comChave = await pedir('memorias', giovanna, { titulo: 'Z: D2 sem sorte', ano: 2021, tipo: 'causo', pessoas: ['giovanna'], envio: 'z-d2-sem-sorte' });
+        expect(comChave.status).toBe(503);
+        expect(comChave.corpo.erro).toBe('Não consegui salvar.');
+        expect(impressao()).toBe(antes);
+        // Um caminho só de gravação (MEM-24): o formulário comum é recusado sem ler nada, e o banco fica igual
         const dados = new FormData();
         for (const [k, v] of Object.entries({ titulo: 'Z: D2 sem sorte', ano: '2021', tipo: 'causo', pessoas: 'giovanna' })) dados.append(k, v);
         const request = new Request('http://localhost/api/memorias', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
         const resposta = await rotas.memorias.POST({ request, locals: { usuario: giovanna, tipos } } as never);
-        const destino = new URL(resposta.headers.get('Location') ?? '/', 'http://localhost');
-        expect(destino.pathname).toBe('/nova');
-        expect(destino.searchParams.get('erro')).toBe('Não consegui salvar.');
+        expect(resposta.status).toBe(400);
+        expect(((await resposta.json()) as { erro: string }).erro).toBe('Envio inválido.');
         expect(impressao()).toBe(antes);
       } finally {
         banco.batch = lote;
@@ -206,46 +210,52 @@ describe.skipIf(!comSqlite)('Z: defeitos das revisões do PR #160', async () => 
     });
   });
 
-  describe('D3: o toque duplo sem script em "Publicar relato"', () => {
-    /** A janela sem script, como o navegador manda: o código de envio vem da página */
-    const janela = async (quem: Usuario, campos: Record<string, string>) => {
-      const dados = new FormData();
-      for (const [k, v] of Object.entries(campos)) dados.append(k, v);
-      const request = new Request('http://localhost/api/relatos', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
-      const resposta = await rotas.relatos.POST({ request, locals: { usuario: quem, tipos } } as never);
-      return new URL(resposta.headers.get('Location') ?? '/', 'http://localhost');
-    };
+  describe('D3: o toque duplo e a resposta perdida em "Publicar relato" (pedido em JSON, MEM-24)', () => {
+    /** A janela, como o navegador manda: a lista inteira e o código da intenção */
+    const janela = (quem: Usuario, corpo: Record<string, unknown>) => pedir('relatos', quem, corpo);
     const mensagensDe = (memoria: string, por: string) =>
       linhas<{ texto: string }>('SELECT m.texto FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = ? ORDER BY m.ordem', memoria, por).map((m) => m.texto);
 
-    it('o segundo envio igual, com o mesmo código, não grava a mensagem de novo e responde como o primeiro', async () => {
+    it('o segundo envio igual, com o mesmo código, não grava a mensagem de novo e responde como o primeiro, com os ids', async () => {
       const id = (await pedir('memorias', giovanna, { titulo: 'Z: D3 toque duplo', ano: 2021, tipo: 'causo', pessoas: ['giovanna'] })).corpo.id as string;
-      const envio = { memoria: id, por: 'elizete', acrescentar: '1', texto: 'Uma lembrança só.', situacao: 'publicada', envio: 'codigo-do-toque-duplo' };
+      const envio = { memoria: id, por: 'elizete', situacao: 'publicada', mensagens: [{ tipo: 'texto', texto: 'Uma lembrança só.' }], envio: 'codigo-do-toque-duplo' };
       const primeiro = await janela(elizete, envio);
+      expect(primeiro.status).toBe(201);
       const depoisDoPrimeiro = impressao();
       const segundo = await janela(elizete, envio);
+      expect(segundo.status).toBe(200);
+      expect(segundo.corpo.repetido).toBe(true);
       expect(mensagensDe(id, 'elizete')).toEqual(['Uma lembrança só.']);
       expect(linhas<{ texto: string }>('SELECT texto FROM relatos WHERE memoria_id = ? AND por = ?', id, 'elizete')[0].texto).toBe('Uma lembrança só.');
       expect(impressao()).toBe(depoisDoPrimeiro);
-      expect(segundo.pathname).toBe(primeiro.pathname);
-      expect(segundo.searchParams.get('ok')).toBe(primeiro.searchParams.get('ok'));
-      // Outra página, outro código: a mensagem nova entra
-      await janela(elizete, { ...envio, texto: 'E mais uma.', envio: 'outro-codigo' });
+      expect(segundo.corpo.url).toBe(primeiro.corpo.url);
+      expect(segundo.corpo.situacao).toBe(primeiro.corpo.situacao);
+      // A repetição devolve os ids das mensagens gravadas, como o primeiro: a janela não grava de novo as que não tinham
+      expect((segundo.corpo.mensagens as { id: number }[]).map((m) => m.id)).toEqual((primeiro.corpo.mensagens as { id: number }[]).map((m) => m.id));
+      // Outra intenção, outro código: a mensagem nova entra
+      const ids = (primeiro.corpo.mensagens as { id: number }[]).map((m) => m.id);
+      await janela(elizete, { ...envio, mensagens: [{ id: ids[0], tipo: 'texto', texto: 'Uma lembrança só.' }, { tipo: 'texto', texto: 'E mais uma.' }], envio: 'outro-codigo' });
       expect(mensagensDe(id, 'elizete')).toEqual(['Uma lembrança só.', 'E mais uma.']);
     });
 
     it('o pedido recusado não gasta o código: o mesmo envio, corrigido, grava', async () => {
       const id = (await pedir('memorias', giovanna, { titulo: 'Z: D3 recusado', ano: 2021, tipo: 'causo', pessoas: ['giovanna'] })).corpo.id as string;
       const antes = impressao();
-      const recusado = await janela(elizete, { memoria: id, por: 'ninguem-com-este-id', acrescentar: '1', texto: 'Por ninguém.', situacao: 'publicada', envio: 'codigo-recusado' });
-      expect(recusado.searchParams.get('erro')).not.toBeNull();
+      const recusado = await janela(elizete, { memoria: id, por: 'ninguem-com-este-id', situacao: 'publicada', mensagens: [{ tipo: 'texto', texto: 'Por ninguém.' }], envio: 'codigo-recusado' });
+      expect(recusado.status).toBe(400);
+      expect(recusado.corpo.erro).toBeTruthy();
       expect(impressao()).toBe(antes);
-      await janela(elizete, { memoria: id, por: 'elizete', acrescentar: '1', texto: 'Agora sim.', situacao: 'publicada', envio: 'codigo-recusado' });
+      const certo = await janela(elizete, { memoria: id, por: 'elizete', situacao: 'publicada', mensagens: [{ tipo: 'texto', texto: 'Agora sim.' }], envio: 'codigo-recusado' });
+      expect(certo.status).toBe(201);
       expect(mensagensDe(id, 'elizete')).toEqual(['Agora sim.']);
     });
 
-    it('a janela sem script leva um código novo a cada página', () => {
-      expect(readFileSync('src/components/conversa/Janela.astro', 'utf-8')).toContain('<input type="hidden" name="envio" value={crypto.randomUUID()} />');
+    it('a janela gera um código por intenção e o reusa na mesma lista que ficou sem resposta', () => {
+      // O código não mora mais na página (a janela sem script saiu): o script o gera a cada gravação
+      expect(readFileSync('src/components/conversa/Janela.astro', 'utf-8')).not.toContain('name="envio"');
+      const conversa = readFileSync('src/lib/cliente/conversa.ts', 'utf-8');
+      expect(conversa).toContain('if (pendente?.corpo !== corpo) pendente = { corpo, envio: crypto.randomUUID() };');
+      expect(conversa).toContain('envio: intencao.envio');
     });
   });
 

@@ -446,3 +446,53 @@ A sessão MEM-21 (branch `tst-formularios-pacote`, 30/11/2026) construiu a parte
 - **12A, "Contar mais"** (`regras/formularios.md`, "Páginas de leitura"): no lugar de "Editar meu relato", que prometia mexer no que já foi dito.
 
 As respostas 1A, 4A, 5A, 6A e 8A (gravar a cada etapa, o caminho único de gravação, a etapa do relato na nova memória, "Salvar" como o cheio nas edições e o capítulo numa tela) tocam em rota, permissão ou na forma de gravar, e estão no [brief dos formulários](../briefs/formularios.md), com o porquê de cada uma.
+
+## A escolha do Gui no conceito dos formulários
+
+O conceito MEM-22 (branch `tst-formularios-conceito`, commit `d6d8e80`, relatório em `docs/visual/formularios-conceito/leia-me.md` naquela branch) desenhou o padrão de gravar a cada passo em duas propostas: A, a linha de estado junto das ações, e B, no alto. Em 30/11/2026 o Gui respondeu às oito perguntas, todas na opção recomendada:
+
+1. Janela do relato: a linha de estado abaixo da caixa (proposta A).
+2. Nova memória e correção: a linha no alto, com a frase (proposta B).
+3. Edição do capítulo: uma página e um "Salvar", com as memórias e "Sobre o capítulo" num pedido só (MEM-23).
+4. Edição da pessoa: como está, com a linha "Você mudou este laço · falta salvar" no cartão aberto (MEM-23).
+5. Sem rede no meio das etapas: a etapa anda, e o que ficou vai sozinho quando a internet voltar. "Publicar memória" e "Publicar relato" continuam pedindo a pessoa, pela regra da E4.
+6. Antes do primeiro "Continuar": "Ainda não guardada · “Continuar” guarda como rascunho, e só você vê". Depois, uma vez, "Guardada como rascunho. Só você vê, e dá para continuar de qualquer aparelho.", e fica em "Rascunho · só você vê · guardado agora".
+7. Relato publicado: "Voltar para a memória" some; a saída é "Ver na memória", na linha.
+8. Capítulo novo: "Texto de abertura" recolhido enquanto está vazio (MEM-23).
+
+A construção MEM-24 (branch `tst-formularios-gravar`, GUI-129) fez as respostas 1, 2, 5, 6 e 7, mais as respostas 1A, 4A, 5A e 6A da crítica na memória e no relato, e as regras entraram com a marca "(Gui, 30/11)" em `regras/formularios.md` ("Ações de etapa", "Gravar a cada passo", "A linha de estado", "Sem rede no meio das etapas", "Um caminho só de gravação", "Envio repetido, uma chave só") e em `regras/relatos.md` ("A linha de estado da janela", "Sem script", "O envio repetido", "No banco"). O que mudou no caminho:
+
+- **Saiu o envio comum da ficha e da janela.** As rotas recusam o que não é JSON. Saíram `src/lib/formulario-devolvido.ts`, o `rewrite` das duas rotas, `locals.memoriaDevolvida` e `locals.textoDoRelatoDevolvido`, o campo `acrescentar` e o `cita` sem script de `/api/relatos`, e o desvio que recompunha o acréscimo na conversa atual (a comparação de `acompanharConversa` vale sempre). Antes, sem script, a ficha e a janela voltavam preenchidas pela própria página (sessão AA, 23/11) e o relato acrescentava parágrafos no fim (MEM-8, MEM-15).
+- **"Salvar rascunho" saiu da nova memória**, com a volta para a etapa em que a pessoa estava (P127, 17/11), que recarregava a página.
+- **A correção perdeu o "Continuar"** (6A): antes, "Salvar" em contorno vinha antes de "Continuar" (P135, 17/11).
+- **O envio repetido passou a ter uma chave só**, `chaveDoEnvioUnico`, também na primeira criação da memória, que antes ficava fora da chave. O cálculo duplicado de `relatos.ts` (`chaveDoEnvio`) saiu. O código deixou de morar na página (um por página, D3 da sessão Z) e passou a ser um por intenção, gerado no navegador.
+- **"Salvo na memória."** virou o estado "Na memória · cada mensagem entra na hora".
+
+Ficam para a MEM-23, como a fazer: a edição do capítulo num "Salvar" só (resposta 3), o capítulo novo numa tela com o recolhido (8A e resposta 8) e a linha no cartão do laço na edição da pessoa (resposta 4).
+
+## Revisão MEM-25 da construção dos formulários
+
+A revisão de outra família da MEM-24 (MEM-25, 1º/12/2026; relatório em `docs/historico/qa/2026-12-01-revisao-mem24.md`, na branch da revisão, commit `0427528`) conferiu os oito pontos da lista fechada. O Gui pediu cinco correções antes do merge, feitas na mesma branch `tst-formularios-gravar`, cada uma com o teste que reproduz o caminho do relatório:
+
+- **A etapa fora de ordem (pontos 2 e 8).** Uma etapa antiga que saía da fila depois de outra mais nova, ou depois de publicar, gravava com 200 e voltava o público para "todos" e o lugar para o anterior. Agora a etapa leva a versão que a página conhecia, o lote confere a versão e que a memória ainda é rascunho, e "Quem pode ver" e as famílias saem da etapa: só a ação que os escolheu os grava. Antes, a página mandava o formulário inteiro, com o público, em toda etapa.
+- **O id do nome trocado (ponto 4).** A página associava o id devolvido ao nome que estava no campo na hora da resposta; agora, ao nome que foi mandado.
+- **Quem está contando, só da autora (ponto 3).** Entrou na conferência de quem só você vê ao publicar. Já acontecia na `homologa`, e a correção veio junto porque a conferência é a mesma.
+- **A correção do administrador (ponto 6).** A gravação de "só os dados" deixou de regravar o título e as fotos lidos antes.
+- **A foto de relato em rascunho (ponto 7).** A leitura pela memória passou a exigir o relato publicado, e o lote da ficha confere o vínculo das fotos que leu soltas.
+
+**Decisão do Gui (1º/12), ponto 1 da revisão:** a pessoa cadastrada pelo nome em "Quem estava" entra no acervo na hora, mesmo vinda de um rascunho; a memória continua só de quem escreve. O relatório sugeria um cadastro provisório preso ao rascunho até publicar; o Gui ficou com o comportamento de hoje, que virou regra em `regras/integrantes.md`.
+
+Ficaram de fora, como casos de borda que o uso real não percorre, anotados no brief dos formulários: o público forjado por um cliente alterado (ponto 4), a ocupação de código revelada por colisão e a ambiguidade de duas intenções da mesma autora (ponto 5), a criação repetida depois de dois dias (ponto 8) e a perda de acesso no meio de uma correção (ponto 8).
+
+**As respostas do Gui às duas escolhas da sessão (1º/12/2026).** A sessão das correções tinha decidido que "Quem pode ver" num rascunho só gravava com "Publicar memória", e que "Publicar sem citar" com quem conta "só eu vejo" deixava o relato em rascunho. O Gui respondeu:
+
+1. **"Quem pode ver" e as famílias num rascunho gravam na hora da escolha**, num pedido próprio, com a chave e a versão, nunca junto de uma etapa, e só para quem criou. Assim, quem muda na última etapa e sai sem publicar não perde a escolha.
+2. **"Publicar sem citar" com quem conta "só eu vejo" fica como a sessão fez:** a memória sai, e o relato dessa pessoa continua em rascunho, só de quem escreve.
+
+**A terceira correção (segunda revisão, MEM-26, 1º/12/2026).** O relatório (`docs/historico/qa/2026-12-01-revisao-mem24-rodada2.md`, na branch da revisão, commit `e889bcc`) confirmou dois itens e achou defeito em quatro. O Gui escolheu corrigir e manter a fila automática, em três itens:
+
+- **A etapa sem versão.** Os pedidos como a página de antes realmente mandava, sem a versão e com o público, ainda gravavam com 200. A rota passou a recusar a gravação de rascunho sem versão numa memória que já existe, e a linha pede para recarregar a página.
+- **A fila não perde a vez.** A etapa que chegava enquanto outra esperava a resposta tomava o lugar dela, e a perda da resposta a fazia sumir. A fila foi para `src/lib/cliente/fila-de-gravacao.ts`: a intenção sai da vaga quando é mandada, e a que ficou sem resposta vai de novo antes de qualquer outra. A repetição passou a devolver a versão que o primeiro pedido gravou.
+- **Publicar não reenvia o público.** Com a escolha gravando na hora, "Publicar memória" deixou de levar "Quem pode ver" e as famílias, e na correção "Salvar" só os leva quando a pessoa mexeu neles na página.
+
+Ficaram como borda, no brief: a foto principal que muda quando o administrador salva só o lugar depois de restaurar a única foto, a foto com os dois vínculos (estado que a correção anterior impede de nascer) e a perda de acesso no meio do pedido da escolha.

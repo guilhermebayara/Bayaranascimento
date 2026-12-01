@@ -34,7 +34,10 @@ describe('vazamentos já corrigidos', () => {
 
   it('memória e capítulo novos não ganham endereço a partir do título', () => {
     const fonte = (fim: string) => paginas.find((p) => p.caminho.endsWith(fim))!.texto;
-    expect(fonte('api/memorias.ts')).toMatch(/id = codigoNovo\(await idsDeMemorias\(\)\)/);
+    // Com a chave do envio (MEM-24), o código sai da chave, que junta o código da intenção e quem envia, e
+    // nunca o título; sem chave, um código aleatório
+    expect(fonte('api/memorias.ts')).toContain('id = envio ? codigoDaIntencao(envio, await idsDeMemorias()) : codigoNovo(await idsDeMemorias());');
+    expect(fonte('api/memorias.ts')).toContain("chaveDoEnvioUnico(envio, pessoa, 'memoria-nova')");
     expect(fonte('api/capitulos.ts')).toMatch(/atual\?\.id \?\? codigoNovo\(/);
   });
 

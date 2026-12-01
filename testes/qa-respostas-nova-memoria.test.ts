@@ -34,8 +34,12 @@ describe('P132: o rascunho pode ser salvo só com o título', () => {
     expect(api.indexOf("const situacao = anterior?.situacao === 'publicada'")).toBeLessThan(api.indexOf("if (ano === undefined && situacao === 'publicada')"));
   });
   it('o formulário só pede o ano para publicar, e não mostra o ano guardado de um rascunho sem data', () => {
-    expect(nova).toMatch(/if \(ano === undefined \? situacao === 'publicada' : !Number\.isInteger\(ano\)\) \{/);
-    expect(nova).toMatch(/<CampoData ano=\{\(devolvida \? devolvida\.ano : memoria\?\.ano\) \|\| undefined\}/);
+    // Publicar pede o ano (o "Publicar memória" e o "Salvar" da correção); o rascunho que cada "Continuar"
+    // guarda vai sem ano, quando não há (MEM-24)
+    expect(nova).toContain('if (ano === undefined || !Number.isInteger(ano)) {');
+    expect(nova).toContain("const ano = anoEscrito && Number.isInteger(Number(anoEscrito)) ? Number(anoEscrito) : undefined;");
+    expect(nova).toContain("const intencao = montarPedido('rascunho', true);");
+    expect(nova).toMatch(/<CampoData ano=\{memoria\?\.ano \|\| undefined\}/);
   });
 });
 
@@ -57,22 +61,31 @@ describe('P143: o ano fora do intervalo ganha aviso ao lado', () => {
 });
 
 describe('Nova memória: as etapas', () => {
-  it('P127: depois de salvar o rascunho, a página volta na etapa em que a pessoa estava', () => {
-    expect(nova).toMatch(/sessionStorage\.setItem\('rascunho-salvo', String\(etapas\?\.atual\(\) \?\? 0\)\);/);
-    expect(nova).toMatch(/etapaInicial = Number\(guardada\) \|\| 0;/);
-    expect(ler('src/lib/cliente/etapas.ts')).toMatch(/let atual = Math\.max\(0, Math\.min\(secoes\.length - 1, Math\.trunc\(inicial\) \|\| 0\)\);/);
+  it('P127: guardar o rascunho não tira a pessoa da etapa em que estava (a página não recarrega, MEM-24)', () => {
+    // Antes, "Salvar rascunho" recarregava a página e ela voltava na etapa guardada em sessionStorage. Agora
+    // cada "Continuar" guarda sem sair do lugar: o endereço passa a ser o do rascunho, sem recarregar
+    expect(nova).not.toContain('sessionStorage');
+    expect(nova).not.toContain('location.replace(');
+    expect(nova).toContain("if (nova && resultado.situacao === 'rascunho') history.replaceState(history.state, '', resultado.url);");
+    expect(nova).toContain('if (montou && indice > etapaAtual) guardarPasso();');
   });
   it('P141 e P142: "Fotos" é pergunta, e a etapa do capítulo não abre outra aba', () => {
     expect(nova).toMatch(/<section data-etapa="Fotos">[\s\S]{0,300}<legend>Tem fotos desse dia\?<\/legend>/);
     expect(nova).not.toMatch(/target="_blank"/);
     expect(nova).toContain('Dá para criar o capítulo depois e colocar esta memória nele.');
   });
-  it('P135: na correção, "Salvar alterações" vem antes de "Continuar", e fica em contorno nas duas ordens', () => {
-    const acoes = nova.slice(nova.indexOf('<div class="acoes acoes--etapas">'), nova.indexOf('<aside class="ao-lado"'));
-    expect(acoes.indexOf('Salvar alterações')).toBeGreaterThan(-1);
-    expect(acoes.indexOf('Salvar alterações')).toBeLessThan(acoes.indexOf('data-etapa-continuar'));
-    expect(acoes.indexOf('Publicar memória')).toBeGreaterThan(acoes.indexOf('data-etapa-continuar'));
-    expect(css).toMatch(/\.acoes--etapas:has\(\[data-etapa-continuar\]:not\(\[hidden\]\)\) \.botao\[type='submit'\]:not\(\.botao--leve\) \{\s*background: transparent;/);
+  it('P135 revista pela 6A (Gui, 30/11): na correção, "Salvar" é o cheio em toda etapa, sem "Continuar", com "Voltar para a memória" em texto', () => {
+    const acoes = nova.slice(nova.indexOf('<div class="acoes acoes--etapas">'), nova.indexOf('</form>'));
+    const [correcao, caminho] = acoes.split(') : (');
+    expect(correcao).toContain('<a class="botao botao--leve acoes__saida" href={`/memorias/${memoria!.id}`}>Voltar para a memória</a>');
+    expect(correcao).toContain('<button type="submit" class="botao" data-salvar="publicada">Salvar</button>');
+    expect(correcao).not.toContain('data-etapa-continuar');
+    expect(correcao).not.toContain('data-etapa-voltar');
+    // No caminho (memória nova ou rascunho), "Voltar", "Continuar" e, só no fim, "Publicar memória"
+    expect(caminho.indexOf('data-etapa-voltar')).toBeLessThan(caminho.indexOf('data-etapa-continuar'));
+    expect(caminho.indexOf('Publicar memória')).toBeGreaterThan(caminho.indexOf('data-etapa-continuar'));
+    expect(caminho).not.toContain('Salvar rascunho');
+    expect(css).toMatch(/\.pagina-de-formulario \.acoes--etapas \.acoes__saida \{\s*margin-right: auto;/);
   });
 });
 
@@ -84,10 +97,11 @@ describe('a zona de perigo quieta', () => {
     expect(regra).toMatch(/width: fit-content;/);
     expect(css).toMatch(/\.botao\.botao--perigo::after \{\s*content: none;/);
   });
-  it('P136: na memória, com script, só aparece na última etapa; sem script, fica no fim', () => {
+  it('P136: na memória, com script, só aparece na última etapa; sem script, fica escondida com o formulário (4A)', () => {
     expect(nova).toMatch(/if \(zonaDePerigo\) zonaDePerigo\.hidden = indice !== ultima;/);
-    // Nasce visível: quem a esconde é o script
-    expect(nova).toMatch(/<div data-zona-de-perigo>/);
+    // Sem script a ficha não grava, e a zona fica escondida com ela: o script a mostra e depois a esconde
+    // fora da última etapa
+    expect(nova).toMatch(/<div data-zona-de-perigo hidden data-espera-o-script>/);
   });
   it('P145: o sublinhado da ação de perigo não troca de cor ao passar o mouse', () => {
     expect(pecas).toMatch(/\.perigo \.acao:hover \{\s*text-decoration-color: currentColor;/);

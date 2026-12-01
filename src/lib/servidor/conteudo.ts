@@ -81,3 +81,21 @@ export function codigoNovo(existentes: ReadonlySet<string>, tamanho = 8): string
     if (!existentes.has(codigo)) return codigo;
   }
 }
+
+/**
+ * Os códigos possíveis de uma memória criada com uma chave de envio (envio repetido, MEM-24): tirados da
+ * própria chave (o resumo em hexadecimal de chaveDoEnvioUnico), oito letras de cada vez. O mesmo pedido
+ * repetido depois de uma resposta perdida acha a memória que o primeiro criou, sem guardar o código em lugar
+ * nenhum; a chave junta o código da intenção e quem envia, então ninguém cai na memória de outra pessoa.
+ */
+export function codigosDaIntencao(chave: string, tamanho = 8): string[] {
+  const bytes = (chave.match(/[0-9a-f]{2}/g) ?? []).map((h) => parseInt(h, 16));
+  const codigos: string[] = [];
+  for (let i = 0; i + tamanho <= bytes.length; i += tamanho) codigos.push(bytes.slice(i, i + tamanho).map((b) => LETRAS_DO_CODIGO[b % LETRAS_DO_CODIGO.length]).join(''));
+  return codigos;
+}
+
+/** O código de uma memória criada com uma chave de envio: o primeiro livre de codigosDaIntencao, senão um aleatório. */
+export function codigoDaIntencao(chave: string, existentes: ReadonlySet<string>): string {
+  return codigosDaIntencao(chave).find((c) => !existentes.has(c)) ?? codigoNovo(existentes);
+}

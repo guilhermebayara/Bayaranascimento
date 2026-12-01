@@ -25,7 +25,7 @@ A parte que não muda rota, permissão nem a forma de gravar foi construída na 
 Os porquês vêm do relatório; as seções citadas são dele.
 
 - **1A. "Continuar" e a seta redonda gravam sempre; "Salvar rascunho" deixa de ser botão e vira a linha de estado.** Hoje a mesma ação muda de sentido de um formulário para o outro: o botão redondo grava na hora em "Contar como foi" e só põe na página na nova memória, onde quem grava é "Salvar rascunho"; "Continuar" leva o texto da caixa num lugar e, no outro, só anda. Na etapa do relato da nova memória há quatro ações para guardar uma frase, cada uma numa profundidade diferente, sem sinal na tela de qual é qual (2.1). A pessoa não tem como formar uma regra sobre o que já está guardado ("O que mais pesa", 1).
-- **4A. Um caminho só de gravação para a ficha e a janela, com script; sem script, a tela lê tudo e pede para tentar de novo.** Se "Continuar" e a seta gravam, toda gravação da ficha e da janela passa a ser o pedido que o script já manda hoje (o JSON de `/api/memorias` e de `/api/relatos`), e o envio de formulário comum das duas deixa de existir, com os ramos que a MEM-18 mediu: 134 linhas da ficha sem script e 56 da janela sem script. O que a pessoa digitou fica porque a página não sai do lugar, e some a remontagem da página pelo servidor (`formulario-devolvido.ts` e o `rewrite`). Fecha também o buraco do envio repetido: hoje os dois pedidos com script vão sem `envio`, e a resposta perdida pode duplicar mensagens ou criar a memória duas vezes (seção 5 da proposta).
+- **4A. Um caminho só de gravação para a ficha e a janela, com script; sem script, a tela lê tudo e pede para tentar de novo.** Se "Continuar" e a seta gravam, toda gravação da ficha e da janela passa a ser o pedido que o script já manda hoje (o JSON de `/api/memorias` e de `/api/relatos`), e o envio de formulário comum das duas deixa de existir, com os ramos que a MEM-18 mediu: 134 linhas da ficha sem script e 56 da janela sem script. O que a pessoa digitou fica porque a página não sai do lugar, e some a remontagem da página pelo servidor (o módulo formulario-devolvido.ts, que saiu na construção, e o `rewrite`). Fecha também o buraco do envio repetido: hoje os dois pedidos com script vão sem `envio`, e a resposta perdida pode duplicar mensagens ou criar a memória duas vezes (seção 5 da proposta).
 - **5A. A etapa do relato fica na nova memória, com a mesma janela valendo a mesma coisa (depende da 1A).** A memória nasce com a voz de quem a registra; o que atrapalhava era o contrato da janela mudar sem aviso entre as duas telas. Com a 1A, a seta passa a significar o mesmo nas duas.
 - **6A. Corrigir memória e editar capítulo: "Salvar" é o cheio, em toda etapa, sem "Continuar".** Para quem veio corrigir, o olho cai em "Continuar", que leva para longe do fim. A premissa da regra de hoje ("o botão cheio é sempre o da ponta") é que todo formulário com etapas é um caminho; na correção, as etapas são um índice, e a frase (na memória) e a trilha (no capítulo) já levam a qualquer parte (2.4). Na edição do capítulo, dois formulários que gravam em separado viram um salvar só ou duas páginas (3.2).
 - **8A. Criar capítulo numa tela, com "onde se encaixa" e "quem vê" recolhidos no valor de sempre ("Solto · toda a família vê · Mudar"); na edição do capítulo reunido, as memórias antes de "Sobre o capítulo".** No uso mais comum o formulário tem um campo, e quem só quer criar passa por duas telas sem decidir nada (3.1). Depois de criar, a tarefa que falta fica embaixo de outra (3.2). O modelo é "Foto e história", da pessoa nova.
@@ -49,7 +49,7 @@ Fica de fora do conceito, como já decidido: a decisão do rascunho no relato (1
 Depois da escolha do Gui no conceito:
 
 - **Gravar a cada passo.** O primeiro "Continuar" da nova memória cria o rascunho; os outros gravam a etapa. A seta redonda grava nas duas janelas. "Salvar rascunho" sai.
-- **Um caminho só de gravação.** A ficha e a janela gravam só pelo pedido em JSON. Saem os ramos sem script de `api/memorias.ts` e `api/relatos.ts`, `src/lib/formulario-devolvido.ts`, o `rewrite` e, com a janela sem script fora, o desvio que recompõe o acréscimo na conversa atual (a comparação passa a valer sempre). Recusa, falta de rede e 409 respondem na linha de estado, com os campos e a caixa como estavam.
+- **Um caminho só de gravação.** A ficha e a janela gravam só pelo pedido em JSON. Saem os ramos sem script de `api/memorias.ts` e `api/relatos.ts`, o módulo formulario-devolvido.ts, o `rewrite` e, com a janela sem script fora, o desvio que recompõe o acréscimo na conversa atual (a comparação passa a valer sempre). Recusa, falta de rede e 409 respondem na linha de estado, com os campos e a caixa como estavam.
 - **Envio repetido, uma chave só.** O navegador gera o código da intenção (um por toque em "Continuar", na seta ou em "Publicar") e o reusa ao tentar de novo depois de uma resposta perdida. A rota calcula a chave com `chaveDoEnvioUnico` (já existe, em `repositorio.ts`) nos dois lugares, e o cálculo duplicado de `relatos.ts` sai. A primeira criação da memória também ganha chave.
 - **A versão interna e o 409 ficam,** com o recado de hoje na linha de estado, sem reler nem fundir.
 - **As telas da escolha** (6A e 8A) e a linha de estado do conceito.
@@ -86,3 +86,45 @@ Pelo item 5 do pedido da MEM-21 (os verbos), estes pontos ficaram como estavam, 
 - **A edição do capítulo** (`/capitulos/<id>/editar`) tem dois formulários, cada um com o seu salvar. Trocar os dois por "Salvar" deixaria dois botões iguais na mesma página. Ficaram "Salvar capítulo" e "Salvar memórias do capítulo"; só os recados passaram ao mesmo verbo ("Capítulo salvo.", "Memórias do capítulo salvas.").
 - **A edição da pessoa** (`/pessoas/<id>/editar`) tem a ficha e os cartões dos laços, cada um com o seu salvar. Ficou "Salvar página", com o recado "Página salva."; os cartões dos laços continuam com "Salvar".
 - **"Salvo na memória."**, o recado de cada mensagem depois de publicado, depende da linha de estado (item 2 do conceito).
+
+## A escolha do Gui no conceito
+
+O conceito (GUI-128, MEM-22) ficou na branch `tst-formularios-conceito`, commit `d6d8e80`, com o relatório em docs/visual/formularios-conceito/leia-me.md, naquela branch. Em 30/11/2026 o Gui respondeu às oito perguntas, todas na opção recomendada:
+
+1. Janela do relato: a linha de estado abaixo da caixa (proposta A).
+2. Nova memória e correção: a linha no alto, com a frase (proposta B).
+3. Edição do capítulo: uma página e um "Salvar", com as memórias e "Sobre o capítulo" num pedido só. É da MEM-23.
+4. Edição da pessoa: como está, com a linha "Você mudou este laço · falta salvar" no cartão aberto. É da MEM-23.
+5. Sem rede no meio das etapas: a etapa anda, e o que ficou vai sozinho quando a internet voltar. "Publicar memória" e "Publicar relato" continuam pedindo a pessoa, pela regra da E4.
+6. Antes do primeiro "Continuar": a linha diz "Ainda não guardada · “Continuar” guarda como rascunho, e só você vê". Depois, uma vez, "Guardada como rascunho. Só você vê, e dá para continuar de qualquer aparelho.", e fica em "Rascunho · só você vê · guardado agora".
+7. Relato publicado: "Voltar para a memória" some; a saída é "Ver na memória", na linha.
+8. Capítulo novo: "Texto de abertura" recolhido enquanto está vazio. É da MEM-23.
+
+### O que a construção fez (GUI-129, MEM-24, branch `tst-formularios-gravar`)
+
+As regras estão em [`regras/formularios.md`](../regras/formularios.md#interação-dos-formulários) e [`regras/relatos.md`](../regras/relatos.md#relato-como-conversa), com a marca "(Gui, 30/11)", e a origem no [histórico](../historico/decisoes-depois-de-2026-11-17.md#a-escolha-do-gui-no-conceito-dos-formulários).
+
+- **A peça.** A linha de estado veio do conceito sem a faixa de troca de proposta, sem o simulador e sem o que era de capítulo e de pessoa: `src/components/visual/LinhaDeEstado.astro`, `src/lib/linha-de-estado.ts`, `src/lib/cliente/estado.ts` (o recorte da E4), `src/visual/estado.css`, `src/components/formularios/SemScript.astro`, as partes de `conversa.css` e `formulario.css` da memória e do relato, a voz da página (`data-voz`) no `Visual.astro` e a peça na página do sistema. A guarda da produção (regra 16, `scripts/formularios-gravar.mjs`) e `testes/guarda-formularios.test.ts` provam que o resto não chegou.
+- **Gravar a cada passo (1A e 5A).** Cada passo adiante da nova memória grava o rascunho; a seta da janela também. A resposta devolve os ids criados (a memória, as pessoas cadastradas pelo nome, as mensagens, as fotos), e a página os guarda sem recarregar: a pessoa cadastrada pelo nome vai como a pessoa na etapa seguinte, a mensagem leva o id e é atualizada no lugar, e `fotosMostradas` passa a ser o que a página mandou e a memória tem. "Salvar rascunho" saiu.
+- **Um caminho só (4A).** As rotas só aceitam JSON; saíram o envio comum, a página devolvida e o desvio do acréscimo. Sem script, a página traz o recado de saída, e o script o troca pela caixa.
+- **Envio repetido.** O código da intenção vai em toda gravação da ficha e da janela, também na primeira criação da memória, cujo código sai da própria chave. A etapa que ficou sem rede reusa o código e vai sozinha quando a internet volta. O 409 aparece na linha com o recado de hoje.
+- **A correção (6A).** "Salvar" cheio em toda etapa, "Voltar para a memória" em texto, sem "Continuar", e a frase como índice.
+- **Os textos** das respostas 6 e 7, e "Na memória · cada mensagem entra na hora" no lugar de "Salvo na memória.".
+
+### A fazer (MEM-23)
+
+- A edição do capítulo numa página e um "Salvar" (resposta 3), com as memórias antes de "Sobre o capítulo" e um pedido só no mesmo lote, com o caso em `testes/pedido-recusado.test.ts`; o recado único "Salvo.".
+- O capítulo novo numa tela (8A), com "onde se encaixa" e "quem vê" recolhidos no valor de sempre ("Solto · toda a família vê · Mudar") e o "Texto de abertura" recolhido enquanto está vazio (resposta 8).
+- Na edição da pessoa, a linha "Você mudou este laço · falta salvar" no cartão aberto (resposta 4), com a peça desta construção.
+
+### A construir, sem sessão (casos de borda da revisão MEM-25)
+
+O Gui deixou de fora em 1º/12/2026 porque o uso real não passa por eles. Ficam anotados, sem sessão marcada:
+
+- O público forjado por um cliente alterado: `aPaginaPodeTerMostrado` aceita "todos" sem saber o que aquela abertura mostrou, e a espera do relato pode ser dispensada (ponto 4 da revisão).
+- A ocupação de um código de memória revelada por colisão na criação com chave, e a criação repetida ambígua quando duas candidatas são da mesma autora (ponto 5).
+- A criação repetida depois de dois dias, quando a limpeza já tirou a chave: ela volta como nova e cria outra memória (ponto 8).
+- A perda de acesso no meio de uma correção, entre a leitura e o lote: a gravação pode acontecer e a resposta dizer 404 (ponto 8).
+- A marca de foto principal que muda quando o administrador salva só o lugar depois de quem criou restaurar a única foto da memória: a correção só dos dados ainda escolhe a principal no fim do lote (segunda revisão, MEM-26).
+- A foto que já tenha os dois vínculos (um relato em rascunho e uma memória): a ficha da memória ainda a mostra com a legenda. A correção da MEM-25 impede esse estado de nascer (MEM-26).
+- A perda de acesso no meio do pedido da escolha do público: a ida à lixeira não muda a versão nem a situação, e a escolha pode gravar e responder 404 (MEM-26).

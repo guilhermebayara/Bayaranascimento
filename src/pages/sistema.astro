@@ -29,6 +29,8 @@ import Rabisco from '../components/visual/Rabisco.astro';
 import Simbolo from '../components/visual/Simbolo.astro';
 import BotaoDeSimbolo from '../components/visual/BotaoDeSimbolo.astro';
 import Recado from '../components/visual/Recado.astro';
+import LinhaDeEstado from '../components/visual/LinhaDeEstado.astro';
+import { LINHA } from '../lib/linha-de-estado';
 import Reacoes from '../components/visual/Reacoes.astro';
 import MenuDeAcoes from '../components/visual/MenuDeAcoes.astro';
 import Retrato from '../components/visual/Retrato.astro';
@@ -681,6 +683,26 @@ const razao = (a: string, b: string) => contraste(a, b).toFixed(1).replace('.', 
             <a class="acao" href="#pecas">Nova memória</a>
           </Vazio>
           <p class="ficha suave">O recado do alto da página, nas duas vozes, e a tela sem nada para mostrar.</p>
+        </article>
+
+        <article class="sis__peca">
+          <h3 class="rotulo">Linha de estado · nova</h3>
+          <div class="sis__estados">
+            <LinhaDeEstado estado="pendente" texto={LINHA.semNada} />
+            <LinhaDeEstado estado="guardado" texto={LINHA.rascunho}>
+              <span class="botao">Publicar relato</span>
+            </LinhaDeEstado>
+            <LinhaDeEstado estado="demorando" texto={LINHA.guardando} />
+            <LinhaDeEstado estado="enviando" texto="Enviando a foto 3 de 10" andou={0.3} />
+            <LinhaDeEstado estado="falhou" texto={LINHA.mensagemFalhou} tentar />
+            <LinhaDeEstado estado="sem-rede" texto={LINHA.mensagemSemRede} tentar />
+            <LinhaDeEstado estado="publicado" texto={LINHA.naMemoria}>
+              <span class="botao">Ver na memória</span>
+            </LinhaDeEstado>
+          </div>
+          <p class="ficha suave">
+            A peça de feedback de estado da E4 (o ponto de cor e o texto em mono, com o fio do progresso), parada num lugar da tela: ainda não guardado, rascunho guardado, guardando, enviando, falhou, sem rede e publicado. A única ação de decisão mora dentro dela. Na janela do relato fica logo abaixo da caixa; na nova memória e na correção, no alto, com a frase (Gui, 30/11).
+          </p>
         </article>
 
         <article class="sis__peca">

@@ -28,7 +28,6 @@ describe.skipIf(!comSqlite)('AA2: revisão da Sessão AA contra a lista fechada'
   const painel = await import('../src/lib/painel');
   const conta = await import('../src/lib/conta');
   const juntar = await import('../src/lib/juntar');
-  const formularioDevolvido = await import('../src/lib/formulario-devolvido');
   const rotas = {
     avisos: await import('../src/pages/api/avisos'),
     duplicados: await import('../src/pages/api/duplicados'),
@@ -705,10 +704,11 @@ describe.skipIf(!comSqlite)('AA2: revisão da Sessão AA contra a lista fechada'
       });
     });
 
-    it('7b: falha ao gravar as mensagens sem script não deixa nada pela metade, e a nova tentativa com o mesmo código grava tudo', async () => {
+    it('7b: falha ao gravar as mensagens não deixa nada pela metade, e a nova tentativa com o mesmo código grava tudo', async () => {
+      // Antes era o envio sem script; com um caminho só (4A, MEM-24), é o pedido em JSON da janela, com o código
+      // da intenção: a resposta que não veio é mandada de novo, igual
       const mId = (await pedirJson('memorias', gui, { titulo: 'AA2: Mensagem Depois da Falha', ano: 2020, tipo: 'causo', visibilidade: 'todos', situacao: 'publicada' })).corpo.id as string;
-      const codigo = uid('env-falha');
-      const campos = { memoria: mId, por: 'gui', texto: 'Lembrança que precisa entrar inteira.', situacao: 'publicada', acrescentar: '1', envio: codigo };
+      const corpo = { memoria: mId, por: 'gui', situacao: 'publicada', envio: uid('env-falha'), mensagens: [{ tipo: 'texto', texto: 'Lembrança que precisa entrar inteira.' }] };
       const antes = impressao();
 
       // Injeta falha exatamente no comando que insere em relato_mensagens dentro do lote
@@ -723,81 +723,78 @@ describe.skipIf(!comSqlite)('AA2: revisão da Sessão AA contra a lista fechada'
           return lote(lista);
         },
         async () => {
-          await expect(semScript('relatos', gui, campos)).rejects.toThrow();
+          await expect(pedirJson('relatos', gui, corpo)).rejects.toThrow();
         },
       );
       expect(falhou).toBe(true);
       // Nada gravado pela metade: nem relato, nem mensagem, nem código em envios
       expect(impressao()).toBe(antes);
 
-      // Nova tentativa com o MESMO código grava relato, mensagem e código
-      const ok = await semScript('relatos', gui, campos);
-      expect(ok.status).toBe(303);
-      expect(ok.erro).toBeNull();
+      // Nova tentativa com o MESMO código grava relato, mensagem e código, e devolve o id da mensagem
+      const ok = await pedirJson('relatos', gui, corpo);
+      expect(ok.status).toBe(201);
       const rel = uma<{ id: number; texto: string }>('SELECT id, texto FROM relatos WHERE memoria_id = ? AND por = ?', mId, 'gui');
       expect(rel.texto).toBe('Lembrança que precisa entrar inteira.');
-      const msgs = linhas<{ texto: string }>('SELECT texto FROM relato_mensagens WHERE relato_id = ?', rel.id);
-      expect(msgs).toEqual([{ texto: 'Lembrança que precisa entrar inteira.' }]);
+      const msgs = linhas<{ id: number; texto: string }>('SELECT id, texto FROM relato_mensagens WHERE relato_id = ?', rel.id);
+      expect(msgs.map((m) => m.texto)).toEqual(['Lembrança que precisa entrar inteira.']);
+      expect((ok.corpo.mensagens as { id: number }[]).map((m) => m.id)).toEqual(msgs.map((m) => m.id));
     });
 
-    it('7c: toque duplo em "Publicar memória" sem script (em sequência e em corrida) grava uma vez só e responde igual', async () => {
+    it('7c: o mesmo "Publicar memória" duas vezes (em sequência e em corrida) grava uma vez só e responde igual', async () => {
+      // Antes era o toque duplo sem script; agora é a mesma intenção em JSON, com o mesmo código (MEM-24)
       const mRasc = await pedirJson('memorias', elizete, { titulo: 'AA2: Rascunho Toque Duplo', ano: 2022, tipo: 'festa', visibilidade: 'todos', situacao: 'rascunho' });
       const mId = mRasc.corpo.id as string;
-      const campos = {
+      const pedido = {
         id: mId,
         envio: uid('env-pub'),
-        pagina: 'rascunho',
         titulo: 'AA2: Rascunho Toque Duplo',
-        ano: '2022',
+        ano: 2022,
         tipo: 'festa',
         visibilidade: 'todos',
         situacao: 'publicada',
-        relato: 'Relato escrito no rascunho.',
-        relatoPor: 'elizete',
+        relato: { por: 'elizete', texto: 'Relato escrito no rascunho.', mensagens: [{ tipo: 'texto', texto: 'Relato escrito no rascunho.' }] },
       };
 
       // Primeiro toque publica
-      const t1 = await semScript('memorias', elizete, campos);
-      expect(t1.status).toBe(303);
-      expect(t1.caminho).toBe(`/memorias/${mId}`);
-      expect(t1.ok).toBe('Memória publicada.');
+      const t1 = await pedirJson('memorias', elizete, pedido);
+      expect(t1.status).toBe(200);
+      expect(t1.corpo).toMatchObject({ id: mId, situacao: 'publicada', url: `/memorias/${mId}` });
+      expect(t1.corpo.repetido).toBeUndefined();
       const depoisDoPrimeiro = impressao();
 
-      // Segundo toque igual (sequencial): mesma resposta, banco igual
-      const t2 = await semScript('memorias', elizete, campos);
-      expect(t2.status).toBe(303);
-      expect(t2.caminho).toBe(`/memorias/${mId}`);
-      expect(t2.ok).toBe('Memória publicada.');
+      // Segundo toque igual (sequencial): a mesma resposta, com as mesmas mensagens, e o banco igual
+      const t2 = await pedirJson('memorias', elizete, pedido);
+      expect(t2.status).toBe(200);
+      expect(t2.corpo).toMatchObject({ id: mId, situacao: 'publicada', url: `/memorias/${mId}`, repetido: true, mensagens: t1.corpo.mensagens });
       expect(impressao()).toBe(depoisDoPrimeiro);
 
       // Corrida concorrente em outro rascunho: ambos passam pela leitura antes de o primeiro gravar
       const mRasc2 = await pedirJson('memorias', elizete, { titulo: 'AA2: Rascunho Corrida', ano: 2023, tipo: 'festa', visibilidade: 'todos', situacao: 'rascunho' });
       const mId2 = mRasc2.corpo.id as string;
-      const campos2 = { ...campos, id: mId2, envio: uid('env-pub-corrida'), titulo: 'AA2: Rascunho Corrida' };
-      let outro: Awaited<ReturnType<typeof semScript>> | undefined;
+      const pedido2 = { ...pedido, id: mId2, envio: uid('env-pub-corrida'), titulo: 'AA2: Rascunho Corrida' };
+      let outro: Awaited<ReturnType<typeof pedirJson>> | undefined;
       const primeiro = await comOutroPedidoNaPorta(
         /INSERT INTO envios/,
         async () => {
-          outro = await semScript('memorias', elizete, campos2);
+          outro = await pedirJson('memorias', elizete, pedido2);
         },
-        () => semScript('memorias', elizete, campos2),
+        () => pedirJson('memorias', elizete, pedido2),
       );
-      expect(outro?.status).toBe(303);
-      expect(outro?.caminho).toBe(`/memorias/${mId2}`);
-      expect(outro?.ok).toBe('Memória publicada.');
-      expect(primeiro.status).toBe(303);
-      expect(primeiro.caminho).toBe(`/memorias/${mId2}`);
-      expect(primeiro.ok).toBe('Memória publicada.');
+      expect(outro?.status).toBe(200);
+      expect(outro?.corpo.url).toBe(`/memorias/${mId2}`);
+      expect(primeiro.status).toBe(200);
+      expect(primeiro.corpo.url).toBe(`/memorias/${mId2}`);
+      expect(primeiro.corpo.repetido).toBe(true);
       expect(linhas('SELECT id FROM relatos WHERE memoria_id = ?', mId2)).toHaveLength(1);
     });
 
-    it('7d: falha final sem script volta para /nova com só o que a própria pessoa digitou, sem gravar no banco nem no servidor', async () => {
+    it('7d: a recusa e a falha final não gravam nada no banco; a página não é refeita pelo servidor (o que foi digitado fica no navegador)', async () => {
+      // Antes, sem script, a rota respondia com a página de /nova preenchida com o que chegou no pedido
+      // (formulario-devolvido.ts). Com um caminho só (4A, MEM-24), a ficha não sai do lugar: a recusa volta em
+      // JSON para a linha de estado, e o que a pessoa digitou continua nos campos. Saiu a parte desta prova que
+      // conferia a página devolvida, porque ela deixou de existir; fica o banco igual e o recado
       const antes = impressao();
-      let reescritoPara: URL | undefined;
-      let devolvidaNaResposta: ReturnType<typeof formularioDevolvido.memoriaDevolvida> | undefined;
-
-      // Caso 1: recusa de validação (falta o ano para publicar)
-      const campos = {
+      const pedido = {
         titulo: 'AA2: Título Digitado Pela Pessoa',
         tipo: 'viagem',
         lugar: 'Ouro Preto',
@@ -805,77 +802,45 @@ describe.skipIf(!comSqlite)('AA2: revisão da Sessão AA contra a lista fechada'
         temas: 'viagem, estrada',
         visibilidade: 'nucleos',
         nucleos: ['bayara-nascimento'],
-        relato: 'O que eu escrevi no relato antes de recusar.',
-        relatoPor: 'gui',
         situacao: 'publicada',
+        envio: uid('env-recusa'),
+        relato: { por: 'gui', texto: 'O que eu escrevi no relato antes de recusar.', mensagens: [{ tipo: 'texto', texto: 'O que eu escrevi no relato antes de recusar.' }] },
       };
-      const r = await semScript('memorias', gui, campos, {
-        rewrite: (req) => {
-          reescritoPara = new URL(req.url);
-          return new Response('ok', { status: 200 });
-        },
-      });
-      expect(r.status).toBe(200);
-      expect(reescritoPara?.pathname).toBe('/nova');
-      expect(reescritoPara?.searchParams.get('erro')).toBeTruthy();
-      devolvidaNaResposta = r.locals.memoriaDevolvida as ReturnType<typeof formularioDevolvido.memoriaDevolvida>;
-      expect(devolvidaNaResposta).toEqual({
-        titulo: 'AA2: Título Digitado Pela Pessoa',
-        ano: null,
-        mes: null,
-        dia: null,
-        aproximada: false,
-        tipo: 'viagem',
-        tipoOutro: '',
-        lugar: 'Ouro Preto',
-        pessoas: ['gui', 'elizete'],
-        capitulos: [],
-        temas: 'viagem, estrada',
-        nucleos: ['bayara-nascimento'],
-        visibilidade: 'nucleos',
-        relato: 'O que eu escrevi no relato antes de recusar.',
-        relatoPor: 'gui',
-      });
-      // Banco idêntico: nada guardado no servidor
+      // Caso 1: recusa de validação (falta o ano para publicar)
+      const r = await pedirJson('memorias', gui, pedido);
+      expect(r.status).toBe(400);
+      expect(r.corpo.erro).toBe('Informe o ano, mesmo que seja aproximado.');
       expect(impressao()).toBe(antes);
 
-      // Caso 2: falha final depois de 3 colisões de código em /api/memorias sem script
-      let reescritoColisao: URL | undefined;
+      // Caso 2: falha final depois de 3 colisões de código
       const rColisao = await comLote(
         async (lista) => {
           if (lista.some((c) => /INSERT INTO memorias/.test(c.sql))) throw new Error('UNIQUE constraint failed: memorias.id');
           return lote(lista);
         },
-        () =>
-          semScript(
-            'memorias',
-            gui,
-            { ...campos, ano: '2024' },
-            {
-              rewrite: (req) => {
-                reescritoColisao = new URL(req.url);
-                return new Response('ok', { status: 200 });
-              },
-            },
-          ),
+        () => pedirJson('memorias', gui, { ...pedido, ano: 2024 }),
       );
-      expect(rColisao.status).toBe(200);
-      expect(reescritoColisao?.pathname).toBe('/nova');
-      expect(reescritoColisao?.searchParams.get('erro')).toBe('Não consegui salvar.');
-      expect((rColisao.locals.memoriaDevolvida as ReturnType<typeof formularioDevolvido.memoriaDevolvida>).titulo).toBe('AA2: Título Digitado Pela Pessoa');
-      expect((rColisao.locals.memoriaDevolvida as ReturnType<typeof formularioDevolvido.memoriaDevolvida>).ano).toBe(2024);
+      expect(rColisao.status).toBe(503);
+      expect(rColisao.corpo.erro).toBe('Não consegui salvar.');
       expect(impressao()).toBe(antes);
 
-      // Conferência: outro pedido tem locals limpo (nada vaza entre pedidos) e nova.astro filtra pessoas/capítulos por quem olha
+      // Caso 3: o formulário comum, que não existe mais, é recusado sem ler nada
+      const comum = await semScript('memorias', gui, { titulo: 'AA2: Formulário comum', ano: '2024', tipo: 'viagem', situacao: 'publicada' });
+      expect(comum.status).toBe(400);
+      expect(impressao()).toBe(antes);
+
+      // A página não lê mais o que o servidor devolveria: os campos vêm só da memória que quem olha pode editar
       const novaAstro = readFileSync('src/pages/nova.astro', 'utf-8');
-      expect(novaAstro).toContain('const devolvida = Astro.locals.memoriaDevolvida;');
-      expect(novaAstro).toContain('(devolvida?.pessoas ?? memoria?.integrantes)?.filter((p) => integrantes.some((i) => i.id === p))');
+      expect(novaAstro).not.toContain('memoriaDevolvida');
+      expect(novaAstro).toContain('memoria?.integrantes?.filter((p) => integrantes.some((i) => i.id === p))');
     });
   });
 
   // ---------------------------------------------------------------------------------------------------
   describe('ponto 8: código de envio (tabela envios, migração 109)', () => {
-    it('não guarda código nem texto (nem no relato nem na memória); toque duplo não regrava; mesmo código com outra pessoa, relato, memória ou texto grava; recusa não gasta', async () => {
+    it('não guarda código nem texto (nem no relato nem na memória); o pedido repetido não regrava; mesmo código com outra pessoa, relato, memória ou texto grava; recusa não gasta', async () => {
+      // Antes pelo formulário sem script; com um caminho só (4A, MEM-24), pelo pedido em JSON, com o código
+      // da intenção (envio). A chave é a de chaveDoEnvioUnico, nos dois lugares
       const m1 = (await pedirJson('memorias', gui, { titulo: 'AA2: Envios M1', ano: 2020, tipo: 'causo', visibilidade: 'todos', situacao: 'publicada' })).corpo.id as string;
       const m2 = (await pedirJson('memorias', gui, { titulo: 'AA2: Envios M2', ano: 2021, tipo: 'causo', visibilidade: 'todos', situacao: 'publicada' })).corpo.id as string;
       const mRasc1 = (await pedirJson('memorias', gui, { titulo: 'AA2: Envios Rasc 1', ano: 2022, tipo: 'causo', visibilidade: 'todos', situacao: 'rascunho' })).corpo.id as string;
@@ -885,61 +850,61 @@ describe.skipIf(!comSqlite)('AA2: revisão da Sessão AA contra a lista fechada'
       const txtRelato = 'TEXTO-SECRETO-RELATO-AA2';
       const codMem = 'COD-SECRETO-MEMORIA-AA2';
       const txtMem = 'TITULO-SECRETO-MEMORIA-AA2';
+      const relato = (memoria: string, por: string, mensagens: Record<string, unknown>[]) => ({ memoria, por, situacao: 'publicada', envio: codRelato, mensagens });
+      const texto = (t: string) => ({ tipo: 'texto', texto: t });
 
-      // 8a) Pedido recusado não gasta o código (relato com texto vazio -> recusado; depois válido com mesmo código -> grava)
-      const recRel = await semScript('relatos', gui, { memoria: m1, por: 'gui', texto: '   ', situacao: 'publicada', acrescentar: '1', envio: codRelato });
-      expect(recRel.erro).toBeTruthy();
-      const okRel = await semScript('relatos', gui, { memoria: m1, por: 'gui', texto: txtRelato, situacao: 'publicada', acrescentar: '1', envio: codRelato });
-      expect(okRel.erro).toBeNull();
+      // 8a) Pedido recusado não gasta o código (relato com mensagem vazia -> recusado; depois válido com mesmo código -> grava)
+      const recRel = await pedirJson('relatos', gui, relato(m1, 'gui', [texto('   ')]));
+      expect(recRel.status).toBe(400);
+      const okRel = await pedirJson('relatos', gui, relato(m1, 'gui', [texto(txtRelato)]));
+      expect(okRel.status).toBe(201);
       const depoisRel = impressao();
 
-      // 8b) Toque duplo no relato não grava de novo
-      const dupRel = await semScript('relatos', gui, { memoria: m1, por: 'gui', texto: txtRelato, situacao: 'publicada', acrescentar: '1', envio: codRelato });
-      expect(dupRel.erro).toBeNull();
+      // 8b) O mesmo pedido de novo não grava de novo e responde como o primeiro
+      const dupRel = await pedirJson('relatos', gui, relato(m1, 'gui', [texto(txtRelato)]));
+      expect(dupRel.status).toBe(200);
+      expect(dupRel.corpo.repetido).toBe(true);
       expect(impressao()).toBe(depoisRel);
 
       // 8c) Mesmo código com OUTRA PESSOA (elizete) grava normalmente
-      const outraPessoa = await semScript('relatos', elizete, { memoria: m1, por: 'elizete', texto: txtRelato, situacao: 'publicada', acrescentar: '1', envio: codRelato });
-      expect(outraPessoa.erro).toBeNull();
+      expect((await pedirJson('relatos', elizete, relato(m1, 'elizete', [texto(txtRelato)]))).status).toBe(201);
       expect(linhas('SELECT id FROM relatos WHERE memoria_id = ? AND por = ?', m1, 'elizete')).toHaveLength(1);
 
       // 8d) Mesmo código com OUTRO RELATO (Gui registrando em nome de Vó Bela) grava normalmente
-      const outroRelato = await semScript('relatos', gui, { memoria: m1, por: 'vo-bela', texto: txtRelato, situacao: 'publicada', acrescentar: '1', envio: codRelato });
-      expect(outroRelato.erro).toBeNull();
+      expect((await pedirJson('relatos', gui, relato(m1, 'vo-bela', [texto(txtRelato)]))).status).toBe(201);
       expect(linhas('SELECT id FROM relatos WHERE memoria_id = ? AND por = ?', m1, 'vo-bela')).toHaveLength(1);
 
       // 8e) Mesmo código com OUTRA MEMÓRIA (m2) grava normalmente
-      const outraMem = await semScript('relatos', gui, { memoria: m2, por: 'gui', texto: txtRelato, situacao: 'publicada', acrescentar: '1', envio: codRelato });
-      expect(outraMem.erro).toBeNull();
+      expect((await pedirJson('relatos', gui, relato(m2, 'gui', [texto(txtRelato)]))).status).toBe(201);
       expect(linhas('SELECT id FROM relatos WHERE memoria_id = ? AND por = ?', m2, 'gui')).toHaveLength(1);
 
-      // 8f) Mesmo código com OUTRO TEXTO no mesmo relato grava normalmente
-      const outroTexto = await semScript('relatos', gui, { memoria: m1, por: 'gui', texto: 'SEGUNDA-MENSAGEM-AA2', situacao: 'publicada', acrescentar: '1', envio: codRelato });
-      expect(outroTexto.erro).toBeNull();
+      // 8f) Mesmo código com OUTRO CONTEÚDO no mesmo relato grava normalmente
       const relGui = uma<{ id: number }>('SELECT id FROM relatos WHERE memoria_id = ? AND por = ?', m1, 'gui');
+      const primeira = uma<{ id: number }>('SELECT id FROM relato_mensagens WHERE relato_id = ?', relGui.id);
+      expect((await pedirJson('relatos', gui, relato(m1, 'gui', [{ id: primeira.id, ...texto(txtRelato) }, texto('SEGUNDA-MENSAGEM-AA2')]))).status).toBe(200);
       expect(linhas('SELECT texto FROM relato_mensagens WHERE relato_id = ?', relGui.id)).toHaveLength(2);
 
-      // 8g) Na memória: recusa (sem ano) não gasta o código; depois válido grava; toque duplo não regrava;
+      // 8g) Na memória: recusa (sem ano) não gasta o código; depois válido grava; o repetido não regrava;
       // mesmo código em outra memória ou com outro texto grava normalmente
-      const recMem = await semScript('memorias', gui, { id: mRasc1, envio: codMem, pagina: 'rascunho', titulo: txtMem, tipo: 'causo', visibilidade: 'todos', situacao: 'publicada' });
-      expect(recMem.erro).toBeTruthy();
+      const memoria = (id: string, extra: Record<string, unknown>) => ({ id, envio: codMem, titulo: txtMem, tipo: 'causo', visibilidade: 'todos', situacao: 'publicada', ...extra });
+      expect((await pedirJson('memorias', gui, memoria(mRasc1, {}))).status).toBe(400);
 
-      const okMem = await semScript('memorias', gui, { id: mRasc1, envio: codMem, pagina: 'rascunho', titulo: txtMem, ano: '2022', tipo: 'causo', visibilidade: 'todos', situacao: 'publicada' });
-      expect(okMem.ok).toBe('Memória publicada.');
+      const okMem = await pedirJson('memorias', gui, memoria(mRasc1, { ano: 2022 }));
+      expect(okMem.corpo).toMatchObject({ id: mRasc1, situacao: 'publicada' });
       const depoisMem = impressao();
 
-      const dupMem = await semScript('memorias', gui, { id: mRasc1, envio: codMem, pagina: 'rascunho', titulo: txtMem, ano: '2022', tipo: 'causo', visibilidade: 'todos', situacao: 'publicada' });
-      expect(dupMem.ok).toBe('Memória publicada.');
+      const dupMem = await pedirJson('memorias', gui, memoria(mRasc1, { ano: 2022 }));
+      expect(dupMem.corpo).toMatchObject({ id: mRasc1, situacao: 'publicada', repetido: true });
       expect(impressao()).toBe(depoisMem);
 
       // Mesmo código em outra memória (mRasc2)
-      const outraMemPub = await semScript('memorias', gui, { id: mRasc2, envio: codMem, pagina: 'rascunho', titulo: txtMem, ano: '2023', tipo: 'causo', visibilidade: 'todos', situacao: 'publicada' });
-      expect(outraMemPub.ok).toBe('Memória publicada.');
+      expect((await pedirJson('memorias', gui, memoria(mRasc2, { ano: 2023 }))).corpo.repetido).toBeUndefined();
       expect(uma<{ situacao: string }>('SELECT situacao FROM memorias WHERE id = ?', mRasc2).situacao).toBe('publicada');
 
       // Mesmo código na mesma memória com outro texto (outro título)
-      const outroTxtMem = await semScript('memorias', gui, { id: mRasc1, envio: codMem, pagina: 'publicada', titulo: 'OUTRO-TITULO-AA2', ano: '2022', tipo: 'causo', visibilidade: 'todos', situacao: 'publicada' });
-      expect(outroTxtMem.ok).toContain('Salvo. A versão anterior');
+      const outroTxtMem = await pedirJson('memorias', gui, memoria(mRasc1, { ano: 2022, titulo: 'OUTRO-TITULO-AA2' }));
+      expect(outroTxtMem.status).toBe(200);
+      expect(outroTxtMem.corpo.repetido).toBeUndefined();
       expect(uma<{ titulo: string }>('SELECT titulo FROM memorias WHERE id = ?', mRasc1).titulo).toBe('OUTRO-TITULO-AA2');
 
       // 8h) Conferência da tabela envios: só hashes SHA-256 hex (64 chars), nenhum código nem texto em claro

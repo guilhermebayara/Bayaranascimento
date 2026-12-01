@@ -55,12 +55,17 @@ describe('críticas C1 e C2: os pontos pequenos', () => {
     expect(fraseDoRascunho({ memorias: [{}], relatos: [{ por: 'gui', titulo: 'X' }] }, 'gui', nome)).toBe('Você tem 2 rascunhos.');
   });
 
-  it('Relato: publicar leva à memória, no relato de quem publicou, com e sem script', () => {
+  it('Relato: publicar leva à memória, no relato de quem publicou (um caminho só, em JSON, MEM-24)', () => {
     const rota = readFileSync(new URL('../src/pages/api/relatos.ts', import.meta.url), 'utf8');
     expect(rota).toContain("const noRelato = (memoriaId: string, relatoId: number | undefined) => `/memorias/${memoriaId}${relatoId ? `#relato-${relatoId}` : ''}`;");
-    expect(rota).toMatch(/if \(texto\('publicar'\) === '1'\) return voltar\(request, corpo\.url!/);
+    // A resposta da gravação e a do pedido repetido levam o endereço do relato na memória
+    expect(rota).toContain('return json({ url: noRelato(memoriaId, salvo?.id), situacao,');
+    expect(rota).toContain('return json({ url: noRelato(memoriaId, agora?.id), situacao: agora?.situacao ?? situacao,');
+    // O formulário comum, sem script, deixou de existir (resposta 4A do Gui, 30/11/2026)
+    expect(rota).toContain("if (!(request.headers.get('Content-Type') ?? '').includes('application/json')) return erro(400, 'Envio inválido.');");
+    expect(rota).not.toContain("texto('publicar')");
     const pagina = tela('pages/memorias/[id]/relato.astro');
-    expect(pagina).toContain('name="publicar" value="1" data-publicar');
+    expect(pagina).toContain('<button type="button" class="botao" data-publicar hidden>');
     // O recado vai junto da voz (resposta 7A do Gui, 30/11/2026): a página da memória recebe a voz em ?voz=
     expect(pagina).toMatch(/ir\.searchParams\.set\('ok', 'Relato publicado\.'\);[\s\S]{0,250}if \(voz\) ir\.searchParams\.set\('voz', voz\);\s*location\.assign\(ir\);/);
     expect(pagina).not.toContain('data-confirmacao');

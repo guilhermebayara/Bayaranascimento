@@ -1,4 +1,5 @@
-// O pacote pequeno da crítica dos formulários (MEM-21, 30/11/2026), no navegador: o defeito do “Pular esta
+// O pacote pequeno da crítica dos formulários (MEM-21, 30/11/2026), no navegador, com o "Continuar" que guarda e
+// a linha de estado da construção (MEM-24): o defeito do “Pular esta
 // etapa” com o relato escrito, nos três casos do relatório (texto enviado, áudio, rascunho reaberto), o
 // “Publicar relato” que só aparece com o que publicar, com o recado junto da voz, e o “Continuar” do guiado
 // de laços que guarda a escolha ainda não adicionada.
@@ -58,7 +59,10 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
   async function ateORelato(p: Pagina, titulo: string) {
     await p.fill('input[name="titulo"]', titulo);
     await p.locator('input[name="tipo"]').first().check({ force: true });
+    // Antes do primeiro "Continuar", a linha diz que nada foi guardado; depois, a frase inteira, uma vez (resposta 6)
+    expect(await p.locator('[data-linha-de-estado="alto"] [data-estado-texto]').textContent()).toBe('Ainda não guardada · “Continuar” guarda como rascunho, e só você vê');
     await continuar(p).click();
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"] [data-estado-texto]').textContent(), { timeout: 15_000 }).toBe('Guardada como rascunho. Só você vê, e dá para continuar de qualquer aparelho.');
     await p.click('[data-hoje]');
     await continuar(p).click();
     // As etapas opcionais vazias: o botão diz "Continuar", e a pergunta avisa que pode ficar em branco
@@ -103,8 +107,14 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     await p.locator('[data-conversa] [data-arquivo="audio"]').setInputFiles('exemplos/audios/vo-bela-canja.m4a');
     await expect.poll(() => p.locator('[data-conversa] [data-msg][data-tipo="audio"]').count(), { timeout: 20_000 }).toBe(1);
     expect(await textoDoBotao(p)).toBe('Continuar');
-    // Salvar o rascunho volta na mesma etapa, com o relato lá: o terceiro caso, o rascunho reaberto
-    await Promise.all([p.waitForURL(/\/nova\?id=/), p.locator('[data-salvar="rascunho"]').click()]);
+    // Não há "Salvar rascunho" (1A): o primeiro "Continuar" criou o rascunho, e o áudio entrou nele pela janela,
+    // sem recarregar. O endereço já é o do rascunho, e a linha do alto diz que está guardado
+    expect(await p.locator('[data-salvar="rascunho"]').count()).toBe(0);
+    expect(new URL(p.url()).searchParams.get('id')).toMatch(/^[a-z0-9]{8}$/);
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    expect(await p.locator('[data-linha-de-estado="alto"] [data-estado-texto]').textContent()).toBe('Rascunho · só você vê · guardado agora');
+    await expect.poll(() => p.locator('[data-conversa] [data-msg][data-tipo="audio"]').getAttribute('data-id')).toMatch(/^\d+$/);
+    // O terceiro caso, o rascunho reaberto
     const id = new URL(p.url()).searchParams.get('id');
     const reaberta = await gui.abrir(`/nova?id=${id}`);
     await reaberta.locator('section[data-etapa="Relato"]').waitFor({ state: 'attached' });
@@ -140,7 +150,11 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     await expect.poll(() => publicar.isVisible()).toBe(false);
     await p.fill('[data-conversa] [data-campo]', 'Chorei no brinde.');
     await p.click('[data-conversa] [data-botao]');
-    await expect.poll(() => p.locator('[data-situacao]').textContent()).toContain('Rascunho salvo');
+    // O estado mora na linha, logo abaixo da caixa, com "Publicar relato" dentro (resposta 1 do Gui no conceito)
+    const linha = p.locator('.janela [data-linha-de-estado]');
+    await expect.poll(() => linha.getAttribute('data-estado')).toBe('guardado');
+    expect(await linha.locator('[data-estado-texto]').textContent()).toBe('Rascunho · só você vê · guardado agora');
+    expect(await linha.locator('[data-estado-acao] [data-publicar]').count()).toBe(1);
     expect(await publicar.isVisible()).toBe(true);
     // A seta só em "Continuar": "Publicar relato" é fim
     expect(await publicar.evaluate((b: Element) => getComputedStyle(b, '::after').content)).toBe('none');
@@ -151,6 +165,102 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     expect(await p.locator(`${voz} .recado`).textContent()).toBe('Relato publicado.');
     expect(await p.locator('.memoria__recados .recado').count()).toBe(0);
   }, 60_000);
+
+  it('MEM-25: a etapa leva a versão e não leva “Quem pode ver”; a etapa da aba velha recebe 409, com o recado na linha', async () => {
+    const gui = await como('gui');
+    const p = await gui.abrir('/nova');
+    const corpos: any[] = [];
+    p.on('request', (r: any) => new URL(r.url()).pathname === '/api/memorias' && corpos.push(r.postDataJSON()));
+    await p.fill('input[name="titulo"]', `Formulários navegador: duas abas ${++serie}`);
+    await p.locator('input[name="tipo"]').first().check({ force: true });
+    await continuar(p).click();
+    await p.waitForURL(/\/nova\?id=/, { timeout: 15_000 });
+    await p.click('[data-hoje]');
+    await continuar(p).click();
+    await expect.poll(() => corpos.length).toBe(2);
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado')).toBe('guardado');
+    // A primeira etapa cria; a segunda leva o id e a versão. Nenhuma leva o público
+    expect(corpos[0].versao).toBeUndefined();
+    expect(corpos[1]).toMatchObject({ id: expect.any(String), versao: expect.any(Number) });
+    for (const c of corpos) expect('visibilidade' in c || 'nucleos' in c).toBe(false);
+    // A mesma memória noutra aba anda uma etapa; a aba de antes, que não sabe, anda outra: recebe 409
+    const outra = await gui.abrir(new URL(p.url()).pathname + new URL(p.url()).search);
+    await outra.locator('[data-frase-da-memoria] [data-parte="data"]').click();
+    await outra.fill('input[name="lugar"]', 'Lugar da outra aba');
+    await continuar(outra).click();
+    await expect.poll(() => outra.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    await continuar(p).click();
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('recusado');
+    expect(await p.locator('[data-linha-de-estado="alto"] [data-estado-texto]').textContent()).toBe('Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.');
+    // O lugar da outra aba ficou
+    const reaberta = await gui.abrir(new URL(p.url()).pathname + new URL(p.url()).search);
+    expect(await reaberta.locator('input[name="lugar"]').inputValue()).toBe('Lugar da outra aba');
+  }, 90_000);
+
+  it('Gui, 1º/12: “Quem pode ver” no rascunho grava na hora da escolha, e quem fecha a página sem publicar não a perde', async () => {
+    const gui = await como('gui');
+    const p = await gui.abrir('/nova');
+    const corpos: any[] = [];
+    p.on('request', (r: any) => new URL(r.url()).pathname === '/api/memorias' && corpos.push(r.postDataJSON()));
+    await ateORelato(p, `Formulários navegador: quem vê ${++serie}`);
+    await continuar(p).click();
+    await continuar(p).click();
+    await expect.poll(() => p.locator('section[data-etapa="Quem vê"]').isVisible()).toBe(true);
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    const antes = corpos.length;
+    // A escolha vai sozinha, num pedido próprio, com a versão
+    await p.locator('input[name="visibilidade"][value="nucleos"]').check({ force: true });
+    await expect.poll(() => corpos.length, { timeout: 15_000 }).toBeGreaterThan(antes);
+    const escolha = corpos.at(-1);
+    expect(escolha).toMatchObject({ escolha: 'publico', visibilidade: 'nucleos', versao: expect.any(Number), envio: expect.any(String) });
+    expect(escolha.titulo).toBeUndefined();
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    // A página fecha sem publicar; reaberta, a escolha está lá
+    const endereco = new URL(p.url()).pathname + new URL(p.url()).search;
+    await p.close();
+    const reaberta = await gui.abrir(endereco);
+    expect(await reaberta.locator('input[name="visibilidade"][value="nucleos"]').isChecked()).toBe(true);
+  }, 90_000);
+
+  it('MEM-26: publicar de outra aba não repõe o público antigo, e “Publicar memória” não leva o público', async () => {
+    const gui = await como('gui');
+    const a = await gui.abrir('/nova');
+    await ateORelato(a, `Formulários navegador: publicar de outra aba ${++serie}`);
+    await continuar(a).click();
+    await continuar(a).click();
+    await expect.poll(() => a.locator('section[data-etapa="Quem vê"]').isVisible()).toBe(true);
+    await expect.poll(() => a.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    const endereco = new URL(a.url()).pathname + new URL(a.url()).search;
+    // A segunda aba abre o mesmo rascunho antes da escolha, e vai até "Quem vê" pela frase (a ida guarda a etapa)
+    const b = await gui.abrir(endereco);
+    await b.locator('[data-frase-da-memoria] [data-parte="quemve"]').click();
+    await expect.poll(() => b.locator('section[data-etapa="Quem vê"]').isVisible()).toBe(true);
+    await expect.poll(() => b.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    // A primeira aba recarrega (fica com a versão de agora) e volta a "Quem vê"
+    await a.reload();
+    await a.locator('[data-frase-da-memoria] [data-parte="quemve"]').click();
+    await expect.poll(() => a.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    // A primeira aba restringe às famílias escolhidas, e a escolha grava na hora
+    const familia = a.locator('input[name="nucleos"]:not(:disabled)').first();
+    if (!(await familia.isChecked())) {
+      const marcada = a.waitForResponse((r: any) => new URL(r.url()).pathname === '/api/memorias' && r.request().postDataJSON()?.escolha === 'publico');
+      await familia.check({ force: true });
+      expect((await marcada).status()).toBe(200);
+    }
+    const escolha = a.waitForResponse((r: any) => new URL(r.url()).pathname === '/api/memorias' && r.request().postDataJSON()?.visibilidade === 'nucleos');
+    await a.locator('input[name="visibilidade"][value="nucleos"]').check({ force: true });
+    expect((await escolha).status()).toBe(200);
+    // A segunda aba, que ainda mostra “Toda a família”, publica
+    const corpos: any[] = [];
+    b.on('request', (r: any) => new URL(r.url()).pathname === '/api/memorias' && corpos.push(r.postDataJSON()));
+    await b.locator('[data-salvar="publicada"][data-so-no-fim]').click();
+    await b.locator('[data-confirmacao]').waitFor({ state: 'visible', timeout: 15_000 });
+    const publicar = corpos.find((c) => c.situacao === 'publicada');
+    expect('visibilidade' in publicar || 'nucleos' in publicar).toBe(false);
+    // A memória saiu com o público que a primeira aba escolheu
+    const corrigir = await gui.abrir(`/nova?id=${new URLSearchParams(endereco.split('?')[1]).get('id')}`);
+    expect(await corrigir.locator('input[name="visibilidade"][value="nucleos"]').isChecked()).toBe(true);
+  }, 120_000);
 
   it('guiado de laços: “Continuar” com uma pessoa escolhida e não adicionada guarda o laço e abre a pergunta seguinte', async () => {
     const gio = await como('giovanna');

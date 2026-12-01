@@ -83,7 +83,7 @@ export const TABELAS_DE_REGISTRO: Readonly<Record<string, string>> = {
   visitas: 'a visita de cada pessoa, gravada a cada abertura do Início (salvarVisitas)',
   acessos: 'o primeiro acesso de cada pessoa, anotado pelo middleware (registrarAcesso)',
   copias_mensais: 'a data de cada cópia mensal, anotada quando o script confirma que gravou no Drive (anotarCopiaMensal)',
-  envios: 'o código de cada envio sem script, só para recusar o mesmo envio repetido',
+  envios: 'o resumo de cada envio da ficha e da janela, só para recusar o mesmo envio repetido',
 };
 const ehDeRegistro = (tabela: string) => Object.hasOwn(TABELAS_DE_REGISTRO, tabela);
 
