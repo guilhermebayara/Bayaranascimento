@@ -82,7 +82,8 @@ describe.skipIf(!comSqlite)('o pedido para liberar, com o relato à vista', asyn
     expect(avisos).not.toContain('acao--quieta" name="resposta"');
     expect(avisos).toContain('Liberar não tem volta.');
     const pagina = ler('src/pages/memorias/[id].astro');
-    expect(pagina).toContain('{pedidosDaPagina.get(relato.id)?.acao ??');
-    expect(pagina).toContain('Liberar não tem volta.');
+    expect(pagina).toContain('{ acao: pedidosDaPagina.get(relato.id)?.acao ??');
+    // A linha de liberar mora nas vozes e no lugar de contar desde a MEM-30
+    for (const peca of ['src/components/memoria/Vozes.astro', 'src/components/memoria/LugarDeContar.astro']) expect(ler(peca), peca).toContain('Liberar não tem volta.');
   });
 });

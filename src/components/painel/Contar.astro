@@ -27,7 +27,8 @@ const { memoria } = Astro.props;
       <p class="ficha suave">{carimboDaData(memoria)}</p>
     </div>
     <p class="contar__acao">
-      <a class="botao" href={`/memorias/${memoria.id}/relato`}>
+      {/* Leva ao lugar de contar, na própria memória, com a caixa pronta (MEM-30) */}
+      <a class="botao" href={`/memorias/${memoria.id}#contar`}>
         Contar como foi
       </a>
     </p>

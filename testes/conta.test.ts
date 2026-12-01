@@ -391,9 +391,9 @@ describe('a Administração em página própria', () => {
 });
 
 describe('o rascunho de relato escrito por outra pessoa (QA de 23/11/2026, docs/historico/qa/2026-11-23-relatorio.md)', () => {
-  it('abre a janela de quem está contando, com ?por=, e o próprio relato sem ele', () => {
+  it('abre a janela de quem está contando, com ?por=, e o próprio relato no lugar de contar da memória (MEM-30)', () => {
     expect(enderecoDoRascunhoDeRelato({ memoriaId: 'x6qcfqps', por: 'aguilar' }, 'gui')).toBe('/memorias/x6qcfqps/relato?por=aguilar');
-    expect(enderecoDoRascunhoDeRelato({ memoriaId: 'x6qcfqps', por: 'gui' }, 'gui')).toBe('/memorias/x6qcfqps/relato');
+    expect(enderecoDoRascunhoDeRelato({ memoriaId: 'x6qcfqps', por: 'gui' }, 'gui')).toBe('/memorias/x6qcfqps#contar');
   });
   it('a conta e o Início usam o mesmo endereço, e nenhum dos dois monta o link à mão', () => {
     for (const arquivo of ['src/pages/conta.astro', 'src/pages/index.astro']) {

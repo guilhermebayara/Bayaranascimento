@@ -29,7 +29,8 @@ describe.skipIf(!(await temSqlite()))('MEM-7: os cartões chegam ao HTML do Iní
     }else if(cartao==='contar'){
       expect(dados.paraContar).toBeDefined();
       expect(html).toContain('Você estava lá e ainda não contou');
-      expect(html).toContain(`href="/memorias/${dados.paraContar!.id}/relato"`);
+      // O cartão leva ao lugar de contar, na própria memória (MEM-30)
+      expect(html).toContain(`href="/memorias/${dados.paraContar!.id}#contar"`);
     }else if(cartao.startsWith('outros-anos')){
       expect(dados.outrosAnos?.itens.length).toBeGreaterThan(0);
       expect(html).toContain('id="outros-anos"');

@@ -65,10 +65,12 @@ describe('a peça no padrão das redes', () => {
     expect(peca).toContain('data-reacoes-numero');
     expect(peca).not.toContain('Quem marcou</summary>');
   });
-  it('na memória, em cada relato e em cada foto', () => {
+  it('na memória, em cada relato e em cada foto (a da foto, na foto aberta, desde a MEM-30)', () => {
     expect(pagina).toContain('alvo="memoria"');
-    expect(pagina).toContain('alvo="relato"');
-    expect(pagina).toContain('alvo="foto"');
+    expect(readFileSync('src/components/memoria/Vozes.astro', 'utf-8')).toContain('alvo="relato"');
+    // A parede fica sem símbolo nenhum (escolha 2 do Gui, 1º/12/2026): reagir à foto acontece na galeria
+    expect(pagina.slice(pagina.indexOf('<dialog class="galeria"'))).toContain('alvo="foto"');
+    expect(readFileSync('src/components/memoria/Parede.astro', 'utf-8')).not.toContain('<Reacoes');
   });
   it('o script marca no lugar, segura no toque, abre com o mouse e, se falhar, volta ao formulário comum', () => {
     expect(cliente).toContain("headers: { Accept: 'application/json' }");

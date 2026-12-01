@@ -363,11 +363,12 @@ export function administracao(usuario: { admin: boolean }, onde: { podeEspelhar:
 }
 
 /**
- * O endereço de um rascunho de relato, em "Sua conta" e no atalho do Início. O relato escrito por outra
- * pessoa (quem não acessa o site) abre com ?por=, senão a janela abria o relato de quem está logado
- * (QA de 23/11/2026, docs/historico/qa/2026-11-23-relatorio.md).
+ * O endereço de um rascunho de relato, em "Sua conta" e no atalho do Início. O próprio relato se escreve na
+ * página da memória, no lugar de contar (MEM-30). O relato escrito por outra pessoa (quem não acessa o site)
+ * abre a página do relato com ?por=, senão a janela abria o relato de quem está logado (QA de 23/11/2026,
+ * docs/historico/qa/2026-11-23-relatorio.md).
  */
 export function enderecoDoRascunhoDeRelato(relato: { memoriaId: string; por: string }, pessoa: string): string {
-  const base = `/memorias/${encodeURIComponent(relato.memoriaId)}/relato`;
-  return relato.por === pessoa ? base : `${base}?por=${encodeURIComponent(relato.por)}`;
+  const memoria = `/memorias/${encodeURIComponent(relato.memoriaId)}`;
+  return relato.por === pessoa ? `${memoria}#contar` : `${memoria}/relato?por=${encodeURIComponent(relato.por)}`;
 }

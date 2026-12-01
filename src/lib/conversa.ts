@@ -147,6 +147,9 @@ export interface MensagemNaTela {
   citacao?: { quem: string; resumo: string } | null;
   /** a linha "Contou mais em ..." antes desta mensagem */
   contouMais?: string | null;
+  /** o dia em que foi mandada, no fuso de São Paulo: a página da memória refaz as linhas "Contou mais em ..."
+   * quando a mensagem nova entra na voz, sem recarregar (MEM-30) */
+  dia?: string;
 }
 
 /**
@@ -161,7 +164,7 @@ export function mensagensNaTela(
 ): MensagemNaTela[] {
   const quebras = quebrasDeDia(mensagens);
   return mensagens.flatMap((m, i): MensagemNaTela[] => {
-    const base = { ...(m.id ? { id: m.id } : {}), tipo: m.tipo, contouMais: quebras.has(i) ? fraseDoDia(quebras.get(i)!) : null };
+    const base = { ...(m.id ? { id: m.id } : {}), tipo: m.tipo, contouMais: quebras.has(i) ? fraseDoDia(quebras.get(i)!) : null, ...(m.enviadaEm ? { dia: diaDe(m.enviadaEm) } : {}) };
     if (m.tipo === 'audio') {
       const a = audios.get(m.audioId!);
       return a ? [{ ...base, audio: { id: m.audioId!, src: `/audios/${a.chave}`, duracao: a.duracao, transcricao: a.transcricao } }] : [];

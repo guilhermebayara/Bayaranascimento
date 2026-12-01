@@ -74,8 +74,9 @@ describe('críticas C1 e C2: os pontos pequenos', () => {
   it('o botão de contar diz "Contar como foi" em todo lugar: "Escrever meu relato" não aparece mais no site', () => {
     const fontes = import.meta.glob<string>('../src/**/*.{astro,ts}', { query: '?raw', import: 'default', eager: true });
     for (const [arquivo, texto] of Object.entries(fontes)) expect(texto, arquivo).not.toContain('Escrever meu relato');
-    expect(tela('components/painel/Contar.astro')).toMatch(/<a class="botao" href=\{`\/memorias\/\$\{memoria\.id\}\/relato`\}>\s*Contar como foi/);
+    // O cartão leva ao lugar de contar da própria memória (MEM-30)
+    expect(tela('components/painel/Contar.astro')).toMatch(/<a class="botao" href=\{`\/memorias\/\$\{memoria\.id\}#contar`\}>\s*Contar como foi/);
     // Depois de publicado, "Contar mais" (resposta 12A do Gui, 30/11/2026; antes, "Editar meu relato")
-    expect(tela('pages/memorias/[id].astro')).toContain(": temMeuRelato ? 'Contar mais' : 'Contar como foi';");
+    expect(tela('pages/memorias/[id].astro')).toContain(": lugar.estado === 'publicado' ? 'Contar mais' : 'Contar como foi';");
   });
 });

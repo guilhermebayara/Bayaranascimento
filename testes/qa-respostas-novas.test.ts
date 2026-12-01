@@ -23,9 +23,10 @@ describe('Início e carta', () => {
 describe('memória', () => {
   const memoria = ler('src/pages/memorias/[id].astro');
   it('45-N8: com o relato em rascunho, a linha avisa e o botão continua o relato', () => {
-    expect(memoria).toContain("const meuRelatoEmRascunho = meuRelato?.situacao === 'rascunho';");
-    expect(memoria).toContain("meuRelatoEmRascunho ? 'Continuar meu relato'");
-    expect(memoria).toContain("{meuRelatoEmRascunho ? 'Seu relato está em rascunho.' : 'Você já contou esse dia.'}");
+    // Desde a MEM-30, a linha do fim saiu: o rascunho fica no lugar de contar, com "Rascunho, só você vê"
+    expect(memoria).toContain("const lugar = estadoDoLugar(relatos, usuario.pessoa);");
+    expect(memoria).toContain("lugar.estado === 'rascunho' ? 'Continuar meu relato'");
+    expect(ler('src/components/memoria/LugarDeContar.astro')).toContain('<span class="selo lugar__selo" data-em="rascunho">Rascunho, só você vê</span>');
   });
 });
 

@@ -46,12 +46,15 @@ describe('formulários no lugar', () => {
     // A resposta recusada ao pedido para liberar volta com o pedido de agora: o recado vai para o mesmo formulário na página nova
     expect(cliente).toContain('form[data-chave="${CSS.escape(chave)}"]');
     expect(readFileSync('src/components/Avisos.astro', 'utf-8')).toContain('data-chave={`aviso-${a.id}`}');
-    expect(readFileSync('src/pages/memorias/[id].astro', 'utf-8')).toContain('data-chave={`liberar-${relato.id}`}');
+    // A linha de liberar mora nas vozes desde a MEM-30
+    expect(readFileSync('src/components/memoria/Vozes.astro', 'utf-8')).toContain('data-chave={`liberar-${relato.id}`}');
   });
   it('os dois formulários de resposta ao pedido mandam o público lido, e a linha do relato diz para quem libera (W3)', () => {
     const memoria = readFileSync('src/pages/memorias/[id].astro', 'utf-8');
     expect(readFileSync('src/components/Avisos.astro', 'utf-8')).toContain('name="publico" value={chaveDoPublico(a.publico)}');
-    expect(memoria).toContain('name="publico" value={chaveDoPublico(memoria)}');
+    // A página monta o público que ela mostra (chaveDoPublico) e as vozes o mandam na linha de liberar (MEM-30)
+    expect(memoria).toContain('publico: chaveDoPublico(memoria) }] as const)');
+    expect(readFileSync('src/components/memoria/Vozes.astro', 'utf-8')).toContain('name="publico" value={liberar.get(relato.id)!.publico}');
     // A ação tem o mesmo nome do aviso (pedidosDosRelatos, crítica C2), com a mesma conta de para quem libera
     expect(memoria).toMatch(/Liberar para \$\{paraQuemPassouAVer\(comoPublicoAntigo\(relato\.publicoConhecido \?\? relato\.soParaNucleos\), memoria, nucleos\)\}/);
     expect(readFileSync('src/lib/servidor/pedido-do-relato.ts', 'utf-8')).toContain('paraQuemPassouAVer(comoPublicoAntigo(relato.publicoConhecido ?? relato.soParaNucleos), publico, nucleos)');
