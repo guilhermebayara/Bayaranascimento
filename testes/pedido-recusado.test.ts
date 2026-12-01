@@ -604,6 +604,91 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     });
   });
 
+  // Revisão MEM-25, ponto 2 (o mais grave): a etapa antiga que sai da fila depois de outra mais nova, ou depois de
+  // publicar, gravava com 200 e voltava o público para "todos" e o lugar para o anterior. Agora a etapa leva a
+  // versão que a página conhecia, o lote confere a versão e que a memória ainda é rascunho, e "Quem pode ver" e
+  // as famílias só são gravados pela ação que os escolheu. A etapa velha recebe 409 e o banco fica igual
+  describe('MEM-25: a etapa fora de ordem', () => {
+    const RECADO_MEMORIA_MUDOU = 'Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.';
+    const familia = () => elizete.nucleos[0]!;
+    const publico = (id: string) => [
+      linha<{ v: string; l: string | null; s: string }>('SELECT visibilidade AS v, lugar AS l, situacao AS s FROM memorias WHERE id = ?', id),
+      (banco.sqlite.prepare('SELECT nucleo_id AS n FROM memoria_nucleos WHERE memoria_id = ? ORDER BY n').all(id) as { n: string }[]).map((x) => x.n),
+    ];
+    /** O rascunho, a etapa velha montada na página antiga e as gravações mais novas, como no relatório */
+    async function comAEtapaVelha(titulo: string) {
+      const criada = await salvar(elizete, { titulo, ano: 2020, tipo, situacao: 'rascunho', envio: `${titulo} criação` });
+      expect(criada.status).toBe(201);
+      const id = criada.corpo.id as string;
+      const versao = criada.corpo.versao as number;
+      // A etapa velha: a página conhecia esta versão e o lugar de antes. Ela leva também o público de antes,
+      // como a página de antes da correção mandava em toda etapa
+      const velha = { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Anterior', visibilidade: 'todos', nucleos: [], versao, envio: `${titulo} velha` };
+      // A etapa mais nova grava o lugar de agora
+      const nova = await salvar(elizete, { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Atual', versao, envio: `${titulo} nova` });
+      expect(nova.status).toBe(200);
+      expect(nova.corpo.versao).toBe(versao + 1);
+      return { id, velha };
+    }
+
+    it('no rascunho: a etapa velha que chega depois da mais nova recebe 409, e o lugar e as famílias ficam', async () => {
+      const { id, velha } = await comAEtapaVelha('MEM-25 etapa velha no rascunho');
+      // A família escolhida, pela ação que a escolheu (o pedido que leva "Quem pode ver")
+      const escolha = await salvar(elizete, { id, titulo: velha.titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Atual', visibilidade: 'nucleos', nucleos: [familia()], envio: 'MEM-25 escolha no rascunho' });
+      expect(escolha.status).toBe(200);
+      expect(publico(id)).toEqual([{ v: 'nucleos', l: 'Atual', s: 'rascunho' }, [familia()]]);
+      const antes = impressao();
+      expect(await salvar(elizete, velha)).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      expect(impressao()).toBe(antes);
+      expect(publico(id)).toEqual([{ v: 'nucleos', l: 'Atual', s: 'rascunho' }, [familia()]]);
+    });
+
+    it('na memória publicada: a etapa velha recebe 409, também com a versão de agora, e o público e o lugar ficam', async () => {
+      const { id, velha } = await comAEtapaVelha('MEM-25 etapa velha depois de publicar');
+      const publicada = await salvar(elizete, { id, titulo: velha.titulo, ano: 2020, tipo, situacao: 'publicada', lugar: 'Atual', visibilidade: 'nucleos', nucleos: [familia()], envio: 'MEM-25 publicar' });
+      expect(publicada.status).toBe(200);
+      expect(publico(id)).toEqual([{ v: 'nucleos', l: 'Atual', s: 'publicada' }, [familia()]]);
+      const antes = impressao();
+      expect(await salvar(elizete, velha)).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      // A versão de agora não basta: a etapa só vale enquanto a memória é rascunho
+      const agora = linha<{ v: number }>('SELECT versao AS v FROM memorias WHERE id = ?', id).v;
+      expect(await salvar(elizete, { ...velha, versao: agora, envio: 'MEM-25 velha com a versão de agora' })).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      expect(impressao()).toBe(antes);
+      expect(publico(id)).toEqual([{ v: 'nucleos', l: 'Atual', s: 'publicada' }, [familia()]]);
+    });
+
+    it('a etapa não grava "Quem pode ver" nem as famílias, e o lote confere que a memória ainda é rascunho', async () => {
+      const titulo = 'MEM-25 etapa sem público';
+      const criada = await salvar(elizete, { titulo, ano: 2020, tipo, situacao: 'rascunho', visibilidade: 'nucleos', nucleos: [familia()], envio: `${titulo} criação` });
+      const id = criada.corpo.id as string;
+      let versao = criada.corpo.versao as number;
+      // A etapa sem o público deixa o do banco
+      const etapa = await salvar(elizete, { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Sabará', versao, envio: `${titulo} etapa` });
+      expect(etapa.status).toBe(200);
+      versao = etapa.corpo.versao as number;
+      expect(publico(id)).toEqual([{ v: 'nucleos', l: 'Sabará', s: 'rascunho' }, [familia()]]);
+      // Entre a leitura e o lote, outra página publica a memória: o lote da etapa volta inteiro, e ela recebe 409
+      const lote = banco.batch.bind(banco);
+      let depoisDaOutra = '';
+      banco.batch = async (comandos) => {
+        if (!depoisDaOutra && comandos.some((c) => /INSERT INTO envios/.test(c.sql))) {
+          banco.sqlite.prepare(`UPDATE memorias SET situacao = 'publicada', lugar = 'Publicada' WHERE id = ?`).run(id);
+          depoisDaOutra = impressao();
+        }
+        return lote(comandos);
+      };
+      try {
+        expect(await salvar(elizete, { id, titulo, ano: 2020, tipo, situacao: 'rascunho', lugar: 'Etapa velha', versao, envio: `${titulo} na corrida` })).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      } finally {
+        banco.batch = lote;
+      }
+      // Só o que a outra página gravou mudou: da etapa, nem a ficha, nem a versão, nem o código
+      expect(depoisDaOutra).not.toBe('');
+      expect(impressao()).toBe(depoisDaOutra);
+      expect(publico(id)).toEqual([{ v: 'nucleos', l: 'Publicada', s: 'publicada' }, [familia()]]);
+    });
+  });
+
   const todosOsDados = () => {
     const tabelas = banco.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[];
     return JSON.stringify(tabelas.map(({ name }) => [

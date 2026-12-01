@@ -44,6 +44,8 @@ import {
   chaveDoEnvioUnico,
   codigoRepetido,
   comandosDoEnvio,
+  comandoDaEtapa,
+  comandoDasFotosSoltas,
   envioJaGravado,
   envioRepetidoNoLote,
   MemoriaMudou,
@@ -70,8 +72,11 @@ const Pedido = z.object({
   pessoas: z.array(z.string().max(80)).max(60).default([]),
   novasPessoas: z.array(z.object({ nome: z.string().trim().min(1).max(80), tratamento: z.enum(['ela', 'ele']).nullable().optional() })).max(20).default([]),
   lugar: opcional(120),
-  nucleos: z.array(z.string().max(80)).max(20).default([]),
-  visibilidade: z.enum(['todos', 'nucleos']).default('todos'),
+  // "Quem pode ver" e as famílias só vão no pedido da ação que os escolheu ("Publicar memória", "Salvar"): a
+  // etapa não os manda, e o que está no banco fica como está (revisão MEM-25, ponto 2). Sem eles, a memória
+  // nova nasce aberta a todos, só para quem escreve enquanto é rascunho
+  nucleos: z.array(z.string().max(80)).max(20).optional(),
+  visibilidade: z.enum(['todos', 'nucleos']).optional(),
   situacao: z.enum(['rascunho', 'publicada']).default('publicada'),
   // Publicar com alguém que só você vê: a escolha da pessoa depois do aviso (ver mensagemDaPessoaPrivada)
   pessoasPrivadas: z.enum(['abrir', 'sem-citar']).optional(),
@@ -107,6 +112,9 @@ const Pedido = z.object({
   // "Publicar memória", e o reusa ao tentar de novo depois de uma resposta perdida. A rota faz dele a chave do
   // envio (chaveDaIntencao): o mesmo pedido repetido não grava de novo e responde como o primeiro
   envio: z.string().trim().min(1).max(80).optional(),
+  // A versão da memória que a página conhecia, na etapa de um rascunho (revisão MEM-25, ponto 2): a etapa que
+  // chega fora de ordem, depois de outra mais nova ou depois de publicar, recebe 409 e não grava
+  versao: z.number().int().min(0).optional(),
 });
 type PedidoLido = ReturnType<typeof Pedido.safeParse>;
 
@@ -175,6 +183,13 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   // tentativa esperava): nada é conferido nem gravado, e a resposta é a do primeiro
   const envio = await chaveDaIntencao(pedido, usuario.pessoa);
   if (envio && (await envioJaGravado(envio))) return comoOPrimeiro(pedido, usuario);
+  // A etapa de um rascunho vale para a versão que a página conhecia, e só enquanto a memória é rascunho. A
+  // etapa velha (outra mais nova gravou antes, ou a memória já foi publicada) recebe o recado de hoje, sem
+  // gravar nada. O lote confere de novo, na mesma transação (comandoDaEtapa)
+  const etapa = pedido.versao !== undefined;
+  if (etapa && (!anterior || anterior.situacao !== 'rascunho' || anterior.versao !== pedido.versao || pedido.situacao !== 'rascunho')) {
+    return erro(409, RECADO_MEMORIA_MUDOU);
+  }
 
   // O tipo começa sem marcação no formulário. Um rascunho pode ser salvo sem ele; para publicar, é obrigatório.
   const rascunhoSemTipo = !pedido.tipo && pedido.situacao === 'rascunho';
@@ -197,19 +212,25 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   const erroData = ano === undefined ? undefined : validarData(ano, pedido.mes, pedido.dia);
   if (erroData) return erro(400, erroData);
 
+  // "Quem pode ver" e as famílias: só a ação que os escolheu os manda. Sem eles (a etapa), valem os que estão
+  // no banco, e nada é conferido nem gravado sobre o público (revisão MEM-25, ponto 2)
+  const escolheuOPublico = pedido.visibilidade !== undefined || pedido.nucleos !== undefined;
+  const visibilidade = pedido.visibilidade ?? anterior?.visibilidade ?? 'todos';
   // Núcleos: a pessoa marca os seus. Numa edição, os que já estavam continuam valendo.
   const nucleosExistentes = new Set((await listarNucleos()).map((n) => n.id));
   const permitidos = new Set([...usuario.nucleos, ...(anterior?.nucleos ?? [])]);
-  const nucleos = [...new Set(pedido.nucleos)];
-  if (nucleos.some((n) => !nucleosExistentes.has(n) || !permitidos.has(n))) {
-    return erro(400, 'Você só pode marcar famílias de que faz parte.');
+  const nucleos = [...new Set(pedido.nucleos ?? anterior?.nucleos ?? [])];
+  if (escolheuOPublico) {
+    if (nucleos.some((n) => !nucleosExistentes.has(n) || !permitidos.has(n))) {
+      return erro(400, 'Você só pode marcar famílias de que faz parte.');
+    }
+    if (anterior) {
+      const quemVe = podeMudarQuemVe(usuario, anterior, visibilidade, nucleos);
+      if (!quemVe.ok) return erro(403, quemVe.motivo);
+    }
+    const visivel = validarVisibilidade(usuario, visibilidade, nucleos);
+    if (!visivel.ok) return erro(400, visivel.motivo);
   }
-  if (anterior) {
-    const quemVe = podeMudarQuemVe(usuario, anterior, pedido.visibilidade, nucleos);
-    if (!quemVe.ok) return erro(403, quemVe.motivo);
-  }
-  const visivel = validarVisibilidade(usuario, pedido.visibilidade, nucleos);
-  if (!visivel.ok) return erro(400, visivel.motivo);
 
   // Pessoas novas: cadastro mínimo, reaproveitando quem já existe com o mesmo nome
   // Só se marca quem a pessoa vê: quem só existe num laço privado de outra pessoa não pode ser marcado
@@ -253,12 +274,14 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   // a memória tem agora, lidas nesta tentativa (anterior é lido de novo a cada vez)
   const pedidas = pedido.fotos ?? (anterior?.fotos ?? []).map((f) => ({ id: f.id, legenda: f.legenda ?? undefined, principal: f.principal }));
   const fotosNoBanco = await obterFotos(pedidas.map((f) => f.id));
+  const soltas: number[] = [];
   for (const foto of pedidas) {
     const registro = fotosNoBanco.find((f) => f.id === foto.id);
     // A foto presa a um relato em rascunho espera o relato: não entra pelo formulário da memória
     const solta = registro && registro.memoriaId === null && registro.relatoId === null && registro.enviadaPor === usuario.pessoa;
     const desta = registro && anterior && registro.memoriaId === anterior.id;
     if (!solta && !desta) return erro(400, 'Uma das fotos não foi encontrada. Tente enviar de novo.');
+    if (solta) soltas.push(foto.id);
   }
   let fotos = pedidas.map((f) => ({ ...f }));
 
@@ -322,7 +345,7 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
     tipo: pedido.tipo,
     tipoOutro: pedido.tipo === TIPO_OUTRO ? pedido.tipoOutro || undefined : undefined,
     lugar: pedido.lugar || undefined,
-    visibilidade: pedido.visibilidade,
+    visibilidade,
     situacao,
     nucleos,
     integrantes,
@@ -349,14 +372,20 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   // pessoa que só existe num laço "só eu vejo". Sem escolha, nada é salvo e a pessoa decide: abrir a
   // pessoa para todos, publicar sem citá-la ou continuar em rascunho (que salva sem esta conferência).
   // "Abrir" entra no lote da memória: se ele perde, o laço continua "só eu vejo" (Y3 do PR #160)
+  // Quem está contando entra na mesma conferência (revisão MEM-25, ponto 3): o relato publicado com a memória
+  // creditaria por tabela a pessoa que só existe no laço. "Abrir" abre o laço dela também; "publicar sem
+  // citar" publica a memória e deixa o relato dela em rascunho, só com quem escreve
   let lacosAbertos: Comando[] = [];
+  let relatoSemCitar = false;
   if (situacao === 'publicada') {
     const soMinhas = await pessoasQueSoVoceVe(usuario);
-    const privadas = integrantes.filter((i) => soMinhas.has(i));
+    const privadas = [...new Set([...integrantes, ...(relatoPor ? [relatoPor] : [])])].filter((i) => soMinhas.has(i));
     if (privadas.length > 0) {
       if (pedido.pessoasPrivadas === 'abrir') lacosAbertos = comandosDeAbrirLacosPrivados(usuario, privadas);
-      else if (pedido.pessoasPrivadas === 'sem-citar') for (const p of privadas) integrantes.splice(integrantes.indexOf(p), 1);
-      else {
+      else if (pedido.pessoasPrivadas === 'sem-citar') {
+        for (const p of privadas) if (integrantes.includes(p)) integrantes.splice(integrantes.indexOf(p), 1);
+        relatoSemCitar = Boolean(relatoPor && privadas.includes(relatoPor));
+      } else {
         const nomes = privadas.map((p) => integrantesAtuais.find((i) => i.id === p)?.nome ?? p);
         return json({ erro: mensagemDaPessoaPrivada(nomes, anterior?.situacao === 'publicada'), codigo: 'pessoa-privada', pessoas: privadas.map((id, n) => ({ id, nome: nomes[n] })) }, 409);
       }
@@ -368,7 +397,7 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   // perde a corrida (MemoriaMudou), nada fica, e a nova tentativa começa do zero (Y3 do PR #160)
   const temasNovos = pedido.temas === undefined ? undefined : await resolverTemas(lerTemas(pedido.temas), usuario);
   dados.temas = temasNovos?.ids;
-  const antesDaFicha: Comando[] = [...(envio ? comandosDoEnvio(envio) : []), ...aCadastrar.map((nova) => comandoDeCriarIntegrante(nova.id, nova.nome, usuario.pessoa, nova.tratamento)), ...(temasNovos?.comandos ?? []), ...lacosAbertos];
+  const antesDaFicha: Comando[] = [...(envio ? comandosDoEnvio(envio) : []), ...(etapa && anterior ? [comandoDaEtapa(anterior.id)] : []), ...aCadastrar.map((nova) => comandoDeCriarIntegrante(nova.id, nova.nome, usuario.pessoa, nova.tratamento)), ...(temasNovos?.comandos ?? []), ...lacosAbertos];
 
   let id = anterior?.id ?? '';
   // Um código no endereço, e não o título: ver codigoNovo. Com a chave do envio, o código sai dela
@@ -384,7 +413,7 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   let doRelato: Comando[] | undefined;
   if (relatoPor) {
     const existente = relatoAnterior;
-    const situacaoDoRelato = existente?.situacao === 'publicada' ? 'publicada' : situacao;
+    const situacaoDoRelato = existente?.situacao === 'publicada' ? 'publicada' : relatoSemCitar ? 'rascunho' : situacao;
     // As mensagens de antes, para o histórico. O pedido sem a lista (só o texto) acrescenta os parágrafos no fim
     const { mensagens: antesDoRelato, audios: audiosAtuais } = await conversa.ler(existente);
     const mensagens: Mensagem[] = pedido.relato?.mensagens
@@ -415,7 +444,7 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   // público não toca em relato nenhum, e a mudança grava a memória, os relatos e os pedidos numa
   // transação só (revisão Y do PR #160)
   let esperam: { por: string }[] = [];
-  const depoisDaFicha = [...(doRelato ?? []), ...avisos];
+  const depoisDaFicha = [...(soltas.length ? [comandoDasFotosSoltas(id, soltas)] : []), ...(doRelato ?? []), ...avisos];
   if (anterior) {
     const publicoAntes = { visibilidade: anterior.visibilidade, nucleos: anterior.nucleos };
     const publicoDepois = { visibilidade: dados.visibilidade, nucleos };
@@ -434,8 +463,11 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
       antes: antesDaFicha,
       junto: [...mudanca.comandos, ...depoisDaFicha],
       quemVe: mudou ? 'mudou' : marcas ? 'marcas' : 'nao',
-      conferir: comRelato,
+      // A etapa confere a versão que a página conhecia (igual à lida, conferida acima) e que ainda é rascunho
+      conferir: comRelato || etapa,
       conferirLegendas: true,
+      // O administrador que corrige só os dados grava só as colunas que pode mudar (revisão MEM-25, ponto 6)
+      soDados: alcanceDaCorrecao(usuario, anterior) === 'dados',
     });
   } else {
     await criarMemoria(id, dados, usuario, { antes: antesDaFicha, junto: depoisDaFicha });
@@ -510,6 +542,8 @@ async function respostaDaMemoria(
       esperam,
       pessoas,
       fotos: memoria.fotos.map((f) => f.id),
+      // A versão de agora: a próxima etapa a leva, e a etapa velha que chegar depois recebe 409
+      versao: memoria.versao,
       ...(mensagens ? { mensagens } : {}),
       ...(repetido ? { repetido: true } : {}),
     },

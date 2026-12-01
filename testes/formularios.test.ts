@@ -86,7 +86,7 @@ describe('formulários sem JavaScript e depois de um erro', () => {
     // formulários (30/11/2026), há um caminho só de gravação: o formulário e a caixa nascem escondidos, com o
     // recado "O site ainda não terminou de carregar.", e o script os mostra
     const nova = fonte('src/pages/nova.astro');
-    expect(nova).toContain('<form class="formulario em-frase" data-formulario-memoria data-id={memoria?.id ?? \'\'} data-publicada={publicada ? \'\' : undefined} novalidate hidden data-espera-o-script>');
+    expect(nova).toContain('<form class="formulario em-frase" data-formulario-memoria data-id={memoria?.id ?? \'\'} data-versao={memoria && !publicada ? memoria.versao : undefined} data-publicada={publicada ? \'\' : undefined} novalidate hidden data-espera-o-script>');
     expect(nova).toContain('<SemScript />');
     expect(nova).not.toMatch(/action="\/api\/memorias"/);
     const janela = fonte('src/components/conversa/Janela.astro');

@@ -93,7 +93,10 @@ describe('as peças da construção (MEM-24)', () => {
 
   it('a etapa guardada para depois reusa o código da intenção, e a criação usa um código só enquanto não há id', () => {
     const nova = ler('src/pages/nova.astro');
-    expect(nova).toContain("return { pedido, envio: idDaMemoria ? crypto.randomUUID() : envioDaCriacao, novas, fotos: fotos.map((f) => f.id) };");
+    expect(nova).toContain("return { pedido, envio: idDaMemoria ? crypto.randomUUID() : envioDaCriacao, novas, fotos: fotos.map((f) => f.id), etapa: passo };");
+    // A etapa sem resposta vai de novo, igual, antes da etapa nova; a nova sai com o id e a versão de agora
+    expect(nova).toContain('const intencao = (incerta ?? pendente)!;');
+    expect(nova).toContain('if (idDaMemoria) intencao.pedido = { ...intencao.pedido, id: idDaMemoria, versao: versaoConhecida };');
     expect(nova).toContain("addEventListener('online', () => {\n      if (esperandoARede) void rodar();");
     const conversa = ler('src/lib/cliente/conversa.ts');
     expect(conversa).toContain('if (pendente?.corpo !== corpo) pendente = { corpo, envio: crypto.randomUUID() };');

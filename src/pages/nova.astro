@@ -134,7 +134,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
   {/* Um caminho só de gravação (4A): a ficha grava só com script. Sem ele, no lugar do formulário, o recado,
       que a página traz de saída e o script tira quando carrega */}
   <SemScript />
-  <form class="formulario em-frase" data-formulario-memoria data-id={memoria?.id ?? ''} data-publicada={publicada ? '' : undefined} novalidate hidden data-espera-o-script>
+  <form class="formulario em-frase" data-formulario-memoria data-id={memoria?.id ?? ''} data-versao={memoria && !publicada ? memoria.versao : undefined} data-publicada={publicada ? '' : undefined} novalidate hidden data-espera-o-script>
     {
       (soDados || publicada) && (
         <p class="dica em-frase__nota" data-so-na-primeira>
@@ -492,6 +492,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
   import { ligarConversa, type MensagemGravada } from '../lib/cliente/conversa';
   import { Falha, FRASES, linhaFixa, paraFalha } from '../lib/cliente/estado';
   import { scriptCarregou } from '../lib/cliente/sem-script';
+  import { associarIds, type NomeEnviado, type PessoaResolvida } from '../lib/cliente/pessoas-novas';
   import { textoDasMensagens } from '../lib/conversa';
   import { LINHA } from '../lib/linha-de-estado';
 
@@ -1027,15 +1028,22 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     // Cada gesto é uma intenção, com um código (envio): sem resposta, a mesma intenção vai de novo com o mesmo
     // código, e a rota responde como da primeira vez. Enquanto a memória não tem id, toda intenção de criar usa
     // o mesmo código, para a etapa que ficou sem rede não criar uma segunda memória.
-    type Pedido = Record<string, unknown> & { id?: string; situacao: 'rascunho' | 'publicada' };
-    type Intencao = { pedido: Pedido; envio: string; novas: HTMLElement[]; fotos: number[] };
-    type Resultado = { id: string; situacao: string; url: string; repetido?: boolean; erro?: string; codigo?: string; pessoas?: string[]; fotos?: number[]; mensagens?: MensagemGravada[]; esperam?: string[] };
+    // A etapa leva a versão da memória que a página conhecia, e não leva "Quem pode ver" nem as famílias, que só
+    // a ação que os escolheu grava (revisão MEM-25, ponto 2): a etapa velha que chegar fora de ordem, depois de
+    // outra mais nova ou depois de publicar, recebe 409 e não grava.
+    type Pedido = Record<string, unknown> & { id?: string; situacao: 'rascunho' | 'publicada'; versao?: number };
+    type Intencao = { pedido: Pedido; envio: string; novas: NomeEnviado<HTMLElement>[]; fotos: number[]; etapa: boolean };
+    type Resultado = { id: string; situacao: string; url: string; versao?: number; repetido?: boolean; erro?: string; codigo?: string; pessoas?: string[]; fotos?: number[]; mensagens?: MensagemGravada[]; esperam?: string[] };
     let idDaMemoria = idExistente;
+    let versaoConhecida = form.dataset.versao ? Number(form.dataset.versao) : undefined;
     const envioDaCriacao = crypto.randomUUID();
     let primeiraGravacao = !idExistente;
     // As pessoas cadastradas pelo nome que já ganharam id: a linha continua na tela, e vai como a pessoa
-    const resolvidas = new WeakMap<HTMLElement, { id: string; nome: string }>();
+    const resolvidas = new WeakMap<HTMLElement, PessoaResolvida>();
+    // A etapa nova, ainda não mandada (ganha o id e a versão de agora ao sair), e a que foi mandada e ficou sem
+    // resposta: esta vai de novo, igual, antes da nova, para a rota responder como da primeira vez
     let pendente: Intencao | undefined;
+    let incerta: Intencao | undefined;
     let gravando = false;
     let esperandoARede = false;
 
@@ -1056,7 +1064,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         if (itens.some((i) => i.dataset.estado === 'erro')) return { erro: 'Uma foto não foi enviada. Remova ou escolha de novo.' };
       }
       const linhas = [...novasPessoas.querySelectorAll<HTMLElement>('[data-nova-pessoa]')];
-      const novas: HTMLElement[] = [];
+      const novas: NomeEnviado<HTMLElement>[] = [];
       const novasPessoasDoPedido: { nome: string; tratamento: 'ela' | 'ele' | null }[] = [];
       const refs = new Map<HTMLElement, string>();
       for (const l of linhas) {
@@ -1071,7 +1079,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
           continue;
         }
         refs.set(l, `nova:${novas.length}`);
-        novas.push(l);
+        novas.push({ linha: l, nome });
         novasPessoasDoPedido.push({ nome, tratamento: (l.querySelector<HTMLInputElement>('[data-tratamento-novo]:checked')?.value || null) as 'ela' | 'ele' | null });
       }
       // O que ficou escrito na caixa do relato vira a última mensagem só ao publicar: no passo, a caixa fica
@@ -1102,8 +1110,8 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         lugar: String(dados.get('lugar') ?? '').trim() || undefined,
         capitulos: dados.getAll('capitulos').map(String),
         temas: String(dados.get('temas') ?? ''),
-        nucleos: dados.getAll('nucleos').map(String),
-        visibilidade: dados.get('visibilidade') ?? 'todos',
+        // "Quem pode ver" e as famílias só vão na ação que os escolheu, nunca na etapa (revisão MEM-25, ponto 2)
+        ...(passo ? {} : { nucleos: dados.getAll('nucleos').map(String), visibilidade: dados.get('visibilidade') ?? 'todos' }),
         situacao,
         fotosMostradas,
         fotos,
@@ -1117,7 +1125,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
               }
             : undefined,
       };
-      return { pedido, envio: idDaMemoria ? crypto.randomUUID() : envioDaCriacao, novas, fotos: fotos.map((f) => f.id) };
+      return { pedido, envio: idDaMemoria ? crypto.randomUUID() : envioDaCriacao, novas, fotos: fotos.map((f) => f.id), etapa: passo };
     };
 
     /** Manda uma intenção. Devolve o resultado, ou a falha já em português. */
@@ -1151,10 +1159,9 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       } catch {
         // sem armazenamento, nada a limpar
       }
-      intencao.novas.forEach((l, i) => {
-        const id = resultado.pessoas?.[i];
-        if (id) resolvidas.set(l, { id, nome: l.querySelector<HTMLInputElement>('[data-nome]')!.value.trim() });
-      });
+      if (resultado.versao !== undefined) versaoConhecida = resultado.versao;
+      // O id de cada pessoa nova vale para o nome que foi mandado: o nome mudado na espera fica sem ele
+      associarIds(intencao.novas, resultado.pessoas, (l) => l.querySelector<HTMLInputElement>('[data-nome]')!.value, resolvidas);
       // As fotos que a página mostra e a memória tem agora: a que a página mandou ou já mostrava
       const naMemoria = new Set(resultado.fotos ?? []);
       fotosMostradas = [...new Set([...fotosMostradas, ...intencao.fotos])].filter((f) => naMemoria.has(f));
@@ -1167,23 +1174,31 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       gravando = true;
       esperandoARede = false;
       try {
-        while (pendente) {
-          const intencao = pendente;
-          // A memória ganhou id depois desta intenção: ela deixa de criar e passa a gravar a etapa
-          if (idDaMemoria && !intencao.pedido.id) {
-            intencao.pedido = { ...intencao.pedido, id: idDaMemoria };
-            intencao.envio = crypto.randomUUID();
+        while (incerta || pendente) {
+          const intencao = (incerta ?? pendente)!;
+          if (intencao === pendente) {
+            // Ao sair, a etapa leva o id e a versão de agora. A que nasceu antes de a memória ter id deixa de
+            // criar e passa a gravar a etapa, com outro código
+            if (idDaMemoria && !intencao.pedido.id) intencao.envio = crypto.randomUUID();
+            if (idDaMemoria) intencao.pedido = { ...intencao.pedido, id: idDaMemoria, versao: versaoConhecida };
           }
           const desistir = linha.guardando(LINHA.guardando);
           const enviado = await mandar(intencao);
           desistir();
           if (!enviado.ok) {
-            // A recusa não se repete sozinha; a falha do site e a falta de rede ficam para tentar de novo
+            // A recusa (e o 409 da etapa velha) não se repete sozinha; a falha do site e a falta de rede ficam
+            // para tentar de novo
             const tentar = () => void rodar();
             if (enviado.falha.tipo === 'recusa') {
+              if (incerta === intencao) incerta = undefined;
               if (pendente === intencao) pendente = undefined;
               linha.mostrar('recusado', enviado.falha.frase);
             } else if (enviado.falha.tipo === 'sem-rede') {
+              // Sem resposta, não se sabe se gravou: ela vai de novo, igual, antes de qualquer etapa nova
+              if (pendente === intencao) {
+                incerta = intencao;
+                pendente = undefined;
+              }
               // Resposta 5 do Gui: a etapa anda, e o que ficou vai sozinho quando a internet voltar
               linha.mostrar('sem-rede', LINHA.etapaSemRede, { tentar });
               esperandoARede = true;
@@ -1195,13 +1210,14 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
           const { resultado } = enviado;
           const criou = !intencao.pedido.id;
           guardarOsIds(intencao, resultado);
+          if (incerta === intencao) incerta = undefined;
           if (pendente === intencao) pendente = undefined;
           // A criação repetida achou a memória do primeiro pedido, que pode não ter tudo o que a tela tem agora
           if (criou && resultado.repetido && !pendente) {
             const deNovo = montarPedido('rascunho', true);
             if (!('erro' in deNovo)) pendente = deNovo;
           }
-          if (!pendente) {
+          if (!pendente && !incerta) {
             linha.repouso('guardado', LINHA.rascunho, { dizer: !primeiraGravacao });
             // Na primeira vez, a frase inteira, uma vez: a memória já existe, e dá para sair sem perder (resposta 6)
             if (primeiraGravacao) linha.mostrar('feito', LINHA.primeiraVez);
@@ -1249,8 +1265,8 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       for (const b of botoes) b.disabled = true;
       // Publicar espera o que o passo ainda está guardando: a memória precisa do id antes, para não nascer duas
       while (gravando) await new Promise((r) => setTimeout(r, 120));
-      if (pendente && !idDaMemoria) await rodar();
-      if (pendente && !idDaMemoria) {
+      if ((pendente || incerta) && !idDaMemoria) await rodar();
+      if ((pendente || incerta) && !idDaMemoria) {
         for (const b of botoes) b.disabled = false;
         return;
       }
@@ -1259,8 +1275,10 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         for (const b of botoes) b.disabled = false;
         return avisar(intencao.erro, 'erro');
       }
-      // A intenção de publicar substitui o passo que esperava: ela leva tudo o que está na tela
+      // A intenção de publicar substitui o passo que esperava: ela leva tudo o que está na tela. A etapa que
+      // ficou sem resposta não vai mais; se ela chegar depois, a rota a recusa, porque a memória já é outra
       pendente = undefined;
+      incerta = undefined;
       await enviar(intencao);
     });
 

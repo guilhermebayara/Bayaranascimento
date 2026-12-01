@@ -116,3 +116,12 @@ As regras estão em [`regras/formularios.md`](../regras/formularios.md#interaç�
 - A edição do capítulo numa página e um "Salvar" (resposta 3), com as memórias antes de "Sobre o capítulo" e um pedido só no mesmo lote, com o caso em `testes/pedido-recusado.test.ts`; o recado único "Salvo.".
 - O capítulo novo numa tela (8A), com "onde se encaixa" e "quem vê" recolhidos no valor de sempre ("Solto · toda a família vê · Mudar") e o "Texto de abertura" recolhido enquanto está vazio (resposta 8).
 - Na edição da pessoa, a linha "Você mudou este laço · falta salvar" no cartão aberto (resposta 4), com a peça desta construção.
+
+### A construir, sem sessão (casos de borda da revisão MEM-25)
+
+O Gui deixou de fora em 1º/12/2026 porque o uso real não passa por eles. Ficam anotados, sem sessão marcada:
+
+- O público forjado por um cliente alterado: `aPaginaPodeTerMostrado` aceita "todos" sem saber o que aquela abertura mostrou, e a espera do relato pode ser dispensada (ponto 4 da revisão).
+- A ocupação de um código de memória revelada por colisão na criação com chave, e a criação repetida ambígua quando duas candidatas são da mesma autora (ponto 5).
+- A criação repetida depois de dois dias, quando a limpeza já tirou a chave: ela volta como nova e cria outra memória (ponto 8).
+- A perda de acesso no meio de uma correção, entre a leitura e o lote: a gravação pode acontecer e a resposta dizer 404 (ponto 8).

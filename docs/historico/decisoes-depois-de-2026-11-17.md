@@ -469,3 +469,17 @@ A construção MEM-24 (branch `tst-formularios-gravar`, GUI-129) fez as resposta
 - **"Salvo na memória."** virou o estado "Na memória · cada mensagem entra na hora".
 
 Ficam para a MEM-23, como a fazer: a edição do capítulo num "Salvar" só (resposta 3), o capítulo novo numa tela com o recolhido (8A e resposta 8) e a linha no cartão do laço na edição da pessoa (resposta 4).
+
+## Revisão MEM-25 da construção dos formulários
+
+A revisão de outra família da MEM-24 (MEM-25, 1º/12/2026; relatório em `docs/historico/qa/2026-12-01-revisao-mem24.md`, na branch da revisão, commit `0427528`) conferiu os oito pontos da lista fechada. O Gui pediu cinco correções antes do merge, feitas na mesma branch `tst-formularios-gravar`, cada uma com o teste que reproduz o caminho do relatório:
+
+- **A etapa fora de ordem (pontos 2 e 8).** Uma etapa antiga que saía da fila depois de outra mais nova, ou depois de publicar, gravava com 200 e voltava o público para "todos" e o lugar para o anterior. Agora a etapa leva a versão que a página conhecia, o lote confere a versão e que a memória ainda é rascunho, e "Quem pode ver" e as famílias saem da etapa: só a ação que os escolheu os grava. Antes, a página mandava o formulário inteiro, com o público, em toda etapa.
+- **O id do nome trocado (ponto 4).** A página associava o id devolvido ao nome que estava no campo na hora da resposta; agora, ao nome que foi mandado.
+- **Quem está contando, só da autora (ponto 3).** Entrou na conferência de quem só você vê ao publicar. Já acontecia na `homologa`, e a correção veio junto porque a conferência é a mesma.
+- **A correção do administrador (ponto 6).** A gravação de "só os dados" deixou de regravar o título e as fotos lidos antes.
+- **A foto de relato em rascunho (ponto 7).** A leitura pela memória passou a exigir o relato publicado, e o lote da ficha confere o vínculo das fotos que leu soltas.
+
+**Decisão do Gui (1º/12), ponto 1 da revisão:** a pessoa cadastrada pelo nome em "Quem estava" entra no acervo na hora, mesmo vinda de um rascunho; a memória continua só de quem escreve. O relatório sugeria um cadastro provisório preso ao rascunho até publicar; o Gui ficou com o comportamento de hoje, que virou regra em `regras/integrantes.md`.
+
+Ficaram de fora, como casos de borda que o uso real não percorre, anotados no brief dos formulários: o público forjado por um cliente alterado (ponto 4), a ocupação de código revelada por colisão e a ambiguidade de duas intenções da mesma autora (ponto 5), a criação repetida depois de dois dias (ponto 8) e a perda de acesso no meio de uma correção (ponto 8).

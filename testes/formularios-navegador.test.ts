@@ -166,6 +166,37 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     expect(await p.locator('.memoria__recados .recado').count()).toBe(0);
   }, 60_000);
 
+  it('MEM-25: a etapa leva a versão e não leva “Quem pode ver”; a etapa da aba velha recebe 409, com o recado na linha', async () => {
+    const gui = await como('gui');
+    const p = await gui.abrir('/nova');
+    const corpos: any[] = [];
+    p.on('request', (r: any) => new URL(r.url()).pathname === '/api/memorias' && corpos.push(r.postDataJSON()));
+    await p.fill('input[name="titulo"]', `Formulários navegador: duas abas ${++serie}`);
+    await p.locator('input[name="tipo"]').first().check({ force: true });
+    await continuar(p).click();
+    await p.waitForURL(/\/nova\?id=/, { timeout: 15_000 });
+    await p.click('[data-hoje]');
+    await continuar(p).click();
+    await expect.poll(() => corpos.length).toBe(2);
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado')).toBe('guardado');
+    // A primeira etapa cria; a segunda leva o id e a versão. Nenhuma leva o público
+    expect(corpos[0].versao).toBeUndefined();
+    expect(corpos[1]).toMatchObject({ id: expect.any(String), versao: expect.any(Number) });
+    for (const c of corpos) expect('visibilidade' in c || 'nucleos' in c).toBe(false);
+    // A mesma memória noutra aba anda uma etapa; a aba de antes, que não sabe, anda outra: recebe 409
+    const outra = await gui.abrir(new URL(p.url()).pathname + new URL(p.url()).search);
+    await outra.locator('[data-frase-da-memoria] [data-parte="data"]').click();
+    await outra.fill('input[name="lugar"]', 'Lugar da outra aba');
+    await continuar(outra).click();
+    await expect.poll(() => outra.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    await continuar(p).click();
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('recusado');
+    expect(await p.locator('[data-linha-de-estado="alto"] [data-estado-texto]').textContent()).toBe('Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.');
+    // O lugar da outra aba ficou
+    const reaberta = await gui.abrir(new URL(p.url()).pathname + new URL(p.url()).search);
+    expect(await reaberta.locator('input[name="lugar"]').inputValue()).toBe('Lugar da outra aba');
+  }, 90_000);
+
   it('guiado de laços: “Continuar” com uma pessoa escolhida e não adicionada guarda o laço e abre a pergunta seguinte', async () => {
     const gio = await como('giovanna');
     const p = await gio.abrir('/pessoas/nova');

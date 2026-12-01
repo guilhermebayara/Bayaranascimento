@@ -220,6 +220,8 @@ describe.skipIf(!comSqlite)('quem vê o quê: o SQL e o TS dizem o mesmo', async
         const m = porId.get(f.memoria_id)!;
         if (!(f.removida_em === null || f.enviada_por === u.pessoa || f.removida_por === u.pessoa) || !tsVisivel(u, m)) return null;
         const r = f.relato_id === null ? undefined : relatoPorId.get(f.relato_id);
+        // A foto presa a um relato em rascunho não vale pela memória (revisão MEM-25, ponto 7)
+        if (r && r.situacao !== 'publicada') return null;
         // A foto que veio com um relato fica com quem vê o relato
         if (r && !permissoes.veORelato(doRelato(r), u, naoVe)) return null;
         return { guardar: f.removida_em === null && (!r || r.situacao === 'publicada') && m.situacao === 'publicada' && m.excluida_em === null };
@@ -253,6 +255,7 @@ describe.skipIf(!comSqlite)('quem vê o quê: o SQL e o TS dizem o mesmo', async
         const m = porId.get(f.memoria_id)!;
         if (!(f.removida_em === null || f.enviada_por === u.pessoa || f.removida_por === u.pessoa) || !tsVisivel(u, m)) return [];
         const r = f.relato_id === null ? undefined : relatoPorId.get(f.relato_id);
+        if (r && r.situacao !== 'publicada') return [];
         if (r && !qv.estaNoPublicoDoRelato(doRelato(r), u)) return [];
         return [`${f.id} guardar=${f.removida_em === null && (!r || r.situacao === 'publicada') && m.situacao === 'publicada' && m.excluida_em === null}`];
       });
