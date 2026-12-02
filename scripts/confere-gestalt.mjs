@@ -164,16 +164,13 @@ const TELAS = [
   { nome: 'tema', url: '/temas/natal', como: 'giovanna' },
   { nome: 'nova-1', url: '/nova' },
   { nome: 'nova-2', url: '/nova', antes: ateAFrase },
-  // "Quem estava?" com a lista de todos aberta, por família
-  { nome: 'correcao-3-todos', url: '/nova?id=2025-natal', antes: async (p) => (await etapa(2)(p), p.locator('details.quem-estava__todos > summary').click()) },
-  ...[1, 2, 3, 4, 5].map((n) => ({ nome: `correcao-${n + 1}`, url: '/nova?id=2025-natal', antes: etapa(n) })),
   { nome: 'rascunho-7', url: '/nova?id=2024-almoco-de-domingo', antes: etapa(6) },
-  // A tela de editar uma memória (MEM-43): as duas propostas do conceito, por quem criou e pelo administrador de fora
-  ...['a', 'b'].flatMap((f) => [
-    { nome: `editar-memoria-${f}`, url: `/memorias/2013-estrada-ate-porto-seguro/editar/${f}`, como: 'giovanna' },
-    { nome: `editar-memoria-${f}-admin`, url: `/memorias/2013-estrada-ate-porto-seguro/editar/${f}`, como: 'lucas-magno' },
-  ]),
-  { nome: 'editar-memoria-b-escolhida', url: '/memorias/2013-estrada-ate-porto-seguro/editar/b', como: 'giovanna', antes: (p) => p.locator('[data-escolher]').nth(1).click() },
+  // "Editar memória" (MEM-43): por quem criou, pelo administrador de fora, com "Quem estava?" aberto por família e
+  // com uma foto tirada
+  { nome: 'editar-memoria', url: '/memorias/2013-estrada-ate-porto-seguro/editar', como: 'giovanna' },
+  { nome: 'editar-memoria-admin', url: '/memorias/2013-estrada-ate-porto-seguro/editar', como: 'lucas-magno' },
+  { nome: 'editar-memoria-todos', url: '/memorias/2025-natal/editar', antes: (p) => p.locator('details.quem-estava__todos > summary').click() },
+  { nome: 'editar-memoria-foto-tirada', url: '/memorias/2013-estrada-ate-porto-seguro/editar', como: 'giovanna', antes: (p) => p.locator('[data-tirar]').first().click() },
   { nome: 'conta', url: '/conta', como: 'giovanna' },
   { nome: 'conta-admin', url: '/conta' },
   { nome: 'conta-sem-admin', url: '/conta', como: 'elizete' },

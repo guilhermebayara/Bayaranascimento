@@ -268,8 +268,8 @@ const porPedido = Astro.url.searchParams.get('por') ?? '';
                   Compartilhar como imagem
                 </a>
                 {memoria.criadaPor === usuario.pessoa ? (
-                  <a class="menu-acoes__item" href={`/nova?id=${memoria.id}`}>
-                    Corrigir esta memória
+                  <a class="menu-acoes__item" href={`/memorias/${memoria.id}/editar`}>
+                    Editar memória
                   </a>
                 ) : (
                   <a class="menu-acoes__item" href={`/memorias/${memoria.id}/sugerir`}>
@@ -497,8 +497,8 @@ const porPedido = Astro.url.searchParams.get('por') ?? '';
   <p class="servico miolo">
     {
       podeEditar && (
-        <a class="acao acao--quieta" href={`/nova?id=${memoria.id}`}>
-          Corrigir esta memória
+        <a class="acao acao--quieta" href={`/memorias/${memoria.id}/editar`}>
+          Editar memória
         </a>
       )
     }

@@ -22,8 +22,9 @@ export const LINHA = {
   guardando: 'Guardando…',
   publicando: 'Publicando…',
   salvando: 'Salvando…',
-  // A correção: o que não tem rascunho não finge ter, e a linha só aparece quando há o que salvar
+  // "Editar memória" (MEM-43): a linha só aparece quando há o que salvar, e "Salvar" termina em "Salvo."
   mudou: 'Você mudou esta memória · falta salvar',
+  salvo: 'Salvo. A versão anterior ficou guardada no histórico da memória.',
   // A edição do capítulo e o cartão aberto de um laço na edição da pessoa (respostas 3 e 4 do conceito; MEM-23)
   capituloMudou: 'Você mudou este capítulo · falta salvar',
   lacoMudou: 'Você mudou este laço · falta salvar',

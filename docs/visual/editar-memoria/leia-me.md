@@ -2,7 +2,15 @@
 
 Conceito pedido pelo Gui em 2/12/2026 (Linear GUI-205). As duas propostas cumprem as decisões 1 a 4: a ficha toda numa página com um "Salvar", as fotos na mesma tela (escolher a da linha do tempo, mudar a ordem, tirar, acrescentar, escrever a legenda), o nome "Editar memória" e as permissões de hoje. A decisão 6 (o espaço de "Quem pode ver?") já vale nas duas e na nova memória.
 
-Nesta parte, "Salvar" ainda não grava: a linha de estado diz isso. A gravação entra na parte 2, com a proposta escolhida, e o endereço de conceito sai.
+## O que o Gui escolheu (2/12) e o que foi construído
+
+A proposta A, com o bloco do título e do tipo na cor do tipo, que vem da B. A foto da linha do tempo continua escolhida à parte, em "Usar na linha do tempo". No computador, "Salvar" fica preso embaixo da tela, só com o mouse, sem cobrir o campo com foco nem o fim da página, e a lista das partes fica à esquerda. A tela construída está em `/memorias/<id>/editar`, e os endereços do conceito (`/editar/a` e `/editar/b`) saíram. As regras estão em [`docs/regras/formularios.md`](../../regras/formularios.md), "Editar memória", e o desenho em [`docs/visual.md`](../../visual.md).
+
+Uma diferença da proposta A: a foto da linha do tempo abre a memória e a galeria (o site já lia as fotos com ela primeiro), então na tela construída ela fica no alto da fila, sem "Subir" nem "Descer", e a ordem escolhida é a das outras.
+
+Capturas da tela construída: [390](final-390.jpg), [administrador, 390](final-admin-390.jpg), [1280, com o foco num campo e "Salvar" preso embaixo](final-1280-salvar-preso.jpg), [1920](final-1920.jpg).
+
+As seções abaixo são o conceito da parte 1, como foi apresentado.
 
 ## Onde ver
 

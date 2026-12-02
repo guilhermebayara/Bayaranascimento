@@ -280,8 +280,8 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     await b.locator('[data-confirmacao]').waitFor({ state: 'visible', timeout: 15_000 });
     const publicar = corpos.find((c) => c.situacao === 'publicada');
     expect('visibilidade' in publicar || 'nucleos' in publicar).toBe(false);
-    // A memória saiu com o público que a primeira aba escolheu
-    const corrigir = await gui.abrir(`/nova?id=${new URLSearchParams(endereco.split('?')[1]).get('id')}`);
+    // A memória saiu com o público que a primeira aba escolheu (a publicada se edita em "Editar memória", MEM-43)
+    const corrigir = await gui.abrir(`/memorias/${new URLSearchParams(endereco.split('?')[1]).get('id')}/editar`);
     expect(await corrigir.locator('input[name="visibilidade"][value="nucleos"]').isChecked()).toBe(true);
   }, 120_000);
 

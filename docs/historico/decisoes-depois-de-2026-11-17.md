@@ -588,3 +588,24 @@ Escolhas da sessão (chat, 2/12; o Gui pode rever):
 
 A revisão do Codex (PR 207, [relatório](qa/2026-12-02-revisao-mem41.md)) achou três defeitos, nenhum que abre memória, corrigidos na mesma branch. A soma das famílias passou a valer sempre para quem entra em "Quem estava?" naquele pedido, também quando o pedido traz a visibilidade ou a lista à mão: antes, mandar um dos dois desligava a soma, e quem era acrescentado pelo nome e já estava no acervo ficava sem a família. A lista à mão vale para o resto, e o pedido que restringe a memória no mesmo lote não soma nada. Entraram os testes que faltavam (a corrida com alguém de uma família de fora enquanto quem criou restringe, com a lista exata no fim; a escolha do rascunho sem a lista; a família de fora que já estava numa restrita; os dois caminhos da soma), e o caso de navegador da MEM-41 passou a esperar o script antes de marcar o tipo. Quatro casos de borda ficaram em "Em aberto", em `docs/decisoes.md`.
 
+
+## MEM-43: editar a memória numa tela só, com as fotos
+
+Pedido do Gui em 2/12/2026 (Linear GUI-205): corrigir uma memória publicada era o passo a passo da nova memória com outro nome, e as fotos não tinham ordem. A parte 1 mostrou dois conceitos na prévia `tst-editar-memoria` ([leia-me e capturas](../visual/editar-memoria/leia-me.md)): A, a ficha e as fotos em fila, e B, as fotos na mesa com a ficha ao lado.
+
+As respostas do Gui (2/12):
+
+1. A proposta A, com o bloco do título e do tipo na cor do tipo, que vem da B.
+2. A foto da linha do tempo fica independente da ordem, como hoje, marcada em "Usar na linha do tempo".
+3. No computador, "Salvar" fica preso embaixo da tela, só com o mouse. A sessão tinha tirado essa versão porque o botão cobria os campos ao rolar; o Gui pediu para resolver em vez de tirar: o fim da página e o campo com foco nunca ficam atrás dele. No celular e no toque, nada fica preso na borda.
+4. A lista das partes à esquerda no computador fica.
+
+O que mudou na construção (parte 2):
+
+- A página `/memorias/<id>/editar` substitui a correção dentro de `nova.astro`. O endereço antigo da memória publicada (`/nova?id=`) leva para ela, e a nova memória ficou só com o caminho do rascunho. O botão e o título dizem "Editar memória"; quem não pode editar continua com "Sugerir uma correção".
+- A rota `/api/memorias` passou a conferir a versão também na edição da memória publicada, no mesmo lote da ficha e das fotos: a página aberta antes de outra gravação recebe 409 com o recado de hoje. Antes, só as etapas do rascunho levavam a versão.
+- Restaurar uma versão (`/api/lixeira`, `restaurar-versao`) também sobe a versão da memória, relendo e tentando de novo se outra gravação chegou no meio: a página de editar aberta antes da restauração recebe 409 em vez de desfazer a restauração sem saber. A ordem das fotos que a memória mostra fica como estava.
+- A foto da linha do tempo abre a memória e a galeria (as fotos são lidas com ela primeiro), então a escolha à parte (resposta 2) ficou visível na tela: ela sobe para o alto da fila, e "Subir" e "Descer" mudam a ordem das outras. Sem isso, pôr outra foto antes dela não mudava nada na memória, e a pessoa só descobriria depois de salvar.
+- A soma das famílias da MEM-41 saiu de `nova.astro` para `src/lib/cliente/familias-da-memoria.ts`, usada pelas duas páginas.
+
+Fica de fora: mover uma foto para outra memória, que continua no QA de UX.

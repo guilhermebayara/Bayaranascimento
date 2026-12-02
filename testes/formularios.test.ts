@@ -86,8 +86,12 @@ describe('formulários sem JavaScript e depois de um erro', () => {
     // formulários (30/11/2026), há um caminho só de gravação: o formulário e a caixa nascem escondidos, com o
     // recado "O site ainda não terminou de carregar.", e o script os mostra
     const nova = fonte('src/pages/nova.astro');
-    expect(nova).toContain('<form class="formulario em-frase" data-formulario-memoria data-id={memoria?.id ?? \'\'} data-versao={memoria && !publicada ? memoria.versao : undefined} data-publicada={publicada ? \'\' : undefined} novalidate hidden data-espera-o-script>');
+    expect(nova).toContain('<form class="formulario em-frase" data-formulario-memoria data-id={memoria?.id ?? \'\'} data-versao={memoria?.versao} novalidate hidden data-espera-o-script>');
     expect(nova).toContain('<SemScript />');
+    // "Editar memória" (MEM-43): sem script, a ficha se lê inteira, e a barra do "Salvar" nasce escondida, com o recado
+    const editar = fonte('src/pages/memorias/[id]/editar.astro');
+    expect(editar).toMatch(/<SemScript \/>\s*<div class="editar__barra" hidden data-espera-o-script data-barra-do-salvar>/);
+    expect(editar).not.toMatch(/action="\/api\/memorias"/);
     expect(nova).not.toMatch(/action="\/api\/memorias"/);
     const janela = fonte('src/components/conversa/Janela.astro');
     expect(janela).not.toContain("action: '/api/relatos'");

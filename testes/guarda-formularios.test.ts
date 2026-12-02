@@ -49,6 +49,7 @@ describe('a guarda dos formulários (regra 16)', () => {
       expect(problemas({ [rota]: (t) => t.replaceAll('chaveDoEnvioUnico(', 'outraChave(') }).join()).toContain(`${rota}: a chave do envio repetido`);
     }
     expect(problemas({ 'src/pages/nova.astro': (t) => t.replace('<form class="formulario em-frase"', '<form class="formulario em-frase" method="post" action="/api/memorias"') }).join()).toContain('src/pages/nova.astro: a tela não manda formulário comum para /api/memorias');
+    expect(problemas({ 'src/pages/memorias/[id]/editar.astro': (t) => t.replace('<form class="formulario editar__formulario"', '<form class="formulario editar__formulario" method="post" action="/api/memorias"') }).join()).toContain('src/pages/memorias/[id]/editar.astro: a tela não manda formulário comum para /api/memorias');
     expect(problemas({ 'src/components/conversa/Janela.astro': (t) => t.replace('<div\n  class="janela"', '<form action="/api/relatos"\n  class="janela"') }).join()).toContain('para /api/relatos');
     expect(problemas({ 'src/lib/formulario-devolvido.ts': () => '' }, ['src/lib/formulario-devolvido.ts']).join()).toContain('a página devolvida pelo servidor saiu');
   });
@@ -65,11 +66,15 @@ describe('as peças da construção (MEM-24)', () => {
     for (const arquivo of versionados.filter((a) => a.startsWith('src/'))) expect(ler(arquivo), arquivo).not.toContain('Salvo na memória.');
   });
 
-  it('"Salvar rascunho" saiu da nova memória, e a correção tem "Salvar" sem "Continuar" (1A e 6A)', () => {
+  it('"Salvar rascunho" saiu da nova memória, e "Editar memória" tem "Salvar" sem "Continuar" (1A, 6A e MEM-43)', () => {
     const nova = ler('src/pages/nova.astro');
     expect(nova).not.toContain('Salvar rascunho');
     expect(nova).not.toContain('data-salvar="rascunho"');
-    expect(nova).toMatch(/publicada \? \(\s*<>\s*<a class="botao botao--leve acoes__saida" href=\{`\/memorias\/\$\{memoria!\.id\}`\}>Voltar para a memória<\/a>\s*<button type="submit" class="botao" data-salvar="publicada">Salvar<\/button>\s*<\/>/);
+    // A memória publicada não se edita mais pelo passo a passo: ela vai para "Editar memória" (MEM-43, Gui, 2/12)
+    expect(nova).toContain("if (memoria?.situacao === 'publicada') return Astro.redirect(`/memorias/${memoria.id}/editar`);");
+    const editar = ler('src/pages/memorias/[id]/editar.astro');
+    expect(editar).toMatch(/<a class="botao botao--leve acoes__saida" href=\{`\/memorias\/\$\{m\.id\}`\}>Voltar para a memória<\/a>\s*<button type="submit" class="botao" data-salvar>Salvar<\/button>/);
+    expect(editar).not.toContain('data-etapa-continuar');
     expect(nova).toContain('<LinhaDeEstado lugar="alto" escondida />');
     // Cada passo adiante guarda, e a página não recarrega
     expect(nova).toContain('if (montou && indice > etapaAtual) guardarPasso();');
@@ -103,8 +108,8 @@ describe('as peças da construção (MEM-24)', () => {
     expect(nova).toContain('const fila: FilaDeGravacao<Intencao, Resultado> = new FilaDeGravacao<Intencao, Resultado>({');
     // A escolha de "Quem pode ver" no rascunho vai num pedido próprio, nunca junto de uma etapa (Gui, 1º/12)
     expect(nova).toContain("const pedido: Pedido = { escolha: 'publico',");
-    // O público vai só na correção, com "Salvar", quando a pessoa mexeu nele nesta página (revisão MEM-26, item 3)
-    expect(nova).toContain("...(!passo && corrigindo && mexeuNoPublico ? { nucleos: dados.getAll('nucleos').map(String), visibilidade: dados.get('visibilidade') ?? 'todos' } : {}),");
+    // Em "Editar memória", o público vai só quando a pessoa mexeu nele nesta página (revisão MEM-26, item 3; MEM-43)
+    expect(ler('src/pages/memorias/[id]/editar.astro')).toContain("...(mexeuNoPublico ? { nucleos: dados.getAll('nucleos').map(String), visibilidade: dados.get('visibilidade') ?? 'todos' } : {}),");
     expect(nova).toContain('intencao.pedido = { ...intencao.pedido, id: idDaMemoria, versao: versaoConhecida };');
     expect(nova).toContain("addEventListener('online', () => {\n      if (esperandoARede) void rodar();");
     const conversa = ler('src/lib/cliente/conversa.ts');

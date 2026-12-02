@@ -66,6 +66,8 @@ export function problemasDosFormularios(ler, versionados) {
   }
   for (const [tela, alvo] of [
     ['src/pages/nova.astro', '/api/memorias'],
+    // "Editar memória" (MEM-43): a ficha e as fotos vão num pedido só, em JSON
+    ['src/pages/memorias/[id]/editar.astro', '/api/memorias'],
     ['src/components/conversa/Janela.astro', '/api/relatos'],
   ]) {
     if (!versionados.includes(tela)) continue;

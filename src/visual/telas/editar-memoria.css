@@ -1,9 +1,7 @@
-/* A tela de editar uma memória publicada (MEM-43, decisões do Gui de 2/12/2026): a ficha toda e as fotos numa
-   página só, com um "Salvar". Duas composições em conceito: A, a ficha e as fotos em fila, com o índice das
-   partes ao lado no computador; B, as fotos na mesa, embaixo do título na cor do tipo, e a ficha ao lado.
-   Usa as peças e os tokens dos formulários (formulario.css); aqui fica só o que é desta tela. */
-
-/* --- O que vale para as duas ------------------------------------------------------------------- */
+/* "Editar memória" (MEM-43, Gui, 2/12/2026): a ficha toda e as fotos numa página só, com um "Salvar". As fotos
+   em fila, cada uma com os próprios controles; o título e o tipo num bloco na cor do tipo; no computador, a lista
+   das partes à esquerda. Com o mouse, a lista acompanha a rolagem e "Salvar" fica preso embaixo da tela; no
+   toque, nada fica preso. Usa as peças e os tokens dos formulários (formulario.css); aqui fica só o que é desta tela. */
 
 .pagina-de-formulario .editar {
   display: grid;
@@ -28,9 +26,7 @@
   cursor: default;
 }
 /* Entre as partes da ficha, o espaço de um grupo para outro; dentro de cada parte, o de sempre */
-.pagina-de-formulario .editar .formulario,
-.pagina-de-formulario .editar__mesa,
-.pagina-de-formulario .editar__ficha {
+.pagina-de-formulario .editar .formulario {
   display: grid;
   gap: var(--e-7);
   min-width: 0;
@@ -68,9 +64,32 @@
   rotate: 0deg;
 }
 
-/* --- Proposta A: as fotos em fila, cada uma com a legenda, a escolha da linha do tempo e a ordem --- */
+/* O título e o tipo num bloco na cor do tipo, como a abertura da memória; a cor muda junto com o tipo */
+.pagina-de-formulario .editar__abertura {
+  padding: var(--e-5);
+  border-radius: var(--raio-bloco);
+  background: var(--tipo-pastel);
+}
+/* A pergunta fica dentro do bloco, e não montada na borda dele, como a legenda faria */
+.pagina-de-formulario .editar__abertura > legend {
+  float: left;
+  width: 100%;
+}
+.pagina-de-formulario .editar__campo-do-titulo input {
+  font-family: var(--serifa);
+  font-variation-settings: var(--serifa-ajustes);
+  font-weight: var(--serifa-peso);
+  font-size: var(--t-titulo-3);
+  letter-spacing: var(--aperto-titulo);
+  line-height: 1.15;
+}
 
-.pagina-de-formulario .editar-fotos-a {
+/* --- As fotos em fila, cada uma com a legenda, a escolha da linha do tempo e a ordem ---------------- */
+
+.pagina-de-formulario .editar-fotos:empty {
+  display: none;
+}
+.pagina-de-formulario .editar-fotos {
   display: grid;
   gap: var(--e-5);
   margin: 0;
@@ -141,8 +160,13 @@
   border-radius: var(--raio-pilula);
   background: currentColor;
 }
-.pagina-de-formulario [data-uma-so] .foto-em-fila__alca {
+.pagina-de-formulario [data-uma-so] .foto-em-fila__alca,
+.pagina-de-formulario .foto-em-fila[data-e-a-principal] .foto-em-fila__alca {
   visibility: hidden;
+}
+/* A foto da linha do tempo abre a memória e fica no alto: ela não sobe nem desce, só deixa de ser a escolhida */
+.pagina-de-formulario .foto-em-fila[data-e-a-principal] [data-mover] {
+  display: none;
 }
 .pagina-de-formulario .foto-em-fila[data-arrastando] {
   position: relative;
@@ -180,123 +204,6 @@
   text-decoration: underline;
 }
 
-/* --- Proposta B: o título na cor do tipo, as fotos na mesa e o painel da foto escolhida ---------- */
-
-.pagina-de-formulario .editar--b .editar__abertura {
-  padding: var(--e-5);
-  border-radius: var(--raio-bloco);
-  background: var(--tipo-pastel);
-}
-/* A pergunta fica dentro do bloco, e não montada na borda dele, como a legenda faria */
-.pagina-de-formulario .editar--b .editar__abertura > legend {
-  float: left;
-  width: 100%;
-}
-.pagina-de-formulario .editar__campo-do-titulo input {
-  font-family: var(--serifa);
-  font-variation-settings: var(--serifa-ajustes);
-  font-weight: var(--serifa-peso);
-  font-size: var(--t-titulo-3);
-  letter-spacing: var(--aperto-titulo);
-  line-height: 1.15;
-}
-.pagina-de-formulario .editar-fotos-b {
-  display: grid;
-  gap: var(--e-5);
-}
-.pagina-de-formulario .mesa {
-  display: grid;
-  user-select: none;
-  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  gap: var(--e-5) var(--e-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pagina-de-formulario .mesa__foto {
-  position: relative;
-  min-width: 0;
-  display: grid;
-  gap: var(--e-1);
-  align-content: start;
-}
-.pagina-de-formulario .mesa__escolher {
-  display: grid;
-  gap: var(--e-2);
-  min-height: var(--toque);
-  padding: var(--e-1);
-  border: 0;
-  border-radius: var(--raio-moldura);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.pagina-de-formulario .mesa__foto:nth-child(even) .foto__papel {
-  rotate: 1deg;
-}
-.pagina-de-formulario .mesa__escolher[aria-pressed='true'] {
-  outline: 3px solid var(--tinta);
-  outline-offset: 2px;
-}
-.pagina-de-formulario .mesa__escolher[aria-pressed='true'] .foto__papel {
-  rotate: 0deg;
-}
-.pagina-de-formulario .mesa__legenda {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--tinta-suave);
-  font-size: var(--t-pequeno);
-  line-height: 1.3;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-/* O selo da principal, embaixo da primeira foto, como um carimbo */
-.pagina-de-formulario .mesa__selo {
-  display: none;
-  justify-self: start;
-  padding: var(--e-1) var(--e-2);
-  border-radius: var(--raio-carimbo);
-  background: var(--tinta);
-  color: var(--papel);
-  font-size: var(--t-micro);
-}
-.pagina-de-formulario .mesa__foto[data-e-a-principal] .mesa__selo {
-  display: block;
-}
-.pagina-de-formulario .mesa__foto[data-tirada] .mesa__selo {
-  display: none;
-}
-.pagina-de-formulario .mesa__foto[data-tirada] .mesa__escolher {
-  pointer-events: none;
-}
-.pagina-de-formulario .mesa__foto[data-tirada] .mesa__legenda {
-  display: none;
-}
-.pagina-de-formulario .mesa__foto[data-arrastando] .mesa__escolher {
-  box-shadow: var(--sombra-bilhete);
-  cursor: grabbing;
-}
-.pagina-de-formulario .foto-escolhida {
-  display: grid;
-  gap: var(--e-4);
-  padding: var(--e-5);
-  border-radius: var(--raio-moldura);
-  background: var(--papel-recuo);
-}
-.pagina-de-formulario .foto-escolhida[hidden] {
-  display: none;
-}
-.pagina-de-formulario .foto-escolhida__titulo {
-  margin: 0;
-}
-.pagina-de-formulario .foto-escolhida__acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--e-4);
-}
-
 @media (min-width: 40rem) {
   .pagina-de-formulario .foto-em-fila {
     grid-template-columns: 8rem minmax(0, 1fr) var(--toque);
@@ -305,91 +212,68 @@
       'foto acoes alca';
     column-gap: var(--e-5);
   }
-  .pagina-de-formulario .mesa {
-    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
-  }
 }
 
 /* --- No computador ----------------------------------------------------------------------------- */
 
+/* O alto e a lista das partes à esquerda, a ficha inteira à direita, na coluna de leitura. A segunda linha leva
+   a sobra, para a lista começar logo embaixo do alto. */
 @media (min-width: 62rem) {
   .pagina-de-formulario > .editar {
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
+    grid-template-rows: auto 1fr;
     column-gap: var(--calha);
   }
   .pagina-de-formulario .editar > * {
     grid-column: 5 / -1;
   }
-  /* A: o alto e o índice das partes à esquerda, a ficha inteira à direita, na coluna de leitura. A segunda
-     linha leva a sobra, para o índice começar logo embaixo do alto. */
-  .pagina-de-formulario .editar--a {
-    grid-template-rows: auto 1fr;
-  }
-  .pagina-de-formulario .editar--a > .editar__alto {
+  .pagina-de-formulario .editar > .editar__alto {
     grid-column: 1 / 5;
     grid-row: 1;
     align-self: start;
   }
-  .pagina-de-formulario .editar--a > .editar__indice {
+  .pagina-de-formulario .editar > .editar__indice {
     display: block;
     grid-column: 1 / 4;
     grid-row: 2;
     align-self: start;
   }
-  .pagina-de-formulario .editar--a > .editar__formulario {
+  .pagina-de-formulario .editar > .editar__formulario {
     grid-row: 1 / span 2;
-  }
-  /* B: o alto em cima; embaixo, a mesa à esquerda e a ficha à direita, e o perigo debaixo da ficha */
-  .pagina-de-formulario .editar--b > * {
-    grid-column: 1 / -1;
-  }
-  .pagina-de-formulario .editar--b > .editar__formulario {
-    grid-template-columns: subgrid;
-    column-gap: var(--calha);
-    max-width: none;
-    align-items: start;
-  }
-  .pagina-de-formulario .editar--b .editar__mesa {
-    grid-column: 1 / 8;
-  }
-  .pagina-de-formulario .editar--b .editar__ficha,
-  .pagina-de-formulario .editar--b .editar__formulario > :is(.editar__barra, .sem-script) {
-    grid-column: 8 / -1;
-  }
-  .pagina-de-formulario .editar--b .editar__ficha {
-    grid-row: 1;
-  }
-  .pagina-de-formulario .editar--b > .editar__perigo {
-    grid-column: 8 / -1;
   }
 }
 
-/* Com o mouse, o índice das partes acompanha a rolagem. No toque, nada fica preso. */
+/* Com o mouse, a lista das partes acompanha a rolagem, e "Salvar" fica preso embaixo da tela (Gui, 2/12). A barra
+   é presa dentro do formulário: no fim da página ela volta ao lugar dela, depois de "Quem pode ver?", e não cobre
+   nada. Para o campo com foco nunca ficar atrás dela, a rolagem do foco desconta a altura da barra
+   (scroll-padding-bottom, com a altura que o script mede). No toque, nada fica preso: a banda do Safari do iPhone
+   (docs/visual.md, "Cuidados que custaram tempo"), e "Salvar" fica no fim da página. */
+@media (hover: hover) and (pointer: fine) {
+  /* --barra-do-salvar: a altura da barra, que o script mede; antes dele, uma barra de um botão */
+  :root:has(.editar__barra:not([hidden])) {
+    --barra-do-salvar: 7rem;
+    scroll-padding-bottom: calc(var(--barra-do-salvar) + var(--e-5));
+  }
+  .pagina-de-formulario .editar__barra {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    max-width: none;
+    padding-block: var(--e-3) var(--e-4);
+    border-top: 1px solid var(--fio);
+    background: var(--papel);
+  }
+}
 @media (min-width: 62rem) and (hover: hover) and (pointer: fine) {
-  .pagina-de-formulario .editar--a > .editar__indice {
+  .pagina-de-formulario .editar > .editar__indice {
     position: sticky;
     top: var(--e-6);
   }
 }
 
-@media (min-width: 100rem) {
-  .pagina-de-formulario .editar--b .editar__mesa {
-    grid-column: 1 / 9;
-  }
-  .pagina-de-formulario .editar--b .editar__ficha,
-  .pagina-de-formulario .editar--b .editar__formulario > :is(.editar__barra, .sem-script),
-  .pagina-de-formulario .editar--b > .editar__perigo {
-    grid-column: 9 / -1;
-  }
-  .pagina-de-formulario .mesa {
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .pagina-de-formulario .foto-em-fila,
-  .pagina-de-formulario .mesa__foto .foto__papel {
-    transition: box-shadow 0.15s ease, rotate 0.15s ease;
+  .pagina-de-formulario .foto-em-fila {
+    transition: box-shadow 0.15s ease;
   }
 }
