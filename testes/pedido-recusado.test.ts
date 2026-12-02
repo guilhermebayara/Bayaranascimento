@@ -391,22 +391,22 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(criada.status).toBe(201);
     const memoria = criada.corpo.id as string;
     const texto = (t: string) => ({ tipo: 'texto', texto: t });
-    const primeiras = await relatar(elizete, { memoria, por: 'elizete', situacao: 'rascunho', mensagens: Array.from({ length: 199 }, (_, i) => texto(`Parágrafo ${i + 1}.`)), envio: 'primeiras' });
+    const primeiras = await relatar(elizete, { memoria, por: 'elizete', situacao: 'publicada', mensagens: Array.from({ length: 199 }, (_, i) => texto(`Parágrafo ${i + 1}.`)), envio: 'primeiras' });
     expect(primeiras.status).toBe(201);
     const lista = (primeiras.corpo.mensagens as { id: number }[]).map((m, i) => ({ id: m.id, ...texto(`Parágrafo ${i + 1}.`) }));
     expect(lista).toHaveLength(199);
     const ultima = 'A última mensagem.';
-    const pedido = { memoria, por: 'elizete', situacao: 'rascunho', mensagens: [...lista, texto(ultima)], envio: 'ultima' };
+    const pedido = { memoria, por: 'elizete', situacao: 'publicada', mensagens: [...lista, texto(ultima)], envio: 'ultima' };
     const primeiro = await relatar(elizete, pedido);
     expect(primeiro.status).toBe(200);
-    expect(primeiro.corpo.situacao).toBe('rascunho');
+    expect(primeiro.corpo.situacao).toBe('publicada');
     expect(primeiro.corpo.mensagens).toHaveLength(200);
     const antes = impressao();
 
     // A resposta perdida: o mesmo pedido, com o mesmo código, responde como o primeiro, com os ids, sem gravar
     const repetido = await relatar(elizete, pedido);
     expect(repetido.status).toBe(200);
-    expect(repetido.corpo).toMatchObject({ url: primeiro.corpo.url, situacao: 'rascunho', repetido: true });
+    expect(repetido.corpo).toMatchObject({ url: primeiro.corpo.url, situacao: 'publicada', repetido: true });
     expect((repetido.corpo.mensagens as { id: number }[]).map((m) => m.id)).toEqual((primeiro.corpo.mensagens as { id: number }[]).map((m) => m.id));
     // Uma mensagem nova passaria do limite: recusada com o recado, sem gravar
     const novo = await relatar(elizete, { ...pedido, mensagens: [...pedido.mensagens, texto('Uma mensagem nova.')] });
@@ -558,7 +558,7 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     });
 
     it('/api/relatos: a mensagem repetida responde como a primeira, com os ids, sem gravar nada', async () => {
-      const pedido = { memoria: '2025-natal', por: 'aguilar', situacao: 'rascunho', mensagens: [{ tipo: 'texto', texto: 'Pelo Aguilar, uma vez.' }], envio: 'mem24-relato' };
+      const pedido = { memoria: '2025-natal', por: 'aguilar', situacao: 'publicada', mensagens: [{ tipo: 'texto', texto: 'Pelo Aguilar, uma vez.' }], envio: 'mem24-relato' };
       const primeiro = await relatar(elizete, pedido);
       expect(primeiro.status).toBe(201);
       const antes = impressao();
@@ -579,7 +579,7 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       expect((await salvar(elizete, etapa)).status).toBe(200);
       // A janela, numa memória de outra pessoa
       banco.sqlite.prepare(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao) VALUES ('mem24-some-relato', 'Some depois', 2001, ?, 'gui', 'publicada')`).run(tipo);
-      const pedidoDoRelato = { memoria: 'mem24-some-relato', por: 'elizete', situacao: 'rascunho', mensagens: [{ tipo: 'texto', texto: 'Antes de sumir.' }], envio: 'mem24-some-relato' };
+      const pedidoDoRelato = { memoria: 'mem24-some-relato', por: 'elizete', situacao: 'publicada', mensagens: [{ tipo: 'texto', texto: 'Antes de sumir.' }], envio: 'mem24-some-relato' };
       expect((await relatar(elizete, pedidoDoRelato)).status).toBe(201);
       // As duas memórias vão para a lixeira: a Elizete deixa de vê-las
       banco.sqlite.prepare(`UPDATE memorias SET excluida_em = datetime('now') WHERE id IN (?, 'mem24-some-relato')`).run(id);
@@ -1096,35 +1096,62 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(impressao()).toBe(antes);
   });
 
-  it('/api/reacoes: a reação em mensagem (MEM-35, só na prévia) é recusada fora das prévias e para quem não vê a mensagem, sem mudar nada', async () => {
+  it('/api/relatos (MEM-36): o rascunho pedido numa memória publicada, a lista vazia de quem ainda não contou e o registro por quem já foi registrado por outra pessoa são recusados sem mudar nada', async () => {
+    const antes = impressao();
+    // Relato nenhum nasce rascunho numa memória publicada
+    expect((await relatar(elizete, { memoria: 'recusas', por: 'elizete', situacao: 'rascunho', mensagens: [{ tipo: 'texto', texto: 'Rascunho novo.' }] })).status).toBe(400);
+    // A lista vazia só vale para apagar a última mensagem de um relato publicado
+    expect((await relatar(elizete, { memoria: 'recusas', por: 'vo-vivica', mensagens: [] })).status).toBe(400);
+    // Uma pessoa registra por cada pessoa em cada memória: o Aguilar já foi registrado por outra pessoa em "recusas"
+    const registradoPor = linha<{ registrado_por: string } | undefined>(`SELECT registrado_por FROM relatos WHERE memoria_id = 'recusas' AND por = 'aguilar' AND situacao = 'publicada'`);
+    if (registradoPor && registradoPor.registrado_por !== 'elizete') {
+      expect((await relatar(elizete, { memoria: 'recusas', por: 'aguilar', mensagens: [{ tipo: 'texto', texto: 'Por cima.' }] })).status).toBe(403);
+    }
+    expect(impressao()).toBe(antes);
+  });
+
+  it('/api/reacoes: a reação em mensagem (MEM-36) é recusada para quem não vê a mensagem, para a apagada e para a de outra memória, sem mudar nada', async () => {
     // Uma memória só da Bayara Nascimento, com uma mensagem da Elizete: o Lúcio (Bracarense) não vê
     const base = { titulo: 'Reação em mensagem', ano: 2015, tipo, pessoas: ['elizete'], visibilidade: 'nucleos', nucleos: ['bayara-nascimento'] };
     const criada = await salvar(elizete, base);
     const memoria = String(criada.corpo.id);
-    expect((await relatar(elizete, { memoria, por: 'elizete', situacao: 'publicada', mensagens: [{ tipo: 'texto', texto: 'Só a família vê.' }] })).status).toBe(201);
-    const mensagem = linha<{ id: number }>(`SELECT m.id FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? ORDER BY m.id LIMIT 1`, memoria).id;
-    const pedir = { memoria, acao: 'reagir', alvo: 'mensagem', alvoId: String(mensagem), simbolo: 'coracao' };
+    const enviada = await relatar(elizete, { memoria, por: 'elizete', mensagens: [{ tipo: 'texto', texto: 'Só a família vê.' }, { tipo: 'texto', texto: 'Esta vai ser apagada.' }] });
+    expect(enviada.status).toBe(201);
+    const [mensagem, outra] = enviada.corpo.mensagens as { id: number }[];
+    expect((await relatar(elizete, { memoria, por: 'elizete', mensagens: [{ id: mensagem.id, tipo: 'texto', texto: 'Só a família vê.' }], marca: enviada.corpo.marca })).status).toBe(200);
+    const pedir = { memoria, acao: 'reagir', alvo: 'mensagem', alvoId: String(mensagem.id), simbolo: 'coracao' };
     const antes = impressao();
     // Quem não vê a memória recebe o mesmo que para uma memória que não existe
     expect((await formulario(reacoes, '/api/reacoes', usuarioDe('lucio'), pedir)).erro).toBe('Memória não encontrada.');
-    // A mensagem de outra memória, um número que não existe e um símbolo de fora
+    // A mensagem de outra memória, a apagada, um número que não existe e um símbolo de fora
     expect((await formulario(reacoes, '/api/reacoes', elizete, { ...pedir, memoria: 'recusas' })).erro).toBe('Mensagem não encontrada.');
+    expect((await formulario(reacoes, '/api/reacoes', elizete, { ...pedir, alvoId: String(outra.id) })).erro).toBe('Mensagem não encontrada.');
     expect((await formulario(reacoes, '/api/reacoes', elizete, { ...pedir, alvoId: '999999' })).erro).toBe('Mensagem não encontrada.');
     expect((await formulario(reacoes, '/api/reacoes', elizete, { ...pedir, alvoId: '-1' })).erro).toBe('Mensagem não encontrada.');
     expect((await formulario(reacoes, '/api/reacoes', elizete, { ...pedir, simbolo: 'palmas' })).erro).toBe('Reação desconhecida.');
-    // Na produção o alvo não existe (a homologação também fica de fora: temAcervoDeExemplo)
-    vi.stubEnv('DEV', false);
-    env.AMBIENTE = 'producao';
-    try {
-      expect((await formulario(reacoes, '/api/reacoes', elizete, pedir)).erro).toBe('Reação desconhecida.');
-    } finally {
-      env.AMBIENTE = 'previa';
-      vi.unstubAllEnvs();
-    }
+    // A reação no relato inteiro deixou de existir (migração 119)
+    expect((await formulario(reacoes, '/api/reacoes', elizete, { ...pedir, alvo: 'relato' })).erro).toBe('Reação desconhecida.');
     expect(impressao()).toBe(antes);
-    // Na prévia, quem vê reage, e a reação fica guardada com o número da mensagem de sinal trocado
+    // Quem vê reage; marcar outro símbolo troca, e a mesma tira: uma por pessoa em cada mensagem
     expect((await formulario(reacoes, '/api/reacoes', elizete, pedir)).erro).toBeNull();
-    expect(conta(`SELECT COUNT(*) AS n FROM reacoes WHERE memoria_id = ? AND alvo = 'relato' AND alvo_id = ?`, memoria, -mensagem)).toBe(1);
+    expect((await formulario(reacoes, '/api/reacoes', elizete, { ...pedir, simbolo: 'saudade' })).erro).toBeNull();
+    expect(banco.sqlite.prepare(`SELECT simbolo FROM reacoes WHERE memoria_id = ? AND alvo = 'mensagem' AND alvo_id = ?`).all(memoria, mensagem.id)).toEqual([{ simbolo: 'saudade' }]);
+    expect((await formulario(reacoes, '/api/reacoes', elizete, { ...pedir, simbolo: 'saudade' })).erro).toBeNull();
+    expect(conta(`SELECT COUNT(*) AS n FROM reacoes WHERE memoria_id = ? AND alvo = 'mensagem'`, memoria)).toBe(0);
+  });
+
+  it('/api/lixeira: "Descartar" o rascunho de relato de antes é só de quem o registrou, sem mudar nada para os outros', async () => {
+    const plantado = banco.sqlite.prepare(`INSERT INTO relatos (memoria_id, por, registrado_por, texto, situacao) VALUES ('recusas', 'vo-vivica', 'elizete', 'De antes.', 'rascunho')`).run() as { lastInsertRowid: number | bigint };
+    const id = Number(plantado.lastInsertRowid);
+    const antes = impressao();
+    // O Gui (administrador) não descarta o rascunho da Elizete: para ele, o rascunho não existe
+    expect((await formulario(lixeira, '/api/lixeira', usuarioDe('gui'), { acao: 'descartar-relato', memoria: 'recusas', por: 'vo-vivica', volta: '/memorias/recusas#conversa' })).erro).toBe('Rascunho não encontrado.');
+    // Quem não vê a memória recebe o mesmo
+    expect((await formulario(lixeira, '/api/lixeira', usuarioDe('lucio'), { acao: 'descartar-relato', memoria: 'recusas', por: 'vo-vivica' })).erro).toBeTruthy();
+    expect(impressao()).toBe(antes);
+    // A Elizete descarta: vai para a lixeira dela, e nada é apagado
+    expect((await formulario(lixeira, '/api/lixeira', elizete, { acao: 'descartar-relato', memoria: 'recusas', por: 'vo-vivica', volta: '/memorias/recusas#conversa' })).erro).toBeNull();
+    expect(linha<{ situacao: string; d: number }>('SELECT situacao, descartado_em IS NOT NULL AS d FROM relatos WHERE id = ?', id)).toEqual({ situacao: 'rascunho', d: 1 });
   });
 
   it('/api/avisos: responder com o público de antes de a memória mudar é recusado sem mudar nada', async () => {

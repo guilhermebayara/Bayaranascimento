@@ -25,6 +25,38 @@ export interface Mensagem {
   citaId?: number | null;
   /** quando foi enviada, "AAAA-MM-DD HH:MM:SS" em UTC, como o SQLite grava */
   enviadaEm?: string;
+  /** quando o texto mudou depois de enviado ("Editada", MEM-36) */
+  editadaEm?: string | null;
+  /** quando saiu da conversa ("Esta mensagem foi apagada", MEM-36): o lugar fica, sem o texto, o áudio e a foto */
+  apagadaEm?: string | null;
+}
+
+/** A mensagem apagada continua na fila, só como o lugar dela (MEM-36). */
+export const apagada = (m: Pick<Mensagem, 'apagadaEm'>): boolean => Boolean(m.apagadaEm);
+
+/**
+ * A ordem das mensagens gravadas depois de uma gravação (MEM-36): as que ficam, na ordem da lista, e cada
+ * apagada (a de antes e a que sai agora) logo depois da mensagem que vinha antes dela, para o lugar dela não
+ * mudar. Devolve a fila com cada item da lista (`{ nova: i }`) e cada apagada (`{ apagada: id }`).
+ */
+export function ordemComAsApagadas(antes: readonly Pick<Mensagem, 'id' | 'apagadaEm'>[], ficam: readonly (number | undefined)[]): ({ nova: number } | { apagada: number })[] {
+  const vivas = new Set(ficam.filter((id): id is number => id !== undefined));
+  const depoisDe = new Map<number | undefined, number[]>();
+  let ancora: number | undefined;
+  for (const m of antes) {
+    if (m.id === undefined) continue;
+    if (vivas.has(m.id) && !apagada(m)) {
+      ancora = m.id;
+      continue;
+    }
+    depoisDe.set(ancora, [...(depoisDe.get(ancora) ?? []), m.id]);
+  }
+  const fila: ({ nova: number } | { apagada: number })[] = (depoisDe.get(undefined) ?? []).map((id) => ({ apagada: id }));
+  ficam.forEach((id, i) => {
+    fila.push({ nova: i });
+    if (id !== undefined) for (const a of depoisDe.get(id) ?? []) fila.push({ apagada: a });
+  });
+  return fila;
 }
 
 /** Um relato tem no máximo esse tanto de mensagens: folga para uma conversa longa, sem pesar a página. */
@@ -61,9 +93,10 @@ export function mensagensDoRelato(gravadas: readonly Mensagem[], texto: string, 
   if (gravadas.length === 0) return mensagensDerivadas(texto, audios, fotos);
   const temAudio = new Set(audios);
   const temFoto = new Set(fotos);
-  const validas = gravadas.filter((m) => (m.tipo === 'audio' ? temAudio.has(m.audioId!) : m.tipo === 'foto' ? temFoto.has(m.fotoId!) : Boolean(m.texto?.trim())));
-  const comAudio = new Set(validas.filter((m) => m.tipo === 'audio').map((m) => m.audioId));
-  const comFoto = new Set(validas.filter((m) => m.tipo === 'foto').map((m) => m.fotoId));
+  // A apagada fica, como o lugar dela (MEM-36), e não conta como a mensagem do áudio ou da foto que ela tinha
+  const validas = gravadas.filter((m) => apagada(m) || (m.tipo === 'audio' ? temAudio.has(m.audioId!) : m.tipo === 'foto' ? temFoto.has(m.fotoId!) : Boolean(m.texto?.trim())));
+  const comAudio = new Set(validas.filter((m) => m.tipo === 'audio' && !apagada(m)).map((m) => m.audioId));
+  const comFoto = new Set(validas.filter((m) => m.tipo === 'foto' && !apagada(m)).map((m) => m.fotoId));
   return [
     ...validas,
     ...audios.filter((a) => !comAudio.has(a)).map((audioId) => ({ tipo: 'audio' as const, audioId })),
@@ -77,7 +110,7 @@ export function mensagensDoRelato(gravadas: readonly Mensagem[], texto: string, 
  */
 export const textoDasMensagens = (mensagens: readonly Mensagem[]): string =>
   mensagens
-    .filter((m) => m.tipo === 'texto' && m.texto?.trim())
+    .filter((m) => m.tipo === 'texto' && !apagada(m) && m.texto?.trim())
     .map((m) => m.texto!.trim())
     .join('\n\n');
 
@@ -150,6 +183,10 @@ export interface MensagemNaTela {
   /** o dia em que foi mandada, no fuso de São Paulo: a página da memória refaz as linhas "Contou mais em ..."
    * quando a mensagem nova entra na voz, sem recarregar (MEM-30) */
   dia?: string;
+  /** "Editada" ao lado da hora (MEM-36) */
+  editada?: boolean;
+  /** só o lugar: sem texto, sem o endereço do áudio e sem a foto (MEM-36, ponto 5 da lista fechada) */
+  apagada?: boolean;
 }
 
 /**
@@ -165,18 +202,23 @@ export function mensagensNaTela(
   const quebras = quebrasDeDia(mensagens);
   return mensagens.flatMap((m, i): MensagemNaTela[] => {
     const base = { ...(m.id ? { id: m.id } : {}), tipo: m.tipo, contouMais: quebras.has(i) ? fraseDoDia(quebras.get(i)!) : null, ...(m.enviadaEm ? { dia: diaDe(m.enviadaEm) } : {}) };
+    // A apagada chega só como o lugar dela: nada do que dizia, nem o endereço do áudio ou da foto
+    if (apagada(m)) return [{ ...base, apagada: true }];
+    const editada = m.tipo === 'texto' && Boolean(m.editadaEm) ? { editada: true } : {};
+    // Qualquer mensagem responde a qualquer mensagem (MEM-36); para quem não vê a citada, a citação some inteira
+    const citacao = m.citaId ? (citada(m.citaId) ?? null) : null;
+    const cita = { citaId: citacao ? m.citaId : null, citacao };
     if (m.tipo === 'audio') {
       const a = audios.get(m.audioId!);
-      return a ? [{ ...base, audio: { id: m.audioId!, src: `/audios/${a.chave}`, duracao: a.duracao, transcricao: a.transcricao } }] : [];
+      return a ? [{ ...base, ...cita, audio: { id: m.audioId!, src: `/audios/${a.chave}`, duracao: a.duracao, transcricao: a.transcricao } }] : [];
     }
     if (m.tipo === 'foto') {
       const f = fotos.get(m.fotoId!);
       if (!f) return [];
       const mostrar = fontesDaFoto(f, 'pequena').src;
       const src = enderecoDaFoto(f.chave);
-      return [{ ...base, foto: { id: m.fotoId!, src, ...(mostrar !== src ? { mostrar } : {}), legenda: f.legenda, ...(f.galeria !== undefined ? { galeria: f.galeria } : {}) } }];
+      return [{ ...base, ...cita, foto: { id: m.fotoId!, src, ...(mostrar !== src ? { mostrar } : {}), legenda: f.legenda, ...(f.galeria !== undefined ? { galeria: f.galeria } : {}) } }];
     }
-    const citacao = m.citaId ? (citada(m.citaId) ?? null) : null;
-    return [{ ...base, texto: m.texto ?? '', citaId: citacao ? m.citaId : null, citacao }];
+    return [{ ...base, ...editada, ...cita, texto: m.texto ?? '' }];
   });
 }

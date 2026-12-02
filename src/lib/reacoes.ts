@@ -34,18 +34,11 @@ export const SIMBOLOS_DAS_REACOES: Simbolo[] = [
 
 export const ehSimbolo = (valor: string): valor is SimboloDaReacao => (SIMBOLOS as readonly string[]).includes(valor);
 
-export const ALVOS = ['memoria', 'relato', 'foto'] as const;
+// A reação é da memória inteira, de cada mensagem da conversa (MEM-36, migração 119; a do relato inteiro deixou
+// de existir) e de cada foto, na galeria
+export const ALVOS = ['memoria', 'mensagem', 'foto'] as const;
 export type AlvoDaReacao = (typeof ALVOS)[number];
 export const ehAlvo = (valor: string): valor is AlvoDaReacao => (ALVOS as readonly string[]).includes(valor);
-
-/**
- * A reação em cada mensagem da conversa (MEM-35, só na prévia). A tabela das reações só aceita memória, relato
- * e foto, e a prévia não leva migração: a reação a uma mensagem fica guardada como a de um relato de número
- * negativo, o id da mensagem com o sinal trocado, que nenhum relato tem. Só o banco de teste e o do computador
- * recebem isso (a rota recusa na produção e na homologação). Na construção, vira um alvo próprio, com migração
- * (docs/briefs/memoria-whatsapp.md).
- */
-export const CHAVE_DA_REACAO_NA_MENSAGEM = (mensagemId: number): string => `relato:${-mensagemId}`;
 
 /** O resumo das reações de um item, o mesmo para a página e para a resposta da rota, que redesenha no lugar. */
 export interface ResumoDasReacoes {

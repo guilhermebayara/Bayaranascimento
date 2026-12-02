@@ -133,48 +133,71 @@ describe.skipIf(!comSqlite)('a conversa no banco', async () => {
     banco.sqlite.prepare('UPDATE audios SET removido_em = NULL WHERE relato_id = ?').run(r.id);
   });
 
-  it('primeiro publicar: o relato nasce rascunho, e depois cada mensagem nova entra na hora, sem versão', async () => {
-    const primeira = await enviar(gui, { situacao: 'rascunho', mensagens: [{ tipo: 'texto', texto: 'Cheguei quietinho.' }] });
+  it('envio direto (MEM-36): a primeira mensagem já entra na memória, e cada mensagem nova entra na hora, sem versão', async () => {
+    // Numa memória publicada, o rascunho pedido é recusado: relato nenhum nasce rascunho
+    expect((await enviar(gui, { situacao: 'rascunho', mensagens: [{ tipo: 'texto', texto: 'Cheguei quietinho.' }] })).status).toBe(400);
+    const primeira = await enviar(gui, { mensagens: [{ tipo: 'texto', texto: 'Cheguei quietinho.' }] });
     expect(primeira.status).toBe(201);
-    expect(primeira.corpo.situacao).toBe('rascunho');
+    expect(primeira.corpo.situacao).toBe('publicada');
     const id = primeira.corpo.mensagens![0].id;
-    const publicado = await enviar(gui, { situacao: 'publicada', mensagens: [{ id, tipo: 'texto', texto: 'Cheguei quietinho.' }] });
-    expect(publicado.corpo.situacao).toBe('publicada');
     const relato = linha<{ id: number; texto: string }>(`SELECT id, texto FROM relatos WHERE memoria_id = ? AND por = 'gui'`, MEMORIA);
     const antes = versoes(relato.id);
-    // Voltar e contar mais: acrescentar no fim não guarda versão, e o rascunho não volta
-    const mais = await enviar(gui, { situacao: 'rascunho', mensagens: [{ id, tipo: 'texto', texto: 'Cheguei quietinho.' }, { tipo: 'texto', texto: 'E com fome.' }] });
+    // Voltar e contar mais: acrescentar no fim não guarda versão
+    const mais = await enviar(gui, { mensagens: [{ id, tipo: 'texto', texto: 'Cheguei quietinho.' }, { tipo: 'texto', texto: 'E com fome.' }] });
     expect(mais.corpo.situacao).toBe('publicada');
     expect(versoes(relato.id)).toBe(antes);
     expect(linha<{ texto: string }>('SELECT texto FROM relatos WHERE id = ?', relato.id).texto).toBe('Cheguei quietinho.\n\nE com fome.');
-    // Editar guarda a versão de antes, com as mensagens
+    // Editar guarda a versão de antes, com as mensagens, e marca a mensagem como editada
     const [a, b] = mais.corpo.mensagens!;
-    await enviar(gui, { mensagens: [{ id: a.id, tipo: 'texto', texto: 'Cheguei bem quietinho.' }, { id: b.id, tipo: 'texto', texto: 'E com fome.' }] });
+    const editado = await enviar(gui, { mensagens: [{ id: a.id, tipo: 'texto', texto: 'Cheguei bem quietinho.' }, { id: b.id, tipo: 'texto', texto: 'E com fome.' }] });
     expect(versoes(relato.id)).toBe(antes + 1);
     const versao = JSON.parse(linha<{ dados: string }>(`SELECT dados FROM versoes WHERE tipo = 'relato' AND item_id = ? ORDER BY id DESC LIMIT 1`, String(relato.id)).dados);
     expect(versao.mensagens.map((m: { texto: string }) => m.texto)).toEqual(['Cheguei quietinho.', 'E com fome.']);
+    expect((editado.corpo.mensagens as { editadaEm?: string }[]).map((m) => Boolean(m.editadaEm))).toEqual([true, false]);
     // O id da mensagem se mantém ao editar, para quem a cita
     expect(todas<{ id: number }>('SELECT id FROM relato_mensagens WHERE relato_id = ? ORDER BY ordem', relato.id).map((m) => m.id)).toEqual([a.id, b.id]);
+    // Apagar: a mensagem fica no lugar, sem o texto, com quem apagou; o texto fica na versão do histórico
+    const apagou = await enviar(gui, { mensagens: [{ id: b.id, tipo: 'texto', texto: 'E com fome.' }] });
+    expect([apagou.status, apagou.corpo.erro]).toEqual([200, undefined]);
+    expect(todas('SELECT id, texto, apagada_por FROM relato_mensagens WHERE relato_id = ? ORDER BY ordem', relato.id)).toEqual([
+      { id: a.id, texto: null, apagada_por: 'gui' },
+      { id: b.id, texto: 'E com fome.', apagada_por: null },
+    ]);
+    expect(linha<{ texto: string }>('SELECT texto FROM relatos WHERE id = ?', relato.id).texto).toBe('E com fome.');
+    expect(JSON.parse(linha<{ dados: string }>(`SELECT dados FROM versoes WHERE tipo = 'relato' AND item_id = ? ORDER BY id DESC LIMIT 1`, String(relato.id)).dados).mensagens.map((m: { texto: string }) => m.texto)).toEqual(['Cheguei bem quietinho.', 'E com fome.']);
+    // A apagada não volta pela lista: o id dela vira uma mensagem nova, e a apagada continua apagada
+    // Apagar a última pode: o relato fica sem mensagem nenhuma e continua no banco
+    const ultima = await enviar(gui, { mensagens: [] });
+    expect(ultima.corpo.erro ?? 'ok').toBe('ok');
+    expect(ultima.status).toBe(200);
+    expect(todas('SELECT apagada_por FROM relato_mensagens WHERE relato_id = ? ORDER BY ordem', relato.id)).toEqual([{ apagada_por: 'gui' }, { apagada_por: 'gui' }]);
+    expect(linha<{ texto: string; situacao: string }>('SELECT texto, situacao FROM relatos WHERE id = ?', relato.id)).toEqual({ texto: '', situacao: 'publicada' });
+    // E a próxima mensagem entra depois das apagadas, no mesmo relato
+    const volta = await enviar(gui, { mensagens: [{ tipo: 'texto', texto: 'Voltei.' }] });
+    expect(volta.status).toBe(200);
+    expect(todas<{ texto: string | null }>('SELECT texto FROM relato_mensagens WHERE relato_id = ? ORDER BY ordem, id', relato.id).map((m) => m.texto)).toEqual([null, null, 'Voltei.']);
   });
 
-  it('a citação: só de uma mensagem publicada de outra pessoa, nesta memória', async () => {
+  it('a citação (MEM-36): qualquer mensagem responde a qualquer mensagem publicada desta memória que quem escreve vê, menos a apagada', async () => {
     const daElizete = linha<{ id: number }>(`SELECT m.id FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = 'elizete' AND r.situacao = 'publicada' LIMIT 1`, MEMORIA).id;
-    const minha = linha<{ id: number }>(`SELECT m.id FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = 'gui' LIMIT 1`, MEMORIA).id;
+    const minha = linha<{ id: number }>(`SELECT m.id FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = 'gui' AND m.apagada_em IS NULL LIMIT 1`, MEMORIA).id;
+    const apagada = linha<{ id: number }>(`SELECT m.id FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = 'gui' AND m.apagada_em IS NOT NULL LIMIT 1`, MEMORIA).id;
     const deOutraMemoria = linha<{ id: number }>(`SELECT m.id FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id <> ? AND r.situacao = 'publicada' LIMIT 1`, MEMORIA).id;
-    const atuais = todas<{ id: number; texto: string }>(`SELECT m.id, m.texto FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = 'gui' ORDER BY m.ordem`, MEMORIA);
+    const atuais = todas<{ id: number; texto: string }>(`SELECT m.id, m.texto FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = 'gui' AND m.apagada_em IS NULL ORDER BY m.ordem`, MEMORIA);
     const r = await enviar(gui, {
       mensagens: [
         ...atuais.map((m) => ({ id: m.id, tipo: 'texto', texto: m.texto })),
         { tipo: 'texto', texto: 'Era de manhã.', citaId: daElizete },
         { tipo: 'texto', texto: 'Cito a mim mesmo.', citaId: minha },
+        { tipo: 'texto', texto: 'Cito a apagada.', citaId: apagada },
         { tipo: 'texto', texto: 'Cito outra memória.', citaId: deOutraMemoria },
       ],
     });
-    expect(r.corpo.mensagens!.slice(-3).map((m) => m.citaId)).toEqual([daElizete, null, null]);
+    expect(r.corpo.mensagens!.slice(-4).map((m) => m.citaId)).toEqual([daElizete, minha, null, null]);
   });
 
-  it('a lista vazia é recusada: um relato precisa de pelo menos uma mensagem', async () => {
-    const r = await enviar(gui, { mensagens: [] });
+  it('a lista vazia é recusada quando o relato ainda não existe: ele nasce com pelo menos uma mensagem (apagar a última, MEM-36, só no publicado)', async () => {
+    const r = await enviar(usuarioDe('elizete'), { por: 'aguilar', mensagens: [] });
     expect(r.status).toBe(400);
   });
 });

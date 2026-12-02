@@ -14,7 +14,7 @@ import type { TipoDeAviso } from '../avisos';
 import { exesDe, foraQueEPaiViraDiscreto, modosQueValem, type ModoDoEx } from '../ex-casal';
 import { destinatarios, type Proposta, type SituacaoDaSugestao, type Sugestao, type TipoDeSugestao } from '../sugestoes';
 import type { SimboloDaReacao } from '../reacoes';
-import { mensagensDoRelato, type Mensagem } from '../conversa';
+import { apagada, mensagensDoRelato, ordemComAsApagadas, type Mensagem } from '../conversa';
 import { gravarCopias, lerCopias, type Copias } from '../copias-das-fotos';
 import { gravarCopiaDoRetrato, lerCopiaDoRetrato, type CopiaDoRetrato } from '../retratos';
 import { AJUSTE_DOS_NAO_DUPLICADOS } from '../juntar';
@@ -2352,6 +2352,18 @@ export async function obterRascunhoQueFicou(memoriaId: string, por: string, usua
 }
 
 /**
+ * O rascunho de relato de antes do envio direto (MEM-36), numa memória publicada: o que quem olha registrou, em nome
+ * de `por`, e ainda não descartou. Só quem o registrou o encontra; para os outros, ele não existe.
+ */
+export async function obterRascunhoDeAntes(memoriaId: string, por: string, usuario: Usuario): Promise<Relato | undefined> {
+  const linha = await db()
+    .prepare(`SELECT * FROM relatos WHERE memoria_id = ? AND por = ? AND registrado_por = ? AND situacao = 'rascunho' AND descartado_em IS NULL ORDER BY id LIMIT 1`)
+    .bind(memoriaId, por, usuario.pessoa)
+    .first<Record<string, unknown>>();
+  return linha ? lerRelato(linha) : undefined;
+}
+
+/**
  * Descartar o rascunho que ficou para trás: vai para a lixeira de quem o escreveu, e nada é apagado. Na
  * lixeira ele fica parado, fora da conta da espera (comandosDaMudancaDeQuemVe), e guarda o público que já
  * teve até aqui, para voltar com o que a regra der a ele quando for restaurado (revisão Y do PR #160).
@@ -3557,7 +3569,7 @@ export async function responderSugestao(s: Sugestao, situacao: Exclude<SituacaoD
 // --- Reações (migração 075; regras em src/lib/reacoes.ts) ---
 
 /**
- * As reações de uma memória, por item ("relato:12", "foto:3"), com quem marcou cada símbolo. Só entram
+ * As reações de uma memória, por item ("mensagem:12", "foto:3"), com quem marcou cada símbolo. Só entram
  * os itens que quem pede vê (`alvos`) e as pessoas que ela vê: a conta nunca denuncia quem ela não vê.
  */
 export async function listarReacoes(memoriaId: string, usuario: Usuario, alvos: ReadonlySet<string>): Promise<Map<string, Map<SimboloDaReacao, string[]>>> {
@@ -3578,14 +3590,20 @@ export async function listarReacoes(memoriaId: string, usuario: Usuario, alvos: 
   return porItem;
 }
 
-/** Marca ou desmarca a reação da pessoa. Devolve se ficou marcada. */
-export async function alternarReacao(memoriaId: string, alvo: 'memoria' | 'relato' | 'foto', alvoId: number, simbolo: SimboloDaReacao, usuario: Usuario): Promise<boolean> {
+/**
+ * Marca ou desmarca a reação da pessoa. Devolve se ficou marcada. Na mensagem (MEM-36), uma reação por pessoa:
+ * marcar um símbolo tira o outro da mesma pessoa no mesmo lote.
+ */
+export async function alternarReacao(memoriaId: string, alvo: 'memoria' | 'mensagem' | 'foto', alvoId: number, simbolo: SimboloDaReacao, usuario: Usuario): Promise<boolean> {
   const apagou = await db()
     .prepare('DELETE FROM reacoes WHERE memoria_id = ? AND alvo = ? AND alvo_id = ? AND pessoa = ? AND simbolo = ?')
     .bind(memoriaId, alvo, alvoId, usuario.pessoa, simbolo)
     .run();
   if ((apagou.meta.changes ?? 0) > 0) return false;
-  await db().prepare('INSERT INTO reacoes (memoria_id, alvo, alvo_id, pessoa, simbolo) VALUES (?, ?, ?, ?, ?)').bind(memoriaId, alvo, alvoId, usuario.pessoa, simbolo).run();
+  const marcar = db().prepare('INSERT INTO reacoes (memoria_id, alvo, alvo_id, pessoa, simbolo) VALUES (?, ?, ?, ?, ?)').bind(memoriaId, alvo, alvoId, usuario.pessoa, simbolo);
+  if (alvo === 'mensagem') {
+    await db().batch([db().prepare('DELETE FROM reacoes WHERE memoria_id = ? AND alvo = ? AND alvo_id = ? AND pessoa = ?').bind(memoriaId, alvo, alvoId, usuario.pessoa), marcar]);
+  } else await marcar.run();
   return true;
 }
 
@@ -3756,6 +3774,8 @@ function lerMensagem(r: Record<string, unknown>): Mensagem & { id: number; relat
     ...(r.foto_id != null ? { fotoId: r.foto_id as number } : {}),
     citaId: (r.cita_id as number | null) ?? null,
     enviadaEm: r.enviada_em as string,
+    ...(r.editada_em != null ? { editadaEm: r.editada_em as string } : {}),
+    ...(r.apagada_em != null ? { apagadaEm: r.apagada_em as string } : {}),
   };
 }
 
@@ -3879,16 +3899,25 @@ export function acompanharConversa() {
 
 /**
  * Os comandos que gravam as mensagens do relato, na ordem dada. A que tem id e é deste relato é atualizada
- * no lugar (guarda a hora em que foi enviada e o id, para quem a cita); a nova entra com a hora de agora; a
- * que saiu da lista é apagada. O relato que nasce no mesmo lote ainda não tem mensagem nenhuma.
+ * no lugar (guarda a hora em que foi enviada e o id, para quem a cita); a nova entra com a hora de agora. O
+ * relato que nasce no mesmo lote ainda não tem mensagem nenhuma.
+ *
+ * Na conversa de uma memória publicada (MEM-36, `conversa`), a que sai da lista não some: fica no lugar dela,
+ * marcada como apagada (quando e por quem), sem o texto, que continua na versão do histórico de quem mandou; e
+ * o texto que muda ganha a marca de editada. No rascunho (a memória nova, a página do relato do que sobrou), a
+ * que sai é apagada da tabela, como antes: ninguém além de quem escreve chegou a vê-la.
  */
-export async function comandosDasMensagens(relato: RelatoNoLote, mensagens: Mensagem[]): Promise<Comando[]> {
+export async function comandosDasMensagens(relato: RelatoNoLote, mensagens: Mensagem[], conversa?: { quem: string }): Promise<Comando[]> {
   const antes = typeof relato === 'number' ? ((await listarMensagensGravadas([relato])).get(relato) ?? []) : [];
-  const deste = new Set(antes.map((m) => m.id));
+  // A apagada não volta pela lista: o id dela, se vier, não vale
+  const deste = new Set(antes.filter((m) => !apagada(m)).map((m) => m.id));
   const ficam = new Set(mensagens.filter((m) => m.id !== undefined && deste.has(m.id)).map((m) => m.id));
   const r = relatoNoLote(relato);
   const audios = mensagens.filter((m) => m.tipo === 'audio').map((m) => m.audioId);
   const fotos = mensagens.filter((m) => m.tipo === 'foto').map((m) => m.fotoId);
+  const lista = mensagens.map((m) => (m.id !== undefined && deste.has(m.id) ? m : { ...m, id: undefined }));
+  const fila = conversa ? ordemComAsApagadas(antes, lista.map((m) => m.id)) : lista.map((_, i) => ({ nova: i }));
+  const saem = new Set(antes.filter((m) => !apagada(m) && !ficam.has(m.id)).map((m) => m.id));
   return [
     // Uma mídia que saiu depois da leitura faz o lote voltar antes de gravar sua mensagem.
     ...(audios.length || fotos.length ? [
@@ -3900,19 +3929,30 @@ export async function comandosDasMensagens(relato: RelatoNoLote, mensagens: Mens
             WHERE f.relato_id IS NOT (SELECT id FROM alvo) OR f.removida_em IS NOT NULL))`)
         .bind(...r.valores, JSON.stringify(audios), JSON.stringify(fotos)),
     ] : []),
-    ...(typeof relato === 'number' ? [
+    ...(typeof relato === 'number' && !conversa ? [
       db().prepare('DELETE FROM relato_mensagens WHERE relato_id = ? AND id NOT IN (SELECT value FROM json_each(?))')
         .bind(relato, JSON.stringify([...ficam])),
     ] : []),
-    ...mensagens.map((m, ordem) =>
-      m.id !== undefined && deste.has(m.id)
+    ...fila.map((item, ordem) => {
+      if ('apagada' in item) {
+        // A que sai agora ganha a marca e perde o texto; a de antes só acompanha a ordem
+        return saem.has(item.apagada)
+          ? db().prepare(`UPDATE relato_mensagens SET ordem = ?, texto = NULL, apagada_em = datetime('now'), apagada_por = ? WHERE id = ? AND relato_id = ? AND apagada_em IS NULL`)
+              .bind(ordem, conversa!.quem, item.apagada, relato)
+          : db().prepare('UPDATE relato_mensagens SET ordem = ? WHERE id = ? AND relato_id = ?').bind(ordem, item.apagada, relato);
+      }
+      const m = lista[item.nova];
+      const texto = m.tipo === 'texto' ? (m.texto ?? '') : null;
+      return m.id !== undefined
         ? db()
-            .prepare('UPDATE relato_mensagens SET ordem = ?, tipo = ?, texto = ?, audio_id = ?, foto_id = ?, cita_id = ? WHERE id = ? AND relato_id = ?')
-            .bind(ordem, m.tipo, m.tipo === 'texto' ? (m.texto ?? '') : null, m.audioId ?? null, m.fotoId ?? null, m.citaId ?? null, m.id, relato)
+            .prepare(`UPDATE relato_mensagens SET ordem = ?, tipo = ?, texto = ?, audio_id = ?, foto_id = ?, cita_id = ?${
+              conversa ? `, editada_em = CASE WHEN tipo = 'texto' AND COALESCE(texto, '') <> COALESCE(?, '') THEN datetime('now') ELSE editada_em END` : ''
+            } WHERE id = ? AND relato_id = ?`)
+            .bind(ordem, m.tipo, texto, m.audioId ?? null, m.fotoId ?? null, m.citaId ?? null, ...(conversa ? [texto] : []), m.id, relato)
         : db()
             .prepare(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto, audio_id, foto_id, cita_id) VALUES (${r.sql}, ?, ?, ?, ?, ?, ?)`)
-            .bind(...r.valores, ordem, m.tipo, m.tipo === 'texto' ? (m.texto ?? '') : null, m.audioId ?? null, m.fotoId ?? null, m.citaId ?? null),
-    ),
+            .bind(...r.valores, ordem, m.tipo, texto, m.audioId ?? null, m.fotoId ?? null, m.citaId ?? null);
+    }),
   ];
 }
 

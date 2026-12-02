@@ -16,6 +16,53 @@ interface Migracao {
   sql: string[];
 }
 
+/**
+ * As mensagens dos relatos que ainda não têm nenhuma gravada (migração 117), na conta de mensagensDerivadas: os
+ * áudios, cada parágrafo do texto e as fotos, com a hora da publicação do relato. Roda também depois da semente,
+ * nas prévias e no computador, para o acervo de exemplo ficar como a produção depois da 117.
+ */
+export const SQL_DAS_MENSAGENS_QUE_FALTAM = `WITH RECURSIVE alvo AS MATERIALIZED (
+        SELECT r.id, COALESCE(r.publicado_em, r.criado_em) AS quando,
+          REPLACE(REPLACE(COALESCE(r.texto, ''), char(13) || char(10), char(10)), char(13), char(10)) || char(10) AS resto
+        FROM relatos r WHERE NOT EXISTS (SELECT 1 FROM relato_mensagens m WHERE m.relato_id = r.id)
+      ),
+      linhas (id, n, linha, resto) AS (
+        SELECT id, 0, NULL, resto FROM alvo
+        UNION ALL
+        SELECT id, n + 1, substr(resto, 1, instr(resto, char(10)) - 1), substr(resto, instr(resto, char(10)) + 1) FROM linhas WHERE resto <> ''
+      ),
+      marcadas AS (
+        SELECT id, n, linha,
+          SUM(CASE WHEN TRIM(linha, char(32,9,11,12,13,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279)) = '' THEN 1 ELSE 0 END)
+            OVER (PARTITION BY id ORDER BY n) AS bloco,
+          TRIM(linha, char(32,9,11,12,13,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279)) = '' AS branca
+        FROM linhas WHERE n > 0
+      ),
+      blocos AS (
+        SELECT id, bloco, TRIM(group_concat(linha, char(10) ORDER BY n), char(32,9,10,11,12,13,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279)) AS texto
+        FROM marcadas WHERE NOT branca GROUP BY id, bloco
+      ),
+      textos AS (
+        SELECT id, texto, ROW_NUMBER() OVER (PARTITION BY id ORDER BY bloco) - 1 AS n FROM blocos WHERE texto <> ''
+      ),
+      sons AS (
+        SELECT a.relato_id AS id, a.id AS audio, ROW_NUMBER() OVER (PARTITION BY a.relato_id ORDER BY a.ordem, a.id) - 1 AS n
+        FROM audios a JOIN alvo ON alvo.id = a.relato_id WHERE a.removido_em IS NULL
+      ),
+      imagens AS (
+        SELECT f.relato_id AS id, f.id AS foto, ROW_NUMBER() OVER (PARTITION BY f.relato_id ORDER BY f.memoria_id IS NULL, f.ordem, f.id) - 1 AS n
+        FROM fotos f JOIN alvo ON alvo.id = f.relato_id WHERE f.removida_em IS NULL
+      ),
+      quantos AS (
+        SELECT alvo.id, (SELECT COUNT(*) FROM sons WHERE sons.id = alvo.id) AS sons, (SELECT COUNT(*) FROM textos WHERE textos.id = alvo.id) AS textos FROM alvo
+      )
+      INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto, audio_id, foto_id, enviada_em)
+      SELECT s.id, s.n, 'audio', NULL, s.audio, NULL, alvo.quando FROM sons s JOIN alvo ON alvo.id = s.id
+      UNION ALL
+      SELECT t.id, q.sons + t.n, 'texto', t.texto, NULL, NULL, alvo.quando FROM textos t JOIN alvo ON alvo.id = t.id JOIN quantos q ON q.id = t.id
+      UNION ALL
+      SELECT i.id, q.sons + q.textos + i.n, 'foto', NULL, NULL, i.foto, alvo.quando FROM imagens i JOIN alvo ON alvo.id = i.id JOIN quantos q ON q.id = i.id`;
+
 export const MIGRACOES: Migracao[] = [
   {
     id: '001-base',
@@ -1158,6 +1205,59 @@ export const MIGRACOES: Migracao[] = [
         SELECT memoria_id, 'legenda', id, legenda FROM fotos WHERE memoria_id IS NOT NULL AND removida_em IS NULL AND TRIM(COALESCE(legenda, '')) <> ''`,
     ],
   },
+  {
+    // A memória como conversa de WhatsApp (MEM-36; docs/regras/relatos.md, "A conversa"). Cada mensagem
+    // passa a ter número e hora, para reagir, responder e apagar uma por uma. Os relatos que ainda não têm
+    // mensagem gravada (lidos até aqui pela derivação, mensagensDerivadas) ganham as mensagens no banco, na
+    // mesma conta: os áudios, depois cada parágrafo do texto e, no fim, as fotos, com a hora da publicação do
+    // relato (ou a da criação, quando falta). Nada muda no que dizem nem em quem vê. Os parágrafos são
+    // separados por uma linha em branco, como `paragrafos` em src/lib/conversa.ts (a equivalência está em
+    // testes/conversa-whatsapp.test.ts), e aparados com os mesmos brancos do trim() do JavaScript.
+    id: '117-mensagens-de-todos-os-relatos',
+    sql: [
+      SQL_DAS_MENSAGENS_QUE_FALTAM,
+    ],
+  },
+  {
+    // Editar e apagar como no WhatsApp (MEM-36): a mensagem editada ganha "Editada" ao lado da hora, e a
+    // apagada continua na tabela, sem o texto, para o lugar dela aparecer ("Esta mensagem foi apagada"). O
+    // texto fica na versão do histórico de quem mandou. Colunas de texto, vazias nas mensagens de hoje.
+    id: '118-mensagem-editada-e-apagada',
+    sql: [
+      `ALTER TABLE relato_mensagens ADD COLUMN editada_em TEXT`,
+      `ALTER TABLE relato_mensagens ADD COLUMN apagada_em TEXT`,
+      `ALTER TABLE relato_mensagens ADD COLUMN apagada_por TEXT`,
+    ],
+  },
+  {
+    // A reação passa a ser de cada mensagem (MEM-36; docs/regras/memoria.md, "Reações"), e a do relato
+    // inteiro deixa de existir. O SQLite não muda um CHECK no lugar: a tabela é refeita, pelo modelo da 081.
+    // Cada reação de relato vira uma de mensagem, na primeira mensagem do relato (por isso vem depois da 117);
+    // a que sobrar sem mensagem fica de fora. Nenhuma outra tabela aponta para esta.
+    id: '119-reacoes-na-mensagem',
+    sql: [
+      `CREATE TABLE reacoes_novo (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        memoria_id TEXT NOT NULL,
+        alvo TEXT NOT NULL CHECK (alvo IN ('memoria', 'foto', 'mensagem')),
+        alvo_id INTEGER NOT NULL,
+        pessoa TEXT NOT NULL,
+        simbolo TEXT NOT NULL CHECK (simbolo IN ('coracao', 'riso', 'saudade', 'estava')),
+        criada_em TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (memoria_id, alvo, alvo_id, pessoa, simbolo)
+      )`,
+      `INSERT INTO reacoes_novo (id, memoria_id, alvo, alvo_id, pessoa, simbolo, criada_em)
+        SELECT id, memoria_id, alvo, alvo_id, pessoa, simbolo, criada_em FROM reacoes WHERE alvo IN ('memoria', 'foto')`,
+      `INSERT OR IGNORE INTO reacoes_novo (id, memoria_id, alvo, alvo_id, pessoa, simbolo, criada_em)
+        SELECT x.id, x.memoria_id, 'mensagem', p.mensagem, x.pessoa, x.simbolo, x.criada_em FROM reacoes x
+        JOIN (SELECT relato_id, id AS mensagem, ROW_NUMBER() OVER (PARTITION BY relato_id ORDER BY ordem, id) AS n FROM relato_mensagens) p
+          ON p.relato_id = x.alvo_id AND p.n = 1
+        WHERE x.alvo = 'relato' AND x.alvo_id > 0`,
+      `DROP TABLE reacoes`,
+      `ALTER TABLE reacoes_novo RENAME TO reacoes`,
+      `CREATE INDEX IF NOT EXISTS reacoes_da_memoria ON reacoes (memoria_id)`,
+    ],
+  },
 ];
 
 // A guarda por pedido conhece os gatilhos que gravam pelo SQL das migrações (ver ambiente.ts)
@@ -1232,6 +1332,8 @@ async function migrar(db: D1Database): Promise<void> {
     await semearRascunhoQueFicouDeExemplo(db);
     // As vozes do "Natal de 2025" (MEM-30): várias pessoas contando a mesma memória
     await semearVozesDoNatalDeExemplo(db);
+    // Os relatos de exemplo sem mensagem gravada ganham as mensagens, como a migração 117 fez com os de antes
+    await db.prepare(SQL_DAS_MENSAGENS_QUE_FALTAM).run();
     await limparBucketDeTeste(db);
   }
 

@@ -21,6 +21,7 @@ import {
   listarRascunhosDeRelatoDescartados,
   obterMemoria,
   obterRascunhoQueFicou,
+  obterRascunhoDeAntes,
   obterRelato,
   restaurarExcluida,
   restaurarFoto,
@@ -83,10 +84,15 @@ export const POST: APIRoute = async ({ request, locals, rewrite }) => {
   // (refazerSeAMemoriaMudou, revisão Y2 do PR #160)
   if (acao === 'descartar-relato') {
     const por = campo(dados, 'por', 120);
-    const relatoDele = `${pagina}/relato?por=${encodeURIComponent(por)}`;
+    // A conversa da memória manda voltar para ela ("Descartar", no aviso dos rascunhos de antes, MEM-36); a página
+    // do relato, para ela mesma
+    const pedida = campo(dados, 'volta', 200);
+    const relatoDele = pedida.startsWith(`${pagina}#`) ? pedida : `${pagina}/relato?por=${encodeURIComponent(por)}`;
     const feito = await refazerSeAMemoriaMudou(async () => {
       const agora = await obterMemoria(usuario, id);
-      const rascunho = agora && (await obterRascunhoQueFicou(agora.id, por, usuario));
+      // O rascunho que ficou (outra pessoa publicou primeiro) e, na conversa de uma memória publicada, qualquer
+      // rascunho de relato de antes do envio direto que quem olha registrou (MEM-36): só quem registrou descarta
+      const rascunho = agora && ((await obterRascunhoQueFicou(agora.id, por, usuario)) ?? (agora.situacao === 'publicada' ? await obterRascunhoDeAntes(agora.id, por, usuario) : undefined));
       if (!agora || !rascunho) return false;
       await descartarRascunhoDeRelato(rascunho, agora);
       return true;

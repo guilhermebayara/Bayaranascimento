@@ -2,7 +2,7 @@
 // relato de uma memória, com os áudios, as fotos e as citações resolvidas para quem olha. Serve à página
 // da memória e à janela de escrever. Só cita o que quem olha vê: os relatos chegam já filtrados
 // (listarRelatos passa por veORelato), e a citação de uma mensagem fora deles some.
-import { mensagensNaTela, resumoDaMensagem, type Mensagem, type MensagemNaTela } from '../conversa';
+import { apagada, mensagensNaTela, resumoDaMensagem, type Mensagem, type MensagemNaTela } from '../conversa';
 import { listarAudiosDosRelatos, listarMensagensDosRelatos, type Relato } from './repositorio';
 import type { Copias } from '../copias-das-fotos';
 
@@ -18,7 +18,8 @@ export async function conversaDosRelatos(
   const todos = [...new Map([...relatos, ...daMemoria].map((r) => [r.id, r])).values()];
   const [mensagens, audios] = await Promise.all([listarMensagensDosRelatos(todos), listarAudiosDosRelatos(todos.map((r) => r.id))]);
   const porMensagem = new Map<number, { por: string; m: Mensagem }>();
-  for (const r of todos) for (const m of mensagens.get(r.id) ?? []) if (m.id) porMensagem.set(m.id, { por: r.por, m });
+  // A citação de uma mensagem apagada some inteira (MEM-36)
+  for (const r of todos) for (const m of mensagens.get(r.id) ?? []) if (m.id && !apagada(m)) porMensagem.set(m.id, { por: r.por, m });
   const citada = (id: number) => {
     const c = porMensagem.get(id);
     return c ? { quem: nome(c.por), resumo: resumoDaMensagem(c.m) } : undefined;

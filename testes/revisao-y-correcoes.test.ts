@@ -4,6 +4,7 @@
 // rotas de verdade, sobre o banco SQLite em memória (testes/apoio/d1.ts).
 import { describe, expect, it, vi } from 'vitest';
 import { temSqlite, type D1DeTeste } from './apoio/d1';
+import { plantarRascunhoDeAntes } from './apoio/rascunho-de-antes';
 import { comPublicoDaPagina } from './apoio/pedido';
 
 const comSqlite = await temSqlite();
@@ -49,7 +50,7 @@ describe.skipIf(!comSqlite)('revisão Y: as correções', async () => {
   async function comRascunhoQueFicou(titulo: string) {
     const base = { titulo, ano: 2016, tipo: 'causo', pessoas: ['giovanna'], visibilidade: 'nucleos', nucleos: [BN] };
     const id = (await pedir('memorias', giovanna, base)).corpo.id as string;
-    await pedir('relatos', gui, { memoria: id, por: 'aguilar', texto: 'Rascunho do Gui.', situacao: 'rascunho' });
+    plantarRascunhoDeAntes(banco.sqlite, { memoria: id, por: 'aguilar', registradoPor: gui.pessoa, texto: 'Rascunho do Gui.' });
     await pedir('relatos', elizete, { memoria: id, por: 'aguilar', texto: 'Publicado pela Elizete.' });
     return { id, base };
   }
@@ -78,7 +79,7 @@ describe.skipIf(!comSqlite)('revisão Y: as correções', async () => {
     // Memória da Giovanna: a Elizete começa o relato do Aguilar, o Gui publica o dele, a Elizete descarta o rascunho
     const base = { titulo: 'Lixeira da conta', ano: 2012, tipo: 'causo', pessoas: ['giovanna'], visibilidade: 'nucleos', nucleos: [BN] };
     const id = (await pedir('memorias', giovanna, base)).corpo.id as string;
-    await pedir('relatos', elizete, { memoria: id, por: 'aguilar', texto: 'Rascunho da Elizete.', situacao: 'rascunho' });
+    plantarRascunhoDeAntes(banco.sqlite, { memoria: id, por: 'aguilar', registradoPor: elizete.pessoa, texto: 'Rascunho da Elizete.' });
     await pedir('relatos', gui, { memoria: id, por: 'aguilar', texto: 'Publicado pelo Gui.' });
     await pedir('lixeira', elizete, { acao: 'descartar-relato', memoria: id, por: 'aguilar' }, true);
     expect((await repo.listarRascunhosDeRelatoDescartados(elizete)).length).toBe(1);

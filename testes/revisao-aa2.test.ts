@@ -7,6 +7,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { foraDoIndiceDaBusca } from './apoio/indice-da-busca';
 import { ComandoDeTeste, temSqlite, type D1DeTeste } from './apoio/d1';
+import { plantarRascunhoDeAntes } from './apoio/rascunho-de-antes';
 
 const NODE_FS = 'node:fs';
 const { readFileSync } = (await import(/* @vite-ignore */ NODE_FS)) as { readFileSync(caminho: string, codificacao: 'utf-8'): string };
@@ -610,8 +611,8 @@ describe.skipIf(!comSqlite)('AA2: revisão da Sessão AA contra a lista fechada'
       const mPub = (await pedirJson('memorias', gui, { titulo: 'AA2: Memória do Rascunho de Relato', ano: 2024, tipo: 'causo', visibilidade: 'todos', situacao: 'publicada' })).corpo.id as string;
 
       // Giovanna cria um rascunho de relato nessa memória do Gui
-      const rRel = await pedirJson('relatos', giovanna, { memoria: mPub, por: 'giovanna', texto: 'Comecei a escrever meu relato.', situacao: 'rascunho' });
-      expect(rRel.status).toBe(201);
+      // (de antes do envio direto, MEM-36: plantado no banco, porque a rota não cria mais rascunho em memória publicada)
+      plantarRascunhoDeAntes(banco.sqlite, { memoria: mPub, por: 'giovanna', registradoPor: 'giovanna', texto: 'Comecei a escrever meu relato.' });
 
       const rascunhosDe = async (u: Usuario) =>
         conta.seusRascunhos(u.pessoa, await repo.listarMemorias(u, { rascunhos: true }), await repo.listarRelatosRegistradosPor(u));

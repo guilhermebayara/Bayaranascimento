@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { foraDoIndiceDaBusca } from './apoio/indice-da-busca';
 import { ComandoDeTeste, temSqlite, type D1DeTeste } from './apoio/d1';
+import { plantarRascunhoDeAntes } from './apoio/rascunho-de-antes';
 
 // O projeto não tem os tipos do Node: o módulo entra assim para o tsc não acusar o import (como em apoio/d1.ts)
 const NODE_FS = 'node:fs';
@@ -620,7 +621,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
 
     it('dois toques em "Publicar relato" no rascunho: publica uma vez, com um aviso só', async () => {
       const id = await novaMemoria('Z2: toque duplo em publicar');
-      await janela(elizete, { memoria: id, texto: 'Primeiro em rascunho.', situacao: 'rascunho', envio: 'z2-publicar-a' });
+      plantarRascunhoDeAntes(banco.sqlite, { memoria: id, por: elizete.pessoa, registradoPor: elizete.pessoa, texto: 'Primeiro em rascunho.' });
       expect(relatosDa(id)[0].situacao).toBe('rascunho');
       const semAviso = avisosDa(id);
       const publicar = corpoDa(elizete, { memoria: id, situacao: 'publicada', envio: 'z2-publicar-b' });
@@ -637,7 +638,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
 
     it('sessão AA: "Publicar relato" com o texto que ficou na caixa leva à memória, no relato, também no toque duplo', async () => {
       const id = await novaMemoria('AA: publicar com o texto na caixa');
-      await janela(elizete, { memoria: id, texto: 'Em rascunho, antes.', situacao: 'rascunho', envio: 'aa-publicar-a' });
+      plantarRascunhoDeAntes(banco.sqlite, { memoria: id, por: elizete.pessoa, registradoPor: elizete.pessoa, texto: 'Em rascunho, antes.' });
       // O texto que ficou na caixa vira a última mensagem da lista que publica (conversa.publicar)
       const publicar = corpoDa(elizete, { memoria: id, texto: 'E o que ficou na caixa.', situacao: 'publicada', envio: 'aa-publicar-b' });
       const primeiro = await pedir('relatos', elizete, publicar);
@@ -710,7 +711,9 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       expect(impressao()).toBe(depois);
       // "Publicar relato" com o mesmo código de uma mensagem: é outra lista (outra situação), e não acrescenta nada
       const rascunho = await novaMemoria('Z2: enviar e publicar com o mesmo código');
-      await janela(elizete, { memoria: rascunho, texto: 'Em rascunho.', situacao: 'rascunho', envio: 'z2-enviar-e-publicar' });
+      // O rascunho de antes do envio direto (MEM-36), plantado no banco; o código já foi usado por uma mensagem
+      plantarRascunhoDeAntes(banco.sqlite, { memoria: rascunho, por: 'elizete', registradoPor: 'elizete', texto: 'Em rascunho.' });
+      await janela(elizete, { memoria: id, texto: 'Outra, com o código.', envio: 'z2-enviar-e-publicar' });
       expect((await janela(elizete, { memoria: rascunho, situacao: 'publicada', envio: 'z2-enviar-e-publicar' })).corpo.situacao).toBe('publicada');
       expect(relatosDa(rascunho).map((r) => r.situacao)).toEqual(['publicada']);
       expect(textos(rascunho, 'elizete')).toEqual(['Em rascunho.']);

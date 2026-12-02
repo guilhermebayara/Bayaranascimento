@@ -3,6 +3,7 @@
 // (src/pages/api/relatos.ts), sobre o banco SQLite em memória (testes/apoio/d1.ts).
 import { describe, expect, it, vi } from 'vitest';
 import { temSqlite, type D1DeTeste } from './apoio/d1';
+import { plantarRascunhoDeAntes } from './apoio/rascunho-de-antes';
 
 const comSqlite = await temSqlite();
 
@@ -110,6 +111,8 @@ describe.skipIf(!comSqlite)('fotos pelo relato', async () => {
   it('com o relato em rascunho, a foto espera presa a ele, e só quem enviou a vê; ao publicar, entra na memória', async () => {
     const lucas = usuarioDe('lucas-magno');
     const a = await solta(lucas);
+    // O rascunho de antes do envio direto (MEM-36): plantado vazio, e a rota o grava como rascunho
+    plantarRascunhoDeAntes(banco.sqlite, { memoria: 't-sem-foto', por: 'lucas-magno', registradoPor: 'lucas-magno', texto: '' });
     await salvar(lucas, { memoria: 't-sem-foto', situacao: 'rascunho', fotos: [{ id: a, legenda: 'Antes' }] });
     const relato = relatoDe(lucas, 't-sem-foto');
     expect(foto(a)).toMatchObject({ memoria_id: null, relato_id: relato, legenda: 'Antes' });
