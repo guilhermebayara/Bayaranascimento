@@ -280,8 +280,8 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   const escolheuOPublico = podeTrazerOPublico && (pedido.visibilidade !== undefined || pedido.nucleos !== undefined);
   const visibilidade = (escolheuOPublico ? pedido.visibilidade : undefined) ?? anterior?.visibilidade ?? 'todos';
   // As famílias (MEM-41, Gui, 2/12/2026): numa memória aberta a todos, a etiqueta, em que qualquer família pode ser
-  // marcada; numa restrita, quem vê, só entre as famílias de quem criou. Sem a escolha, ficam as do banco, e quem
-  // entra em "Quem estava" soma as dele no lote (somarFamilias, abaixo)
+  // marcada; numa restrita, quem vê, só entre as famílias de quem criou. Sem a escolha, ficam as do banco. Com ou
+  // sem a escolha, quem entra em "Quem estava" soma as dele no lote (somarFamilias, abaixo; revisão MEM-42)
   const nucleos = [...new Set((escolheuOPublico ? pedido.nucleos : undefined) ?? anterior?.nucleos ?? [])];
   if (escolheuOPublico) {
     if (anterior) {
@@ -531,12 +531,12 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
       conferirLegendas: true,
       // O administrador que corrige só os dados grava só as colunas que pode mudar (revisão MEM-25, ponto 6)
       soDados: alcanceDaCorrecao(usuario, anterior) === 'dados',
-      // Quem entrou em "Quem estava" traz as famílias dela, menos quando o pedido traz a lista escolhida à mão: a
-      // tela já somou, e a marca feita à mão fica (MEM-41)
-      somarFamilias: !escolheuOPublico,
+      // Quem entrou em "Quem estava" neste pedido traz as famílias dela, com ou sem lista à mão: a lista vale para
+      // o resto (revisão MEM-42, ponto 3). O pedido que restringe a memória não soma nada
+      somarFamilias: dados.visibilidade === 'todos',
     });
   } else {
-    await criarMemoria(id, dados, usuario, { antes: antesDaFicha, junto: depoisDaFicha, somarFamilias: !escolheuOPublico });
+    await criarMemoria(id, dados, usuario, { antes: antesDaFicha, junto: depoisDaFicha, somarFamilias: dados.visibilidade === 'todos' });
   }
 
   // "esperam": de quem são os relatos que passaram a esperar, para quem ampliou ver ao salvar. Os ids criados

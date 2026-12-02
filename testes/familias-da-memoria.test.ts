@@ -93,19 +93,70 @@ describe.skipIf(!comSqlite)('as famílias da memória', async () => {
     expect(familias(id)).toEqual(['bayara-nascimento', 'bracarense']);
   });
 
-  it('na correção, quem entra traz as famílias, quem sai não leva nenhuma, e a lista mandada à mão é a que fica', async () => {
-    const criada = await salvar(gui, ficha('MEM-41 Correção', { pessoas: ['gui'] }));
+  it('na correção, quem entra traz as famílias, quem sai não leva nenhuma, e a lista mandada à mão vale para o resto', async () => {
+    const criada = await salvar(gui, ficha('MEM-41 Correção', { pessoas: ['gui', 'lucio'] }));
     const id = criada.corpo.id as string;
-    expect(familias(id)).toEqual(['bayara-nascimento']);
-    // O Magno, citado, acrescenta o Chico sem mexer nas famílias: a Bayara Bracarense entra
-    await salvar(magno, ficha('MEM-41 Correção', { id, pessoas: ['gui', 'lucas-magno', 'chico'] }));
+    expect(familias(id)).toEqual(['bayara-nascimento', 'bracarense']);
+    // O Lúcio, citado (e não administrador), acrescenta o Chico sem mexer nas famílias: a Bayara Bracarense entra
+    expect(lucio.admin).toBe(false);
+    await salvar(lucio, ficha('MEM-41 Correção', { id, pessoas: ['gui', 'lucio', 'chico'] }));
     expect(familias(id)).toEqual(TODAS);
     // Tirar as pessoas não tira família
     await salvar(gui, ficha('MEM-41 Correção', { id, pessoas: [] }));
     expect(familias(id)).toEqual(TODAS);
-    // O Gui acrescenta o Lúcio e manda a lista à mão, sem a Bracarense: a marca feita à mão fica
-    await salvar(gui, ficha('MEM-41 Correção', { id, pessoas: ['lucio'], visibilidade: 'todos', nucleos: ['bayara-nascimento'] }));
+    // O Gui manda a lista à mão, só com a Bayara, sem gente nova: o que ele desmarcou fica desmarcado
+    await salvar(gui, ficha('MEM-41 Correção', { id, pessoas: [], visibilidade: 'todos', nucleos: ['bayara-nascimento'] }));
     expect(familias(id)).toEqual(['bayara-nascimento']);
+    // Revisão MEM-42, ponto 3: quem entra no mesmo pedido traz as famílias dele, com ou sem lista à mão. O Lúcio
+    // entra e a lista manda só a Bayara: a Bracarense volta, e a Bayara Bracarense, desmarcada à mão, fica de fora
+    await salvar(gui, ficha('MEM-41 Correção', { id, pessoas: ['lucio'], visibilidade: 'todos', nucleos: ['bayara-nascimento'] }));
+    expect(familias(id)).toEqual(['bayara-nascimento', 'bracarense']);
+  });
+
+  it('revisão MEM-42: o pedido só com a visibilidade, sem a lista, soma as famílias de quem estava', async () => {
+    const criada = await salvar(gui, ficha('MEM-42 Só a visibilidade', { pessoas: ['lucas-magno'], visibilidade: 'todos' }));
+    expect(criada.status).toBe(201);
+    expect(familias(criada.corpo.id as string)).toEqual(['bayara-bracarense', 'bracarense']);
+    const correcao = await salvar(gui, ficha('MEM-42 Só a visibilidade', { id: criada.corpo.id, pessoas: ['lucas-magno', 'vo-bela'], visibilidade: 'todos' }));
+    expect(correcao.status).toBe(200);
+    expect(familias(criada.corpo.id as string)).toEqual(TODAS);
+  });
+
+  it('revisão MEM-42: a lista à mão com alguém acrescentado pelo nome, que já estava no acervo, soma a família dele', async () => {
+    const criada = await salvar(gui, ficha('MEM-42 Pelo nome', { pessoas: ['gui'] }));
+    const id = criada.corpo.id as string;
+    const nome = linha<{ nome: string }>(`SELECT nome FROM integrantes WHERE id = 'lucio'`).nome;
+    // A tela só soma pelas caixas; o nome escrito reaproveita o cadastro do Lúcio no servidor
+    const salvo = await salvar(gui, ficha('MEM-42 Pelo nome', { id, pessoas: ['gui', 'nova:0'], novasPessoas: [{ nome }], visibilidade: 'todos', nucleos: ['bayara-nascimento'] }));
+    expect(salvo.status).toBe(200);
+    expect(salvo.corpo.pessoas).toEqual(['lucio']);
+    expect(familias(id)).toEqual(['bayara-nascimento', 'bracarense']);
+  });
+
+  it('revisão MEM-42: o pedido que restringe a memória no mesmo lote não soma nada', async () => {
+    const criada = await salvar(gui, ficha('MEM-42 Restringe e acrescenta', { pessoas: ['gui'] }));
+    const id = criada.corpo.id as string;
+    const salvo = await salvar(gui, ficha('MEM-42 Restringe e acrescenta', { id, pessoas: ['gui', 'lucas-magno', 'chico'], visibilidade: 'nucleos', nucleos: ['bayara-nascimento'] }));
+    expect(salvo.status).toBe(200);
+    expect([visibilidade(id), familias(id)]).toEqual(['nucleos', ['bayara-nascimento']]);
+  });
+
+  it('revisão MEM-42: a família de fora que já estava numa memória restrita pode ficar, e não entra outra', async () => {
+    // Uma memória antiga do Gui, restrita à Bayara e à Bracarense (de antes, ou de quando ele era das duas)
+    const criada = await salvar(gui, ficha('MEM-42 Restrita antiga', { pessoas: ['gui'], visibilidade: 'nucleos', nucleos: ['bayara-nascimento'] }));
+    const id = criada.corpo.id as string;
+    banco.sqlite.prepare(`INSERT INTO memoria_nucleos (memoria_id, nucleo_id) VALUES (?, 'bracarense')`).run(id);
+    // Salvar mantendo as duas passa, e não muda nada no público
+    const mantida = await salvar(gui, ficha('MEM-42 Restrita antiga', { id, pessoas: ['gui'], lugar: 'Caeté', visibilidade: 'nucleos', nucleos: ['bayara-nascimento', 'bracarense'] }));
+    expect(mantida.status).toBe(200);
+    expect(familias(id)).toEqual(['bayara-nascimento', 'bracarense']);
+    // Tirar a de fora também passa (restringe mais)
+    expect((await salvar(gui, ficha('MEM-42 Restrita antiga', { id, pessoas: ['gui'], visibilidade: 'nucleos', nucleos: ['bayara-nascimento'] }))).status).toBe(200);
+    expect(familias(id)).toEqual(['bayara-nascimento']);
+    // Depois de sair, ela não volta: já não estava
+    const antes = impressao();
+    expect((await salvar(gui, ficha('MEM-42 Restrita antiga', { id, pessoas: ['gui'], visibilidade: 'nucleos', nucleos: ['bayara-nascimento', 'bracarense'] }))).status).toBe(400);
+    expect(impressao()).toBe(antes);
   });
 
   it('quem é citado marca qualquer família na etiqueta, também uma de que não é membro', async () => {

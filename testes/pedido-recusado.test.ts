@@ -1078,6 +1078,9 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect((await salvar(elizete, { ...ficha, visibilidade: 'nucleos', envio: 'MEM-41 sem a lista' })).status).toBe(400);
     expect((await salvar(elizete, { ...ficha, visibilidade: 'todos', nucleos: ['nao-existe'], envio: 'MEM-41 inexistente' })).status).toBe(400);
     expect((await salvar(elizete, { escolha: 'publico', id: idRascunho, versao: versaoDe(idRascunho), visibilidade: 'nucleos', nucleos: ['bayara-bracarense'], envio: 'MEM-41 escolha forjada' })).status).toBe(400);
+    // Revisão MEM-42, ponto 8: a escolha do rascunho sem o campo da lista não usa a etiqueta como acesso
+    expect((await salvar(elizete, { escolha: 'publico', id: idRascunho, versao: versaoDe(idRascunho), visibilidade: 'nucleos', envio: 'MEM-42 escolha sem a lista' })).status).toBe(400);
+    expect((await salvar(elizete, { escolha: 'publico', id: idRascunho, versao: versaoDe(idRascunho), visibilidade: 'todos', envio: 'MEM-42 escolha aberta sem a lista' })).status).toBe(400);
     expect(impressao()).toBe(antes);
   });
 

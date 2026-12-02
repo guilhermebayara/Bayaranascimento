@@ -1291,10 +1291,12 @@ const AINDA_ABERTA = `EXISTS (SELECT 1 FROM memorias WHERE id = ?1 AND visibilid
  * A soma das famílias (MEM-41, Gui, 2/12/2026; docs/regras/formularios.md, "Famílias da memória"): quem entrou em
  * "Quem estava?" traz as famílias dela, como membro ou como parente, para a etiqueta de uma memória aberta a todos.
  * Só acrescenta (nada do que está marcado sai), só se a memória ainda estiver aberta a todos na hora do lote (somar
- * uma família a uma memória restrita a abriria) e nunca pela pessoa que está na lixeira. Vai depois da ficha, no
- * mesmo lote, em todo caminho que acrescenta alguém: a criação, a etapa, a correção (também a dos dados, pelo
- * administrador), entrar em "Quem estava", aceitar uma sugestão e restaurar uma versão. Não vai quando o pedido
- * traz a lista de famílias escolhida à mão: a tela já somou, e a marca feita à mão fica.
+ * uma família a uma memória restrita a abriria) e nunca pela pessoa que está na lixeira. Vai depois da ficha e das
+ * marcas, no mesmo lote, em todo caminho que acrescenta alguém: a criação, a etapa, a correção (também a dos dados,
+ * pelo administrador), entrar em "Quem estava", aceitar uma sugestão e restaurar uma versão. Quem entra é quem não
+ * estava na memória lida. Vai também quando o pedido traz a lista escolhida à mão (revisão MEM-42, ponto 3): a lista
+ * vale para o resto, e o que foi desmarcado à mão fica desmarcado, a não ser que alguém dessa família entre no mesmo
+ * pedido. O pedido que restringe a memória no mesmo lote não soma nada (a rota não manda, e AINDA_ABERTA recusa).
  */
 function comandoDaSomaDasFamilias(memoriaId: string, pessoas: readonly string[]): D1PreparedStatement[] {
   if (pessoas.length === 0) return [];
@@ -1415,7 +1417,7 @@ const marcarPublicacao = (id: string) =>
  * no meio tempo, nada é gravado (MemoriaMudou), nem o que vai em `antes` e `junto` (Y3 do PR #160).
  * `conferirLegendas`: na ficha, a legenda de uma foto do relato também conta para a versão.
  * `somarFamilias`: quem entrou em "Quem estava" traz as famílias dela para a etiqueta (comandoDaSomaDasFamilias).
- *   A rota da memória desliga quando o pedido traz a lista escolhida à mão.
+ *   A rota da memória desliga quando o pedido restringe a memória.
  */
 export async function atualizarMemoria(
   anterior: Memoria,

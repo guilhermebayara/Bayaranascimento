@@ -584,3 +584,7 @@ Escolhas da sessão (chat, 2/12; o Gui pode rever):
 - A explicação colada no seletor, na opção direta, diz a família: "Só quem é da família Bayara vê. Quem não pode ver não fica sabendo que a memória existe."
 - Uma memória nova começa sem família marcada. Antes, quem era de uma família só a via marcada de saída, mas a marca só era gravada se a pessoa mexesse nas famílias (as etapas e "Publicar memória" não levam o público desde a MEM-25): as memórias criadas desde então ficaram sem família. A soma no servidor e a migração `120` acertam isso.
 
+### A revisão MEM-42 da MEM-41
+
+A revisão do Codex (PR 207, [relatório](qa/2026-12-02-revisao-mem41.md)) achou três defeitos, nenhum que abre memória, corrigidos na mesma branch. A soma das famílias passou a valer sempre para quem entra em "Quem estava?" naquele pedido, também quando o pedido traz a visibilidade ou a lista à mão: antes, mandar um dos dois desligava a soma, e quem era acrescentado pelo nome e já estava no acervo ficava sem a família. A lista à mão vale para o resto, e o pedido que restringe a memória no mesmo lote não soma nada. Entraram os testes que faltavam (a corrida com alguém de uma família de fora enquanto quem criou restringe, com a lista exata no fim; a escolha do rascunho sem a lista; a família de fora que já estava numa restrita; os dois caminhos da soma), e o caso de navegador da MEM-41 passou a esperar o script antes de marcar o tipo. Quatro casos de borda ficaram em "Em aberto", em `docs/decisoes.md`.
+

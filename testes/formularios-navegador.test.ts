@@ -57,8 +57,17 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
 
   /** Da primeira etapa até a do relato: o título, um tipo, "Foi hoje" e as duas etapas opcionais em branco */
   async function ateORelato(p: Pagina, titulo: string) {
+    // O formulário só aparece quando o script carrega (4A): com o servidor local frio, o clique antes disso caía
+    // num formulário escondido e não marcava o tipo (revisão MEM-42, ponto 8). Espera o script e confere a marca
+    await p.locator('[data-recado-sem-script]').waitFor({ state: 'detached', timeout: 30_000 });
     await p.fill('input[name="titulo"]', titulo);
-    await p.locator('input[name="tipo"]').first().check({ force: true });
+    const tipo = p.locator('input[name="tipo"]').first();
+    await expect
+      .poll(async () => {
+        if (!(await tipo.isChecked())) await tipo.check({ force: true }).catch(() => undefined);
+        return tipo.isChecked();
+      }, { timeout: 15_000 })
+      .toBe(true);
     // Antes do primeiro "Continuar", a linha diz que nada foi guardado; depois, a frase inteira, uma vez (resposta 6)
     expect(await p.locator('[data-linha-de-estado="alto"] [data-estado-texto]').textContent()).toBe('Ainda não guardada · “Continuar” guarda como rascunho, e só você vê');
     await continuar(p).click();
