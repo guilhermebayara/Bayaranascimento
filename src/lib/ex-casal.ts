@@ -144,8 +144,8 @@ export function opcoesDoModo(nome: string, naArvore = true): { valor: ModoDoEx; 
   if (!naArvore) {
     return [
       { valor: 'presente', rotulo: 'Presente', dica: `${nome} aparece para você como para todo mundo.` },
-      { valor: 'discreto', rotulo: 'Discreto', dica: `${nome} já não aparece na árvore. Em Pessoas e em “Quem estava”, fica com o retrato e o nome borrados, sem abrir nada.` },
-      { valor: 'fora', rotulo: 'Fora', dica: `${nome} já não aparece na árvore. Fora tira ${nome} da sua página, da busca, de Pessoas e de “Quem estava”.` },
+      { valor: 'discreto', rotulo: 'Discreto', dica: `${nome} já não aparece na árvore. Sai também da sua busca. Em Pessoas e em “Quem estava”, fica com o retrato e o nome borrados, sem abrir nada.` },
+      { valor: 'fora', rotulo: 'Fora', dica: `${nome} já não aparece na árvore. Fora tira ${nome} também de Pessoas e de “Quem estava”.` },
     ];
   }
   return [

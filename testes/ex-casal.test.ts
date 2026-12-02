@@ -124,11 +124,8 @@ describe('como o ex aparece para mim', () => {
 
     const foraDaArvore = Object.fromEntries(opcoesDoModo('Jean', false).map((o) => [o.valor, o.dica]));
     expect(foraDaArvore.presente).toBe('Jean aparece para você como para todo mundo.');
-    expect(foraDaArvore.discreto).toContain('Jean já não aparece na árvore.');
-    expect(foraDaArvore.discreto).toContain('retrato e o nome borrados');
-    expect(foraDaArvore.fora).toContain('Jean já não aparece na árvore.');
-    expect(foraDaArvore.fora).toContain('da sua página, da busca, de Pessoas e de “Quem estava”');
-    expect(foraDaArvore.fora).not.toContain('sai também da sua árvore');
+    expect(foraDaArvore.discreto).toBe('Jean já não aparece na árvore. Sai também da sua busca. Em Pessoas e em “Quem estava”, fica com o retrato e o nome borrados, sem abrir nada.');
+    expect(foraDaArvore.fora).toBe('Jean já não aparece na árvore. Fora tira Jean também de Pessoas e de “Quem estava”.');
 
     const editar = readFileSync('src/pages/pessoas/[id]/editar.astro', 'utf-8');
     expect(editar).toContain('opcoesDoModo(nome(outro), apareceComoCasal(c.casal))');
