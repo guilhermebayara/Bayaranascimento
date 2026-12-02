@@ -17,7 +17,7 @@ import { situacaoDaTranscricaoAgora } from '../../../lib/servidor/transcricao';
 import {
   listarAudiosDosRelatos,
   listarFotosDoRelato,
-  listarIntegrantes,
+  listarIntegrantesQueVe,
   listarMensagensGravadas,
   listarRelatos,
   marcaDaConversa,
@@ -50,7 +50,8 @@ const rascunhoQueFicou = bloqueado ? await obterRascunhoQueFicou(memoria.id, por
 const meuPorOutra = bloqueado && por === usuario.pessoa;
 if (!rascunhoDeAntes && !rascunhoQueFicou && !meuPorOutra) return Astro.redirect(`${naMemoria}?por=${encodeURIComponent(por)}#contar`);
 
-const integrantes = await listarIntegrantes();
+// Os nomes só de quem quem olha vê (C1: quem só existe num laço privado de outra pessoa some em todo lugar)
+const integrantes = await listarIntegrantesQueVe(usuario);
 const nomesNaLixeira = await nomesDasPessoasExcluidas();
 const achar = (id: string) => integrantes.find((i) => i.id === id);
 const nome = (id: string) => achar(id)?.apelido ?? achar(id)?.nome ?? nomesNaLixeira.get(id) ?? 'Alguém';

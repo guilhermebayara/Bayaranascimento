@@ -1,9 +1,8 @@
-// A memória como conversa de grupo (MEM-35, prévia; src/lib/conversa-em-grupo.ts). A fila do grupo: as
-// mensagens de todos na ordem do envio, a linha do dia, o nome só no primeiro balão de cada sequência e o
-// rascunho de antes no fim. A página de antes continua sendo a que os outros testes conferem: a prévia fica
-// atrás de import.meta.env.VITEST, como as vozes de exemplo do Natal.
+// A memória como conversa de WhatsApp (MEM-35, construída na MEM-36; src/lib/conversa-em-grupo.ts). A fila do
+// grupo: as mensagens de todos na ordem do envio, a linha do dia, o nome só no primeiro balão de cada sequência e o
+// rascunho de antes no fim. As permissões estão em testes/conversa-whatsapp.test.ts.
 import { describe, expect, it } from 'vitest';
-import type { MensagemNaTela } from '../src/lib/conversa';
+import { mensagensNaTela, ordemComAsApagadas, type MensagemNaTela } from '../src/lib/conversa';
 import { barrasDaOnda, conversaEmGrupo, horaDe, linhaDoDia, quemEstaNaConversa } from '../src/lib/conversa-em-grupo';
 
 const fs = 'node:fs';
@@ -83,18 +82,38 @@ describe('a fila do grupo', () => {
   });
 });
 
-describe('a prévia não chega aos testes de antes nem à produção', () => {
-  it('a página só troca os relatos pela conversa em grupo fora dos testes, e a de antes continua em ?conversa=antes', () => {
-    expect(ler('src/pages/memorias/[id].astro')).toContain("const comoGrupo = !import.meta.env.VITEST && Astro.url.searchParams.get('conversa') !== 'antes';");
-  });
-  it('a reação em mensagem só existe onde há acervo de exemplo, e confere quem vê a mensagem', () => {
-    const rota = ler('src/pages/api/reacoes.ts');
-    expect(rota).toContain("if (!ehSimbolo(simbolo) || !temAcervoDeExemplo()) return responder(request, volta, { erro: 'Reação desconhecida.' });");
-    expect(rota).toContain("mensagem.situacao !== 'publicada' || !veORelato(mensagem, usuario, await pessoasQueONaoVe(usuario))");
-  });
+describe('a conversa no aparelho', () => {
   it('no toque, nada da conversa fica preso na borda da tela (a banda do Safari do iPhone)', () => {
     const css = ler('src/visual/telas/papo.css');
     const semOComMouse = css.replace(/@media \(hover: hover\) and \(pointer: fine\) \{[\s\S]*?\n\}/g, '');
     expect(semOComMouse).not.toMatch(/position:\s*(sticky|fixed)/);
+  });
+  it('deslizar para responder respeita a rolagem do aparelho e o movimento reduzido', () => {
+    const css = ler('src/visual/telas/papo.css');
+    expect(css).toMatch(/@media \(hover: none\) and \(pointer: coarse\) \{\s*\.balao \{\s*touch-action: pan-y;/);
+    expect(ler('src/lib/cliente/grupo.ts')).toContain('if (!calmo.matches) gesto.li.style.transform');
+  });
+});
+
+describe('a ordem com as apagadas (MEM-36)', () => {
+  it('cada apagada fica logo depois da mensagem que vinha antes dela, e a que sai agora também', () => {
+    const antes = [{ id: 1 }, { id: 2, apagadaEm: 'x' }, { id: 3 }, { id: 4 }];
+    // A 3 sai agora; a 5 é nova
+    expect(ordemComAsApagadas(antes, [1, 4, undefined])).toEqual([{ nova: 0 }, { apagada: 2 }, { apagada: 3 }, { nova: 1 }, { nova: 2 }]);
+    // A primeira apagada vem antes de tudo
+    expect(ordemComAsApagadas([{ id: 1, apagadaEm: 'x' }, { id: 2 }], [2])).toEqual([{ apagada: 1 }, { nova: 0 }]);
+    // Apagar a última: só os lugares
+    expect(ordemComAsApagadas([{ id: 1 }], [])).toEqual([{ apagada: 1 }]);
+  });
+  it('a apagada chega à tela só como o lugar dela, sem texto, áudio nem foto, e não é citada', () => {
+    const tela = mensagensNaTela(
+      [{ id: 1, tipo: 'texto', texto: 'segredo', apagadaEm: 'x' }, { id: 2, tipo: 'texto', texto: 'cita', citaId: 1 }],
+      new Map(),
+      new Map(),
+      () => undefined,
+    );
+    expect(tela[0]).toMatchObject({ id: 1, apagada: true });
+    expect(JSON.stringify(tela[0])).not.toContain('segredo');
+    expect(tela[1]).toMatchObject({ citaId: null, citacao: null });
   });
 });

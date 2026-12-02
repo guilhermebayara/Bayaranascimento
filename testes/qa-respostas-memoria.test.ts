@@ -41,10 +41,7 @@ describe('P52: o relato que já está inteiro na abertura', () => {
   const semAudio = () => 0;
   it('não repete o bilhete quando é o único, sem áudio, e coube inteiro', () => {
     expect(relatoJaEstaNaAbertura([relato], trechoDoRelato(relato.texto), semAudio)).toBe(true);
-    // As vozes recebem o aviso (MEM-30): o relato que coube inteiro na abertura não repete as vozes dos outros, mas a
-    // voz de quem olha aparece sempre (MEM-33)
-    expect(pagina).toContain('semRepetir={relatoSoNaAbertura}');
-    expect(ler('src/lib/vozes.ts')).toContain("vozes: relatos.filter((r) => r.situacao === 'publicada' && (!semRepetir || r.id === meu?.id)),");
+    // Desde a MEM-36, a conversa mostra todas as mensagens, como um grupo, mesmo quando o relato coube na abertura
   });
   it('continua quando o trecho cortou o texto', () => {
     const longo = { ...relato, texto: `${'Uma frase comprida que não acaba nunca mais. '.repeat(6)}\n\nE um segundo parágrafo.` };
@@ -83,17 +80,16 @@ describe('P54: quem já contou (desde a MEM-30, a caixa do pé no lugar do convi
     // (escolha 5 do Gui, 1º/12/2026)
     expect(pagina).not.toContain('class="convite miolo"');
     expect(pagina).not.toContain('class="contou miolo"');
-    const vozes = ler('src/components/memoria/Vozes.astro');
-    expect(vozes).toMatch(/registraramPorMim \? \([\s\S]*?\) : \(\s*<LugarDeContar \{\.\.\.p\} meu=\{meu\} estado=\{estado\} minhas=\{minhas\} \/>/);
-    // O texto do atalho é o da ação: "Contar mais" (resposta 12A do Gui, 30/11/2026), ou "Continuar meu relato" no
-    // rascunho (45-N8)
-    expect(pagina).toContain(": lugar.estado === 'publicado' ? 'Contar mais' : 'Contar como foi';");
+    // Desde a MEM-36, a caixa da conversa (sem "Publicar relato": cada mensagem entra na hora)
+    const conversa = ler('src/components/memoria/ConversaEmGrupo.astro');
+    expect(conversa).toMatch(/p\.registraramPorMim \? \([\s\S]*?\) : \(\s*<>/);
+    expect(conversa).toContain('<div class="papo-caixa" data-caixa');
+    // O texto do atalho é o da ação: "Contar mais" (resposta 12A do Gui, 30/11/2026)
+    expect(pagina).toContain("temConteudo(meu.id) ? 'Contar mais' : 'Contar como foi';");
     expect(pagina).toMatch(/<a class="acao" href="#contar" data-ir-contar>\s*\{textoDaAcao\}/);
-    // Nenhum botão cheio na página da memória: o único é "Publicar relato", no lugar de contar, quando há o que publicar
+    // Nenhum botão cheio na página da memória nem na conversa
     expect(pagina.match(/class="botao"/g)).toBeNull();
-    const lugar = ler('src/components/memoria/LugarDeContar.astro');
-    expect(lugar.match(/class="botao"/g)).toHaveLength(1);
-    expect(lugar).toContain('<button type="button" class="botao" data-publicar hidden>');
+    expect(conversa).not.toContain('data-publicar');
   });
 });
 

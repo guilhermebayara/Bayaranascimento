@@ -24,15 +24,15 @@ describe('a página do relato', () => {
     expect(pagina).toMatch(/action="\/api\/lixeira"[\s\S]*?name="acao" value="descartar-relato"/);
   });
 
-  it('o relato publicado por outra pessoa continua em "Na memória"', () => {
-    expect(pagina).toContain("r.situacao === 'publicada' && (bloqueado || r.id !== existente?.id)");
+  it('o relato publicado por outra pessoa fica na conversa da memória, e a página leva a ela (MEM-36)', () => {
+    expect(pagina).toContain('Ver a conversa');
   });
 
   it('o título diz de quem é o relato (P5)', () => {
     expect(pagina).toContain("const tituloDaPagina = por === usuario.pessoa ? 'Meu relato' : `Relato de ${nome(por)}`;");
     expect(pagina).toContain('<Pagina titulo={tituloDaPagina}');
     // A aba do navegador também diz de quem é, quando não é o próprio
-    expect(pagina).toContain("aba={`${por === usuario.pessoa ? 'Relato' : tituloDaPagina}: ${memoria.titulo}`}");
+    expect(pagina).toContain('aba={`${tituloDaPagina}: ${memoria.titulo}`}');
   });
 });
 

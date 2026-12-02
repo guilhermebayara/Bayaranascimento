@@ -22,11 +22,15 @@ describe('Início e carta', () => {
 
 describe('memória', () => {
   const memoria = ler('src/pages/memorias/[id].astro');
-  it('45-N8: com o relato em rascunho, a linha avisa e o botão continua o relato', () => {
-    // Desde a MEM-30, a linha do fim saiu: o rascunho fica no lugar de contar, com "Rascunho, só você vê"
-    expect(memoria).toContain("const lugar = estadoDoLugar(relatos, usuario.pessoa);");
-    expect(memoria).toContain("lugar.estado === 'rascunho' ? 'Continuar meu relato'");
-    expect(ler('src/components/memoria/LugarDeContar.astro')).toContain('<span class="selo lugar__selo" data-em="rascunho">Rascunho, só você vê</span>');
+  it('45-N8: o rascunho de antes avisa em cima da caixa, com "Enviar agora" e "Descartar" (MEM-36)', () => {
+    // Desde a MEM-36, relato nenhum nasce rascunho numa memória publicada; o que ficou de antes aparece no fim da
+    // conversa, tracejado, com "Só você vê", e o aviso em cima da caixa
+    expect(memoria).toContain("meuRascunho={meu?.situacao === 'rascunho' ? meu : undefined}");
+    const conversa = ler('src/components/memoria/ConversaEmGrupo.astro');
+    expect(conversa).toContain('estavam guardadas como rascunho, e só você vê.');
+    expect(conversa).toContain('Enviar agora');
+    expect(conversa).toContain('Descartar');
+    expect(ler('src/components/memoria/Balao.astro')).toContain('<span data-so-voce>Só você vê</span>');
   });
 });
 

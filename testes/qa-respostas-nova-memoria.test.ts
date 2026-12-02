@@ -110,9 +110,9 @@ describe('a zona de perigo quieta', () => {
 });
 
 describe('P137 e P147: o relato', () => {
-  it('"Quem está contando" fica numa linha recolhida, depois do texto, na memória nova e no relato', () => {
+  it('"Quem está contando" fica numa linha recolhida, depois do texto, na memória nova (na conversa, desde a MEM-36, é "Por outra pessoa", no "+")', () => {
     // O relato como conversa: a linha vem depois da janela de escrever
-    for (const tela of [nova, relato]) {
+    for (const tela of [nova]) {
       const linha = tela.indexOf('<summary>Estou escrevendo por outra pessoa</summary>');
       expect(linha).toBeGreaterThan(tela.indexOf('<Janela modo='));
       expect(tela.slice(linha, linha + 400)).toMatch(/<span>Quem está contando<\/span>\s*<select name="(relatoPor|por)"/);
@@ -120,8 +120,8 @@ describe('P137 e P147: o relato', () => {
   });
   it('fechar a linha volta para quem está escrevendo', () => {
     expect(nova).toMatch(/relatoPor\.selectedIndex = 0;\s*relatoPor\.dispatchEvent\(new Event\('change', \{ bubbles: true \}\)\);/);
-    // No relato, trocar quem conta abre o relato daquela pessoa; fechar a linha volta para quem escreve
-    expect(relato).toMatch(/if \(!linha\.open && select\.selectedIndex !== 0\) \{\s*select\.selectedIndex = 0;\s*quemConta\.requestSubmit\(\);/);
+    // A página do relato não escolhe mais quem conta (MEM-36): ela só serve ao rascunho de antes, de quem já está no endereço
+    expect(relato).not.toContain('Estou escrevendo por outra pessoa');
   });
   it('o relato tem o caminho de volta sem salvar, ao lado do botão', () => {
     const acoes = relato.slice(relato.indexOf('<p class="relato-conversa__acoes">'), relato.indexOf('</Janela>'));
