@@ -21,7 +21,7 @@ import { coresDasPessoas } from '../../../lib/familias';
 import { FASES, Familia, PAPEIS, nomeDoPapel, periodosDasFases, QUALIDADES, faseAtual, type Papel, type Qualidade, type TipoDeFase } from '../../../lib/parentesco';
 import { pessoasComAcesso } from '../../../lib/servidor/acesso';
 import { podeEditarIntegrante, podeExcluirPessoa, podeMexerEmLaco, podePedirExclusao, podeMudarLacoDoCoracao, podeMudarQuemVeOCasal } from '../../../lib/servidor/permissoes';
-import { casalDesfeito, ehEx, opcoesDeQuemVe, opcoesDoModo, situacaoDoCasal } from '../../../lib/ex-casal';
+import { apareceComoCasal, casalDesfeito, ehEx, opcoesDeQuemVe, opcoesDoModo, situacaoDoCasal } from '../../../lib/ex-casal';
 import { enderecoDoLaco } from '../../../lib/pagina-do-laco';
 import { nomeDaProximidade, proximidadePadrao } from '../../../lib/circulo';
 import { proximidadesDoCirculo } from '../../../lib/servidor/circulo';
@@ -399,10 +399,9 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
               </label>
             </>
           ) : passo === 'casal' ? (
-            <>
-              <PrimeiraFase id="guia" />
+            <PrimeiraFase id="guia">
               <FasesDepois id="guia-fase-depois" rotuloDaPrimeira="rotulo-fase-guia" />
-            </>
+            </PrimeiraFase>
           ) : (
             <>
               <Opcoes nome="qualidade" rotulo="Filiação" opcoes={opcoesDeFiliacao()} valor="biologica" id="rotulo-qualidade-guia" />
@@ -715,18 +714,19 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                           // Como o ex aparece para quem olha: só para ela, sem mudar o que os outros veem
                           const outro = c.casal.a === usuario.pessoa ? c.casal.b : c.casal.a;
                           const modo = modosDosExes.get(outro) ?? 'presente';
+                          const opcoes = opcoesDoModo(nome(outro), apareceComoCasal(c.casal));
                           return (
                             <div class="quem-ve" role="group" aria-labelledby={`rotulo-como-aparece-${c.casal.id}`} data-como-aparece>
                               <p class="rotulo suave" id={`rotulo-como-aparece-${c.casal.id}`}>Como {nome(outro)} aparece para você</p>
                               <div class="opcoes" role="radiogroup">
-                                {opcoesDoModo(nome(outro)).map((o) => (
+                                {opcoes.map((o) => (
                                   <label class="opcao">
                                     <input type="radio" name="comoAparece" value={o.valor} checked={modo === o.valor} />
                                     <span>{o.rotulo}</span>
                                   </label>
                                 ))}
                               </div>
-                              {opcoesDoModo(nome(outro)).map((o) => (
+                              {opcoes.map((o) => (
                                 <p class="dica" data-dica-de={o.valor} hidden={modo !== o.valor}>{o.dica}</p>
                               ))}
                               <p class="dica">Só muda para você. Os outros continuam vendo como antes.</p>
@@ -1035,10 +1035,11 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
 
                 {g.novo.laco === 'casal' && (
                   <>
-                    {/* Como no guiado: a primeira fase é de estar junto, e o resto da história entra por
-                        "Adicionar o que aconteceu depois" (decisão do Gui, 18/11/2026) */}
-                    <PrimeiraFase id="novo" />
-                    <FasesDepois id={`fase-depois-${g.id}`} rotuloDaPrimeira="rotulo-fase-novo" />
+                    {/* Como no guiado: "Estão juntos hoje?" primeiro; fases no meio por "Adicionar o que aconteceu
+                        depois", e no Não o fim vem em "Como terminou?" (decisão do Gui, 2/12) */}
+                    <PrimeiraFase id="novo">
+                      <FasesDepois id={`fase-depois-${g.id}`} rotuloDaPrimeira="rotulo-fase-novo" />
+                    </PrimeiraFase>
                     <p class="dica">As datas são opcionais. A história também pode ser contada depois, na edição do casal.</p>
                     <label class="marcar">
                       <input type="checkbox" name="visibilidade" value="privado" />

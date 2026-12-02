@@ -1673,6 +1673,24 @@
 .pagina-de-formulario .fases-depois :is(.fases-depois__mais, .fases-depois__tirar)[hidden] {
   display: none;
 }
+/* Cadastro do casal: "Estão juntos hoje?", primeira fase, fases no meio e, no Não, "Como terminou?"
+   (decisão do Gui, 2/12). O bloco do fim ganha fio em cima, separando o começo do desfecho. */
+.pagina-de-formulario .primeira-fase {
+  display: grid;
+  gap: var(--e-5);
+}
+.pagina-de-formulario .primeira-fase__juntos .segmentado {
+  justify-self: start;
+}
+.pagina-de-formulario .primeira-fase__inicio,
+.pagina-de-formulario .primeira-fase__fim-campos {
+  display: grid;
+  gap: var(--e-5);
+}
+.pagina-de-formulario .primeira-fase__fim {
+  padding-top: var(--e-4);
+  border-top: 1px solid var(--fio);
+}
 /* "Já é da família": a caixa e a dica coladas, como um grupo só */
 .pagina-de-formulario .ja-da-familia {
   display: grid;

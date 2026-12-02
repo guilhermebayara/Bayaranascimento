@@ -135,8 +135,19 @@ export function naListaDeQuemOlha(modo: ModoDoEx | undefined): 'normal' | 'tarja
   return modo === 'discreto' ? 'tarja' : modo === 'fora' ? 'fora' : 'normal';
 }
 
-/** As opções do formulário, com o que cada uma faz, ditas para quem escolhe. */
-export function opcoesDoModo(nome: string): { valor: ModoDoEx; rotulo: string; dica: string }[] {
+/**
+ * As opções do formulário, com o que cada uma faz, ditas para quem escolhe.
+ * Quando o ex nunca foi da família (`naArvore = false`, Gui, 2/12), as dicas não falam em tirar da
+ * árvore: dizem que ele já não aparece lá e explicam o que muda fora dela.
+ */
+export function opcoesDoModo(nome: string, naArvore = true): { valor: ModoDoEx; rotulo: string; dica: string }[] {
+  if (!naArvore) {
+    return [
+      { valor: 'presente', rotulo: 'Presente', dica: `${nome} aparece para você como para todo mundo.` },
+      { valor: 'discreto', rotulo: 'Discreto', dica: `${nome} já não aparece na árvore. Sai também da sua busca. Em Pessoas e em “Quem estava”, fica com o retrato e o nome borrados, sem abrir nada.` },
+      { valor: 'fora', rotulo: 'Fora', dica: `${nome} já não aparece na árvore. Fora tira ${nome} também de Pessoas e de “Quem estava”.` },
+    ];
+  }
   return [
     { valor: 'presente', rotulo: 'Presente', dica: `${nome} aparece para você como para todo mundo.` },
     { valor: 'discreto', rotulo: 'Discreto', dica: `Na sua árvore, ${nome} fica com uma tarja sobre o nome, sem abrir nada, e o caminho até os parentes continua. Sai da sua página e do seu círculo.` },

@@ -67,7 +67,7 @@ const inicio = (n: number) => (numerada === undefined ? 'faseInicio' : `fase-${n
     const atualizar = () => {
       mais.hidden = linhas.every((l) => !l.hidden);
       const temDepois = linhas.some((l) => !l.hidden && l.querySelector<HTMLSelectElement>('[data-tipo-da-fase]')!.value);
-      if (rotulo) rotulo.textContent = temDepois ? 'Como estavam?' : hoje;
+      if (rotulo && !caixa.closest('[data-primeira-fase]')) rotulo.textContent = temDepois ? 'Como estavam?' : hoje;
       caixa.dispatchEvent(new CustomEvent('fases-depois', { bubbles: true }));
     };
     const campos = (linha: HTMLElement) => [...linha.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')];

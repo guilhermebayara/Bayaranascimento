@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { aplicarComoOsExesAparecem, type DadosDaArvore } from '../src/lib/arvore-montagem';
-import { casalDesfeito, exesDe, modosQueValem, naListaDeQuemOlha } from '../src/lib/ex-casal';
+import { casalDesfeito, exesDe, modosQueValem, naListaDeQuemOlha, opcoesDoModo } from '../src/lib/ex-casal';
 import { Familia, podeVerCasal, type Casal } from '../src/lib/parentesco';
 import { podeEscolherComoOExAparece, podeMudarQuemVeOCasal } from '../src/lib/servidor/permissoes';
 import { temSqlite, type D1DeTeste } from './apoio/d1';
@@ -116,6 +116,19 @@ describe('como o ex aparece para mim', () => {
     expect(naListaDeQuemOlha('fora')).toBe('fora');
     expect(naListaDeQuemOlha('presente')).toBe('normal');
     expect(naListaDeQuemOlha(undefined)).toBe('normal');
+  });
+  it('as dicas de "Como Fulano aparece para você" mudam quando o ex nunca foi da família (Gui, 2/12)', () => {
+    const daFamilia = Object.fromEntries(opcoesDoModo('Aguilar', true).map((o) => [o.valor, o.dica]));
+    expect(daFamilia.discreto).toContain('Na sua árvore, Aguilar fica com uma tarja');
+    expect(daFamilia.fora).toContain('Aguilar sai também da sua árvore.');
+
+    const foraDaArvore = Object.fromEntries(opcoesDoModo('Jean', false).map((o) => [o.valor, o.dica]));
+    expect(foraDaArvore.presente).toBe('Jean aparece para você como para todo mundo.');
+    expect(foraDaArvore.discreto).toBe('Jean já não aparece na árvore. Sai também da sua busca. Em Pessoas e em “Quem estava”, fica com o retrato e o nome borrados, sem abrir nada.');
+    expect(foraDaArvore.fora).toBe('Jean já não aparece na árvore. Fora tira Jean também de Pessoas e de “Quem estava”.');
+
+    const editar = readFileSync('src/pages/pessoas/[id]/editar.astro', 'utf-8');
+    expect(editar).toContain('opcoesDoModo(nome(outro), apareceComoCasal(c.casal))');
   });
 });
 

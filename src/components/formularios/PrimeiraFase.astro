@@ -1,13 +1,19 @@
 ---
-// A primeira fase no cadastro do casal (guiado e "Adicionar casal"): "Como estão hoje?", só com o que é
-// estar junto, e quando começou, com mês e dia opcionais. O namoro pergunta, logo embaixo, "Já é da
-// família". As quatro opções ficam em pílulas, como antes: no seletor segmentado (liberado pelo Gui em
-// 18/11/2026 onde a escolha troca o que aparece embaixo) elas não cabem lado a lado em 390 px. O fim e o resto
-// da história vêm depois, em "Adicionar o que aconteceu depois" (FasesDepois.astro), que troca a pergunta
-// por "Como estavam?". Os campos são as linhas paralelas do cadastro (faseTipo, faseInicioAno...).
+// A primeira pergunta no cadastro do casal (guiado e "Adicionar casal", decisão do Gui, 2/12):
+// "Estão juntos hoje?" no seletor segmentado (Sim e Não).
+// - Sim: "Como estão hoje?" (as quatro fases de estar junto, em pílulas), "Começou em" e, no namoro
+//   de hoje sem fase depois, "Já é da família".
+// - Não: "Como estavam?" com "Começou em", o <slot /> para "Adicionar o que aconteceu depois" (fases
+//   no meio, em ordem cronológica) e "Como terminou?" (as fases de fim de fases-do-formulario.ts, em
+//   pílulas) com "Terminou em".
+// Sem script, as perguntas do Sim e do Não aparecem juntas, com uma dica curta dizendo o que preencher,
+// e o servidor recusa o que não fecha em src/lib/fases-do-formulario.ts.
 import CampoData from '../CampoData.astro';
 import Opcoes from '../Opcoes.astro';
+import Segmentado from '../visual/Segmentado.astro';
 import JaDaFamilia from './JaDaFamilia.astro';
+import { FASES_DE_FIM } from '../../lib/fases-do-formulario';
+import { FASES } from '../../lib/parentesco';
 
 interface Props {
   /** "guia" ou "novo": os ids da página */
@@ -20,25 +26,67 @@ const DE_HOJE: [string, string][] = [
   ['casamento', 'Casamento'],
   ['uniao', 'União'],
 ];
+const DE_FIM: [string, string][] = FASES_DE_FIM.map((tipo) => [tipo, FASES[tipo]]);
 ---
 
-<div class="primeira-fase" data-primeira-fase>
-  <Opcoes nome="faseTipo" rotulo="Como estão hoje?" opcoes={DE_HOJE} valor="casamento" id={`rotulo-fase-${id}`} />
+<div class="primeira-fase" data-primeira-fase data-rotulo-da-primeira={`rotulo-fase-${id}`}>
+  <div class="campo primeira-fase__juntos">
+    <span id={`rotulo-juntos-${id}`}>Estão juntos hoje?</span>
+    <Segmentado
+      rotulo="Estão juntos hoje?"
+      nome="estaoJuntos"
+      opcoes={[
+        { valor: 'sim', texto: 'Sim', atual: true },
+        { valor: 'nao', texto: 'Não' },
+      ]}
+    />
+    <noscript>
+      <p class="dica">Se marcar “Sim”, preencha “Como estão hoje?” e “Começou em”. Se marcar “Não”, preencha também “Como terminou?”.</p>
+    </noscript>
+  </div>
+
+  <div class="primeira-fase__inicio">
+    <Opcoes nome="faseTipo" rotulo="Como estão hoje?" opcoes={DE_HOJE} valor="casamento" id={`rotulo-fase-${id}`} />
+    <CampoData prefixo="faseInicio" id={`${id}-fase-inicio`} rotuloAno="Começou em" />
+    <JaDaFamilia id={`ja-da-familia-${id}`} />
+  </div>
+
+  <slot />
+
+  <div class="primeira-fase__fim" data-como-terminou data-para="nao" hidden>
+    <div class="primeira-fase__fim-campos">
+      <Opcoes nome="faseFimTipo" rotulo="Como terminou?" opcoes={DE_FIM} id={`rotulo-fim-${id}`} />
+      <CampoData prefixo="faseFim" id={`${id}-fase-fim`} rotuloAno="Terminou em" />
+    </div>
+  </div>
 </div>
-<CampoData prefixo="faseInicio" id={`${id}-fase-inicio`} rotuloAno="Começou em" />
-<JaDaFamilia id={`ja-da-familia-${id}`} />
 
 <script>
-  // "Já é da família" só vale para o namoro de hoje: some, desmarcado, com outra escolha ou com uma fase depois
+  // "Estão juntos hoje?" troca entre o caminho do Sim e o do Não. "Já é da família" continua só no namoro
+  // de hoje (sem fase depois e com Sim marcado). Ao voltar para Sim, os campos de "Como terminou?" limpam.
   for (const bloco of document.querySelectorAll<HTMLElement>('[data-primeira-fase]')) {
     const formulario = bloco.closest('form');
-    const marca = formulario?.querySelector<HTMLElement>('[data-ja-da-familia]');
-    if (!formulario || !marca) continue;
+    const marca = bloco.querySelector<HTMLElement>('[data-ja-da-familia]');
+    const fim = bloco.querySelector<HTMLElement>('[data-como-terminou]');
+    const rotulo = document.getElementById(bloco.dataset.rotuloDaPrimeira ?? '');
+    if (!formulario || !marca || !fim) continue;
     const caixa = marca.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const radiosFim = [...fim.querySelectorAll<HTMLInputElement>('input[name="faseFimTipo"]')];
+    const limparFim = () => {
+      for (const r of radiosFim) r.checked = false;
+      for (const campo of fim.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input:not([type="radio"]), select')) {
+        campo.value = '';
+      }
+    };
     const aplicar = () => {
-      const tipo = bloco.querySelector<HTMLInputElement>('input:checked')?.value;
+      const juntos = bloco.querySelector<HTMLInputElement>('input[name="estaoJuntos"]:checked')?.value !== 'nao';
+      const tipo = bloco.querySelector<HTMLInputElement>('input[name="faseTipo"]:checked')?.value;
       const depois = [...formulario.querySelectorAll<HTMLSelectElement>('[data-tipo-da-fase]')].some((s) => s.value);
-      marca.hidden = tipo !== 'namoro' || depois;
+      if (rotulo) rotulo.textContent = !juntos || depois ? 'Como estavam?' : 'Como estão hoje?';
+      fim.hidden = juntos;
+      for (const r of radiosFim) r.required = !juntos;
+      if (juntos) limparFim();
+      marca.hidden = !juntos || tipo !== 'namoro' || depois;
       if (marca.hidden) caixa.checked = false;
     };
     formulario.addEventListener('change', aplicar);

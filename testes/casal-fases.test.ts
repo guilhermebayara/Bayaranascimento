@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { proximidadePadrao } from '../src/lib/circulo';
 import { exDoAmigo, rotuloDoCasalDoCoracao, separarAmizades, situacaoDoCasal } from '../src/lib/ex-casal';
-import { lerFasesDoFormulario, lerJaDaFamilia } from '../src/lib/fases-do-formulario';
+import { FASES_DE_FIM, lerFasesDoFormulario, lerJaDaFamilia } from '../src/lib/fases-do-formulario';
 import { aniversariosDeCasamento, anosDeCasados } from '../src/lib/painel';
 import { Familia, apareceComoCasal, apareceComoCoracao, comoOCasalAparece, periodosDasFases, type Casal, type Fase } from '../src/lib/parentesco';
 
@@ -170,6 +170,79 @@ describe('as fases como chegam do formulário', () => {
     expect(periodosDasFases(casados.fases, { completas: true })).toEqual(['2015 a 5 de dezembro de 2020', 'desde 5 de dezembro de 2020']);
     expect(periodosDasFases(casados.fases)).toEqual(['2015 a 2020', 'desde 2020']);
   });
+  it('"Estão juntos hoje?" (Gui, 2/12): Sim deixa o fim em branco; Não junta a fase de fim no final, depois das fases do meio', () => {
+    expect(FASES_DE_FIM).toEqual(['separacao', 'amizade']);
+    expect(
+      lerFasesDoFormulario(
+        formulario([
+          ['estaoJuntos', 'sim'],
+          ['faseTipo', 'namoro'], ['faseInicioAno', '2015'],
+          ['faseTipo', 'casamento'], ['faseInicioAno', '2020'],
+        ]),
+      ),
+    ).toEqual({
+      fases: [
+        { tipo: 'namoro', inicioAno: 2015, inicioMes: null, inicioDia: null, fimAno: null, fimMes: null, fimDia: null },
+        { tipo: 'casamento', inicioAno: 2020, inicioMes: null, inicioDia: null, fimAno: null, fimMes: null, fimDia: null },
+      ],
+    });
+    expect(
+      lerFasesDoFormulario(
+        formulario([
+          ['estaoJuntos', 'nao'],
+          ['faseTipo', 'namoro'], ['faseInicioAno', '2010'],
+          ['faseTipo', 'casamento'], ['faseInicioAno', '2014'],
+          ['faseFimTipo', 'separacao'], ['faseFimAno', '2019'], ['faseFimMes', '8'], ['faseFimDia', '12'],
+        ]),
+      ),
+    ).toEqual({
+      fases: [
+        { tipo: 'namoro', inicioAno: 2010, inicioMes: null, inicioDia: null, fimAno: null, fimMes: null, fimDia: null },
+        { tipo: 'casamento', inicioAno: 2014, inicioMes: null, inicioDia: null, fimAno: null, fimMes: null, fimDia: null },
+        { tipo: 'separacao', inicioAno: 2019, inicioMes: 8, inicioDia: 12, fimAno: null, fimMes: null, fimDia: null },
+      ],
+    });
+    expect(
+      lerFasesDoFormulario(
+        formulario([
+          ['estaoJuntos', 'nao'],
+          ['faseTipo', 'namoro'], ['faseInicioAno', '2014'],
+          ['faseFimTipo', 'amizade'], ['faseFimAno', '2018'],
+        ]),
+      ),
+    ).toEqual({
+      fases: [
+        { tipo: 'namoro', inicioAno: 2014, inicioMes: null, inicioDia: null, fimAno: null, fimMes: null, fimDia: null },
+        { tipo: 'amizade', inicioAno: 2018, inicioMes: null, inicioDia: null, fimAno: null, fimMes: null, fimDia: null },
+      ],
+    });
+  });
+  it('"Estão juntos hoje?" recusa o que não fecha, inclusive sem script', () => {
+    expect(lerFasesDoFormulario(formulario([['estaoJuntos', 'nao'], ['faseTipo', 'namoro']]))).toEqual({
+      erro: 'Escolha como terminou, em “Como terminou?”.',
+    });
+    expect(lerFasesDoFormulario(formulario([['estaoJuntos', 'nao'], ['faseTipo', 'namoro'], ['faseFimTipo', 'casamento']]))).toEqual({
+      erro: 'Escolha como terminou, em “Como terminou?”.',
+    });
+    expect(lerFasesDoFormulario(formulario([['estaoJuntos', 'nao'], ['faseTipo', 'namoro'], ['faseFimTipo', 'separacao'], ['faseFimAno', ''], ['faseFimMes', '3']]))).toEqual({
+      erro: 'Separação: informe pelo menos o ano.',
+    });
+    expect(lerFasesDoFormulario(formulario([['estaoJuntos', 'nao'], ['faseTipo', 'namoro'], ['faseInicioAno', '2018'], ['faseFimTipo', 'separacao'], ['faseFimAno', '2015']]))).toEqual({
+      erro: 'O fim não pode ser antes do começo.',
+    });
+    expect(lerFasesDoFormulario(formulario([['estaoJuntos', 'sim'], ['faseTipo', 'casamento'], ['faseFimTipo', 'separacao']]))).toEqual({
+      erro: 'Se estão juntos hoje, deixe “Como terminou?” em branco. Se não estão, marque “Não”.',
+    });
+    expect(lerFasesDoFormulario(formulario([['estaoJuntos', 'sim'], ['faseTipo', 'casamento'], ['faseFimAno', '2020']]))).toEqual({
+      erro: 'Se estão juntos hoje, deixe “Como terminou?” em branco. Se não estão, marque “Não”.',
+    });
+    expect(lerFasesDoFormulario(formulario([['estaoJuntos', 'sim'], ['faseTipo', 'namoro'], ['faseTipo', 'separacao']]))).toEqual({
+      erro: 'Se não estão mais juntos, marque “Não” em “Estão juntos hoje?”.',
+    });
+    expect(lerFasesDoFormulario(formulario([['estaoJuntos', 'talvez'], ['faseTipo', 'namoro']]))).toEqual({
+      erro: 'Informe se estão juntos hoje.',
+    });
+  });
 });
 
 describe('o formulário do casal', () => {
@@ -186,10 +259,13 @@ describe('o formulário do casal', () => {
     expect(depois).toContain('<CampoData prefixo={inicio(n)}');
     expect(editar).not.toMatch(/Já terminou|name="terminou"/);
   });
-  it('"Como estão hoje?" só com o que é estar junto, e "Já é da família" só aparece com o namoro de hoje', () => {
+  it('"Estão juntos hoje?" vem antes da fase; Sim fica com "Como estão hoje?" e "Já é da família" só no namoro de hoje; Não traz "Como terminou?"', () => {
+    expect(primeira).toContain('nome="estaoJuntos"');
     expect(primeira).toContain('<Opcoes nome="faseTipo" rotulo="Como estão hoje?" opcoes={DE_HOJE} valor="casamento" id={`rotulo-fase-${id}`} />');
-    expect(primeira).toContain("marca.hidden = tipo !== 'namoro' || depois;");
+    expect(primeira).toContain('<Opcoes nome="faseFimTipo" rotulo="Como terminou?" opcoes={DE_FIM} id={`rotulo-fim-${id}`} />');
+    expect(primeira).toContain("marca.hidden = !juntos || tipo !== 'namoro' || depois;");
     expect(primeira).toContain('<CampoData prefixo="faseInicio"');
+    expect(primeira).toContain('<CampoData prefixo="faseFim"');
     expect(editar).toContain("{faseAtual(c.casal)?.tipo === 'namoro' && <JaDaFamilia");
     expect(ler('src/components/formularios/JaDaFamilia.astro')).toContain('<input type="hidden" name="jaDaFamiliaPergunta" value="1" />');
   });
