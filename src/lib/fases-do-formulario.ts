@@ -8,8 +8,11 @@
 // - em linhas paralelas, do cadastro do casal: faseTipo, faseInicioAno, faseInicioMes, faseInicioDia, uma
 //   linha por fase, na ordem. A primeira é "Como estão hoje?"; as outras, o que aconteceu depois.
 // Linha sem tipo é ignorada. Mês e dia são opcionais, como nas outras datas do site, e só valem com o ano.
-import { FASES, type Fase, type TipoDeFase } from './parentesco';
+import { FASES, FASES_JUNTOS, type Fase, type TipoDeFase } from './parentesco';
 import { validarData } from './servidor/conteudo';
+
+/** As fases que encerram um casal, na ordem em que aparecem em "Como terminou?" (Gui, 2/12). */
+export const FASES_DE_FIM: readonly TipoDeFase[] = ['separacao', 'amizade'];
 
 export interface Formulario {
   get(nome: string): FormDataEntryValue | null;
@@ -73,6 +76,45 @@ export function lerFasesDoFormulario(dados: Formulario): { fases: Fase[] } | { e
     });
   }
   if (fases.length === 0) return { erro: 'Informe pelo menos uma fase, como namoro ou casamento.' };
+
+  // "Estão juntos hoje?" no cadastro do casal (Gui, 2/12): Sim deixa "Como terminou?" em branco; Não pede a fase de fim
+  const juntosBruto = numeradas.length === 0 ? dados.get('estaoJuntos') : null;
+  if (juntosBruto !== null) {
+    const juntos = String(juntosBruto).trim();
+    if (juntos !== 'sim' && juntos !== 'nao') return { erro: 'Informe se estão juntos hoje.' };
+    const fimTipo = String(dados.get('faseFimTipo') ?? '').trim();
+    const fimData: Data = {
+      ano: numero(dados.get('faseFimAno')),
+      mes: numero(dados.get('faseFimMes')),
+      dia: numero(dados.get('faseFimDia')),
+    };
+    const preencheuFim = Boolean(fimTipo) || fimData.ano !== null || fimData.mes !== null || fimData.dia !== null;
+    if (juntos === 'sim') {
+      if (preencheuFim) return { erro: 'Se estão juntos hoje, deixe “Como terminou?” em branco. Se não estão, marque “Não”.' };
+      const ultima = fases[fases.length - 1];
+      if (!FASES_JUNTOS.includes(ultima.tipo)) return { erro: 'Se não estão mais juntos, marque “Não” em “Estão juntos hoje?”.' };
+    } else {
+      if (!fimTipo) return { erro: 'Escolha como terminou, em “Como terminou?”.' };
+      if (!FASES_DE_FIM.includes(fimTipo as TipoDeFase)) return { erro: 'Escolha como terminou, em “Como terminou?”.' };
+      const nome = FASES[fimTipo as TipoDeFase];
+      const problema = conferir(fimData, nome);
+      if (problema) return { erro: problema };
+      const anterior = fases[fases.length - 1];
+      if (anterior?.inicioAno && fimData.ano && antes(fimData, { ano: anterior.inicioAno, mes: anterior.inicioMes ?? null, dia: anterior.inicioDia ?? null })) {
+        return { erro: 'O fim não pode ser antes do começo.' };
+      }
+      fases.push({
+        tipo: fimTipo as TipoDeFase,
+        inicioAno: fimData.ano,
+        inicioMes: fimData.ano ? fimData.mes : null,
+        inicioDia: fimData.ano && fimData.mes ? fimData.dia : null,
+        fimAno: null,
+        fimMes: null,
+        fimDia: null,
+      });
+    }
+  }
+
   if (fases.length > 12) return { erro: 'São fases demais para um casal só.' };
   return { fases };
 }

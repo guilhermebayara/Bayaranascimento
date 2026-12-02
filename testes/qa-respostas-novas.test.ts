@@ -67,7 +67,7 @@ describe('laços', () => {
   });
   // Revisto pelo Gui em 18/11/2026: a primeira fase do cadastro é PrimeiraFase.astro
   it('47-N3: "Como estão hoje?" no "Adicionar laço" completo só oferece as fases de estar junto', () => {
-    expect(editar.match(/<PrimeiraFase id="(guia|novo)" \/>/g)?.length).toBe(2);
+    expect(editar.match(/<PrimeiraFase id="(guia|novo)"\s*\/?>/g)?.length).toBe(2);
     const primeira = ler('src/components/formularios/PrimeiraFase.astro');
     expect(primeira).toContain("['namoro', 'Namoro'],");
     expect(primeira).not.toMatch(/\['(separacao|amizade)'/);
