@@ -176,12 +176,11 @@
   background: var(--papel-recuo);
   scroll-margin-top: var(--e-6);
 }
-/* Sem nenhuma voz à vista, o título "Contar como foi" fica colado no lugar de contar, como em qualquer parte.
-   A voz de quem olha que coube na abertura fica ali, escondida, até a mensagem nova entrar nela */
-.vozes > .parte__titulo + .vozes__fio:not(:has(> :not([hidden]))) + .lugar {
+/* Sem nenhuma voz à vista, o título "Contar como foi" fica colado no lugar de contar, como em qualquer parte */
+.vozes > .parte__titulo + .vozes__fio:not(:has(> *)) + .lugar {
   margin-top: 0;
 }
-.vozes__fio:not(:has(> :not([hidden]))) {
+.vozes__fio:not(:has(> *)) {
   display: none;
 }
 .lugar__alto {
@@ -285,11 +284,7 @@
   }
 }
 
-/* --- A parede de fotos, sem símbolo nenhum (Parede.astro) ---------------------------------------------- */
-.parede-calma__conta {
-  margin: var(--e-2) 0 0;
-  text-align: center;
-}
+/* --- A parede de fotos, sem símbolo e sem conta (Parede.astro) ---------------------------------------------- */
 /* Na foto aberta, a galeria: reagir e baixar. A figura ganha um respiro embaixo, para o círculo do coração não
    encostar na borda da fila, que corta o que passa dela */
 .galeria__quadro figure {

@@ -21,11 +21,12 @@ export function estadoDoLugar<R extends RelatoDaConta>(relatos: R[], pessoa: str
 /**
  * As vozes da conversa: só os relatos publicados, na ordem em que foram contados. Rascunho nenhum vira voz:
  * o de quem olha fica na janela, no pé, e o que ela registra por outra pessoa vira uma linha, sem as mensagens.
- * O relato que coube inteiro na abertura não repete a voz.
+ * O relato que coube inteiro na abertura não repete a voz dos outros, mas a voz de quem olha aparece sempre,
+ * mesmo repetindo o texto da abertura (Gui, 1º/12, MEM-33). Só a dela: a lista já passou pelo filtro de quem vê.
  */
 export function vozesDaConversa<R extends RelatoDaConta>(relatos: R[], meu: R | undefined, semRepetir: boolean): { vozes: R[]; rascunhosPorOutros: R[] } {
   return {
-    vozes: semRepetir ? [] : relatos.filter((r) => r.situacao === 'publicada'),
+    vozes: relatos.filter((r) => r.situacao === 'publicada' && (!semRepetir || r.id === meu?.id)),
     rascunhosPorOutros: relatos.filter((r) => r.situacao === 'rascunho' && r.id !== meu?.id && r.por !== meu?.por),
   };
 }

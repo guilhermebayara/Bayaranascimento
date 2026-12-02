@@ -41,9 +41,10 @@ describe('P52: o relato que já está inteiro na abertura', () => {
   const semAudio = () => 0;
   it('não repete o bilhete quando é o único, sem áudio, e coube inteiro', () => {
     expect(relatoJaEstaNaAbertura([relato], trechoDoRelato(relato.texto), semAudio)).toBe(true);
-    // As vozes recebem o aviso (MEM-30) e não desenham nenhuma voz quando o relato coube inteiro na abertura
+    // As vozes recebem o aviso (MEM-30): o relato que coube inteiro na abertura não repete as vozes dos outros, mas a
+    // voz de quem olha aparece sempre (MEM-33)
     expect(pagina).toContain('semRepetir={relatoSoNaAbertura}');
-    expect(ler('src/lib/vozes.ts')).toContain("vozes: semRepetir ? [] : relatos.filter((r) => r.situacao === 'publicada'),");
+    expect(ler('src/lib/vozes.ts')).toContain("vozes: relatos.filter((r) => r.situacao === 'publicada' && (!semRepetir || r.id === meu?.id)),");
   });
   it('continua quando o trecho cortou o texto', () => {
     const longo = { ...relato, texto: `${'Uma frase comprida que não acaba nunca mais. '.repeat(6)}\n\nE um segundo parágrafo.` };

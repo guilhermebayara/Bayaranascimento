@@ -179,12 +179,12 @@ const ok = Astro.url.searchParams.get('ok');
 const erro = Astro.url.searchParams.get('erro');
 // "Relato publicado." fica junto da voz de quem publicou, onde a página chega, e não no alto, quatro telas
 // acima (resposta 7A do Gui à crítica dos formulários, 30/11/2026). A voz vem em ?voz= (a janela com script
-// manda) ou, sem ele, é o único relato publicado que quem olha registrou. Sem voz na conversa (o relato que
-// coube inteiro na abertura), o recado fica no alto, como antes.
+// manda) ou, sem ele, é o único relato publicado que quem olha registrou. Sem voz de quem olha na conversa
+// (o único relato é de outra pessoa), o recado fica no alto, como antes.
 const vozPedida = Number(Astro.url.searchParams.get('voz')) || 0;
 const meusPublicados = relatos.filter((r) => r.situacao === 'publicada' && r.registradoPor === usuario.pessoa);
 const vozDoRecado =
-  ok === 'Relato publicado.' && !erro && relatos.length > 0 && !relatoSoNaAbertura
+  ok === 'Relato publicado.' && !erro && relatos.length > 0
     ? (meusPublicados.find((r) => r.id === vozPedida) ?? (meusPublicados.length === 1 ? meusPublicados[0] : undefined))?.id
     : undefined;
 const recadoNoAlto = vozDoRecado === undefined ? ok : null;
@@ -450,7 +450,7 @@ if (pedidoDeCitacao && podeCitar && !lugar.registraramPorMim) {
         />
 
         {/* A parede de fotos, depois dos relatos, sem símbolo nenhum: reagir e baixar moram na foto aberta */}
-        {outrasFotos && <Parede memoria={memoria.id} fotos={memoria.fotos} publicada={publicada} reacoes={reacoes} />}
+        {outrasFotos && <Parede memoria={memoria.id} fotos={memoria.fotos} />}
       </div>
     </div>
 

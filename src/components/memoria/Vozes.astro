@@ -29,7 +29,7 @@ export interface Props {
   memoria: Memoria;
   eu: { pessoa: string; nome: string };
   relatos: Relato[];
-  /** o relato que coube inteiro na abertura não repete a voz */
+  /** o relato que coube inteiro na abertura não repete a voz dos outros; a de quem olha aparece sempre */
   semRepetir: boolean;
   conversa: Map<number, MensagemNaTela[]>;
   reacoes: Map<string, Map<SimboloDaReacao, string[]>>;
@@ -64,9 +64,6 @@ const { memoria, eu, relatos, conversa, reacoes, nome, retratoDe, familiaDe, fal
 const { meu, registraramPorMim, estado } = estadoDoLugar(relatos, eu.pessoa);
 const minhas = meu ? (conversa.get(meu.id) ?? []) : [];
 const { vozes, rascunhosPorOutros } = vozesDaConversa(relatos, meu, p.semRepetir);
-// A voz de quem olha que coube inteira na abertura não aparece, mas fica na página, escondida: a mensagem
-// nova que ela mandar entra nela, na hora (escolha 6 do Gui, 1º/12)
-const minhaEscondida = estado === 'publicado' && meu && !vozes.some((r) => r.id === meu.id) ? meu : undefined;
 const contaram = contaDeQuemContou(vozes);
 const titulo = contaram === 0 ? 'Contar como foi' : contaram === 1 ? 'Relato' : 'Relatos';
 const relatoDe = (r: Relato) => `/memorias/${memoria.id}/relato?por=${encodeURIComponent(r.por)}`;
@@ -87,7 +84,7 @@ const relatoDe = (r: Relato) => `/memorias/${memoria.id}/relato?por=${encodeURIC
   }
   <div class="vozes__fio">
     {
-      [...vozes, ...(minhaEscondida ? [minhaEscondida] : [])].map((relato) => (
+      vozes.map((relato) => (
         <Voz
           id={`relato-${relato.id}`}
           nome={nome(relato.por)}
@@ -98,7 +95,6 @@ const relatoDe = (r: Relato) => `/memorias/${memoria.id}/relato?por=${encodeURIC
           mensagens={conversa.get(relato.id) ?? []}
           minha={relato.por === eu.pessoa}
           citarEm={p.podeCitar && relato.registradoPor !== eu.pessoa ? `/memorias/${memoria.id}?cita=` : undefined}
-          escondida={relato === minhaEscondida}
         >
           {relato.id === p.vozDoRecado && <Recado slot="recado">{p.recado}</Recado>}
           <Fragment slot="antes">
