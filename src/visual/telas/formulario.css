@@ -667,6 +667,11 @@
 .pagina-de-formulario .em-frase__confira {
   gap: var(--e-3);
 }
+/* Depois de "Quem pode ver?", o resumo fica a pelo menos o dobro do espaço de dentro da pergunta (--e-5), também
+   no celular, onde o --e-7 sozinho dava só 40 px (Gui, 2/12) */
+.pagina-de-formulario .quem-pode-ver ~ .em-frase__confira {
+  margin-top: calc(max(var(--e-7), 2 * var(--e-5)) - var(--e-7));
+}
 .pagina-de-formulario .em-frase__confira-tipo,
 .pagina-de-formulario .em-frase__temas {
   margin: 0;
@@ -1072,11 +1077,12 @@
 
 /* --- "Quem pode ver?": o seletor segmentado com a explicação colada nele, e as famílias à parte ---
    Decisão do Gui de 18/11/2026 (conceito da sessão D). Três distâncias, do menor para o maior: a
-   explicação colada no seletor, a pergunta perto dos dois, e as famílias num grupo bem mais longe,
-   com o rótulo colado nelas ("Gestalt em toda tela", em docs/visual.md). */
+   explicação colada no seletor, a pergunta perto dos dois, e as famílias num grupo à parte, com o
+   rótulo colado nelas ("Gestalt em toda tela", em docs/visual.md). Até 2/12/2026 as famílias ficavam
+   a --e-7 e o vão parecia um erro (Gui, 2/12): agora a --e-5, o triplo do espaço dentro de cada grupo. */
 
 .pagina-de-formulario .quem-pode-ver {
-  gap: var(--e-7);
+  gap: var(--e-5);
 }
 .pagina-de-formulario .quem-pode-ver > legend {
   margin-bottom: var(--e-4);

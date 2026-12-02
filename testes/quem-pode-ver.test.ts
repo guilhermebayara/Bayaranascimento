@@ -37,9 +37,10 @@ describe('Quem pode ver, com o seletor segmentado', () => {
     expect(nova).toContain('{travaQuemVe && <input type="hidden" name="visibilidade" value={memoria!.visibilidade} />}');
   });
 
+  // A --e-7 o vão parecia um erro; a --e-5, o triplo do espaço de dentro de cada grupo (Gui, 2/12/2026)
   it('as famílias ficam bem mais longe da escolha do que a explicação (proximidade)', () => {
     const regra = (seletor: string) => css.slice(css.indexOf(`${seletor} {`), css.indexOf('}', css.indexOf(`${seletor} {`)));
-    expect(regra('.pagina-de-formulario .quem-pode-ver')).toContain('gap: var(--e-7)');
+    expect(regra('.pagina-de-formulario .quem-pode-ver')).toContain('gap: var(--e-5)');
     expect(regra('.pagina-de-formulario .quem-pode-ver__escolha')).toContain('gap: var(--e-2)');
     expect(regra('.pagina-de-formulario .quem-pode-ver__familias')).toContain('gap: var(--e-2)');
   });
@@ -55,6 +56,8 @@ describe('Quem pode ver, com o seletor segmentado', () => {
       'src/components/FichaDoIntegrante.astro',
       'src/components/formularios/PrimeiraFase.astro',
       'src/pages/memorias/[id]/compartilhar.astro',
+      // O "Quem pode ver?" da tela de editar uma memória (MEM-43, conceito)
+      'src/pages/memorias/[id]/editar/[forma].astro',
       'src/pages/nova.astro',
       'src/pages/pessoas/[id]/editar.astro',
       'src/pages/sistema.astro',
