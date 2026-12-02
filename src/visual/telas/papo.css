@@ -1,0 +1,1036 @@
+/* A memória como conversa de grupo (MEM-35, prévia; src/components/memoria/ConversaEmGrupo.astro e Balao.astro;
+   brief em docs/briefs/memoria-whatsapp.md). A conversa fica num quadro recuado, como o papel de parede de um
+   aplicativo de mensagem, com a cara do Memórias: o papel, o retrato redondo e o nome à mão de quem mandou.
+   Os balões dos outros ficam à esquerda, em branco; os de quem olha, à direita, no pastel da família dela.
+   No pé, a caixa: o "+", o campo e o botão redondo, que é microfone com o campo vazio e seta com texto.
+   O quadro, o alto, os balões e a caixa têm a mesma largura: nada fica mais largo nem mais estreito que o resto.
+
+   No toque, nada fica preso na borda da tela (a banda do Safari do iPhone, docs/visual.md): a caixa fica no fim
+   da conversa e anda com a página. Com mouse, ela fica presa ao pé da janela enquanto a conversa está na tela. */
+
+.papo {
+  --balao-raio: 1.125rem;
+  --balao-lado: 2rem;
+}
+
+.papo__quadro {
+  display: grid;
+  /* No celular, de borda a borda, como a tela de uma conversa */
+  margin-inline: calc(-1 * var(--margem));
+  background: var(--papel-recuo);
+}
+
+/* O alto: a foto da memória, o título e quem já está na conversa, como o alto de um grupo */
+.papo__alto {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  padding: var(--e-3) var(--e-4);
+  border-bottom: 1px solid var(--fio);
+  background: var(--branco);
+}
+.papo__foto {
+  flex: none;
+  width: var(--toque);
+  height: var(--toque);
+  border-radius: 50%;
+  overflow: hidden;
+}
+.papo__foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.papo__de {
+  display: grid;
+  gap: var(--e-1);
+  min-width: 0;
+  margin: 0;
+}
+.papo__titulo {
+  overflow: hidden;
+  font-family: var(--serifa);
+  font-variation-settings: var(--serifa-ajustes);
+  font-weight: var(--serifa-peso);
+  font-size: var(--t-corpo);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- A fila ---------------------------------------------------------------------------------- */
+
+.papo__fio {
+  display: grid;
+  margin: 0;
+  padding: var(--e-4) var(--e-3) var(--e-5);
+  list-style: none;
+}
+.papo__vazio,
+.papo__dia {
+  justify-self: center;
+  text-align: center;
+}
+.papo__vazio[hidden] {
+  display: none;
+}
+.papo__vazio span,
+.papo__dia span {
+  display: inline-block;
+  padding: var(--e-1) var(--e-3);
+  border-radius: var(--balao-raio);
+  background: color-mix(in srgb, var(--branco) 70%, transparent);
+  color: var(--tinta-suave);
+}
+.papo__vazio {
+  max-width: 22rem;
+  margin-block: var(--e-5);
+  font-size: var(--t-pequeno);
+}
+.papo__vazio span {
+  padding: var(--e-3) var(--e-4);
+}
+.papo__dia {
+  margin: var(--e-4) 0 var(--e-1);
+}
+.papo__dia:first-child {
+  margin-top: 0;
+}
+
+/* --- O balão --------------------------------------------------------------------------------- */
+
+.balao {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--balao-lado) minmax(0, auto);
+  column-gap: var(--e-2);
+  justify-self: start;
+  max-width: min(88%, 31rem);
+  margin-top: var(--e-1);
+}
+.balao--abre {
+  margin-top: var(--e-3);
+}
+.balao--meu {
+  grid-template-columns: minmax(0, auto);
+  justify-self: end;
+  max-width: min(82%, 31rem);
+}
+.balao__retrato {
+  grid-column: 1;
+  grid-row: 1;
+  visibility: hidden;
+}
+.balao--abre > .balao__retrato {
+  visibility: visible;
+}
+.papo .balao__retrato .retrato {
+  width: var(--balao-lado);
+  font-size: var(--t-pequeno);
+}
+.balao__corpo {
+  position: relative;
+  grid-column: 2;
+  min-width: 5.5rem;
+  padding: var(--e-2) var(--e-3) var(--e-1);
+  border-radius: var(--balao-raio);
+  background: var(--branco);
+  overflow-wrap: anywhere;
+}
+.balao--meu > .balao__corpo {
+  grid-column: 1;
+  background: var(--pastel);
+}
+/* A ponta do balão: o canto reto no primeiro de cada sequência, do lado de quem fala */
+.balao--abre.balao--deles > .balao__corpo {
+  border-top-left-radius: var(--raio-foto);
+}
+.balao--abre.balao--meu > .balao__corpo {
+  border-top-right-radius: var(--raio-foto);
+}
+.balao__nome {
+  display: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--e-2);
+  margin: 0 0 var(--e-1);
+}
+.balao--abre .balao__nome {
+  display: flex;
+}
+.papo .balao__nome .mao {
+  color: var(--vivo-tinta);
+  font-size: calc(1.375rem * var(--escala-mao));
+  line-height: 1.15;
+}
+.balao__registro {
+  color: var(--tinta-suave);
+  font-size: var(--t-micro);
+}
+.balao__texto {
+  margin: 0;
+  font-size: var(--t-corpo);
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+/* O pé do balão: "Editada", a hora e o sinal de enviada */
+.balao__pe {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--e-1);
+  min-height: 1rem;
+  margin: var(--e-1) 0 0;
+  color: var(--tinta-suave);
+  font-size: var(--t-micro);
+  line-height: 1;
+}
+.balao--meu .balao__pe,
+.balao--meu .balao__registro {
+  /* Sobre o pastel, a tinta suave perde leitura: escurece */
+  color: color-mix(in srgb, var(--tinta) 82%, var(--pastel));
+}
+.balao__pe [hidden] {
+  display: none;
+}
+.balao__sinal {
+  display: inline-flex;
+}
+.balao__sinal svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.balao__sinal[data-sinal='enviada'] .balao__relogio,
+.balao__sinal:not([data-sinal='enviada']) .balao__certo {
+  display: none;
+}
+.balao__sinal[data-sinal='falhou'] {
+  color: var(--alerta-tinta);
+}
+/* A mensagem que ainda não foi (a que está indo, a que ficou sem rede e o rascunho de antes): tracejada */
+.balao--guardado > .balao__corpo,
+.balao[data-indo] > .balao__corpo {
+  outline: var(--traco) dashed color-mix(in srgb, var(--tinta) 45%, transparent);
+  outline-offset: -1px;
+}
+.balao--apagada .balao__texto {
+  color: var(--tinta-suave);
+  font-style: italic;
+}
+
+/* A resposta citada, em cima do balão: o fio na cor de quem foi citado, o nome e o começo */
+.balao__cita {
+  display: grid;
+  gap: 1px;
+  margin: 0 calc(-1 * var(--e-1)) var(--e-1);
+  padding: var(--e-1) var(--e-2);
+  border-left: 0.25rem solid var(--vivo-tinta);
+  border-radius: var(--raio-moldura);
+  background: color-mix(in srgb, var(--tinta) 7%, transparent);
+  color: inherit;
+  font-size: var(--t-pequeno);
+  text-decoration: none;
+}
+.balao__cita-quem {
+  color: var(--vivo-tinta);
+  font-weight: 600;
+}
+.balao__cita-texto {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+/* A mensagem para onde a citação levou acende um instante */
+.balao[data-acesa] > .balao__corpo {
+  box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--vivo) 45%, transparent);
+}
+
+/* O áudio: o tocar, a onda e a duração */
+.balao__audio {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-width: min(15rem, 58vw);
+}
+.balao__audio > audio {
+  width: 100%;
+}
+.balao__audio--com-script > audio,
+.balao__audio:not(.balao__audio--com-script) > :is(.balao__tocar, .balao__onda, .balao__tempo, .balao__ritmo) {
+  display: none;
+}
+.balao__tocar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--toque);
+  height: var(--toque);
+  margin: 0 calc(-1 * var(--e-1)) 0 calc(-1 * var(--e-2));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--tinta);
+  cursor: pointer;
+}
+.balao__tocar svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: currentColor;
+}
+.balao__audio--tocando .balao__play,
+.balao__audio:not(.balao__audio--tocando) .balao__pausa {
+  display: none;
+}
+.balao__onda {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 1.75rem;
+  min-width: 0;
+}
+.balao__onda i {
+  flex: 1;
+  max-width: 3px;
+  min-width: 1px;
+  height: calc(var(--alt) * 1%);
+  border-radius: var(--raio-pilula);
+  background: color-mix(in srgb, var(--tinta) 35%, transparent);
+}
+.balao__onda i[data-tocada] {
+  background: var(--vivo-tinta);
+}
+.balao__tempo {
+  flex: none;
+  min-width: 2.25rem;
+  color: var(--tinta-suave);
+  font-size: var(--t-micro);
+  text-align: right;
+}
+.balao--meu .balao__tempo {
+  color: color-mix(in srgb, var(--tinta) 82%, var(--pastel));
+}
+.balao__ritmo {
+  flex: none;
+  min-width: 2.25rem;
+  min-height: 1.75rem;
+  padding: 0 var(--e-2);
+  border: 0;
+  border-radius: var(--raio-pilula);
+  background: color-mix(in srgb, var(--tinta) 12%, transparent);
+  color: var(--tinta);
+  font-size: var(--t-micro);
+  cursor: pointer;
+}
+.balao__ritmo[hidden] {
+  display: none;
+}
+/* A transcrição, embaixo da onda, dentro do balão, como a transcrição da mensagem de voz */
+.balao__transcricao {
+  margin-top: var(--e-1);
+  padding-top: var(--e-2);
+  border-top: 1px solid color-mix(in srgb, var(--tinta) 14%, transparent);
+  font-size: var(--t-pequeno);
+  line-height: 1.4;
+}
+.balao__transcricao p {
+  margin: 0;
+}
+.balao__transcricao p + p {
+  margin-top: var(--e-2);
+}
+
+/* A foto: ocupa o balão, com a legenda embaixo */
+.balao__foto {
+  margin: calc(-1 * var(--e-1)) calc(-1 * var(--e-2)) 0;
+}
+.balao__foto img {
+  display: block;
+  /* Toda foto com a mesma largura no balão, de pé ou deitada */
+  width: 16.5rem;
+  max-width: 100%;
+  max-height: 21rem;
+  border-radius: calc(var(--balao-raio) - 0.25rem);
+  object-fit: cover;
+}
+.balao__foto figcaption {
+  padding: var(--e-2) var(--e-2) 0;
+  font-size: var(--t-corpo);
+  line-height: 1.4;
+}
+
+/* A seta das ações: com mouse ou teclado, aparece no canto do balão; no toque, segurar o balão */
+.balao__mais {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--balao-raio) 0 var(--balao-raio);
+  background: inherit;
+  color: var(--tinta-suave);
+  opacity: 0;
+  cursor: pointer;
+}
+.balao__mais svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.balao__mais:focus-visible {
+  opacity: 1;
+}
+.balao[data-indo] .balao__mais,
+.balao--apagada .balao__mais {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .balao:hover .balao__mais {
+    opacity: 1;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  /* Segurar o balão abre as ações: o texto não entra em seleção nem chama o menu do aparelho */
+  .balao__corpo {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* As reações recebidas, penduradas no pé do balão */
+.balao__reacoes {
+  position: relative;
+  grid-column: 2;
+  justify-self: start;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  min-height: 1.625rem;
+  margin: calc(-1 * var(--e-2)) 0 0 var(--e-2);
+  padding: 0 var(--e-2);
+  border: var(--traco) solid var(--papel-recuo);
+  border-radius: var(--raio-pilula);
+  background: var(--branco);
+  color: var(--tinta);
+  cursor: pointer;
+}
+.balao--meu > .balao__reacoes {
+  grid-column: 1;
+  justify-self: end;
+  margin: calc(-1 * var(--e-2)) var(--e-2) 0 0;
+}
+.balao__reacoes[hidden] {
+  display: none;
+}
+/* A área de toque chega aos 44 px sem o desenho crescer */
+.balao__reacoes::before {
+  content: '';
+  position: absolute;
+  inset: -0.5625rem -0.375rem;
+}
+.balao__reacoes-icones {
+  display: inline-flex;
+  gap: 2px;
+}
+.balao__reacoes svg {
+  width: 1rem;
+  height: 1rem;
+}
+.balao__reacoes-conta:empty {
+  display: none;
+}
+
+/* --- O pé: os avisos, a faixa e a caixa de escrever -------------------------------------------- */
+
+.papo__pe {
+  position: relative;
+  display: grid;
+  gap: var(--e-2);
+  padding: var(--e-2) var(--e-3) var(--e-3);
+  background: var(--papel-recuo);
+  scroll-margin-bottom: var(--e-2);
+}
+.papo__aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--e-1) var(--e-3);
+  margin: 0;
+  padding: var(--e-2) var(--e-3);
+  border-radius: var(--balao-raio);
+  background: var(--branco);
+  font-size: var(--t-pequeno);
+}
+.papo__aviso [hidden] {
+  display: none;
+}
+.papo__faixa {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  padding: var(--e-1) var(--e-1) var(--e-1) var(--e-3);
+  border-left: 0.25rem solid var(--vivo-tinta);
+  border-radius: var(--raio-moldura) var(--balao-raio) var(--balao-raio) var(--raio-moldura);
+  background: var(--branco);
+}
+.papo__faixa[hidden] {
+  display: none;
+}
+.papo__faixa-texto {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--t-pequeno);
+}
+.papo__faixa-texto strong {
+  color: var(--vivo-tinta);
+  font-weight: 600;
+}
+.papo__faixa-texto span {
+  overflow: hidden;
+  color: var(--tinta-suave);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.papo__faixa--por .papo__faixa-texto span {
+  white-space: normal;
+}
+.papo__faixa-texto span span,
+.papo__faixa-texto strong span {
+  color: inherit;
+}
+.papo__fechar,
+.papo-caixa__mais,
+.papo-caixa__lixo,
+.papo-previa__botao,
+.papo-previa__passo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--toque);
+  height: var(--toque);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--tinta);
+  cursor: pointer;
+}
+.papo :is(.papo__fechar, .papo-caixa__mais, .papo-caixa__lixo, .papo-caixa__botao, .papo-previa__botao, .papo-previa__passo, .papo-anexos__bola, .papo-caixa__deslize, .papo-caixa__trava) svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.papo-caixa {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--e-1);
+}
+.papo-caixa[hidden] {
+  display: none;
+}
+.papo-caixa__campo {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--toque);
+  max-height: 9.5rem;
+  margin: 0;
+  padding: 0.625rem var(--e-4);
+  border: 0;
+  border-radius: calc(var(--toque) / 2);
+  background: var(--branco);
+  color: var(--tinta);
+  font: inherit;
+  font-size: var(--t-corpo);
+  line-height: 1.4;
+  resize: none;
+  field-sizing: content;
+}
+.papo-caixa__campo::placeholder {
+  color: var(--tinta-suave);
+}
+/* O foco do campo: o contorno padrão sai e entra a linha na cor viva, por dentro */
+.papo-caixa__campo:focus-visible,
+.papo-previa__legenda:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--traco) var(--vivo-tinta);
+}
+.papo-caixa__botao {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--toque);
+  height: var(--toque);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--vivo-tinta);
+  color: var(--branco);
+  cursor: pointer;
+  /* Segurar para gravar e deslizar: o gesto é do botão, e não da página */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: scale var(--tempo-curto) var(--curva);
+}
+.papo-caixa[data-modo='voz'] :is(.papo-caixa__enviar, .papo-caixa__confirmar),
+.papo-caixa[data-modo='segurando'] :is(.papo-caixa__enviar, .papo-caixa__confirmar),
+.papo-caixa[data-modo='texto'] :is(.papo-caixa__mic, .papo-caixa__confirmar),
+.papo-caixa[data-modo='travado'] :is(.papo-caixa__mic, .papo-caixa__confirmar),
+.papo-caixa[data-modo='confirma'] :is(.papo-caixa__mic, .papo-caixa__enviar) {
+  display: none;
+}
+/* Segurando, o botão cresce debaixo do dedo */
+.papo-caixa[data-modo='segurando'] .papo-caixa__botao {
+  scale: 1.5;
+}
+.papo-caixa:is([data-modo='segurando'], [data-modo='travado']) :is(.papo-caixa__campo, .papo-caixa__mais) {
+  display: none;
+}
+.papo-caixa__gravando {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-width: 0;
+  min-height: var(--toque);
+  padding-inline: var(--e-2);
+  border-radius: calc(var(--toque) / 2);
+  background: var(--branco);
+}
+.papo-caixa__gravando[hidden],
+.papo-caixa__gravando [hidden] {
+  display: none;
+}
+.papo-caixa__lixo {
+  margin-left: calc(-1 * var(--e-2));
+  color: var(--alerta-tinta);
+}
+.papo-caixa__ponto {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--alerta);
+  animation: papo-respira 1.2s var(--curva) infinite alternate;
+}
+@keyframes papo-respira {
+  to {
+    opacity: 0.25;
+  }
+}
+.papo-caixa__relogio {
+  flex: none;
+  font-size: var(--t-pequeno);
+}
+.papo-caixa__deslize {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--e-1);
+  overflow: hidden;
+  font-size: var(--t-micro);
+  white-space: nowrap;
+}
+.papo-caixa[data-modo='travado'] .papo-caixa__deslize,
+.papo-caixa[data-modo='segurando'] .papo-caixa__onda {
+  display: none;
+}
+/* Travado, a onda da voz ao vivo no lugar do "deslize para cancelar" */
+.papo-caixa__onda {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  height: 1.75rem;
+  overflow: hidden;
+}
+.papo-caixa__onda i {
+  flex: none;
+  width: 3px;
+  height: calc(var(--alt) * 1%);
+  min-height: 3px;
+  border-radius: var(--raio-pilula);
+  background: var(--vivo-tinta);
+}
+/* O cadeado, acima do botão enquanto o dedo segura: deslizar para cima trava a gravação */
+.papo-caixa__trava {
+  position: absolute;
+  right: var(--e-3);
+  bottom: calc(var(--e-3) + var(--toque) * 1.5 + var(--e-2));
+  display: grid;
+  justify-items: center;
+  gap: var(--e-1);
+  width: var(--toque);
+  padding: var(--e-2) 0;
+  border-radius: calc(var(--toque) / 2);
+  background: var(--branco);
+  box-shadow: var(--sombra-bilhete);
+  color: var(--tinta-suave);
+}
+.papo-caixa__trava[hidden] {
+  display: none;
+}
+.papo__estado {
+  margin: 0;
+  padding-inline: var(--e-3);
+  color: var(--tinta-suave);
+  font-size: var(--t-pequeno);
+}
+.papo__estado:empty {
+  display: none;
+}
+.papo__estado[data-tipo='erro'] {
+  color: var(--alerta-tinta);
+}
+.papo__estado button {
+  margin-left: var(--e-2);
+}
+
+/* --- As folhas: as ações da mensagem, os anexos, por quem e apagar ------------------------------ */
+
+.papo-folha {
+  width: 100%;
+  max-width: none;
+  max-height: 85dvh;
+  margin: auto 0 0;
+  padding: var(--e-4) var(--margem) var(--e-4);
+  border: 0;
+  border-radius: var(--raio-bloco) var(--raio-bloco) 0 0;
+  background: var(--papel);
+  color: var(--tinta);
+  overflow: auto;
+}
+.papo-folha::backdrop,
+.papo-previa::backdrop {
+  background: color-mix(in srgb, var(--tinta) 40%, transparent);
+}
+.papo-folha__trecho {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0 0 var(--e-3);
+  padding: var(--e-2) var(--e-3);
+  border-left: 0.25rem solid var(--vivo-tinta);
+  border-radius: var(--raio-moldura);
+  background: var(--papel-recuo);
+  color: var(--tinta-suave);
+  font-size: var(--t-pequeno);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.papo-folha__trecho:empty {
+  display: none;
+}
+.papo-folha__reagir {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--e-1);
+  padding: var(--e-2);
+  border-radius: var(--raio-bloco);
+  background: var(--branco);
+  box-shadow: var(--sombra-bilhete);
+}
+.papo-folha__reagir[hidden] {
+  display: none;
+}
+.papo-folha__reacao {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--e-1);
+  min-height: 3.75rem;
+  padding: var(--e-2) var(--e-1);
+  border: 0;
+  border-radius: var(--balao-raio);
+  background: none;
+  color: var(--tinta);
+  cursor: pointer;
+}
+.papo-folha__reacao .ficha {
+  font-size: var(--t-micro);
+  line-height: 1.1;
+  text-align: center;
+}
+.papo-folha__reacao svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.papo-folha__reacao[aria-pressed='true'] {
+  background: var(--pastel);
+  color: var(--vivo-tinta);
+}
+.papo-folha__quem {
+  margin: var(--e-3) 0 0;
+  padding: 0;
+  color: var(--tinta-suave);
+  list-style: none;
+  text-align: center;
+}
+.papo-folha__quem[hidden] {
+  display: none;
+}
+.papo-folha__titulo {
+  margin: 0 0 var(--e-1);
+  font-family: var(--serifa);
+  font-variation-settings: var(--serifa-ajustes);
+  font-weight: var(--serifa-peso);
+  font-size: var(--t-titulo-3);
+  line-height: 1.15;
+}
+.papo-folha__dica {
+  margin: 0;
+  font-size: var(--t-pequeno);
+}
+.papo-folha__lista {
+  display: grid;
+  margin-top: var(--e-4);
+}
+.papo-folha__item {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: var(--e-2) var(--e-1);
+  border: 0;
+  border-top: 1px solid var(--fio);
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  font-size: var(--t-corpo);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.papo-folha__item[hidden] {
+  display: none;
+}
+.papo-folha__item--alerta {
+  color: var(--alerta-tinta);
+}
+.papo-folha__sair {
+  display: block;
+  min-height: var(--toque);
+  margin: var(--e-3) auto 0;
+}
+.papo-folha__botoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--e-3) var(--e-5);
+  margin-top: var(--e-5);
+}
+.papo .papo-folha__apagar {
+  background: var(--alerta-tinta);
+  color: var(--branco);
+}
+
+/* Os anexos: botões redondos com o nome embaixo */
+.papo-anexos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
+  gap: var(--e-4) var(--e-2);
+  padding-block: var(--e-2);
+}
+.papo-anexos__item {
+  display: grid;
+  justify-items: center;
+  gap: var(--e-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  font-size: var(--t-pequeno);
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.papo-anexos__bola {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: var(--pastel);
+  color: var(--vivo-tinta);
+}
+
+/* --- A prévia das fotos: a tela inteira, a foto grande, a fila, a legenda e enviar --------------- */
+
+.papo-previa {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--papel);
+  color: var(--tinta);
+}
+.papo-previa[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+.papo-previa__alto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-3);
+  padding: var(--e-2) var(--e-3);
+}
+.papo-previa__alto p {
+  margin: 0;
+}
+.papo-previa__palco {
+  display: grid;
+  grid-template-columns: var(--toque) minmax(0, 1fr) var(--toque);
+  align-items: center;
+  min-height: 0;
+  padding-inline: var(--e-1);
+}
+.papo-previa__foto {
+  grid-column: 2;
+  justify-self: center;
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  border: 0.5rem solid var(--branco);
+  border-radius: var(--raio-moldura);
+  box-shadow: var(--sombra-foto);
+  object-fit: contain;
+}
+.papo-previa__passo[hidden] {
+  visibility: hidden;
+  display: grid;
+}
+.papo-previa__fila {
+  display: flex;
+  justify-content: center;
+  gap: var(--e-2);
+  padding: var(--e-3) var(--e-3) 0;
+  overflow-x: auto;
+}
+.papo-previa__mini {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-moldura);
+  background: var(--papel-recuo);
+  color: var(--tinta);
+  overflow: hidden;
+  cursor: pointer;
+}
+.papo-previa__mini img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.papo-previa__mini[aria-current='true'] {
+  outline: 0.1875rem solid var(--vivo-tinta);
+  outline-offset: 1px;
+}
+.papo-previa__mini svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: auto;
+}
+.papo-previa__pe {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  padding: var(--e-3);
+}
+.papo-previa__legenda {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--toque);
+  padding: 0 var(--e-4);
+  border: 0;
+  border-radius: calc(var(--toque) / 2);
+  background: var(--branco);
+  color: var(--tinta);
+  font: inherit;
+  font-size: var(--t-corpo);
+}
+.papo-previa__legenda::placeholder {
+  color: var(--tinta-suave);
+}
+
+/* --- Computador: o quadro na coluna de leitura, com os cantos do bloco, e a caixa presa ao pé ----- */
+
+@media (min-width: 62rem) {
+  .papo__quadro {
+    max-width: 48rem;
+    margin-inline: 0;
+    border-radius: var(--raio-bloco);
+  }
+  .papo__alto {
+    padding-inline: var(--e-5);
+    border-radius: var(--raio-bloco) var(--raio-bloco) 0 0;
+  }
+  .papo__fio {
+    padding-inline: var(--e-5);
+  }
+  .papo__pe {
+    padding: var(--e-3) var(--e-5) var(--e-4);
+    border-radius: 0 0 var(--raio-bloco) var(--raio-bloco);
+  }
+  .papo-caixa__trava {
+    right: var(--e-5);
+  }
+  .papo-folha {
+    width: min(24rem, calc(100% - 2 * var(--margem)));
+    max-height: calc(100dvh - 2 * var(--e-6));
+    margin: auto;
+    padding: var(--e-5);
+    border-radius: var(--raio-bloco);
+    box-shadow: var(--sombra-bilhete);
+  }
+  .papo-previa {
+    width: min(52rem, calc(100% - 2 * var(--margem)));
+    height: min(46rem, calc(100dvh - 2 * var(--e-6)));
+    margin: auto;
+    border-radius: var(--raio-bloco);
+    box-shadow: var(--sombra-bilhete);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .papo__pe {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+  }
+  .papo-folha__item:hover,
+  .papo-folha__reacao:hover {
+    background: var(--papel-recuo);
+  }
+}

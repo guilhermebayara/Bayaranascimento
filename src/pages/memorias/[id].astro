@@ -8,6 +8,7 @@ import { naListaDeQuemOlha } from '../../lib/ex-casal';
 import '../../visual/telas/memoria.css';
 import Visual from '../../layouts/Visual.astro';
 import Vozes from '../../components/memoria/Vozes.astro';
+import ConversaEmGrupo from '../../components/memoria/ConversaEmGrupo.astro';
 import Parede from '../../components/memoria/Parede.astro';
 import Reacoes from '../../components/visual/Reacoes.astro';
 import MenuDeAcoes from '../../components/visual/MenuDeAcoes.astro';
@@ -34,6 +35,9 @@ import { pessoasComAcesso } from '../../lib/servidor/acesso';
 import { situacaoDaTranscricaoAgora } from '../../lib/servidor/transcricao';
 import { resumoDaMensagem } from '../../lib/conversa';
 import { estadoDoLugar } from '../../lib/vozes';
+import { conversaEmGrupo } from '../../lib/conversa-em-grupo';
+import { diaDe } from '../../lib/conversa';
+import { CHAVE_DA_REACAO_NA_MENSAGEM } from '../../lib/reacoes';
 import { comoPublicoAntigo, paraQuemPassouAVer } from '../../lib/servidor/avisos';
 import {
   familiasDe,
@@ -232,6 +236,32 @@ if (pedidoDeCitacao && podeCitar && !lugar.registraramPorMim) {
     citando = { id: citada.id!, quem: nome(citada.por), resumo: resumoDaMensagem(citada) };
   }
 }
+
+// A memória como conversa de grupo (MEM-35, prévia; ConversaEmGrupo.astro). Fica no lugar dos relatos e do lugar
+// de contar. A página de antes continua em ?conversa=antes, para comparar, e é a que os testes conferem: a
+// prévia fica fora deles, como as vozes de exemplo do Natal (semearVozesDoNatalDeExemplo).
+const comoGrupo = !import.meta.env.VITEST && Astro.url.searchParams.get('conversa') !== 'antes';
+// Na fila entram os relatos publicados que quem olha vê e o rascunho dela mesma (de antes do envio direto). O
+// rascunho que ela registra por outra pessoa continua na página do relato
+const relatosDoGrupo = relatos.filter((r) => r.situacao === 'publicada' || r.id === lugar.meu?.id);
+const grupo = { mensagens: [] as ReturnType<typeof conversaEmGrupo>, dias: new Map<number, string>(), reacoes: new Map() as typeof reacoes, marcas: {} as Record<string, string> };
+if (comoGrupo) {
+  const [gravadas, mensagensLidas] = await Promise.all([listarMensagensGravadas(relatos.map((r) => r.id)), listarMensagensDosRelatos(relatosDoGrupo)]);
+  const enviadaEm = new Map<number, string>();
+  for (const lista of mensagensLidas.values()) for (const m of lista) if (m.id && m.enviadaEm) enviadaEm.set(m.id, m.enviadaEm);
+  grupo.mensagens = conversaEmGrupo(relatosDoGrupo, conversa, enviadaEm, usuario.pessoa);
+  grupo.dias = new Map([...enviadaEm].map(([id, quando]) => [id, diaDe(quando)]));
+  // A reação em cada mensagem (só na prévia; ver /api/reacoes): as mensagens publicadas que quem olha vê
+  const alvos = new Set(grupo.mensagens.filter((m) => m.id && !m.guardada).map((m) => CHAVE_DA_REACAO_NA_MENSAGEM(m.id!)));
+  if (publicada && alvos.size) grupo.reacoes = await listarReacoes(memoria.id, usuario, alvos);
+  // A marca da conversa de cada relato que quem olha registrou (o dela e o de quem não acessa o site)
+  for (const r of relatosDoGrupo.filter((r) => r.registradoPor === usuario.pessoa)) {
+    grupo.marcas[r.por] = r.id === lugar.meu?.id ? marca : await marcaDaConversa(r, gravadas.get(r.id) ?? [], audiosDosRelatos.get(r.id) ?? [], await listarFotosDoRelato(r.id));
+  }
+}
+// Por quem quem olha pode escrever aqui: quem não acessa o site e ainda não tem relato registrado por outra pessoa
+const porOutrosNoGrupo = porOutros.filter((o) => !relatos.some((r) => r.por === o.id && r.registradoPor !== usuario.pessoa && r.situacao === 'publicada'));
+const porPedido = Astro.url.searchParams.get('por') ?? '';
 ---
 
 <Visual titulo={memoria.titulo} secao="explorar" nucleos={memoria.nucleos} familia={corDaTela}>
@@ -423,6 +453,28 @@ if (pedidoDeCitacao && podeCitar && !lugar.registraramPorMim) {
         </div>
 
         {/* Os relatos, como a conversa editada, e o lugar de contar no pé deles (MEM-30, src/components/memoria/) */}
+        {comoGrupo ? (
+          <ConversaEmGrupo
+            memoria={memoria}
+            eu={{ pessoa: usuario.pessoa, nome: usuario.nome }}
+            mensagens={grupo.mensagens}
+            dias={grupo.dias}
+            reacoes={grupo.reacoes}
+            chaveDaReacao={CHAVE_DA_REACAO_NA_MENSAGEM}
+            nome={nome}
+            retratoDe={retratoDe}
+            familiaDe={familiaDe}
+            faleceu={faleceu}
+            publico={chaveDoPublico(memoria)}
+            marcas={grupo.marcas}
+            porOutros={porOutrosNoGrupo}
+            porDeSaida={porOutrosNoGrupo.some((o) => o.id === porPedido) ? porPedido : undefined}
+            liberar={liberar}
+            registraramPorMim={lugar.registraramPorMim}
+            rascunhosPorOutros={relatos.filter((r) => r.situacao === 'rascunho' && r.por !== usuario.pessoa)}
+            fotoChave={memoria.fotos[0]}
+          />
+        ) : (
         <Vozes
           memoria={memoria}
           eu={{ pessoa: usuario.pessoa, nome: usuario.nome }}
@@ -448,6 +500,7 @@ if (pedidoDeCitacao && podeCitar && !lugar.registraramPorMim) {
           carimbo={[carimboDaData(memoria), memoria.lugar]}
           quemEstava={quemEstava.filter((id) => id !== usuario.pessoa).map(nome)}
         />
+        )}
 
         {/* A parede de fotos, depois dos relatos, sem símbolo nenhum: reagir e baixar moram na foto aberta */}
         {outrasFotos && <Parede memoria={memoria.id} fotos={memoria.fotos} />}
@@ -556,11 +609,14 @@ if (pedidoDeCitacao && podeCitar && !lugar.registraramPorMim) {
   import { ligarReacoes } from '../../lib/cliente/reacoes';
   import { ligarAudioDaMensagem } from '../../lib/cliente/conversa';
   import { ligarContarNaMemoria } from '../../lib/cliente/contar-na-memoria';
+  import { ligarConversaEmGrupo } from '../../lib/cliente/grupo';
   // As reações no lugar, sem recarregar, e os menus dos três pontos
   ligarReacoes();
   ligarMenus();
   // O lugar de contar, no pé dos relatos: a janela de escrever na própria página (ela liga os áudios dela)
   ligarContarNaMemoria();
+  // A memória como conversa de grupo (MEM-35, prévia): a caixa, os balões, as fotos, o áudio e as reações
+  ligarConversaEmGrupo();
   // Os áudios das vozes: o botão de tocar e a onda; sem script, o tocador do aparelho
   for (const audio of document.querySelectorAll<HTMLElement>('.voz [data-audio]')) ligarAudioDaMensagem(audio);
 

@@ -1096,6 +1096,37 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(impressao()).toBe(antes);
   });
 
+  it('/api/reacoes: a reação em mensagem (MEM-35, só na prévia) é recusada fora das prévias e para quem não vê a mensagem, sem mudar nada', async () => {
+    // Uma memória só da Bayara Nascimento, com uma mensagem da Elizete: o Lúcio (Bracarense) não vê
+    const base = { titulo: 'Reação em mensagem', ano: 2015, tipo, pessoas: ['elizete'], visibilidade: 'nucleos', nucleos: ['bayara-nascimento'] };
+    const criada = await salvar(elizete, base);
+    const memoria = String(criada.corpo.id);
+    expect((await relatar(elizete, { memoria, por: 'elizete', situacao: 'publicada', mensagens: [{ tipo: 'texto', texto: 'Só a família vê.' }] })).status).toBe(201);
+    const mensagem = linha<{ id: number }>(`SELECT m.id FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? ORDER BY m.id LIMIT 1`, memoria).id;
+    const pedir = { memoria, acao: 'reagir', alvo: 'mensagem', alvoId: String(mensagem), simbolo: 'coracao' };
+    const antes = impressao();
+    // Quem não vê a memória recebe o mesmo que para uma memória que não existe
+    expect((await formulario(reacoes, '/api/reacoes', usuarioDe('lucio'), pedir)).erro).toBe('Memória não encontrada.');
+    // A mensagem de outra memória, um número que não existe e um símbolo de fora
+    expect((await formulario(reacoes, '/api/reacoes', elizete, { ...pedir, memoria: 'recusas' })).erro).toBe('Mensagem não encontrada.');
+    expect((await formulario(reacoes, '/api/reacoes', elizete, { ...pedir, alvoId: '999999' })).erro).toBe('Mensagem não encontrada.');
+    expect((await formulario(reacoes, '/api/reacoes', elizete, { ...pedir, alvoId: '-1' })).erro).toBe('Mensagem não encontrada.');
+    expect((await formulario(reacoes, '/api/reacoes', elizete, { ...pedir, simbolo: 'palmas' })).erro).toBe('Reação desconhecida.');
+    // Na produção o alvo não existe (a homologação também fica de fora: temAcervoDeExemplo)
+    vi.stubEnv('DEV', false);
+    env.AMBIENTE = 'producao';
+    try {
+      expect((await formulario(reacoes, '/api/reacoes', elizete, pedir)).erro).toBe('Reação desconhecida.');
+    } finally {
+      env.AMBIENTE = 'previa';
+      vi.unstubAllEnvs();
+    }
+    expect(impressao()).toBe(antes);
+    // Na prévia, quem vê reage, e a reação fica guardada com o número da mensagem de sinal trocado
+    expect((await formulario(reacoes, '/api/reacoes', elizete, pedir)).erro).toBeNull();
+    expect(conta(`SELECT COUNT(*) AS n FROM reacoes WHERE memoria_id = ? AND alvo = 'relato' AND alvo_id = ?`, memoria, -mensagem)).toBe(1);
+  });
+
   it('/api/avisos: responder com o público de antes de a memória mudar é recusado sem mudar nada', async () => {
     // O pedido da Elizete na memória "recusas" foi lido com a memória só da Bayara Nascimento; hoje ela está aberta a todos
     const antes = impressao();

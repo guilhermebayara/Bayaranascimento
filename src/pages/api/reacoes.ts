@@ -4,9 +4,11 @@
 // script, o formulário comum volta para o mesmo ponto da página. "Entrar em Quem estava", depois de "eu
 // estava lá", põe a própria pessoa na memória, com a versão de antes no histórico.
 import type { APIRoute } from 'astro';
-import { ehAlvo, ehSimbolo, ofereceEntrar, resumoDasReacoes } from '../../lib/reacoes';
+import { CHAVE_DA_REACAO_NA_MENSAGEM, ehAlvo, ehSimbolo, ofereceEntrar, resumoDasReacoes } from '../../lib/reacoes';
+import { temAcervoDeExemplo } from '../../lib/servidor/ambiente';
+import { veORelato } from '../../lib/servidor/permissoes';
 import { campo, mesmaOrigem, responder } from '../../lib/servidor/http';
-import { alternarReacao, atualizarMemoria, disseQueEstava, fichaComoEsta, listarIntegrantes, listarIntegrantesQueVe, listarReacoes, listarRelatos, obterMemoria } from '../../lib/servidor/repositorio';
+import { alternarReacao, atualizarMemoria, disseQueEstava, fichaComoEsta, listarIntegrantes, listarIntegrantesQueVe, listarReacoes, listarRelatos, obterMemoria, obterMensagem, pessoasQueONaoVe } from '../../lib/servidor/repositorio';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   if (!mesmaOrigem(request)) return new Response('Pedido recusado.', { status: 403 });
@@ -31,6 +33,21 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const alvo = campo(dados, 'alvo', 10);
   // A memória inteira é o alvo 0
   const alvoId = alvo === 'memoria' ? 0 : Number(campo(dados, 'alvoId', 12));
+  // A reação em cada mensagem da conversa (MEM-35, só na prévia: o banco de teste e o do computador). Fica
+  // guardada como a de um relato de número negativo (CHAVE_DA_REACAO_NA_MENSAGEM), sem migração. Só reage quem vê
+  // a mensagem: publicada, desta memória, num relato que a pessoa vê. Na produção e na homologação, o alvo não
+  // existe, e o pedido recebe o mesmo que para uma reação desconhecida
+  if (alvo === 'mensagem') {
+    if (!ehSimbolo(simbolo) || !temAcervoDeExemplo()) return responder(request, volta, { erro: 'Reação desconhecida.' });
+    const mensagemId = Number(campo(dados, 'alvoId', 12));
+    const mensagem = Number.isInteger(mensagemId) && mensagemId > 0 ? await obterMensagem(mensagemId) : undefined;
+    if (!mensagem || mensagem.memoriaId !== memoria.id || mensagem.situacao !== 'publicada' || !veORelato(mensagem, usuario, await pessoasQueONaoVe(usuario))) return responder(request, pagina, { erro: 'Mensagem não encontrada.' });
+    const marcou = await alternarReacao(memoria.id, 'relato', -mensagemId, simbolo, usuario);
+    const chave = CHAVE_DA_REACAO_NA_MENSAGEM(mensagemId);
+    const [reacoes, todos] = await Promise.all([listarReacoes(memoria.id, usuario, new Set([chave])), listarIntegrantes()]);
+    const nome = (id: string) => todos.find((i) => i.id === id)?.apelido ?? todos.find((i) => i.id === id)?.nome ?? 'alguém';
+    return responder(request, volta, {}, { marcou, resumo: resumoDasReacoes(reacoes.get(chave), usuario.pessoa, nome) });
+  }
   if (!ehSimbolo(simbolo) || !ehAlvo(alvo)) return responder(request, volta, { erro: 'Reação desconhecida.' });
   // A memória já foi conferida; o relato precisa ser um que a pessoa vê, publicado; a foto, uma da memória (as que ela vê)
   const existe =
