@@ -3,7 +3,7 @@
 // composições da mesma tela, uma por endereço (/memorias/<id>/editar/a e /editar/b), com os dados de verdade da
 // memória e as permissões de sempre. Nesta parte, "Salvar" ainda não grava: a gravação entra na parte 2, com a
 // composição que o Gui escolher, e este arquivo sai. Só existe onde há acervo de exemplo (as prévias de teste e o
-// computador). O endereço da proposta é um caminho, e não ?proposta=, que a regra 16 da guarda recusa.
+// computador). O endereço da proposta é um caminho: a troca de proposta pelo endereço, a regra 16 da guarda recusa.
 import '../../../../visual/telas/editar-memoria.css';
 import Pagina from '../../../../components/formularios/Pagina.astro';
 import CampoData from '../../../../components/CampoData.astro';
@@ -35,7 +35,8 @@ const EXPLICA_QUEM_VE = {
 };
 const deQuemCriou = new Set(e.deQuemCriou);
 const naoMexeNasFotos = e.soDados;
-const fotosDe = (lista: typeof e.fotos) => lista;
+// Na proposta B, a foto da linha do tempo é sempre a primeira da mesa
+const fotosDaMesa = [...e.fotos].sort((x, y) => Number(y.principal) - Number(x.principal));
 ---
 
 <Pagina titulo="Editar memória" aba={`Editar memória: ${m.titulo}`} nucleos={m.nucleos} semAbertura>
@@ -134,7 +135,7 @@ const fotosDe = (lista: typeof e.fotos) => lista;
         {
           forma === 'a' ? (
             <ol class="editar-fotos-a" data-fotos-da-memoria data-travadas={naoMexeNasFotos ? '' : undefined}>
-              {fotosDe(e.fotos).map((foto) => (
+              {e.fotos.map((foto) => (
                 <li class="foto-em-fila" data-foto data-foto-id={foto.id}>
                   <div class="foto-em-fila__foto">
                     <div class="foto__papel">{foto.chave ? <img {...fontesDaFoto(foto, 'pequena', '120px')} alt="" /> : <div class="foto__reserva">Foto</div>}</div>
@@ -188,7 +189,7 @@ const fotosDe = (lista: typeof e.fotos) => lista;
           ) : (
             <div class="editar-fotos-b">
               <ol class="mesa" data-fotos-da-memoria data-principal-e-a-primeira data-travadas={naoMexeNasFotos ? '' : undefined}>
-                {fotosDe([...e.fotos].sort((x, y) => Number(y.principal) - Number(x.principal))).map((foto, i) => (
+                {fotosDaMesa.map((foto, i) => (
                   <li class="mesa__foto" data-foto data-foto-id={foto.id} data-legenda={foto.legenda ?? ''} data-pode-tirar={foto.podeTirar ? '' : undefined}>
                     <button type="button" class="mesa__escolher" data-escolher aria-pressed="false">
                       <span class="foto__papel">{foto.chave ? <img {...fontesDaFoto(foto, 'pequena', '(min-width: 62rem) 200px, 160px')} alt="" /> : <span class="foto__reserva">Foto</span>}</span>
