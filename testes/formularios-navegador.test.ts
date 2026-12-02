@@ -127,45 +127,12 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     expect(await textoDoBotao(reaberta)).toBe('Continuar');
     const endereco = await publicarDaqui(reaberta);
     const pagina = await gui.abrir(endereco);
-    expect(await pagina.locator('.voz--minha [data-audio], .voz--minha audio, .bilhete [data-audio]').count()).toBeGreaterThan(0);
+    // Na conversa da memória (MEM-36), o áudio chega num balão de quem olha
+    expect(await pagina.locator('.balao--meu [data-audio], .bilhete [data-audio]').count()).toBeGreaterThan(0);
   }, 90_000);
 
-  it('“Publicar relato” só aparece com o que publicar, e “Relato publicado.” chega junto da voz', async () => {
-    const gui = await como('gui');
-    const ficha = { titulo: `Formulários navegador: relato ${++serie}`, ano: 2019, tipo: 'causo', pessoas: ['gui'], visibilidade: 'todos', nucleos: [] };
-    const criada = await gui.json('memorias', ficha);
-    expect(criada.status).toBeLessThan(300);
-    const id = criada.corpo.id as string;
-    // Um relato da Giovanna antes, para a conversa ter duas vozes e a página chegar rolada na de quem publica
-    const gio = await como('giovanna');
-    expect((await gio.json('relatos', { memoria: id, por: 'giovanna', texto: 'Eu lembro de tudo.', situacao: 'publicada' })).status).toBeLessThan(300);
-    const eli = await como('elizete');
-    const p = await eli.abrir(`/memorias/${id}/relato`);
-    const publicar = p.locator('[data-publicar]');
-    expect(await publicar.isVisible()).toBe(false);
-    // Texto na caixa: aparece, porque o que ficou na caixa vai junto ao publicar; caixa vazia de novo: some
-    await p.fill('[data-conversa] [data-campo]', 'A');
-    await expect.poll(() => publicar.isVisible()).toBe(true);
-    await p.fill('[data-conversa] [data-campo]', '');
-    await expect.poll(() => publicar.isVisible()).toBe(false);
-    await p.fill('[data-conversa] [data-campo]', 'Chorei no brinde.');
-    await p.click('[data-conversa] [data-botao]');
-    // O estado mora na linha, logo abaixo da caixa, com "Publicar relato" dentro (resposta 1 do Gui no conceito)
-    const linha = p.locator('.janela [data-linha-de-estado]');
-    await expect.poll(() => linha.getAttribute('data-estado')).toBe('guardado');
-    expect(await linha.locator('[data-estado-texto]').textContent()).toBe('Rascunho · só você vê · guardado agora');
-    expect(await linha.locator('[data-estado-acao] [data-publicar]').count()).toBe(1);
-    expect(await publicar.isVisible()).toBe(true);
-    // A seta só em "Continuar": "Publicar relato" é fim
-    expect(await publicar.evaluate((b: Element) => getComputedStyle(b, '::after').content)).toBe('none');
-    await Promise.all([p.waitForURL(/ok=Relato/), publicar.click()]);
-    const voz = new URL(p.url()).hash;
-    expect(voz).toMatch(/^#relato-\d+$/);
-    expect(new URL(p.url()).searchParams.get('voz')).toBe(voz.slice('#relato-'.length));
-    expect(await p.locator(`${voz} .recado`).textContent()).toBe('Relato publicado.');
-    expect(await p.locator('.memoria__recados .recado').count()).toBe(0);
-  }, 60_000);
-
+  // “Publicar relato” na página do relato e “Relato publicado.” junto da voz saíram com o envio direto (MEM-36): a
+  // conversa da memória está em testes/memoria-navegador.test.ts
   it('MEM-25: a etapa leva a versão e não leva “Quem pode ver”; a etapa da aba velha recebe 409, com o recado na linha', async () => {
     const gui = await como('gui');
     const p = await gui.abrir('/nova');

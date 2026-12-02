@@ -1,8 +1,8 @@
 # A memória como conversa de WhatsApp (MEM-35)
 
-Situação: **Aprovado pelo Gui em 2/12/2026, pronto para a construção.** Escrito em 2/12/2026 pela sessão MEM-35, junto com a prévia `tst-memoria-whatsapp`, que o Gui aprovou como está no commit ba1e2a5. As respostas dele às quatro perguntas estão no fim. Até a construção terminar, as regras em vigor continuam as de `docs/regras/`. Este brief é para a sessão de construção, que não tem a conversa de onde ele saiu.
+Situação: **Construído na MEM-36, em 2/12/2026** (PR para a `homologa`, com o relatório; as regras em vigor estão em `docs/regras/relatos.md`, "A conversa", e em `docs/visual.md`, "Página da memória"). Aprovado pelo Gui em 2/12/2026. Escrito em 2/12/2026 pela sessão MEM-35, junto com a prévia `tst-memoria-whatsapp`, que o Gui aprovou como está no commit ba1e2a5. As respostas dele às quatro perguntas estão no fim. Até a construção terminar, as regras em vigor continuam as de `docs/regras/`. Este brief é para a sessão de construção, que não tem a conversa de onde ele saiu.
 
-A prévia: `https://tst-memoria-whatsapp.memorias.bayara.com.br/memorias/2023-chico-chega`, entrando como Giovanna pelo "Ver como". O relatório dela, com o que é de verdade e o que é só aparência, está em [`docs/visual/memoria-whatsapp/leia-me.md`](../visual/memoria-whatsapp/leia-me.md), ao lado das capturas.
+A prévia: `https://tst-memoria-whatsapp.memorias.bayara.com.br/memorias/2023-chico-chega`, entrando como Giovanna pelo "Ver como". O relatório dela, com o que é de verdade e o que é só aparência, está em [`docs/visual/memoria-whatsapp/leia-me.md`](../../visual/memoria-whatsapp/leia-me.md), ao lado das capturas.
 
 ## De onde vem
 

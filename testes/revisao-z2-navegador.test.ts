@@ -249,9 +249,9 @@ describe.skipIf(!B)('Z2 no navegador', () => {
       expect(r.recarregou).toBe(false);
       expect(await pagina.locator('form[data-chave^="liberar-"]').count()).toBe(0);
       expect(r.faixa).toMatchObject({ visivel: false });
-      // O título do bilhete: o nome de quem contou
+      // O título da seção onde a região estava: "Conversa", desde a MEM-36
       expect(r.foco).toMatchObject({ noCorpo: false, visivel: true });
-      expect(await pagina.evaluate(() => document.activeElement?.matches('.voz__quem'))).toBe(true);
+      expect(await pagina.evaluate(() => document.activeElement?.matches('#conversa-titulo'))).toBe(true);
     }, 60_000);
 
     it('o bilhete com o pedido que mudou: o recado de erro aparece no mesmo formulário da página nova', async () => {
@@ -569,55 +569,54 @@ describe.skipIf(!B)('Z2 no navegador', () => {
   describe('ponto 7 (D3): a janela do relato, no banco D1 local', () => {
     const mensagensNaJanela = (pagina: Pagina) => pagina.locator('.janela [data-msg] [data-texto]').allTextContents();
 
+    // Desde a MEM-36, contar é mandar mensagem na conversa da memória (src/lib/cliente/grupo.ts): os casos de antes,
+    // da janela do relato, passaram para a caixa da conversa
+    const balaoDeTexto = (pagina: Pagina) => pagina.locator('[data-fio] [data-msg] [data-texto]').allTextContents();
+    const estadoDaConversa = (pagina: Pagina) => pagina.locator('[data-pe] [data-estado]').textContent();
+    const enviar = async (pagina: Pagina, texto: string) => {
+      await pagina.locator('[data-caixa] [data-campo]').fill(texto);
+      await pagina.locator('[data-caixa] [data-botao]').click();
+    };
+
     it('sem script, a leitura fica inteira e, no lugar da caixa, o recado que tenta de novo (4A)', async () => {
-      // Eram dois casos que devolviam na caixa o texto recusado pelo formulário sem script. A janela sem script
-      // deixou de gravar: a caixa não aparece, e o texto recusado com script fica na janela (o caso seguinte)
       const eli = await como('elizete');
       const ficha = await eli.json('memorias', { titulo: `Z2 navegador: sem script ${++serie}`, ano: 2015, tipo: 'causo' });
       expect(ficha.status).toBe(201);
       const id = ficha.corpo.id as string;
-      expect((await eli.json('relatos', { memoria: id, por: 'elizete', situacao: 'rascunho', mensagens: [{ tipo: 'texto', texto: 'Já escrito.' }] })).status).toBe(201);
+      expect((await eli.json('relatos', { memoria: id, por: 'elizete', mensagens: [{ tipo: 'texto', texto: 'Já escrito.' }] })).status).toBe(201);
       const semScript = await como('elizete', { script: false });
-      // Desde a MEM-30, a página do relato sem ?por= leva ao lugar de contar da memória, com a mesma janela
       const pagina = await semScript.abrir(`/memorias/${id}/relato`);
       expect(new URL(pagina.url()).pathname).toBe(`/memorias/${id}`);
-      expect(await pagina.locator('[data-recado-sem-script]').isVisible()).toBe(true);
-      expect(await pagina.locator('[data-escrever]').isVisible()).toBe(false);
-      expect(await pagina.locator('textarea[data-campo]').isVisible()).toBe(false);
-      expect(await pagina.locator('[data-publicar]').isVisible()).toBe(false);
-      expect(await pagina.locator('.janela [data-linha-de-estado]').isVisible()).toBe(false);
-      expect(await pagina.locator('form.janela, .janela form').count()).toBe(0);
-      expect(await mensagensNaJanela(pagina)).toEqual(['Já escrito.']);
-      // A pessoa já está na memória: "Voltar para a memória" não existe ali, e a leitura da memória fica inteira
-      expect(await pagina.locator('[data-voltar-para-a-memoria]').count()).toBe(0);
+      expect(await pagina.locator('[data-pe] [data-recado-sem-script]').isVisible()).toBe(true);
+      expect(await pagina.locator('[data-caixa]').isVisible()).toBe(false);
+      expect(await pagina.locator('[data-publicar]').count()).toBe(0);
+      expect(await balaoDeTexto(pagina)).toEqual(['Já escrito.']);
       expect(await pagina.locator('h1').isVisible()).toBe(true);
     }, 60_000);
 
-    it('com script, a 201ª mensagem recusada fica na janela, tracejada, com o recado por extenso na linha', async () => {
+    it('com script, a 201ª mensagem recusada fica na conversa, com o recado por extenso embaixo da caixa', async () => {
       const eli = await como('elizete');
       const ficha = await eli.json('memorias', { titulo: `Z2 navegador: limite do relato ${++serie}`, ano: 2015, tipo: 'causo' });
       const id = ficha.corpo.id as string;
       const mensagens = Array.from({ length: 200 }, (_, i) => ({ tipo: 'texto', texto: `Parágrafo ${i + 1}.` }));
-      expect((await eli.json('relatos', { memoria: id, por: 'elizete', situacao: 'rascunho', mensagens })).status).toBe(201);
-      const pagina = await eli.abrir(`/memorias/${id}/relato`);
-      await pagina.locator('textarea[data-campo]').fill('A lembrança de hoje.');
+      expect((await eli.json('relatos', { memoria: id, por: 'elizete', mensagens })).status).toBe(201);
+      const pagina = await eli.abrir(`/memorias/${id}`);
       const [recusa] = await Promise.all([
         pagina.waitForResponse((r: any) => new URL(r.url()).pathname === '/api/relatos' && r.request().method() === 'POST'),
-        pagina.locator('.janela button[data-botao]').click(),
+        enviar(pagina, 'A lembrança de hoje.'),
       ]);
       expect(recusa.status()).toBe(400);
-      await expect.poll(async () => (await linhaDaJanela(pagina)).estado).toBe('recusado');
-      expect((await linhaDaJanela(pagina)).texto).toBe('Um relato pode ter até 200 mensagens.');
-      // O texto não se perde: a mensagem fica na janela, com o contorno do que não foi guardado
-      expect((await mensagensNaJanela(pagina)).at(-1)).toBe('A lembrança de hoje.');
-      expect(await pagina.locator('.janela [data-msg][data-nao-guardada]').count()).toBe(1);
+      await expect.poll(() => estadoDaConversa(pagina)).toContain('Um relato pode ter até 200 mensagens.');
+      // O texto não se perde: a mensagem fica na conversa, com o sinal de que não foi enviada
+      expect((await balaoDeTexto(pagina)).at(-1)).toBe('A lembrança de hoje.');
+      expect(await pagina.locator('[data-fio] [data-msg]').last().locator('[data-sinal]').getAttribute('data-sinal')).toBe('falhou');
       expect(pagina.url()).not.toContain('?');
     }, 90_000);
 
-    it('a resposta perdida: a mesma mensagem vai de novo com o mesmo código e grava uma vez; "Publicar relato" perdido publica uma vez', async () => {
+    it('a resposta perdida: a mesma mensagem vai de novo com o mesmo código e grava uma vez', async () => {
       const [gio, eli] = [await como('giovanna'), await como('elizete')];
       const id = (await gio.json('memorias', { titulo: `Z2 navegador: resposta perdida ${++serie}`, ano: 2015, tipo: 'causo', pessoas: ['giovanna'] })).corpo.id as string;
-      const pagina = await eli.abrir(`/memorias/${id}/relato`);
+      const pagina = await eli.abrir(`/memorias/${id}`);
       const corpos: any[] = [];
       pagina.on('request', (r: any) => new URL(r.url()).pathname === '/api/relatos' && corpos.push(r.postDataJSON()));
       // A primeira resposta se perde: o servidor grava, e o navegador não fica sabendo
@@ -627,45 +626,35 @@ describe.skipIf(!B)('Z2 no navegador', () => {
         await rota.fetch();
         return rota.abort('failed');
       });
-      await pagina.locator('textarea[data-campo]').fill('Uma mensagem, dois envios.');
-      await pagina.locator('.janela button[data-botao]').click();
-      await expect.poll(async () => (await linhaDaJanela(pagina)).estado, { timeout: 15_000 }).toBe('sem-rede');
-      await pagina.locator('.janela [data-linha-de-estado] [data-estado-tentar]').click();
-      await expect.poll(async () => (await linhaDaJanela(pagina)).estado, { timeout: 15_000 }).toBe('guardado');
-      // O mesmo código nas duas vezes, e a mensagem da tela ganhou o id da gravada
+      await enviar(pagina, 'Uma mensagem, dois envios.');
+      await expect.poll(() => estadoDaConversa(pagina), { timeout: 15_000 }).toContain('Sem conexão');
+      // "Tentar de novo" fica também junto da mensagem que não foi
+      expect(await pagina.locator('[data-fio] [data-msg]').last().locator('[data-tentar]').isVisible()).toBe(true);
+      await pagina.locator('[data-pe] [data-estado] button').click();
+      await expect.poll(() => pagina.locator('[data-fio] [data-msg]').last().getAttribute('data-id'), { timeout: 15_000 }).toMatch(/^\d+$/);
       expect(corpos).toHaveLength(2);
       expect(corpos[1].envio).toBe(corpos[0].envio);
-      expect(await pagina.locator('.janela [data-msg]').first().getAttribute('data-id')).toMatch(/^\d+$/);
-      // "Publicar relato" com a resposta perdida: tentar de novo publica uma vez e leva à memória
-      perder = 1;
-      await pagina.locator('.janela [data-publicar]').click();
-      await expect.poll(async () => (await linhaDaJanela(pagina)).estado, { timeout: 15_000 }).toBe('sem-rede');
-      await Promise.all([pagina.waitForURL(/ok=Relato/, { timeout: 15_000 }), pagina.locator('.janela [data-linha-de-estado] [data-estado-tentar]').click()]);
-      expect(corpos.at(-1).envio).toBe(corpos.at(-2).envio);
-      // Publicado uma vez, com a mensagem uma vez só
-      const reaberta = await eli.abrir(`/memorias/${id}/relato`);
-      expect(await mensagensNaJanela(reaberta)).toEqual(['Uma mensagem, dois envios.']);
-      expect((await linhaDaJanela(reaberta)).estado).toBe('publicado');
+      // Gravada uma vez só, já publicada
+      const reaberta = await eli.abrir(`/memorias/${id}`);
+      expect(await balaoDeTexto(reaberta)).toEqual(['Uma mensagem, dois envios.']);
     }, 90_000);
 
     it('voltar no navegador depois de enviar: a página é pedida de novo (não fica guardada), e a mensagem escrita ali grava', async () => {
       const [gio, eli] = [await como('giovanna'), await como('elizete')];
       const id = (await gio.json('memorias', { titulo: `Z2 navegador: voltar ${++serie}`, ano: 2015, tipo: 'causo', pessoas: ['giovanna'] })).corpo.id as string;
-      const pagina = await eli.abrir(`/memorias/${id}`);
-      await pagina.goto(`${B}/memorias/${id}/relato`);
-      await pagina.locator('textarea[data-campo]').fill('Antes de voltar.');
-      await pagina.locator('.janela button[data-botao]').click();
-      await expect.poll(async () => (await linhaDaJanela(pagina)).estado).toBe('guardado');
+      const pagina = await eli.abrir('/explorar');
+      await pagina.goto(`${B}/memorias/${id}`);
+      await enviar(pagina, 'Antes de voltar.');
+      await expect.poll(() => pagina.locator('[data-fio] [data-msg]').last().getAttribute('data-id')).toMatch(/^\d+$/);
       await pagina.goBack();
       const resposta = await pagina.goForward();
-      // O site manda "no-store" em toda página: o navegador não reaproveita a de antes, e a janela vem com a mensagem
+      // O site manda "no-store" em toda página: o navegador não reaproveita a de antes, e a conversa vem com a mensagem
       expect(resposta.headers()['cache-control']).toBe('private, no-store');
-      expect(await mensagensNaJanela(pagina)).toEqual(['Antes de voltar.']);
-      await pagina.locator('textarea[data-campo]').fill('Escrita depois de voltar.');
-      await pagina.locator('.janela button[data-botao]').click();
-      await expect.poll(async () => (await linhaDaJanela(pagina)).estado).toBe('guardado');
-      const reaberta = await eli.abrir(`/memorias/${id}/relato`);
-      expect(await mensagensNaJanela(reaberta)).toEqual(['Antes de voltar.', 'Escrita depois de voltar.']);
+      expect(await balaoDeTexto(pagina)).toEqual(['Antes de voltar.']);
+      await enviar(pagina, 'Escrita depois de voltar.');
+      await expect.poll(() => pagina.locator('[data-fio] [data-msg]').last().getAttribute('data-id')).toMatch(/^\d+$/);
+      const reaberta = await eli.abrir(`/memorias/${id}`);
+      expect(await balaoDeTexto(reaberta)).toEqual(['Antes de voltar.', 'Escrita depois de voltar.']);
     }, 90_000);
   });
 

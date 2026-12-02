@@ -1674,7 +1674,7 @@ export async function semearVozesDoNatalDeExemplo(db: D1Database): Promise<void>
   await db.prepare(`UPDATE relatos SET criado_em = datetime('now', '-1 day') WHERE memoria_id = ? AND por = 'gui' AND criado_em > datetime('now', '-1 day')`).bind(memoria).run();
 }
 
-// A conversa de exemplo (MEM-36, a memória como conversa de WhatsApp; docs/briefs/memoria-whatsapp.md): "O Chico
+// A conversa de exemplo (MEM-36, a memória como conversa de WhatsApp; docs/historico/briefs/memoria-whatsapp.md): "O Chico
 // chega", da família Bayara Bracarense, vista como a Giovanna, ganha mensagens em horas e dias diferentes, uma
 // resposta do Lucas Magno citando a Giovanna, uma foto com legenda, um áudio e uma reação. As horas partem da
 // primeira mensagem da Giovanna, para a resposta nunca chegar antes da mensagem citada. As prévias dividem o banco:
@@ -1701,11 +1701,17 @@ export async function semearConversaDeExemplo(db: D1Database): Promise<void> {
     .first<{ id: number; texto: string }>();
   if (!primeira || !doMagno) return;
   const giovanna = primeira.relato;
+  // As horas partem de dois dias atrás: as duas primeiras mensagens vão para lá, e o resto vem depois delas
+  const base = "datetime('now', '-2 days')";
   const ultima = (relato: number) => `(SELECT COALESCE(MAX(ordem), -1) + 1 FROM relato_mensagens WHERE relato_id = ${relato})`;
   const mensagem = (relato: number, tipo: 'texto' | 'audio' | 'foto', campos: { texto?: string; audio?: number; foto?: number; cita?: number }, depois: string) =>
     db
-      .prepare(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto, audio_id, foto_id, cita_id, enviada_em) VALUES (?, ${ultima(relato)}, ?, ?, ?, ?, ?, datetime(?, ?))`)
-      .bind(relato, tipo, campos.texto ?? null, campos.audio ?? null, campos.foto ?? null, campos.cita ?? null, primeira.enviada_em, depois);
+      .prepare(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto, audio_id, foto_id, cita_id, enviada_em) VALUES (?, ${ultima(relato)}, ?, ?, ?, ?, ?, datetime(${base}, ?))`)
+      .bind(relato, tipo, campos.texto ?? null, campos.audio ?? null, campos.foto ?? null, campos.cita ?? null, depois);
+  await db.batch([
+    db.prepare(`UPDATE relato_mensagens SET enviada_em = ${base} WHERE id = ?`).bind(primeira.id),
+    db.prepare(`UPDATE relato_mensagens SET enviada_em = datetime(${base}, '+2 minutes') WHERE relato_id = ?`).bind(doMagno.id),
+  ]);
 
   // A foto da Giovanna, logo depois da primeira mensagem, com a legenda embaixo
   const { n } = (await db.prepare(`SELECT COALESCE(MAX(ordem), -1) + 1 AS n FROM fotos WHERE memoria_id = ?`).bind(memoria).first<{ n: number }>()) ?? { n: 0 };

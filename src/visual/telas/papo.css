@@ -1,5 +1,5 @@
-/* A memória como conversa de grupo (MEM-35, prévia; src/components/memoria/ConversaEmGrupo.astro e Balao.astro;
-   brief em docs/briefs/memoria-whatsapp.md). A conversa fica num quadro recuado, como o papel de parede de um
+/* A memória como conversa de WhatsApp (MEM-35, construída na MEM-36; src/components/memoria/ConversaEmGrupo.astro e Balao.astro;
+   brief em docs/historico/briefs/memoria-whatsapp.md). A conversa fica num quadro recuado, como o papel de parede de um
    aplicativo de mensagem, com a cara do Memórias: o papel, o retrato redondo e o nome à mão de quem mandou.
    Os balões dos outros ficam à esquerda, em branco; os de quem olha, à direita, no pastel da família dela.
    No pé, a caixa: o "+", o campo e o botão redondo, que é microfone com o campo vazio e seta com texto.
@@ -1084,6 +1084,9 @@
 .balao__tentar {
   display: block;
   margin-top: var(--e-1);
+}
+.balao__tentar[hidden] {
+  display: none;
 }
 .papo__aviso-acoes {
   display: inline-flex;

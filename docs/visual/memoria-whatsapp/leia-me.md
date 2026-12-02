@@ -1,6 +1,8 @@
 # MEM-35 · A memória como conversa de WhatsApp: relatório da prévia
 
-Sessão de 2/12/2026. Branch `tst-memoria-whatsapp`, nascida da `homologa` (db49264). O brief para a construção está em [`docs/briefs/memoria-whatsapp.md`](../../briefs/memoria-whatsapp.md). As capturas desta pasta foram tiradas no computador, como a Giovanna, com o acervo de exemplo.
+> **Construída na MEM-36 (2/12/2026).** As capturas `mem36-*` são da construção, no computador, com o acervo de exemplo: a conversa como a Giovanna em 390, 1280 e 1920 px (`mem36-390-01-conversa`, `mem36-1280-01-conversa`, `mem36-1920-01-conversa`), as ações de uma mensagem no toque e pelo teclado (`mem36-390-02-acoes`, `mem36-1280-02-acoes-pelo-teclado`), o movimento reduzido (`mem36-390-03-movimento-reduzido`), o rascunho de antes da Elizete com "Enviar agora" e "Descartar" (`mem36-390-04-rascunho-de-antes`), "Escrevendo por Vó Vivica" pelo endereço `?por=` (`mem36-390-05-escrevendo-por`) e o Natal de 2025, com a Vó Bela registrada pela Elizete (`mem36-390-06-natal`). O que era só aparência na prévia ("Editada", "Você apagou esta mensagem", a reação em mensagem, responder a si mesmo e com foto ou áudio, apagar a última mensagem, "Descartar" o rascunho de antes) passou a ser de verdade. As capturas de antes (sem o prefixo) ficam como registro da prévia.
+
+Sessão de 2/12/2026. Branch `tst-memoria-whatsapp`, nascida da `homologa` (db49264). O brief, construído na MEM-36, está em [`docs/historico/briefs/memoria-whatsapp.md`](../../historico/briefs/memoria-whatsapp.md). As capturas desta pasta foram tiradas no computador, como a Giovanna, com o acervo de exemplo.
 
 Prévia: `https://tst-memoria-whatsapp.memorias.bayara.com.br/memorias/2023-chico-chega`, entrando como Giovanna pelo "Ver como". A página de antes, para comparar, fica no mesmo endereço com `?conversa=antes`.
 

@@ -1,4 +1,4 @@
-// A memória como conversa de grupo (MEM-35, prévia; brief em docs/briefs/memoria-whatsapp.md). As mensagens
+// A memória como conversa de WhatsApp (MEM-35, construída na MEM-36; brief em docs/historico/briefs/memoria-whatsapp.md). As mensagens
 // de todos os relatos que quem olha vê, numa fila só, na ordem em que foram mandadas, como num grupo: as dos
 // outros à esquerda, com o nome de quem mandou no primeiro balão de cada sequência, e as de quem olha à
 // direita. Entre um dia e outro, a linha do dia. Esta parte não tem tela nem banco, para ser testada.
