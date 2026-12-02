@@ -1066,6 +1066,21 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(impressao()).toBe(antes);
   });
 
+  it('/api/memorias (MEM-41): restringir a uma família de que quem criou não é membro é recusado sem mudar nada, também na escolha do rascunho e sem a lista', async () => {
+    // Uma memória aberta a todos com a etiqueta das três famílias (a Elizete é só da Bayara Nascimento)
+    const aberta = await salvar(elizete, { titulo: 'MEM-41 recusada', ano: 2020, tipo, situacao: 'publicada', pessoas: ['elizete', 'lucas-magno'], envio: 'MEM-41 recusada' });
+    const id = aberta.corpo.id as string;
+    const rascunho = await salvar(elizete, { titulo: 'MEM-41 recusada no rascunho', ano: 2020, tipo, situacao: 'rascunho', pessoas: ['lucas-magno'], envio: 'MEM-41 recusada no rascunho' });
+    const idRascunho = rascunho.corpo.id as string;
+    const antes = impressao();
+    const ficha = { id, titulo: 'MEM-41 recusada', ano: 2020, tipo, situacao: 'publicada', pessoas: ['elizete', 'lucas-magno'] };
+    expect((await salvar(elizete, { ...ficha, visibilidade: 'nucleos', nucleos: ['bayara-nascimento', 'bracarense'], envio: 'MEM-41 forjado' })).status).toBe(400);
+    expect((await salvar(elizete, { ...ficha, visibilidade: 'nucleos', envio: 'MEM-41 sem a lista' })).status).toBe(400);
+    expect((await salvar(elizete, { ...ficha, visibilidade: 'todos', nucleos: ['nao-existe'], envio: 'MEM-41 inexistente' })).status).toBe(400);
+    expect((await salvar(elizete, { escolha: 'publico', id: idRascunho, versao: versaoDe(idRascunho), visibilidade: 'nucleos', nucleos: ['bayara-bracarense'], envio: 'MEM-41 escolha forjada' })).status).toBe(400);
+    expect(impressao()).toBe(antes);
+  });
+
   it('/api/avisos: liberar o relato de outra pessoa é recusado sem mudar nada', async () => {
     const antes = impressao();
     expect((await formulario(avisos, '/api/avisos', gui, { relato: String(daElizete), resposta: 'liberar' })).status).toBe(404);

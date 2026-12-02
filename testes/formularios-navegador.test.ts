@@ -189,6 +189,53 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     expect(await reaberta.locator('input[name="visibilidade"][value="nucleos"]').isChecked()).toBe(true);
   }, 90_000);
 
+  it('MEM-41: quem estava traz as famílias; quem é de uma família só restringe sem lista, e a etiqueta volta inteira', async () => {
+    const gui = await como('gui');
+    const p = await gui.abrir('/nova?com=lucas-magno');
+    const corpos: any[] = [];
+    p.on('request', (r: any) => new URL(r.url()).pathname === '/api/memorias' && corpos.push(r.postDataJSON()));
+    await ateORelato(p, `Formulários navegador: famílias ${++serie}`);
+    await continuar(p).click();
+    await continuar(p).click();
+    await expect.poll(() => p.locator('section[data-etapa="Quem vê"]').isVisible()).toBe(true);
+    const marcadas = () => p.$$eval('input[name="nucleos"]:checked', (cs: HTMLInputElement[]) => cs.map((c) => c.value).sort());
+    // O Magno traz as duas famílias dele; o Gui não é membro delas, e a etiqueta aceita
+    expect(await marcadas()).toEqual(['bayara-bracarense', 'bracarense']);
+    expect(await p.locator('[data-nucleos-sugeridos]').isVisible()).toBe(true);
+    expect(await p.locator('[data-familias] input[name="nucleos"]').count()).toBe(3);
+    // A opção direta tem o nome da família do Gui, e a lista some
+    expect((await p.locator('input[name="visibilidade"][value="nucleos"] + span').textContent())?.trim()).toMatch(/^Só a família Bayara( Nascimento)?$/);
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    let antes = corpos.length;
+    await p.locator('input[name="visibilidade"][value="nucleos"]').check({ force: true });
+    await expect.poll(() => corpos.length, { timeout: 15_000 }).toBeGreaterThan(antes);
+    expect(corpos.at(-1)).toMatchObject({ escolha: 'publico', visibilidade: 'nucleos', nucleos: ['bayara-nascimento'] });
+    expect(await p.locator('[data-familias]').isVisible()).toBe(false);
+    await expect.poll(() => p.locator('[data-linha-de-estado="alto"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
+    // De volta a toda a família, a etiqueta de antes volta inteira
+    antes = corpos.length;
+    await p.locator('input[name="visibilidade"][value="todos"]').check({ force: true });
+    await expect.poll(() => corpos.length, { timeout: 15_000 }).toBeGreaterThan(antes);
+    expect(corpos.at(-1)).toMatchObject({ escolha: 'publico', visibilidade: 'todos' });
+    expect([...corpos.at(-1).nucleos].sort()).toEqual(['bayara-bracarense', 'bracarense']);
+    expect(await marcadas()).toEqual(['bayara-bracarense', 'bracarense']);
+
+    // O Magno, de duas famílias: "Famílias escolhidas" com a lista só das dele
+    const magno = await como('lucas-magno');
+    const m = await magno.abrir('/nova?com=gui');
+    await ateORelato(m, `Formulários navegador: famílias do Magno ${++serie}`);
+    await continuar(m).click();
+    await continuar(m).click();
+    await expect.poll(() => m.locator('section[data-etapa="Quem vê"]').isVisible()).toBe(true);
+    expect((await m.locator('input[name="visibilidade"][value="nucleos"] + span').textContent())?.trim()).toBe('Famílias escolhidas');
+    await m.locator('input[name="visibilidade"][value="nucleos"]').check({ force: true });
+    const visiveis = await m.$$eval('[data-familias] label.opcao', (ls: HTMLElement[]) => ls.filter((l) => !l.hidden).map((l) => l.textContent?.trim()));
+    expect(visiveis.length).toBe(2);
+    expect(visiveis.some((v: string) => /Nascimento/.test(v) || v === 'Bayara')).toBe(false);
+    // Nenhuma das dele estava marcada (o Gui traz a Bayara Nascimento): ficam todas as dele, e a Bayara sai
+    expect(await m.$$eval('input[name="nucleos"]:checked', (cs: HTMLInputElement[]) => cs.map((c) => c.value).sort())).toEqual(['bayara-bracarense', 'bracarense']);
+  }, 120_000);
+
   it('MEM-26: publicar de outra aba não repõe o público antigo, e “Publicar memória” não leva o público', async () => {
     const gui = await como('gui');
     const a = await gui.abrir('/nova');
