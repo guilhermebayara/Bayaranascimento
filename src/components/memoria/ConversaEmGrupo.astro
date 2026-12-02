@@ -1,20 +1,17 @@
 ---
-// A memória como conversa de grupo (MEM-35, prévia para o Gui decidir; brief em docs/briefs/memoria-whatsapp.md).
-// A conversa inteira numa fila só, como um grupo do WhatsApp: as mensagens dos outros à esquerda, com o retrato
-// e o nome de quem mandou, e as de quem olha à direita. No pé, a caixa de escrever: o "+" dos anexos, o campo e
-// o botão redondo, que é microfone com o campo vazio e seta de enviar com texto. Cada mensagem entra na memória
-// quando a pessoa envia: não há rascunho de relato nem "Publicar relato".
-//
-// É prévia: a gravação usa as rotas que existem (/api/relatos, /api/fotos, /api/audios), mandando o relato
-// sempre como publicado, e a reação em cada mensagem só existe fora da produção (ver /api/reacoes). O que é de
-// verdade e o que é só aparência está no relatório, em docs/visual/memoria-whatsapp/leia-me.md.
+// A memória como conversa de WhatsApp (MEM-36; regras em docs/regras/relatos.md, "A conversa"; o desenho em
+// docs/visual.md, "Página da memória"). A conversa inteira numa fila só, como um grupo: as mensagens dos outros à
+// esquerda, com o retrato e o nome de quem mandou, e as de quem olha à direita. No pé, a caixa de escrever: o "+"
+// dos anexos, o campo e o botão redondo, que é microfone com o campo vazio e seta de enviar com texto. Cada
+// mensagem entra na memória quando a pessoa envia: não há rascunho de relato nem "Publicar relato".
 //
 // O que vem para cá já passou pelo filtro de quem vê (listarRelatos e conversaDosRelatos). Ninguém recebe no
-// HTML o que não vê: o relato que espera não chega a quem passou a ver, e rascunho só o de quem olha.
+// HTML o que não vê: o relato que espera não chega a quem passou a ver, rascunho só o de quem olha, a mensagem
+// apagada chega só como o lugar dela, e a citação de uma mensagem que quem olha não vê some inteira.
 //
 // No toque, nada fica preso na borda da tela (a banda do Safari do iPhone): a caixa fica no fim da conversa, e
 // com o teclado aberto a rolagem do aparelho a traz para cima dele. Com mouse, ela fica presa ao pé da janela
-// enquanto a conversa está na tela.
+// enquanto a conversa está na tela (resposta 1 do Gui, 2/12).
 import '../../visual/telas/papo.css';
 import Balao from './Balao.astro';
 import Retrato from '../visual/Retrato.astro';
@@ -32,7 +29,6 @@ interface Props {
   dias: Map<number, string>;
   /** as reações de cada mensagem, pela chave que a página leu */
   reacoes: Map<string, Map<SimboloDaReacao, string[]>>;
-  chaveDaReacao: (mensagemId: number) => string;
   nome: (id: string) => string;
   retratoDe: (id: string) => string | null;
   familiaDe: (id: string) => string | undefined;
@@ -51,6 +47,8 @@ interface Props {
   registraramPorMim: boolean;
   /** os relatos em rascunho que quem olha registra por outra pessoa: continuam na página do relato */
   rascunhosPorOutros: Relato[];
+  /** o rascunho de antes do envio direto que quem olha escreveu: "Enviar agora" e "Descartar" */
+  meuRascunho?: Relato;
   fotoChave?: Foto;
 }
 
@@ -58,6 +56,7 @@ const p = Astro.props;
 const { memoria, eu, mensagens, nome, retratoDe, familiaDe, faleceu, liberar } = p;
 const naConversa = quemEstaNaConversa(mensagens, eu.pessoa, nome);
 const guardadas = mensagens.filter((m) => m.guardada).length;
+const chaveDaReacao = (id: number) => `mensagem:${id}`;
 const relatoDe = (por: string) => `/memorias/${memoria.id}/relato?por=${encodeURIComponent(por)}`;
 // Os moldes dos balões que o script clona para a mensagem nova
 const molde = (tipo: 'texto' | 'audio' | 'foto', minha: boolean): MensagemDoGrupo => ({
@@ -118,7 +117,7 @@ const svg = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'strok
             retrato={retratoDe(m.por)}
             familia={familiaDe(m.por)}
             falecido={faleceu(m.por)}
-            marcas={m.id ? p.reacoes.get(p.chaveDaReacao(m.id)) : undefined}
+            marcas={m.id ? p.reacoes.get(chaveDaReacao(m.id)) : undefined}
             dia={m.id ? p.dias.get(m.id) : undefined}
           />
         ))
@@ -144,13 +143,25 @@ const svg = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'strok
       }
       {
         // O rascunho de antes do envio direto: as mensagens ficam no fim da conversa, só para quem olha
-        guardadas > 0 && (
-          <p class="papo__aviso" data-aviso-guardadas>
-            <span>{guardadas === 1 ? 'A última mensagem estava guardada como rascunho, e só você vê.' : `As ${guardadas} últimas mensagens estavam guardadas como rascunho, e só você vê.`}</span>
-            <button type="button" class="acao" data-enviar-guardadas hidden>
-              Enviar agora
-            </button>
-          </p>
+        guardadas > 0 && p.meuRascunho && (
+          <form class="papo__aviso" method="post" action="/api/lixeira" data-aviso-guardadas>
+            <input type="hidden" name="acao" value="descartar-relato" />
+            <input type="hidden" name="memoria" value={memoria.id} />
+            <input type="hidden" name="por" value={eu.pessoa} />
+            <input type="hidden" name="volta" value={`/memorias/${memoria.id}#conversa`} />
+            <span>
+              {guardadas === 1 ? 'A última mensagem estava guardada como rascunho, e só você vê.' : `As ${guardadas} últimas mensagens estavam guardadas como rascunho, e só você vê.`}{' '}
+              {guardadas === 1 ? 'Uma mensagem nova leva ela junto.' : 'Uma mensagem nova leva todas junto.'}
+            </span>
+            <span class="papo__aviso-acoes">
+              <button type="button" class="acao" data-enviar-guardadas hidden>
+                Enviar agora
+              </button>
+              <button type="submit" class="acao acao--quieta">
+                Descartar
+              </button>
+            </span>
+          </form>
         )
       }
       {

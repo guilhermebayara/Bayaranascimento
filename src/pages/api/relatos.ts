@@ -165,7 +165,15 @@ async function tratar(bruto: unknown, locals: App.Locals, conversa: ReturnType<t
 
   const existente = await obterRelato(memoriaId, por, usuario);
   const decisao = podeEscreverRelato(usuario, por, existente, await pessoasComAcesso());
-  if (!decisao.ok) return erro(403, decisao.motivo);
+  if (!decisao.ok) {
+    // Uma pessoa registra por cada pessoa em cada memória (resposta 4 do Gui, 2/12): o segundo envio pela mesma Vó
+    // Bela recebe o recado com o nome de quem registrou, só quando quem envia vê aquele relato
+    if (existente && por !== usuario.pessoa && existente.registradoPor !== usuario.pessoa && veORelato(existente, usuario, await pessoasQueONaoVe(usuario))) {
+      const quem = (await listarIntegrantesQueVe(usuario)).find((i) => i.id === existente.registradoPor);
+      return erro(403, `Esse relato já foi registrado por ${quem?.apelido ?? quem?.nome ?? 'outra pessoa'}, e só quem registrou pode alterar.`);
+    }
+    return erro(403, decisao.motivo);
+  }
   // Numa memória publicada, relato nenhum nasce rascunho (MEM-36): a primeira mensagem já entra na memória. O
   // rascunho que já existe (de antes do envio direto) continua podendo ser gravado como rascunho pela página do
   // relato, até acabar
@@ -242,8 +250,11 @@ async function tratar(bruto: unknown, locals: App.Locals, conversa: ReturnType<t
   const validas = mensagens
     ? await mensagensValidas(mensagens, existente?.id, memoriaId, usuario, new Set(audiosQueFicam), new Set(fotosDoRelato.ficam))
     : mensagensDerivadas(textoArrumado, audiosQueFicam, fotosDoRelato.ficam);
+  // O aviso de relato novo sai uma vez por pessoa em cada memória, quando o relato nasce (na conversa, com a
+  // primeira mensagem; MEM-36), e só para quem vê o relato naquele instante: o que nasce esperando só avisa o
+  // público dele. O relato que espera já existente guarda a espera dele (existente.soParaNucleos)
   const avisos = situacao === 'publicada' && existente?.situacao !== 'publicada'
-    ? await avisosDeRelatoNovo(memoria, { por, registradoPor: usuario.pessoa }, usuario)
+    ? await avisosDeRelatoNovo(memoria, { por, registradoPor: usuario.pessoa, soParaNucleos: nasce?.soParaNucleos ?? existente?.soParaNucleos ?? null }, usuario)
     : [];
   const junto = [
     ...(audiosAceitos ? comandosDosAudios(relato, memoriaId, audiosAceitos) : []),

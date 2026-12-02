@@ -786,6 +786,16 @@ export async function listarTextosDeOutro(usuario: Usuario): Promise<{ texto: st
 
 /** Passa para um tipo oficial todas as memórias marcadas como "Outro" com aquele texto. */
 /**
+ * O relato que ainda tem o que mostrar (MEM-36): texto, um áudio ou uma foto que não saiu. Apagar a última mensagem
+ * deixa o relato publicado e sem nada; ele some da conversa e das contas (quem contou, "mais contadas", as
+ * novidades, "Nas palavras de Fulano") e continua no banco, para o histórico. Não é regra de quem vê: os filtros de
+ * quem vê continuam os de quem-ve.ts.
+ */
+export const sqlRelatoComConteudo = (r = 'r'): string =>
+  `(TRIM(COALESCE(${r}.texto, '')) <> '' OR EXISTS (SELECT 1 FROM audios ac WHERE ac.relato_id = ${r}.id AND ac.removido_em IS NULL)
+    OR EXISTS (SELECT 1 FROM fotos fc WHERE fc.relato_id = ${r}.id AND fc.removida_em IS NULL))`;
+
+/**
  * Passa para um tipo todas as memórias com esse texto em "Outro". Devolve quantas delas quem promoveu
  * enxerga: contar as outras entregaria que existem memórias que essa pessoa não vê.
  */
@@ -854,7 +864,7 @@ async function completar(memorias: Memoria[], usuario: Usuario): Promise<Memoria
       .prepare(`SELECT * FROM fotos WHERE removida_em IS NULL AND memoria_id ${dentro} ORDER BY principal DESC, ordem, id`)
       .bind(ids),
     db()
-      .prepare(`SELECT id, memoria_id, por, registrado_por, so_para_nucleos FROM relatos WHERE situacao = 'publicada' AND memoria_id ${dentro}`)
+      .prepare(`SELECT id, memoria_id, por, registrado_por, so_para_nucleos FROM relatos r WHERE situacao = 'publicada' AND ${sqlRelatoComConteudo()} AND memoria_id ${dentro}`)
       .bind(ids),
     db()
       .prepare(
@@ -959,7 +969,7 @@ export async function relatosQueVaoATv(relatoIds: readonly number[]): Promise<Se
  */
 export async function quemContouEmCadaMemoria(usuario: Usuario): Promise<Map<string, Set<string>>> {
   const [{ results }, naoVe] = await Promise.all([
-    db().prepare(`SELECT memoria_id, por, registrado_por, so_para_nucleos FROM relatos WHERE situacao = 'publicada'`).all<LinhaDeRelato>(),
+    db().prepare(`SELECT memoria_id, por, registrado_por, so_para_nucleos FROM relatos r WHERE situacao = 'publicada' AND ${sqlRelatoComConteudo()}`).all<LinhaDeRelato>(),
     pessoasQueONaoVe(usuario),
   ]);
   const mapa = new Map<string, Set<string>>();
@@ -1040,7 +1050,7 @@ export async function consultaDasCandidatasAoAcaso(usuario: Usuario, f: Filtros,
   if (f.decada !== null) condicoes.push(`m.ano BETWEEN ${parametro(f.decada)} AND ${parametro(f.decada + 9)}`);
   if (f.comFoto) condicoes.push(TEM_FOTO_VISIVEL);
   if (f.comAudio) condicoes.push(`EXISTS (SELECT 1 FROM audios a JOIN relatos r ON r.id = a.relato_id WHERE r.memoria_id = m.id AND a.removido_em IS NULL AND r.situacao = 'publicada' AND ${sqlVeORelato()})`);
-  const contou = `EXISTS (SELECT 1 FROM relatos r WHERE r.memoria_id = m.id AND r.por = ?1 AND r.situacao = 'publicada' AND ${sqlVeORelato()})`;
+  const contou = `EXISTS (SELECT 1 FROM relatos r WHERE r.memoria_id = m.id AND r.por = ?1 AND r.situacao = 'publicada' AND ${sqlRelatoComConteudo()} AND ${sqlVeORelato()})`;
   if (f.contou) condicoes.push(contou);
   if (f.falta) condicoes.push(`EXISTS (SELECT 1 FROM memoria_integrantes mi WHERE mi.memoria_id = m.id AND mi.integrante_id = ?1) AND NOT ${contou}`);
   if (f.busca) condicoes.push(`m.id IN (${lista(busca)})`);
@@ -1110,7 +1120,7 @@ export async function memoriasDoInicio(usuario: Usuario, desde: string | null, h
     preparar(`SELECT m.* FROM memorias m WHERE ${FILTRO_PUBLICADA} AND ${nova}
       ORDER BY COALESCE(m.publicada_em, m.criada_em, '') DESC, ${ORDEM_DA_LINHA} LIMIT 2`),
     preparar(`SELECT m.* FROM memorias m WHERE ${FILTRO_PUBLICADA} AND ${minha} AND NOT (${nova})
-      AND NOT EXISTS (SELECT 1 FROM relatos r WHERE r.memoria_id = m.id AND r.por = ?1)
+      AND NOT EXISTS (SELECT 1 FROM relatos r WHERE r.memoria_id = m.id AND r.por = ?1 AND (r.situacao <> 'publicada' OR ${sqlRelatoComConteudo()}))
       ORDER BY ${TEM_FOTO_VISIVEL} DESC, ${ORDEM_INVERSA} LIMIT 1`),
     preparar(`WITH candidatas AS (SELECT m.*, CASE
         WHEN ?6 = 12 AND ?7 BETWEEN 24 AND 26 AND m.mes = 12 AND m.dia IN (24, 25) THEN 0
@@ -2292,8 +2302,8 @@ export async function relatosDaConta(usuario: Usuario) {
   const base = `FROM relatos r JOIN memorias m ON m.id = r.memoria_id WHERE r.registrado_por = ?1
     AND r.descartado_em IS NULL AND ${FILTRO_VISIVEL} AND ${sqlVeORelato('r', '?1', "'[]'", "'[]'")}`;
   const [conta, publicados, rascunhos] = await db().batch<Record<string, unknown>>([
-    db().prepare(`SELECT COUNT(*) AS n ${base} AND r.situacao = 'publicada' AND m.situacao = 'publicada'`).bind(usuario.pessoa),
-    db().prepare(`SELECT r.*, m.titulo ${base} AND r.situacao = 'publicada' AND m.situacao = 'publicada' ORDER BY r.atualizado_em DESC, r.id LIMIT 10`).bind(usuario.pessoa),
+    db().prepare(`SELECT COUNT(*) AS n ${base} AND r.situacao = 'publicada' AND m.situacao = 'publicada' AND ${sqlRelatoComConteudo()}`).bind(usuario.pessoa),
+    db().prepare(`SELECT r.*, m.titulo ${base} AND r.situacao = 'publicada' AND m.situacao = 'publicada' AND ${sqlRelatoComConteudo()} ORDER BY r.atualizado_em DESC, r.id LIMIT 10`).bind(usuario.pessoa),
     db().prepare(`SELECT r.*, m.titulo ${base} AND r.situacao = 'rascunho' ORDER BY r.atualizado_em DESC, r.id`).bind(usuario.pessoa),
   ]);
   const ler = (r: Record<string, unknown>) => ({ ...lerRelato(r), titulo: r.titulo as string });
@@ -2813,7 +2823,7 @@ export async function listarRelatosDe(usuario: Usuario, pessoaId: string): Promi
     .prepare(
       `SELECT r.*, m.titulo AS memoria_titulo, m.ano AS memoria_ano FROM relatos r
        JOIN memorias m ON m.id = r.memoria_id
-       WHERE r.por = ?2 AND r.situacao = 'publicada' AND ${FILTRO_PUBLICADA}
+       WHERE r.por = ?2 AND r.situacao = 'publicada' AND ${sqlRelatoComConteudo()} AND ${FILTRO_PUBLICADA}
        ORDER BY m.ano DESC, m.mes DESC, m.dia DESC`,
     )
     .bind(usuario.pessoa, pessoaId)
@@ -2847,7 +2857,7 @@ export async function listarRelatosPublicadosDesde(usuario: Usuario, desde: stri
   const { results } = await db()
     .prepare(
       `SELECT r.*, COALESCE(r.publicado_em, r.criado_em) AS publicado FROM relatos r JOIN memorias m ON m.id = r.memoria_id
-       WHERE r.situacao = 'publicada' AND COALESCE(r.publicado_em, r.criado_em) > ?2 AND ${FILTRO_PUBLICADA}
+       WHERE r.situacao = 'publicada' AND COALESCE(r.publicado_em, r.criado_em) > ?2 AND ${sqlRelatoComConteudo()} AND ${FILTRO_PUBLICADA}
        ORDER BY publicado DESC LIMIT 50`,
     )
     .bind(usuario.pessoa, desde)

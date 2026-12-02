@@ -360,6 +360,8 @@
   /* Toda foto com a mesma largura no balão, de pé ou deitada */
   width: 16.5rem;
   max-width: 100%;
+  /* Com a medida da foto no HTML, o lugar fica reservado e nada salta quando a imagem chega */
+  height: auto;
   max-height: 21rem;
   border-radius: calc(var(--balao-raio) - 0.25rem);
   object-fit: cover;
@@ -1052,4 +1054,39 @@
   .papo-folha__reacao:hover {
     background: var(--papel-recuo);
   }
+}
+
+/* Deslizar para responder (MEM-36): o balão acompanha o dedo de lado; a rolagem vertical continua a do aparelho */
+@media (hover: none) and (pointer: coarse) {
+  .balao {
+    touch-action: pan-y;
+  }
+}
+.balao[data-deslizando] {
+  transition: none;
+}
+.balao:not([data-deslizando]) {
+  transition: transform var(--tempo-curto) var(--curva);
+}
+@media (prefers-reduced-motion: reduce) {
+  .balao:not([data-deslizando]) {
+    transition: none;
+  }
+}
+
+/* A mensagem apagada: só o lugar dela, em itálico e apagado (MEM-36) */
+.balao__texto--apagada {
+  font-style: italic;
+  color: var(--tinta-suave);
+}
+
+/* "Tentar de novo" junto da mensagem que não foi enviada */
+.balao__tentar {
+  display: block;
+  margin-top: var(--e-1);
+}
+.papo__aviso-acoes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
 }

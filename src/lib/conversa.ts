@@ -10,7 +10,8 @@
 // - A data de uma mensagem só aparece quando muda o dia ("Contou mais em 3 de dezembro de 2026").
 // - Responder citando: no relato próprio, citar uma mensagem de outra pessoa da mesma memória. A citação
 //   fica no relato de quem cita, e ninguém mexe no relato do outro.
-import { enderecoDaFoto, fontesDaFoto, type Copias } from './copias-das-fotos';
+import { enderecoDaFoto, fontesDaFoto, type Copias, type Medida } from './copias-das-fotos';
+import { copiasDeExemplo } from './fotos-de-exemplo';
 
 export type TipoDeMensagem = 'texto' | 'audio' | 'foto';
 
@@ -175,7 +176,7 @@ export interface MensagemNaTela {
   texto?: string;
   audio?: { id: number; src: string; duracao: number | null; transcricao: string | null };
   /** src abre a foto inteira; mostrar é o que aparece na conversa (a cópia pequena, quando existe) */
-  foto?: { id: number; src: string; mostrar?: string; legenda: string | null; galeria?: number };
+  foto?: { id: number; src: string; mostrar?: string; legenda: string | null; galeria?: number; medida?: Medida };
   citaId?: number | null;
   citacao?: { quem: string; resumo: string } | null;
   /** a linha "Contou mais em ..." antes desta mensagem */
@@ -217,7 +218,9 @@ export function mensagensNaTela(
       if (!f) return [];
       const mostrar = fontesDaFoto(f, 'pequena').src;
       const src = enderecoDaFoto(f.chave);
-      return [{ ...base, ...cita, foto: { id: m.fotoId!, src, ...(mostrar !== src ? { mostrar } : {}), legenda: f.legenda, ...(f.galeria !== undefined ? { galeria: f.galeria } : {}) } }];
+      // A medida da cópia pequena: a página reserva o lugar da foto, e nada salta quando a imagem chega (MEM-36)
+      const medida = (f.copias ?? copiasDeExemplo(f.chave))?.pequena;
+      return [{ ...base, ...cita, foto: { id: m.fotoId!, src, ...(mostrar !== src ? { mostrar } : {}), legenda: f.legenda, ...(f.galeria !== undefined ? { galeria: f.galeria } : {}), ...(medida ? { medida } : {}) } }];
     }
     return [{ ...base, ...editada, ...cita, texto: m.texto ?? '' }];
   });

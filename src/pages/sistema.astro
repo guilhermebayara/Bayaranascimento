@@ -39,7 +39,8 @@ import SinalDoCapitulo from '../components/visual/SinalDoCapitulo.astro';
 import Vazio from '../components/visual/Vazio.astro';
 import ZonaDePerigo from '../components/visual/ZonaDePerigo.astro';
 import { temAcervoDeExemplo } from '../lib/servidor/ambiente';
-import Voz from '../components/conversa/Voz.astro';
+import Balao from '../components/memoria/Balao.astro';
+import '../visual/telas/papo.css';
 import { listarMemorias, listarNucleos } from '../lib/servidor/repositorio';
 import tokens from '../visual/tokens.css?raw';
 import { contraste, coresDosTokens, neutroDosTokens } from '../lib/contraste';
@@ -516,17 +517,23 @@ const razao = (a: string, b: string) => contraste(a, b).toFixed(1).replace('.', 
         </article>
 
         <article class="sis__peca sis__peca--larga">
-          <h3 class="rotulo">Voz da conversa, com áudio</h3>
-          {/* FIXO: o acervo de exemplo não tem áudio. A mensagem usa o tocador do próprio aparelho, sem arquivo. */}
-          <Voz
-            nome="Elizete"
-            familia="0"
-            mensagens={[
-              { tipo: 'audio', audio: { id: 0, src: '', duracao: 134, transcricao: 'Eu fiz o bolo na véspera e quase não dormi.' } },
-              { tipo: 'texto', texto: 'Eu fiz o bolo na véspera e quase não dormi.' },
-            ]}
-          />
-          <p class="ficha suave">O relato como conversa, na página da memória: o retrato e o nome no começo, e um balão para cada mensagem, de texto ou de áudio.</p>
+          <h3 class="rotulo">Balões da conversa</h3>
+          {/* FIXO: um balão de outra pessoa com áudio e um de quem olha, sem arquivo: o tocador do próprio aparelho */}
+          <ol class="papo__fio" aria-label="Exemplo de conversa">
+            <Balao
+              mensagem={{ id: 1, tipo: 'audio', audio: { id: 0, src: '', duracao: 134, transcricao: 'Eu fiz o bolo na véspera e quase não dormi.' }, relatoId: 1, por: 'a', registradoPor: 'a', minha: false, possoMudar: false, guardada: false, abre: true, fecha: true, hora: '14:32' }}
+              eu="eu"
+              nome={() => 'Elizete'}
+              familia="0"
+            />
+            <Balao
+              mensagem={{ id: 2, tipo: 'texto', texto: 'E ninguém percebeu que faltava o açúcar.', relatoId: 2, por: 'eu', registradoPor: 'eu', minha: true, possoMudar: true, guardada: false, abre: true, fecha: true, hora: '14:35', editada: true }}
+              eu="eu"
+              nome={() => 'Você'}
+              familia="1"
+            />
+          </ol>
+          <p class="ficha suave">A conversa da página da memória, como um grupo do WhatsApp: as mensagens dos outros à esquerda, com o retrato e o nome, e as de quem olha à direita, com a hora e o visto.</p>
         </article>
 
         <article class="sis__peca">
@@ -707,7 +714,7 @@ const razao = (a: string, b: string) => contraste(a, b).toFixed(1).replace('.', 
 
         <article class="sis__peca">
           <h3 class="rotulo">Reações · nova</h3>
-          <Reacoes memoria="exemplo" alvo="relato" alvoId={0} marcas={new Map([['coracao', ['eu', 'a']], ['estava', ['b']]])} eu="eu" nome={(id) => ({ a: 'Elizete', b: 'Gui' })[id] ?? id} volta="/sistema#pecas" sobre="o relato de exemplo" />
+          <Reacoes memoria="exemplo" alvo="foto" alvoId={0} marcas={new Map([['coracao', ['eu', 'a']], ['estava', ['b']]])} eu="eu" nome={(id) => ({ a: 'Elizete', b: 'Gui' })[id] ?? id} volta="/sistema#pecas" sobre="a foto de exemplo" />
           <p class="ficha suave">Na memória, embaixo do relato e de cada foto. Um toque marca o coração; segurar ou passar o mouse abre os quatro, com o nome; o número abre quem marcou. O riso é provisório, para o acabamento.</p>
         </article>
 

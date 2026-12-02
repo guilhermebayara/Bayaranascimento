@@ -1,5 +1,5 @@
 ---
-// Um balão da conversa em grupo (MEM-35, prévia; ConversaEmGrupo.astro). As mensagens dos outros ficam à
+// Um balão da conversa (MEM-36; ConversaEmGrupo.astro). As mensagens dos outros ficam à
 // esquerda, em branco, com o retrato e o nome à mão de quem mandou no primeiro balão da sequência; as de quem
 // olha, à direita, no pastel da família. No pé de cada balão, a hora. O script (src/lib/cliente/grupo.ts) lê
 // os data-* para montar a lista que vai para /api/relatos e clona estes balões para a mensagem nova.
@@ -27,6 +27,9 @@ const resumo = resumoDasReacoes(marcas, eu, nome);
 const desenhoDe = (id: SimboloDaReacao) => SIMBOLOS_DAS_REACOES.find((s) => s.id === id)!.desenho;
 const deQuem = m.minha ? 'sua mensagem' : `mensagem de ${quem}`;
 const registrou = m.registradoPor !== m.por ? (m.registradoPor === eu ? 'você' : nome(m.registradoPor)) : null;
+// A apagada fica só como o lugar dela (MEM-36): nada do que dizia, nem ações, nem reações
+const apagada = Boolean(m.apagada);
+const citada = !apagada && m.citacao && m.citaId ? m.citacao : null;
 ---
 
 {m.linhaDoDia && (
@@ -35,7 +38,7 @@ const registrou = m.registradoPor !== m.por ? (m.registradoPor === eu ? 'você' 
   </li>
 )}
 <li
-  class:list={['balao', m.minha ? 'balao--meu' : 'balao--deles', { 'balao--abre': m.abre, 'balao--fecha': m.fecha, 'balao--guardado': m.guardada }]}
+  class:list={['balao', m.minha ? 'balao--meu' : 'balao--deles', { 'balao--abre': m.abre, 'balao--fecha': m.fecha, 'balao--guardado': m.guardada, 'balao--apagada': apagada }]}
   id={m.id ? `mensagem-${m.id}` : undefined}
   data-msg
   data-tipo={m.tipo}
@@ -43,9 +46,10 @@ const registrou = m.registradoPor !== m.por ? (m.registradoPor === eu ? 'você' 
   data-relato={m.relatoId}
   data-por={m.por}
   data-nome={m.minha ? 'Você' : quem}
-  data-posso={m.possoMudar ? '' : undefined}
+  data-posso={m.possoMudar && !apagada ? '' : undefined}
+  data-apagada={apagada ? '' : undefined}
   data-guardada={m.guardada ? '' : undefined}
-  data-cita-id={m.citaId ?? undefined}
+  data-cita-id={citada ? m.citaId : undefined}
   data-dia={dia}
   data-familia={familia}
   data-minhas-reacoes={resumo.minhas.join(' ')}
@@ -67,16 +71,18 @@ const registrou = m.registradoPor !== m.por ? (m.registradoPor === eu ? 'você' 
       )
     }
     {
-      m.tipo === 'texto' && m.citacao && m.citaId && (
+      // A resposta leva a citação em cima, dentro do balão, em mensagem de qualquer tipo (MEM-36)
+      citada && (
         <a class="balao__cita" href={`#mensagem-${m.citaId}`} data-ir-para={m.citaId}>
-          <span class="balao__cita-quem">{m.citacao.quem}</span>
-          <span class="balao__cita-texto">{m.citacao.resumo}</span>
+          <span class="balao__cita-quem">{citada.quem}</span>
+          <span class="balao__cita-texto">{citada.resumo}</span>
         </a>
       )
     }
-    {m.tipo === 'texto' && <p class="balao__texto" data-texto>{m.texto}</p>}
+    {apagada && <p class="balao__texto balao__texto--apagada">{m.possoMudar ? 'Você apagou esta mensagem' : 'Esta mensagem foi apagada'}</p>}
+    {!apagada && m.tipo === 'texto' && <p class="balao__texto" data-texto>{m.texto}</p>}
     {
-      m.tipo === 'audio' && m.audio && (
+      !apagada && m.tipo === 'audio' && m.audio && (
         <>
           <div class="balao__audio" data-audio data-audio-id={m.audio.id} data-src={m.audio.src} data-duracao={m.audio.duracao ?? undefined} data-transcricao={m.audio.transcricao ?? undefined}>
             <button type="button" class="balao__tocar" data-tocar aria-label={m.minha ? 'Ouvir o seu áudio' : `Ouvir o áudio de ${quem}`}>
@@ -102,25 +108,25 @@ const registrou = m.registradoPor !== m.por ? (m.registradoPor === eu ? 'você' 
       )
     }
     {
-      m.tipo === 'foto' && m.foto && (
+      !apagada && m.tipo === 'foto' && m.foto && (
         <figure class="balao__foto" data-foto data-foto-id={m.foto.id} data-legenda={m.foto.legenda ?? undefined}>
           {m.foto.galeria !== undefined ? (
             <a href={m.foto.src} data-galeria={m.foto.galeria} aria-label={`Ver a foto inteira${m.foto.legenda ? `: ${m.foto.legenda}` : ''}`}>
-              <img src={m.foto.mostrar ?? m.foto.src} alt={m.foto.legenda ?? ''} loading="lazy" decoding="async" />
+              <img src={m.foto.mostrar ?? m.foto.src} alt={m.foto.legenda ?? ''} width={m.foto.medida?.[0]} height={m.foto.medida?.[1]} loading="lazy" decoding="async" />
             </a>
           ) : (
-            <img src={m.foto.mostrar ?? m.foto.src} alt={m.foto.legenda ?? ''} loading="lazy" decoding="async" />
+            <img src={m.foto.mostrar ?? m.foto.src} alt={m.foto.legenda ?? ''} width={m.foto.medida?.[0]} height={m.foto.medida?.[1]} loading="lazy" decoding="async" />
           )}
           {m.foto.legenda && <figcaption data-legenda-texto>{m.foto.legenda}</figcaption>}
         </figure>
       )
     }
     <p class="balao__pe ficha">
-      <span data-editada hidden>Editada</span>
+      <span data-editada hidden={!m.editada}>Editada</span>
       {m.guardada && <span data-so-voce>Só você vê</span>}
       {m.hora && <time data-hora>{m.hora}</time>}
       {
-        m.possoMudar && (
+        m.possoMudar && !apagada && (
           <span class="balao__sinal" data-sinal={m.guardada ? 'guardada' : 'enviada'}>
             <svg class="balao__relogio" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
             <svg class="balao__certo" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
@@ -129,13 +135,19 @@ const registrou = m.registradoPor !== m.por ? (m.registradoPor === eu ? 'você' 
         )
       }
     </p>
+    {/* A mensagem que não foi enviada: "Tentar de novo" junto dela (o script mostra) */}
+    {m.possoMudar && !apagada && (
+      <button type="button" class="balao__tentar acao" data-tentar hidden>
+        Tentar de novo
+      </button>
+    )}
     {/* As ações da mensagem: no toque, segurar o balão; com mouse ou teclado, esta seta, como no WhatsApp Web */}
-    <button type="button" class="balao__mais" data-acoes aria-haspopup="dialog" aria-label={`Ações da ${deQuem}`}>
+    {!apagada && <button type="button" class="balao__mais" data-acoes aria-haspopup="dialog" aria-label={`Ações da ${deQuem}`}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5l5.5 5.5 5.5-5.5" /></svg>
-    </button>
+    </button>}
   </div>
   {/* As reações recebidas, penduradas no pé do balão. Tocar abre as ações, com quem marcou */}
-  <button type="button" class="balao__reacoes" data-reacoes-da-mensagem hidden={resumo.total === 0} aria-label={`${resumo.total === 1 ? '1 reação' : `${resumo.total} reações`} na ${deQuem}. Ver quem marcou`}>
+  <button type="button" class="balao__reacoes" data-reacoes-da-mensagem hidden={apagada || resumo.total === 0} aria-label={`${resumo.total === 1 ? '1 reação' : `${resumo.total} reações`} na ${deQuem}. Ver quem marcou`}>
     <span class="balao__reacoes-icones" data-icones aria-hidden="true">
       {resumo.recebidas.map((r) => <svg class="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" set:html={desenhoDe(r.simbolo)} />)}
     </span>

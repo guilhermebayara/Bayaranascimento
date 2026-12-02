@@ -185,7 +185,8 @@ describe('a página da pessoa', () => {
     expect(audios).toMatch(/a\.removido_em IS NULL AND r\.por = \?2 AND r\.situacao = 'publicada' AND \$\{FILTRO_PUBLICADA\}/);
     // Os relatos dela passam pela mesma regra
     const relatos = consulta.slice(consulta.indexOf('export async function listarRelatosDe'), consulta.indexOf('// --- Tamanho do banco'));
-    expect(relatos).toMatch(/r\.por = \?2 AND r\.situacao = 'publicada' AND \$\{FILTRO_PUBLICADA\}/);
+    // O relato sem mensagem nenhuma (apagar a última, MEM-36) fica de fora de "Nas palavras de Fulano"
+    expect(relatos).toMatch(/r\.por = \?2 AND r\.situacao = 'publicada' AND \$\{sqlRelatoComConteudo\(\)\} AND \$\{FILTRO_PUBLICADA\}/);
     expect(relatos).toMatch(/\.filter\(\(r: Relato\) => veORelato\(r, usuario, naoVe\)\)/);
   });
   it('o botão cheio é a memória nova; editar é texto, e a árvore mora no quadro (P104)', () => {

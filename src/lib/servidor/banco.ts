@@ -7,7 +7,7 @@
 import { AMBIENTES_COM_EXEMPLOS, ambiente, banco, cobrirGatilhosQueGravam, cobrirGravacaoEmTodaTabela } from './ambiente';
 import { TABELA_DA_MARCA, garantirGatilhosDaMarca } from './marca-da-copia';
 import { NUCLEO_INICIAL } from '../familias';
-import { semearAcervoDeExemplo, semearAniversariosDeExemplo, semearAvisosDeExemplo, semearPedidoDeExemplo, semearVozesDoNatalDeExemplo, semearRascunhoQueFicouDeExemplo, semearAudiosDeExemplo, semearCartaDeExemplo, semearCasaisDoCoracaoDeExemplo, semearConsideracoesDeExemplo, semearDeQuemDeExemplo, semearDiaDosCapitulosDeExemplo, semearExemplos, semearNascimentoDaElizeteDeExemplo, semearParentesDeExemplo, semearTiposDeExemplo, semearCeiaRestritaDeExemplo } from './semente';
+import { semearAcervoDeExemplo, semearAniversariosDeExemplo, semearAvisosDeExemplo, semearPedidoDeExemplo, semearVozesDoNatalDeExemplo, semearConversaDeExemplo, semearRascunhoQueFicouDeExemplo, semearAudiosDeExemplo, semearCartaDeExemplo, semearCasaisDoCoracaoDeExemplo, semearConsideracoesDeExemplo, semearDeQuemDeExemplo, semearDiaDosCapitulosDeExemplo, semearExemplos, semearNascimentoDaElizeteDeExemplo, semearParentesDeExemplo, semearTiposDeExemplo, semearCeiaRestritaDeExemplo } from './semente';
 import { limparBucketDeTeste, semearFotosDeExemplo } from './fotos-de-exemplo';
 import { consertarRetratosDaHomologacao } from './retratos-da-homologacao';
 
@@ -1254,8 +1254,8 @@ export const MIGRACOES: Migracao[] = [
           ON p.relato_id = x.alvo_id AND p.n = 1
         WHERE x.alvo = 'relato' AND x.alvo_id > 0`,
       `DROP TABLE reacoes`,
+      // Sem o índice reacoes_da_memoria, que a 115 tirou por falta de uso
       `ALTER TABLE reacoes_novo RENAME TO reacoes`,
-      `CREATE INDEX IF NOT EXISTS reacoes_da_memoria ON reacoes (memoria_id)`,
     ],
   },
 ];
@@ -1332,6 +1332,8 @@ async function migrar(db: D1Database): Promise<void> {
     await semearRascunhoQueFicouDeExemplo(db);
     // As vozes do "Natal de 2025" (MEM-30): várias pessoas contando a mesma memória
     await semearVozesDoNatalDeExemplo(db);
+    // A conversa de exemplo da MEM-36: "O Chico chega", com resposta, foto, áudio e reação
+    await semearConversaDeExemplo(db);
     // Os relatos de exemplo sem mensagem gravada ganham as mensagens, como a migração 117 fez com os de antes
     await db.prepare(SQL_DAS_MENSAGENS_QUE_FALTAM).run();
     await limparBucketDeTeste(db);

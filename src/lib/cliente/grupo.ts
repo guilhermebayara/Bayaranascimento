@@ -1,20 +1,15 @@
-// A memória como conversa de grupo, no navegador (MEM-35, prévia; src/components/memoria/ConversaEmGrupo.astro;
-// brief em docs/briefs/memoria-whatsapp.md). Cada envio entra na memória na hora: o texto da caixa, as fotos
-// com a legenda (pela prévia), o áudio gravado ali ou um áudio do celular. Não há rascunho nem "Publicar relato".
+// A memória como conversa de WhatsApp, no navegador (MEM-36; src/components/memoria/ConversaEmGrupo.astro; regras em
+// docs/regras/relatos.md, "A conversa"). Cada envio entra na memória na hora: o texto da caixa, as fotos com a
+// legenda (pela prévia), o áudio gravado ali ou um áudio do celular. Não há rascunho nem "Publicar relato".
 //
-// A gravação usa as rotas que existem. Os áudios e as fotos sobem na hora (/api/audios, /api/fotos), soltos, e
-// entram quando a lista de quem conta é gravada em /api/relatos, sempre como publicada, uma gravação por vez,
-// com o código da intenção (envio), a marca da conversa (marca) e o público que a página mostrava (publico),
-// como a janela de antes (src/lib/cliente/conversa.ts). A lista de quem conta são os balões dela que quem olha
-// registrou, na ordem da tela. A reação em cada mensagem vai para /api/reacoes, com o alvo "mensagem", que só
-// existe fora da produção.
-//
-// O que é só aparência, até a construção: "Editada" e "Você apagou esta mensagem" (valem até recarregar), a
-// onda do áudio (desenhada a partir do id) e a resposta citada de foto e de áudio (a rota só guarda a citação
-// num texto, de uma mensagem de outra pessoa).
+// Os áudios e as fotos sobem na hora (/api/audios, /api/fotos), soltos, e entram quando a lista de quem conta é
+// gravada em /api/relatos, uma gravação por vez, com o código da intenção (envio), a marca da conversa (marca) e o
+// público que a página mostrava (publico). A lista de quem conta são os balões dela que quem olha registrou, na
+// ordem da tela, sem os apagados: a mensagem que sai da lista fica no lugar dela, marcada como apagada, e a que
+// muda de texto ganha "Editada". A reação em cada mensagem vai para /api/reacoes, com o alvo "mensagem".
 import { BITS_POR_SEGUNDO, LIMITE_POR_ARQUIVO, MINUTOS_POR_GRAVACAO } from '../audios';
 import { diaDe, resumoDaMensagem, type TipoDeMensagem } from '../conversa';
-import { barrasDaOnda, horaDe } from '../conversa-em-grupo';
+import { horaDe } from '../conversa-em-grupo';
 import type { ResumoDasReacoes } from '../reacoes';
 import { Falha, paraFalha } from './estado';
 import { enviarFoto } from './fotos';
@@ -34,6 +29,7 @@ interface MensagemGravada {
   id?: number;
   tipo: TipoDeMensagem;
   enviadaEm?: string;
+  apagadaEm?: string;
 }
 
 const FORMATOS = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'];
@@ -89,6 +85,9 @@ export function ligarConversaEmGrupo(): void {
     audio.addEventListener('play', () => {
       caixa.classList.add('balao__audio--tocando');
       ritmo.hidden = false;
+      // A onda de verdade (MEM-36): na primeira vez que toca, o navegador já baixa o áudio, e a onda desenhada a
+      // partir do número dá lugar à do som
+      if (!caixa.dataset.ondaDeVerdade) redesenharOnda(caixa, audio.currentSrc || audio.src);
     });
     audio.addEventListener('pause', () => caixa.classList.remove('balao__audio--tocando'));
     audio.addEventListener('ended', () => {
@@ -103,6 +102,13 @@ export function ligarConversaEmGrupo(): void {
     });
   };
   for (const a of fio.querySelectorAll<HTMLElement>('[data-audio]')) ligarAudio(a);
+  function redesenharOnda(caixa: HTMLElement, fonte: string | Blob): void {
+    caixa.dataset.ondaDeVerdade = '1';
+    const barras = [...caixa.querySelectorAll<HTMLElement>('[data-onda] i')];
+    void ondaDoSom(fonte, barras.length).then((alturas) => {
+      if (alturas) barras.forEach((b, i) => b.style.setProperty('--alt', String(alturas[i] ?? 25)));
+    });
+  }
 
   // A citação leva à mensagem citada, que acende um instante
   fio.addEventListener('click', (e) => {
@@ -179,11 +185,11 @@ export function ligarConversaEmGrupo(): void {
     if (tipo === 'audio') {
       const audio = q('[data-audio]', li)!;
       const transcricao = audio.dataset.transcricao ?? '';
-      return { ...(id ? { id } : {}), tipo, audioId: Number(audio.dataset.audioId), ...(transcricao.trim() ? { transcricao } : {}) };
+      return { ...(id ? { id } : {}), tipo, audioId: Number(audio.dataset.audioId), ...(transcricao.trim() ? { transcricao } : {}), citaId: Number(li.dataset.citaId) || null };
     }
     if (tipo === 'foto') {
       const foto = q('[data-foto]', li)!;
-      return { ...(id ? { id } : {}), tipo, fotoId: Number(foto.dataset.fotoId), ...(foto.dataset.legenda ? { legenda: foto.dataset.legenda } : {}) };
+      return { ...(id ? { id } : {}), tipo, fotoId: Number(foto.dataset.fotoId), ...(foto.dataset.legenda ? { legenda: foto.dataset.legenda } : {}), citaId: Number(li.dataset.citaId) || null };
     }
     return { ...(id ? { id } : {}), tipo: 'texto', texto: q('[data-texto]', li)?.textContent ?? '', citaId: Number(li.dataset.citaId) || null };
   };
@@ -207,14 +213,15 @@ export function ligarConversaEmGrupo(): void {
     esperandoARede = false;
     void gravar(por);
   });
-  const gravar = async (quem: string): Promise<boolean> => {
+  // `vazia`: apagar a última mensagem de quem conta manda a lista vazia (MEM-36)
+  const gravar = async (quem: string, { vazia = false } = {}): Promise<boolean> => {
     if (gravando) {
       fila.add(quem);
       return true;
     }
     const lis = daPessoa(quem);
     const lidas = lis.map(lerBalao);
-    if (!lidas.length) return false;
+    if (!lidas.length && !vazia) return false;
     gravando = true;
     const marca = marcas[quem] ?? '';
     const corpo = JSON.stringify({ memoria, por: quem, publico, situacao: 'publicada', mensagens: lidas, marca });
@@ -227,8 +234,9 @@ export function ligarConversaEmGrupo(): void {
       if (!resposta.ok) throw new Falha('recusa', r.erro ?? 'Não consegui enviar.');
       if (pendente === intencao) pendente = undefined;
       if (r.marca !== undefined) marcas[quem] = r.marca;
-      // Os ids e a hora que a gravação devolveu, na ordem: cada balão fica com os da mensagem gravada do mesmo tipo
-      const gravadas = (r.mensagens ?? []).filter((g) => g.id);
+      // Os ids e a hora que a gravação devolveu, na ordem: cada balão fica com os da mensagem gravada do mesmo tipo.
+      // As apagadas, que a resposta também traz, ficam de fora
+      const gravadas = (r.mensagens ?? []).filter((g) => g.id && !g.apagadaEm);
       for (const li of lis) {
         const i = gravadas.findIndex((g) => g.tipo === li.dataset.tipo);
         if (i < 0) continue;
@@ -246,6 +254,7 @@ export function ligarConversaEmGrupo(): void {
         li.classList.remove('balao--guardado');
         q('[data-so-voce]', li)?.remove();
         sinal(li, 'enviada');
+        tentarAqui(li, false);
         gravadas.splice(0, i + 1);
       }
       q('[data-aviso-guardadas]', pe)?.remove();
@@ -255,8 +264,16 @@ export function ligarConversaEmGrupo(): void {
     } catch (e) {
       const falha = e instanceof Falha ? e : e instanceof SyntaxError ? new Falha('servidor', '') : paraFalha(e);
       if (falha.tipo === 'recusa' && pendente === intencao) pendente = undefined;
-      for (const li of lis) if (li.hasAttribute('data-indo')) sinal(li, 'falhou');
-      const tentar = () => void gravar(quem);
+      const tentar = () => {
+        for (const li of lis) if (li.hasAttribute('data-indo')) sinal(li, 'indo');
+        for (const li of lis) tentarAqui(li, false);
+        void gravar(quem, { vazia });
+      };
+      // A mensagem que não foi enviada fica com "Tentar de novo" junto dela, além do recado embaixo da caixa
+      for (const li of lis) if (li.hasAttribute('data-indo')) {
+        sinal(li, 'falhou');
+        if (falha.tipo !== 'recusa') tentarAqui(li, true, tentar);
+      }
       if (falha.tipo === 'recusa') avisar(falha.frase, 'erro');
       else if (falha.tipo === 'sem-rede') {
         esperandoARede = true;
@@ -271,6 +288,12 @@ export function ligarConversaEmGrupo(): void {
         void gravar(proxima);
       }
     }
+  };
+  const tentarAqui = (li: HTMLElement, mostrar: boolean, tentar?: () => void) => {
+    const b = q<HTMLButtonElement>('[data-tentar]', li);
+    if (!b) return;
+    b.hidden = !mostrar;
+    b.onclick = tentar ? () => tentar() : null;
   };
 
   // --- O balão novo, clonado do molde ---
@@ -349,23 +372,30 @@ export function ligarConversaEmGrupo(): void {
     if (!texto) return;
     const li = novoBalao('texto');
     q('[data-texto]', li)!.textContent = texto;
-    if (faixa?.modo === 'resposta') {
-      const cita = document.createElement('a');
-      cita.className = 'balao__cita';
-      cita.href = `#mensagem-${faixa.citaId}`;
-      cita.dataset.irPara = String(faixa.citaId);
-      cita.innerHTML = '<span class="balao__cita-quem"></span><span class="balao__cita-texto"></span>';
-      cita.children[0]!.textContent = faixa.quem;
-      cita.children[1]!.textContent = faixa.resumo;
-      q('[data-texto]', li)!.before(cita);
-      li.dataset.citaId = String(faixa.citaId);
-      fecharFaixa();
-    }
+    citarEm(li);
     campo.value = '';
     atualizarBotao();
     mostrar(li);
     void gravar(li.dataset.por!);
   };
+
+  // A resposta: a mensagem nova, de qualquer tipo, leva a citação em cima, dentro do balão (MEM-36). A faixa fecha
+  function citarEm(li: HTMLElement): void {
+    if (faixa?.modo !== 'resposta') return;
+    const cita = document.createElement('a');
+    cita.className = 'balao__cita';
+    cita.href = `#mensagem-${faixa.citaId}`;
+    cita.dataset.irPara = String(faixa.citaId);
+    cita.innerHTML = '<span class="balao__cita-quem"></span><span class="balao__cita-texto"></span>';
+    cita.children[0]!.textContent = faixa.quem;
+    cita.children[1]!.textContent = faixa.resumo;
+    const corpo = q('[data-corpo]', li)!;
+    const nome = q('.balao__nome', corpo);
+    if (nome) nome.after(cita);
+    else corpo.prepend(cita);
+    li.dataset.citaId = String(faixa.citaId);
+    fecharFaixa();
+  }
 
   // Guardar a edição de um texto, a legenda de uma foto ou a transcrição de um áudio
   const confirmar = () => {
@@ -425,6 +455,7 @@ export function ligarConversaEmGrupo(): void {
     enviando++;
     const li = novoBalao('audio');
     li.dataset.subindo = '';
+    citarEm(li);
     const caixaDoAudio = q('[data-audio]', li)!;
     if (duracao) caixaDoAudio.dataset.duracao = String(Math.round(duracao));
     caixaDoAudio.dataset.src = URL.createObjectURL(arquivo);
@@ -439,8 +470,8 @@ export function ligarConversaEmGrupo(): void {
       const r = (await resposta.json()) as { id: number; src: string; duracao?: number; erro?: string };
       if (!resposta.ok) throw new Error(r.erro ?? 'Não consegui enviar o áudio.');
       caixaDoAudio.dataset.audioId = String(r.id);
-      const barras = barrasDaOnda(r.id);
-      caixaDoAudio.querySelectorAll<HTMLElement>('[data-onda] i').forEach((b, i) => b.style.setProperty('--alt', String(barras[i] ?? 40)));
+      // A onda do próprio som, que já está no aparelho
+      redesenharOnda(caixaDoAudio, arquivo);
       delete li.dataset.subindo;
       void gravar(li.dataset.por!);
     } catch (e) {
@@ -722,8 +753,10 @@ export function ligarConversaEmGrupo(): void {
     if (!fotos.length) return;
     // Cada foto entra na conversa na hora, com a legenda, e sobe uma por vez; a lista é gravada no fim
     const quem = por;
-    const pares = fotos.map((f) => {
+    const pares = fotos.map((f, i) => {
       const li = novoBalao('foto');
+      // A resposta vai na primeira foto
+      if (i === 0) citarEm(li);
       li.dataset.subindo = '';
       const figura = q('[data-foto]', li)!;
       q<HTMLImageElement>('img', figura)!.src = f.url;
@@ -756,6 +789,7 @@ export function ligarConversaEmGrupo(): void {
   const acoes = q<HTMLDialogElement>('[data-folha-acoes]')!;
   const apagar = q<HTMLDialogElement>('[data-folha-apagar]')!;
   let alvo: HTMLElement | undefined;
+  const responderA = (li: HTMLElement) => abrirFaixa({ modo: 'resposta', citaId: Number(li.dataset.id), quem: li.dataset.nome ?? '', resumo: resumoDe(li) }, li.dataset.nome ?? '', resumoDe(li));
   const resumoDe = (li: HTMLElement) => resumoDaMensagem({ tipo: li.dataset.tipo as TipoDeMensagem, texto: q('[data-texto]', li)?.textContent ?? '' });
   const abrirAcoes = (li: HTMLElement) => {
     if (li.hasAttribute('data-apagada') || li.hasAttribute('data-indo') || !li.dataset.id) return;
@@ -765,8 +799,8 @@ export function ligarConversaEmGrupo(): void {
     const guardada = li.hasAttribute('data-guardada');
     q('[data-folha-trecho]', acoes)!.textContent = `${li.dataset.nome}: ${resumoDe(li)}`;
     const mostra: Record<string, boolean> = {
-      // A rota só guarda a citação de uma mensagem publicada de outra pessoa (na construção, de qualquer uma)
-      responder: Boolean(caixa) && !guardada && !li.hasAttribute('data-posso'),
+      // Qualquer mensagem responde a qualquer mensagem publicada (MEM-36): de outra pessoa ou de quem olha
+      responder: Boolean(caixa) && !guardada,
       copiar: tipo === 'texto' && Boolean(navigator.clipboard),
       editar: posso && tipo === 'texto',
       legenda: posso && tipo === 'foto',
@@ -832,6 +866,36 @@ export function ligarConversaEmGrupo(): void {
     abrirAcoes(li);
   });
 
+  // Deslizar o balão para a direita responde, como no WhatsApp (MEM-36). Só no toque e só de lado: a rolagem
+  // continua sendo a do aparelho (o balão tem touch-action: pan-y). Com movimento reduzido, o balão não anda
+  const LIMIAR_DO_GESTO = 64;
+  let gesto: { li: HTMLElement; x: number; y: number; dx: number } | undefined;
+  const soltarGesto = () => {
+    if (!gesto) return;
+    const { li, dx } = gesto;
+    gesto = undefined;
+    li.style.removeProperty('transform');
+    li.removeAttribute('data-deslizando');
+    if (dx >= LIMIAR_DO_GESTO && caixa && !li.hasAttribute('data-guardada')) responderA(li);
+  };
+  fio.addEventListener('pointerdown', (e) => {
+    const li = e.target instanceof Element ? e.target.closest('[data-corpo]')?.closest<HTMLElement>('[data-msg]') : null;
+    if (!li || e.pointerType !== 'touch' || !li.dataset.id || li.hasAttribute('data-apagada')) return;
+    gesto = { li, x: e.clientX, y: e.clientY, dx: 0 };
+  });
+  fio.addEventListener('pointermove', (e) => {
+    if (!gesto) return;
+    const dx = e.clientX - gesto.x;
+    const dy = Math.abs(e.clientY - gesto.y);
+    if (dy > 24 && dy > dx) return void (gesto = undefined);
+    gesto.dx = Math.max(0, dx);
+    if (gesto.dx > 8) {
+      gesto.li.dataset.deslizando = '';
+      if (!calmo.matches) gesto.li.style.transform = `translateX(${Math.min(gesto.dx, LIMIAR_DO_GESTO + 16)}px)`;
+    }
+  });
+  for (const fim of ['pointerup', 'pointercancel']) fio.addEventListener(fim, soltarGesto);
+
   // Reagir: uma reação por pessoa em cada mensagem, como no WhatsApp; tocar na mesma tira
   const desenharReacoes = (li: HTMLElement, r: ResumoDasReacoes) => {
     li.dataset.minhasReacoes = r.minhas.join(' ');
@@ -890,7 +954,7 @@ export function ligarConversaEmGrupo(): void {
       acoes.close();
       if (!li || !campo) return;
       const fazer = item.dataset.fazer;
-      if (fazer === 'responder') abrirFaixa({ modo: 'resposta', citaId: Number(li.dataset.id), quem: li.dataset.nome ?? '', resumo: resumoDe(li) }, li.dataset.nome ?? '', resumoDe(li));
+      if (fazer === 'responder') responderA(li);
       else if (fazer === 'copiar') void navigator.clipboard.writeText(q('[data-texto]', li)?.textContent ?? '').then(() => avisar('Mensagem copiada.'));
       else if (fazer === 'editar') {
         campo.value = q('[data-texto]', li)?.textContent ?? '';
@@ -904,16 +968,16 @@ export function ligarConversaEmGrupo(): void {
       } else if (fazer === 'apagar') abrir(apagar);
     });
   }
-  // Apagar: a mensagem sai para todo mundo. Na prévia, o lugar dela diz "Você apagou esta mensagem" até recarregar
+  // Apagar: a mensagem sai para todo mundo e o lugar dela fica, "Você apagou esta mensagem". Apagar a última pode:
+  // a lista vai vazia (MEM-36)
   q('[data-apagar-de-vez]', apagar)!.addEventListener('click', async () => {
     const li = alvo;
     apagar.close();
     if (!li) return;
     const quem = li.dataset.por!;
-    if (daPessoa(quem).length === 1) return avisar('Nesta prévia, a última mensagem de uma pessoa não pode ser apagada. Na construção, pode.', 'erro');
     li.querySelector('audio')?.pause();
     li.dataset.apagada = '';
-    const ok = await gravar(quem);
+    const ok = await gravar(quem, { vazia: true });
     if (!ok) {
       delete li.dataset.apagada;
       return;
@@ -921,11 +985,13 @@ export function ligarConversaEmGrupo(): void {
     li.classList.add('balao--apagada');
     const corpo = q('[data-corpo]', li)!;
     for (const filho of [...corpo.children]) if (!filho.matches('.balao__nome, .balao__pe')) filho.remove();
-    const dito = Object.assign(document.createElement('p'), { className: 'balao__texto', textContent: 'Você apagou esta mensagem' });
+    const dito = Object.assign(document.createElement('p'), { className: 'balao__texto balao__texto--apagada', textContent: 'Você apagou esta mensagem' });
     q('.balao__pe', corpo)!.before(dito);
     q('[data-sinal]', li)?.remove();
+    q<HTMLElement>('[data-editada]', li)?.setAttribute('hidden', '');
     q<HTMLElement>('[data-reacoes-da-mensagem]', li)!.hidden = true;
     li.removeAttribute('data-posso');
+    li.removeAttribute('data-cita-id');
     campo?.focus();
   });
 
@@ -956,6 +1022,30 @@ export function ligarConversaEmGrupo(): void {
     if (enviando > 0 || gravando || gravador?.state === 'recording') e.preventDefault();
   });
   arrumar();
+}
+
+/**
+ * A onda de um áudio, do som de verdade: os picos de cada pedaço, de 25 a 100, como as barras da onda desenhada.
+ * Nada, se o navegador não souber abrir o formato (aí a onda desenhada fica).
+ */
+async function ondaDoSom(fonte: string | Blob, quantas: number): Promise<number[] | undefined> {
+  try {
+    const bytes = typeof fonte === 'string' ? await (await fetch(fonte)).arrayBuffer() : await fonte.arrayBuffer();
+    const som = new AudioContext();
+    const decodificado = await som.decodeAudioData(bytes);
+    void som.close();
+    const dados = decodificado.getChannelData(0);
+    const pedaco = Math.max(1, Math.floor(dados.length / quantas));
+    const picos = Array.from({ length: quantas }, (_, i) => {
+      let pico = 0;
+      for (let j = i * pedaco; j < Math.min(dados.length, (i + 1) * pedaco); j += 16) pico = Math.max(pico, Math.abs(dados[j]!));
+      return pico;
+    });
+    const maior = Math.max(...picos) || 1;
+    return picos.map((p) => Math.round(25 + (p / maior) * 75));
+  } catch {
+    return undefined;
+  }
 }
 
 /** A duração de um arquivo de áudio, lida pelo próprio navegador (se ele souber abrir o formato) */
