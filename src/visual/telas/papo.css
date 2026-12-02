@@ -11,6 +11,8 @@
 .papo {
   --balao-raio: 1.125rem;
   --balao-lado: 2rem;
+  /* A borda de dentro do quadro: a mesma no alto, na fila e na caixa, e a mesma dos lados e embaixo */
+  --papo-borda: var(--e-3);
 }
 
 .papo__quadro {
@@ -25,7 +27,7 @@
   display: flex;
   align-items: center;
   gap: var(--e-3);
-  padding: var(--e-3) var(--e-4);
+  padding: var(--e-3) var(--papo-borda);
   border-bottom: 1px solid var(--fio);
   background: var(--branco);
 }
@@ -48,7 +50,7 @@
   min-width: 0;
   margin: 0;
 }
-.papo__titulo {
+.papo .papo__titulo {
   overflow: hidden;
   font-family: var(--serifa);
   font-variation-settings: var(--serifa-ajustes);
@@ -64,7 +66,7 @@
 .papo__fio {
   display: grid;
   margin: 0;
-  padding: var(--e-4) var(--e-3) var(--e-5);
+  padding: var(--e-4) var(--papo-borda) var(--e-3);
   list-style: none;
 }
 .papo__vazio,
@@ -164,7 +166,7 @@
   font-size: calc(1.375rem * var(--escala-mao));
   line-height: 1.15;
 }
-.balao__registro {
+.papo .balao__registro {
   color: var(--tinta-suave);
   font-size: var(--t-micro);
 }
@@ -175,7 +177,7 @@
   white-space: pre-wrap;
 }
 /* O pé do balão: "Editada", a hora e o sinal de enviada */
-.balao__pe {
+.papo .balao__pe {
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -309,7 +311,7 @@
 .balao__onda i[data-tocada] {
   background: var(--vivo-tinta);
 }
-.balao__tempo {
+.papo .balao__tempo {
   flex: none;
   min-width: 2.25rem;
   color: var(--tinta-suave);
@@ -319,7 +321,7 @@
 .balao--meu .balao__tempo {
   color: color-mix(in srgb, var(--tinta) 82%, var(--pastel));
 }
-.balao__ritmo {
+.papo .balao__ritmo {
   flex: none;
   min-width: 2.25rem;
   min-height: 1.75rem;
@@ -465,7 +467,8 @@
   position: relative;
   display: grid;
   gap: var(--e-2);
-  padding: var(--e-2) var(--e-3) var(--e-3);
+  /* Dos lados e embaixo, a mesma borda; em cima, o respiro até a última mensagem */
+  padding: var(--e-2) var(--papo-borda) var(--papo-borda);
   background: var(--papel-recuo);
   scroll-margin-bottom: var(--e-2);
 }
@@ -545,7 +548,11 @@
 .papo-caixa {
   display: flex;
   align-items: flex-end;
-  gap: var(--e-1);
+  gap: var(--e-2);
+}
+/* O "+" num círculo branco, da altura do campo: as três peças da caixa têm a mesma altura e o mesmo vão */
+.papo .papo-caixa__mais {
+  background: var(--branco);
 }
 .papo-caixa[hidden] {
   display: none;
@@ -570,11 +577,28 @@
 .papo-caixa__campo::placeholder {
   color: var(--tinta-suave);
 }
-/* O foco do campo: o contorno padrão sai e entra a linha na cor viva, por dentro */
-.papo-caixa__campo:focus-visible,
-.papo-previa__legenda:focus-visible {
+/* O foco do campo: o contorno padrão sai e entra a linha na cor viva, por dentro, com o canto de sempre */
+.papo :is(.papo-caixa__campo, .papo-previa__legenda):focus-visible {
   outline: none;
+  border-radius: calc(var(--toque) / 2);
   box-shadow: inset 0 0 0 var(--traco) var(--vivo-tinta);
+}
+/* O sistema põe o canto reto em todo foco do teclado (base.css). As peças redondas da conversa continuam
+   redondas com o foco: o contorno acompanha a forma */
+.papo :is(.papo-caixa__botao, .papo-caixa__mais, .papo-caixa__lixo, .papo__fechar, .papo-previa__botao, .papo-previa__passo, .balao__tocar, .papo__foto):focus-visible {
+  border-radius: 50%;
+}
+.papo :is(.balao__reacoes, .balao__ritmo):focus-visible {
+  border-radius: var(--raio-pilula);
+}
+.papo .papo-folha__reacao:focus-visible {
+  border-radius: var(--balao-raio);
+}
+.papo :is(.balao__cita, .papo-previa__mini):focus-visible {
+  border-radius: var(--raio-moldura);
+}
+.papo .balao__mais:focus-visible {
+  border-radius: 0 var(--balao-raio) 0 var(--balao-raio);
 }
 .papo-caixa__botao {
   flex: none;
@@ -641,11 +665,11 @@
     opacity: 0.25;
   }
 }
-.papo-caixa__relogio {
+.papo .papo-caixa__relogio {
   flex: none;
   font-size: var(--t-pequeno);
 }
-.papo-caixa__deslize {
+.papo .papo-caixa__deslize {
   flex: 1;
   display: inline-flex;
   align-items: center;
@@ -680,8 +704,8 @@
 /* O cadeado, acima do botão enquanto o dedo segura: deslizar para cima trava a gravação */
 .papo-caixa__trava {
   position: absolute;
-  right: var(--e-3);
-  bottom: calc(var(--e-3) + var(--toque) * 1.5 + var(--e-2));
+  right: var(--papo-borda);
+  bottom: calc(var(--papo-borda) + var(--toque) * 1.5 + var(--e-2));
   display: grid;
   justify-items: center;
   gap: var(--e-1);
@@ -695,7 +719,7 @@
 .papo-caixa__trava[hidden] {
   display: none;
 }
-.papo__estado {
+.papo .papo__estado {
   margin: 0;
   padding-inline: var(--e-3);
   color: var(--tinta-suave);
@@ -784,7 +808,7 @@
   background: var(--pastel);
   color: var(--vivo-tinta);
 }
-.papo-folha__quem {
+.papo .papo-folha__quem {
   margin: var(--e-3) 0 0;
   padding: 0;
   color: var(--tinta-suave);
@@ -831,7 +855,7 @@
 .papo-folha__item--alerta {
   color: var(--alerta-tinta);
 }
-.papo-folha__sair {
+.papo .papo-folha__sair {
   display: block;
   min-height: var(--toque);
   margin: var(--e-3) auto 0;
@@ -993,19 +1017,14 @@
     margin-inline: 0;
     border-radius: var(--raio-bloco);
   }
+  .papo {
+    --papo-borda: var(--e-4);
+  }
   .papo__alto {
-    padding-inline: var(--e-5);
     border-radius: var(--raio-bloco) var(--raio-bloco) 0 0;
   }
-  .papo__fio {
-    padding-inline: var(--e-5);
-  }
   .papo__pe {
-    padding: var(--e-3) var(--e-5) var(--e-4);
     border-radius: 0 0 var(--raio-bloco) var(--raio-bloco);
-  }
-  .papo-caixa__trava {
-    right: var(--e-5);
   }
   .papo-folha {
     width: min(24rem, calc(100% - 2 * var(--margem)));

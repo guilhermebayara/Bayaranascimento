@@ -30,6 +30,8 @@ Capturas em `docs/visual/memoria-whatsapp/`. O código da prévia: `src/componen
 
 **Onde fica.** A seção "Conversa" toma o lugar de "Relatos" e do lugar de contar, entre "Quem estava" e a parede. É um quadro recuado (`--papel-recuo`), de borda a borda no celular e na coluna de leitura no computador (até 48rem). O alto, a fila e a caixa têm a mesma largura.
 
+**As bordas e os vãos** (pedido do Gui, 2/12, ao ver a prévia: a caixa tinha as laterais maiores que a borda de baixo). O quadro tem uma borda de dentro só (`--papo-borda`: 12 px no celular, 16 px no computador), igual no alto, na fila e na caixa, e igual dos lados e embaixo da caixa. As três peças da caixa (o "+" num círculo branco, o campo e o botão) têm a mesma altura, de 44 px, e 8 px entre elas. Entre balões da mesma pessoa, 4 px; quando muda quem fala, 12 px. Da última mensagem até a caixa, 20 px. O campo continua arredondado com o foco: o sistema põe o canto reto em todo foco do teclado (`base.css`), e as peças redondas da conversa repetem o próprio canto no foco, com um seletor mais específico, para valer em qualquer ordem do CSS (a prévia publicada mostrou o campo quadrado, e o servidor local não).
+
 **O alto do quadro,** como o de um grupo: a foto da memória num círculo, o título e quem já está na conversa ("Você, Gui e Lucas Magno"). Só entram os nomes de quem quem olha vê.
 
 **A fila.** Todas as mensagens que quem olha vê, na ordem em que foram mandadas, intercaladas (`conversaEmGrupo`). Dentro do que uma pessoa mandou, a ordem dela nunca se inverte. A mensagem de antes de a conversa guardar a hora fica no começo.
