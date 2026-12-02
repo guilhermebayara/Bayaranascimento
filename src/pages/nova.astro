@@ -57,11 +57,18 @@ const proximos = Object.fromEntries(
     [...new Set([...arvore.casais(i.id).map((c) => c.outro), ...arvore.pais(i.id).map((p) => p.responsavel), ...arvore.filhos(i.id).map((f) => f.filho), ...arvore.irmaos(i.id).map((x) => x.id)])],
   ]),
 );
-// Os núcleos de cada pessoa, para sugerir os núcleos da memória a partir de quem estava
+// As famílias da memória (MEM-41, Gui, 2/12/2026; docs/regras/formularios.md, "Famílias da memória"). Cada pessoa de
+// "Quem estava?" traz as dela, como membro ou como parente, para a etiqueta de uma memória aberta a todos, em que
+// qualquer família pode ser marcada. Numa memória restrita, as famílias são quem vê: só as de quem criou (mais as
+// que a memória restrita já tinha), e quem é de uma família só escolhe "Só a família Fulana", sem lista
 const familiasPorPessoa = Object.fromEntries(integrantes.map((i) => [i.id, familiasDe(i)]));
-// A pessoa marca os próprios núcleos. Numa edição, os que já estavam aparecem também.
-const nucleosDisponiveis = nucleos.filter((n) => usuario.nucleos.includes(n.id) || memoria?.nucleos.includes(n.id));
-const nucleosMarcados = memoria?.nucleos ?? (usuario.nucleos.length === 1 ? usuario.nucleos : []);
+const nucleosDisponiveis = nucleos;
+const nucleosMarcados = memoria?.nucleos ?? [];
+const restritaAntes = memoria?.visibilidade === 'nucleos' ? memoria.nucleos : [];
+const deQuemCriou = new Set([...(travaQuemVe ? [] : usuario.nucleos), ...restritaAntes]);
+// "Só a família Fulana": quem criou é de uma família só (para quem não criou, a memória restrita a uma família só)
+const idDaUnica = travaQuemVe ? (restritaAntes.length === 1 ? restritaAntes[0] : undefined) : usuario.nucleos.length === 1 ? usuario.nucleos[0] : undefined;
+const familiaUnica = idDaUnica ? nucleos.find((n) => n.id === idDaUnica) : undefined;
 // O relato só entra aqui enquanto a memória não foi publicada. Depois, cada um edita o seu na própria página.
 // Pode ser o relato da própria pessoa ou o de alguém que não acessa o site, registrado por ela.
 const doRascunho = memoria && !publicada ? (await listarRelatos(usuario, memoria.id)).filter((r) => r.registradoPor === usuario.pessoa) : [];
@@ -93,7 +100,10 @@ const noCapitulo = !memoria ? capitulosReunidos.find((c) => c.id === Astro.url.s
 const soFamilias = memoria?.visibilidade === 'nucleos';
 const EXPLICA_QUEM_VE = {
   todos: 'Todo mundo que entra no acervo vê esta memória. Dá para mudar depois.',
-  nucleos: 'Só quem é das famílias escolhidas abaixo vê. Quem não pode ver não fica sabendo que a memória existe.',
+  // Na opção direta, sem lista embaixo, a explicação diz a família (MEM-41; texto do chat, 2/12, o Gui pode rever)
+  nucleos: familiaUnica
+    ? `Só quem é da família ${familiaUnica.nome} vê. Quem não pode ver não fica sabendo que a memória existe.`
+    : 'Só quem é das famílias escolhidas abaixo vê. Quem não pode ver não fica sabendo que a memória existe.',
 };
 const titulo = !memoria ? 'Nova memória' : publicada ? 'Corrigir memória' : 'Continuar rascunho';
 // A transcrição automática dos áudios (onda 2): o botão só aparece onde ela está ligada
@@ -367,18 +377,18 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
           opcoes={[
             { valor: 'todos', texto: 'Toda a família', atual: !soFamilias },
             { valor: 'nucleos', texto: 'Famílias escolhidas', atual: soFamilias },
-          ]}
+          ].map((o) => (o.valor === 'nucleos' && familiaUnica ? { ...o, texto: `Só a família ${familiaUnica.nome}` } : o))}
         />
         <p class="dica" id="quem-ve-explica" data-quem-ve-explica={travaQuemVe ? undefined : JSON.stringify(EXPLICA_QUEM_VE)}>{travaQuemVe ? `Só ${quemCriou}, que criou a memória, muda quem pode ver.` : soFamilias ? EXPLICA_QUEM_VE.nucleos : EXPLICA_QUEM_VE.todos}</p>
       </div>
       {
         nucleosDisponiveis.length > 0 && (
-          <div class="campo quem-pode-ver__familias">
+          <div class="campo quem-pode-ver__familias" data-familias data-familia-unica={familiaUnica?.id} hidden={soFamilias && Boolean(familiaUnica)}>
             <span id="rotulo-nucleos" data-rotulo-nucleos>{soFamilias ? 'Quais famílias podem ver?' : 'De quais famílias é esta memória?'}</span>
             <div class="opcoes" role="group" aria-labelledby="rotulo-nucleos">
               {nucleosDisponiveis.map((n) => (
-                <label class="opcao">
-                  <input type="checkbox" name="nucleos" value={n.id} checked={nucleosMarcados.includes(n.id)} disabled={travaNucleos} />
+                <label class="opcao" hidden={soFamilias && !deQuemCriou.has(n.id)}>
+                  <input type="checkbox" name="nucleos" value={n.id} checked={nucleosMarcados.includes(n.id)} disabled={travaNucleos} data-de-quem-criou={deQuemCriou.has(n.id) ? '' : undefined} />
                   <span>{n.nome}</span>
                 </label>
               ))}
@@ -676,25 +686,63 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       if (etapaAtual === ultima) montarResumo();
     };
 
-    // Núcleos da memória: numa memória nova, enquanto a pessoa não mexeu neles, vêm marcados os
-    // núcleos de quem estava (entre os que ela pode marcar). Ela confere e muda se quiser.
+    // As famílias da memória (MEM-41, Gui, 2/12/2026). Numa memória aberta a todos, quem entra em "Quem estava?"
+    // traz as famílias dela para a etiqueta, como membro ou como parente. Soma, nunca tira: tirar a pessoa não tira
+    // a família, e a marca feita à mão fica até alguém de novo entrar com aquela família. É a mesma soma que o
+    // servidor faz no lote, quando o pedido não traz a lista (comandoDaSomaDasFamilias): a tela mostra o que vai
+    // ficar. A memória restrita nunca muda por aqui.
     const familiasPorPessoa = JSON.parse(form.querySelector('[data-familias-pessoas]')?.textContent ?? '{}') as Record<string, string[]>;
-    let mexeuNosNucleos = false;
-    for (const c of form.querySelectorAll<HTMLInputElement>('input[name="nucleos"]')) c.addEventListener('change', () => (mexeuNosNucleos = true));
-    const sugerirNucleos = () => {
-      if (idExistente || mexeuNosNucleos) return;
-      const daMemoria = new Set([...form.querySelectorAll<HTMLInputElement>('input[name="pessoas"]:checked')].flatMap((c) => familiasPorPessoa[c.value] ?? []));
-      const caixas = [...form.querySelectorAll<HTMLInputElement>('input[name="nucleos"]:not(:disabled)')];
-      if (!daMemoria.size || !caixas.some((c) => daMemoria.has(c.value))) return;
-      for (const c of caixas) c.checked = daMemoria.has(c.value);
-      const aviso = form.querySelector<HTMLElement>('[data-nucleos-sugeridos]');
-      if (aviso) aviso.hidden = false;
+    const caixasDeFamilia = [...form.querySelectorAll<HTMLInputElement>('input[name="nucleos"]')];
+    const blocoDasFamilias = form.querySelector<HTMLElement>('[data-familias]');
+    const avisoDasFamilias = form.querySelector<HTMLElement>('[data-nucleos-sugeridos]');
+    const restrita = () => form.querySelector<HTMLInputElement>('input[name="visibilidade"]:checked')?.value === 'nucleos';
+    const pessoasMarcadas = () => [...form.querySelectorAll<HTMLInputElement>('input[name="pessoas"]:checked')].map((c) => c.value);
+    // Quem já estava na memória gravada não soma de novo; quem entrou nesta página soma uma vez, e de novo se sair e voltar
+    let jaGravadas = new Set(idExistente ? pessoasMarcadas() : []);
+    const somadas = new Set<string>();
+    const somarFamilias = () => {
+      const marcadas = new Set(pessoasMarcadas());
+      for (const p of somadas) if (!marcadas.has(p)) somadas.delete(p);
+      if (restrita()) return;
+      let acrescentou = false;
+      for (const p of marcadas) {
+        if (jaGravadas.has(p) || somadas.has(p)) continue;
+        somadas.add(p);
+        for (const c of caixasDeFamilia) {
+          if ((familiasPorPessoa[p] ?? []).includes(c.value) && !c.checked) {
+            c.checked = true;
+            acrescentou = true;
+          }
+        }
+      }
+      if (acrescentou && avisoDasFamilias) avisoDasFamilias.hidden = false;
     };
-    // "Quem pode ver?": a explicação colada no seletor e o rótulo das famílias dizem o que a escolha
-    // de agora quer dizer
+    form.addEventListener('change', (e) => {
+      if ((e.target as HTMLInputElement).name === 'pessoas') somarFamilias();
+    });
+    // "Quem pode ver?": a explicação colada no seletor e o rótulo das famílias dizem o que a escolha de agora quer
+    // dizer. Ao restringir, a lista de quem vê fica só com as famílias de quem criou: na opção "Só a família Fulana",
+    // a dela; na lista, as dela que estavam marcadas, ou todas as dela se nenhuma estava. As outras não viram acesso.
+    // Ao voltar para "Toda a família", a etiqueta de antes volta inteira (só nesta página)
     const explicaQuemVe = form.querySelector<HTMLElement>('[data-quem-ve-explica]');
-    const explicarQuemVe = () => {
-      const so = form.querySelector<HTMLInputElement>('input[name="visibilidade"]:checked')?.value === 'nucleos';
+    let etiqueta: string[] | undefined;
+    const explicarQuemVe = (mudou = false) => {
+      const so = restrita();
+      const livres = caixasDeFamilia.filter((c) => !c.disabled);
+      if (mudou && livres.length) {
+        if (so) {
+          etiqueta = livres.filter((c) => c.checked).map((c) => c.value);
+          const dela = livres.filter((c) => c.dataset.deQuemCriou !== undefined);
+          const algumaDela = dela.some((c) => c.checked);
+          for (const c of livres) c.checked = dela.includes(c) && (algumaDela ? c.checked : true);
+        } else if (etiqueta) {
+          for (const c of livres) c.checked = etiqueta.includes(c.value);
+          etiqueta = undefined;
+        }
+      }
+      for (const c of caixasDeFamilia) c.closest('label')!.hidden = so && c.dataset.deQuemCriou === undefined;
+      if (blocoDasFamilias) blocoDasFamilias.hidden = so && Boolean(blocoDasFamilias.dataset.familiaUnica);
+      if (so && avisoDasFamilias) avisoDasFamilias.hidden = true;
       const textos = explicaQuemVe?.dataset.quemVeExplica ? (JSON.parse(explicaQuemVe.dataset.quemVeExplica) as Record<string, string>) : undefined;
       if (explicaQuemVe && textos) explicaQuemVe.textContent = so ? textos.nucleos : textos.todos;
       const rotuloNucleos = form.querySelector<HTMLElement>('[data-rotulo-nucleos]');
@@ -702,8 +750,10 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       const nucleosExplica = form.querySelector<HTMLElement>('[data-nucleos-explica]');
       if (nucleosExplica) nucleosExplica.hidden = so;
     };
-    for (const r of form.querySelectorAll<HTMLInputElement>('input[name="visibilidade"]')) r.addEventListener('change', explicarQuemVe);
+    for (const r of form.querySelectorAll<HTMLInputElement>('input[name="visibilidade"]')) r.addEventListener('change', () => explicarQuemVe(true));
     explicarQuemVe();
+    // O atalho "Nova memória com Fulano" já marca a pessoa: a família dela entra desde o começo
+    somarFamilias();
 
     const zonaDePerigo = document.querySelector<HTMLElement>('[data-zona-de-perigo]');
     const notaDoComeco = form.querySelector<HTMLElement>('[data-so-na-primeira]');
@@ -721,7 +771,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         // O fio de progresso: quanto do caminho já foi andado
         passo?.style.setProperty('--feito', String((indice + 1) / secoes.length));
         if (notaDoComeco) notaDoComeco.hidden = indice > 0;
-        if (secao.querySelector('input[name="nucleos"]')) sugerirNucleos();
+        if (secao.querySelector('input[name="nucleos"]')) somarFamilias();
         // A zona de perigo só na última etapa, depois do "Confira" (P136)
         if (zonaDePerigo) zonaDePerigo.hidden = indice !== ultima;
         acompanhar();
@@ -1197,6 +1247,8 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       aoGravar: (intencao, resultado) => {
         const criou = !intencao.pedido.id;
         guardarOsIds(intencao, resultado);
+        // Quem a etapa gravou já somou as famílias no servidor: sair e voltar não soma de novo, como lá (MEM-41)
+        if (Array.isArray(intencao.pedido.pessoas)) jaGravadas = new Set((intencao.pedido.pessoas as string[]).filter((p) => !p.startsWith('nova:')));
         // A criação repetida achou a memória do primeiro pedido, que pode não ter tudo o que a tela tem agora
         if (criou && resultado.repetido && !fila.etapa) {
           const deNovo = montarPedido('rascunho', true);

@@ -140,7 +140,9 @@ describe.skipIf(!comSqlite)('avisos no banco e nas rotas', async () => {
     expect((await tipos_(elizete)).filter(([, m]) => m === id)).toEqual([['quem-estava', id, 'lucas-magno']]);
     const antes = await repo.contarAvisosPendentes(elizete);
     // A memória passa a ser só da família Bracarense, de que a Elizete não é membro
+    // (só a Bracarense: a etiqueta que a memória tinha, com a família da Elizete que estava nela, não vira acesso; MEM-41)
     sql(`UPDATE memorias SET visibilidade = 'nucleos' WHERE id = ?`, id);
+    sql(`DELETE FROM memoria_nucleos WHERE memoria_id = ?`, id);
     sql(`INSERT INTO memoria_nucleos VALUES (?, 'bracarense')`, id);
     expect((await tipos_(elizete)).filter(([, m]) => m === id)).toEqual([]);
     expect((await tipos_(elizete, true)).filter(([, m]) => m === id)).toEqual([]);

@@ -1258,6 +1258,24 @@ export const MIGRACOES: Migracao[] = [
       `ALTER TABLE reacoes_novo RENAME TO reacoes`,
     ],
   },
+  {
+    // As famílias da memória sugeridas por quem estava (MEM-41, Gui, 2/12/2026; docs/regras/formularios.md,
+    // "Famílias da memória"). Numa memória aberta a todos, as famílias são só a etiqueta que acha a memória no
+    // filtro, e cada pessoa de "Quem estava" traz as dela, como membro ou como parente. Uma vez, as memórias
+    // abertas a todos (publicadas e rascunhos, também na lixeira) ganham as famílias de quem estava, somadas às
+    // que já tinham. Só acrescenta, e só em memória aberta a todos: somar uma família a uma memória restrita a
+    // abriria. Quem está na lixeira não traz família. Rodar de novo não muda nada (INSERT OR IGNORE).
+    id: '120-familias-de-quem-estava',
+    sql: [
+      `INSERT OR IGNORE INTO memoria_nucleos (memoria_id, nucleo_id)
+        SELECT DISTINCT mi.memoria_id, nm.nucleo_id
+        FROM memoria_integrantes mi
+        JOIN memorias m ON m.id = mi.memoria_id
+        JOIN integrantes i ON i.id = mi.integrante_id
+        JOIN nucleo_membros nm ON nm.integrante_id = mi.integrante_id
+        WHERE m.visibilidade = 'todos' AND i.excluida_em IS NULL`,
+    ],
+  },
 ];
 
 // A guarda por pedido conhece os gatilhos que gravam pelo SQL das migrações (ver ambiente.ts)

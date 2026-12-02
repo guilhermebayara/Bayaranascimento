@@ -197,9 +197,13 @@ describe('etapas da memória', () => {
     expect(fonte('src/lib/cliente/etapas.ts')).not.toContain("'Pular esta etapa'");
   });
 
-  it('numa memória nova, os núcleos vêm sugeridos a partir de quem estava, até a pessoa mexer neles', () => {
+  // MEM-41 (Gui, 2/12/2026): a sugestão não para quando a pessoa mexe nas famílias. Quem entra em "Quem estava"
+  // soma as famílias dela, na criação e na correção, e nada sai sozinho (o servidor, em testes/familias-da-memoria.test.ts)
+  it('as famílias de quem entra em "Quem estava" somam na etiqueta, com o aviso para conferir, e a restrita não muda', () => {
     const nova = fonte('src/pages/nova.astro');
-    expect(nova).toMatch(/if \(idExistente \|\| mexeuNosNucleos\) return;/);
+    expect(nova).not.toContain('mexeuNosNucleos');
+    expect(nova).toContain('const somarFamilias = () => {');
+    expect(nova).toMatch(/if \(restrita\(\)\) return;/);
     expect(nova).toContain('data-nucleos-sugeridos');
   });
 

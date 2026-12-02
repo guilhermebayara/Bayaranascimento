@@ -104,6 +104,26 @@ export function mudancaDeConteudo(anterior: ConteudoDaMemoria, pedido: ConteudoD
 }
 
 /**
+ * As famílias que um pedido grava numa memória (MEM-41, Gui, 2/12/2026; docs/regras/formularios.md, "Famílias da
+ * memória"). Aberta a todos, as famílias são só a etiqueta que acha a memória no filtro: qualquer família do
+ * acervo. Restrita, são quem vê: só as famílias de quem criou, mais as que a memória já restrita tinha (manter não
+ * abre nada). Assim a etiqueta nunca vira acesso ao restringir, nem por um pedido forjado nem pelo pedido que
+ * restringe sem mandar a lista. `criadaPor`: quem criou a memória (na criação, quem salva).
+ */
+export function validarFamiliasDaMemoria(
+  usuario: Usuario,
+  visibilidade: 'todos' | 'nucleos',
+  nucleos: readonly string[],
+  { existentes, criadaPor, anterior }: { existentes: ReadonlySet<string>; criadaPor: string; anterior?: Publico },
+): Decisao {
+  if (nucleos.some((n) => !existentes.has(n))) return nao('Uma das famílias marcadas não existe.');
+  if (visibilidade === 'todos') return sim;
+  const podem = new Set([...(criadaPor === usuario.pessoa ? usuario.nucleos : []), ...(anterior?.visibilidade === 'nucleos' ? anterior.nucleos : [])]);
+  if (nucleos.some((n) => !podem.has(n))) return nao('Você só pode restringir a memória a famílias de que faz parte.');
+  return sim;
+}
+
+/**
  * Ao restringir uma memória a núcleos, pelo menos um deles precisa ser de quem
  * está salvando. Senão a pessoa esconderia a memória de si mesma.
  */

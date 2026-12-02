@@ -13,7 +13,7 @@ import { arrumarTexto, codigoDaIntencao, codigoNovo, codigosDaIntencao, criarSlu
 import { avisosDeQuemEstava, mudancaDeQuemVe } from '../../lib/servidor/avisos';
 import { erro, json, mesmaOrigem } from '../../lib/servidor/http';
 import { recadoDaValidacao } from '../../lib/servidor/recados-de-validacao';
-import { alcanceDaCorrecao, mudancaDeConteudo, podeEditarMemoria, podeEscreverRelato, podeMudarQuemVe, podeRemoverFoto, publicoMudou, validarVisibilidade } from '../../lib/servidor/permissoes';
+import { alcanceDaCorrecao, mudancaDeConteudo, podeEditarMemoria, podeEscreverRelato, podeMudarQuemVe, podeRemoverFoto, publicoMudou, validarFamiliasDaMemoria, validarVisibilidade } from '../../lib/servidor/permissoes';
 import {
   acompanharConversa,
   atualizarMemoria,
@@ -173,9 +173,10 @@ async function escolherOPublico(lido: ReturnType<typeof PedidoDoPublico.safePars
   if (await envioJaGravado(envio)) return comoAntes();
   if (anterior.situacao !== 'rascunho' || anterior.versao !== pedido.versao) return erro(409, RECADO_MEMORIA_MUDOU);
   const nucleos = [...new Set(pedido.nucleos)];
+  // A etiqueta aceita qualquer família; a lista de quem vê, só as de quem criou (MEM-41, Gui, 2/12/2026)
   const existentes = new Set((await listarNucleos()).map((n) => n.id));
-  const permitidos = new Set([...usuario.nucleos, ...anterior.nucleos]);
-  if (nucleos.some((n) => !existentes.has(n) || !permitidos.has(n))) return erro(400, 'Você só pode marcar famílias de que faz parte.');
+  const familias = validarFamiliasDaMemoria(usuario, pedido.visibilidade, nucleos, { existentes, criadaPor: anterior.criadaPor, anterior });
+  if (!familias.ok) return erro(400, familias.motivo);
   const visivel = validarVisibilidade(usuario, pedido.visibilidade, nucleos);
   if (!visivel.ok) return erro(400, visivel.motivo);
   try {
@@ -278,18 +279,18 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   const podeTrazerOPublico = !anterior || anterior.situacao === 'publicada';
   const escolheuOPublico = podeTrazerOPublico && (pedido.visibilidade !== undefined || pedido.nucleos !== undefined);
   const visibilidade = (escolheuOPublico ? pedido.visibilidade : undefined) ?? anterior?.visibilidade ?? 'todos';
-  // Núcleos: a pessoa marca os seus. Numa edição, os que já estavam continuam valendo.
-  const nucleosExistentes = new Set((await listarNucleos()).map((n) => n.id));
-  const permitidos = new Set([...usuario.nucleos, ...(anterior?.nucleos ?? [])]);
+  // As famílias (MEM-41, Gui, 2/12/2026): numa memória aberta a todos, a etiqueta, em que qualquer família pode ser
+  // marcada; numa restrita, quem vê, só entre as famílias de quem criou. Sem a escolha, ficam as do banco. Com ou
+  // sem a escolha, quem entra em "Quem estava" soma as dele no lote (somarFamilias, abaixo; revisão MEM-42)
   const nucleos = [...new Set((escolheuOPublico ? pedido.nucleos : undefined) ?? anterior?.nucleos ?? [])];
   if (escolheuOPublico) {
-    if (nucleos.some((n) => !nucleosExistentes.has(n) || !permitidos.has(n))) {
-      return erro(400, 'Você só pode marcar famílias de que faz parte.');
-    }
     if (anterior) {
       const quemVe = podeMudarQuemVe(usuario, anterior, visibilidade, nucleos);
       if (!quemVe.ok) return erro(403, quemVe.motivo);
     }
+    const existentes = new Set((await listarNucleos()).map((n) => n.id));
+    const familias = validarFamiliasDaMemoria(usuario, visibilidade, nucleos, { existentes, criadaPor: anterior?.criadaPor ?? usuario.pessoa, anterior });
+    if (!familias.ok) return erro(400, familias.motivo);
     const visivel = validarVisibilidade(usuario, visibilidade, nucleos);
     if (!visivel.ok) return erro(400, visivel.motivo);
   }
@@ -530,9 +531,12 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
       conferirLegendas: true,
       // O administrador que corrige só os dados grava só as colunas que pode mudar (revisão MEM-25, ponto 6)
       soDados: alcanceDaCorrecao(usuario, anterior) === 'dados',
+      // Quem entrou em "Quem estava" neste pedido traz as famílias dela, com ou sem lista à mão: a lista vale para
+      // o resto (revisão MEM-42, ponto 3). O pedido que restringe a memória não soma nada
+      somarFamilias: dados.visibilidade === 'todos',
     });
   } else {
-    await criarMemoria(id, dados, usuario, { antes: antesDaFicha, junto: depoisDaFicha });
+    await criarMemoria(id, dados, usuario, { antes: antesDaFicha, junto: depoisDaFicha, somarFamilias: dados.visibilidade === 'todos' });
   }
 
   // "esperam": de quem são os relatos que passaram a esperar, para quem ampliou ver ao salvar. Os ids criados

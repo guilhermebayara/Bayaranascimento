@@ -115,6 +115,39 @@ describe.skipIf(!comSqlite)('W3: o que sobrou da revisão Y2', async () => {
       expect(await textosQueVe(lucio, id)).toEqual([]);
     });
 
+    // Revisão MEM-42, ponto 8: quem entra traz uma família de fora (o Lúcio é da Bracarense) enquanto quem criou
+    // restringe à Bayara Nascimento. A soma (comandoDaSomaDasFamilias) grava só se a memória ainda estiver aberta na
+    // hora do lote: a lista no fim é exatamente a que quem criou escolheu
+    it('MEM-42: entra alguém de uma família de fora enquanto quem criou restringe: a lista fica exatamente a escolhida', async () => {
+      const { id, base } = await memoriaQueEspera('Entrar de fora e restringir');
+      await pedir('reacoes', lucio, { memoria: id, acao: 'reagir', alvo: 'memoria', simbolo: 'estava' }, true);
+      const entrou = await cruzar(
+        () => pedir('reacoes', lucio, { memoria: id, acao: 'entrar' }, true),
+        () => pedir('memorias', giovanna, { ...base, id }),
+      );
+      expect(entrou.ok).toBe('Você entrou em Quem estava.');
+      expect(visibilidadeDa(id)).toBe('nucleos');
+      expect(familiasDa(id)).toEqual([BN]);
+      expect(linhas('SELECT 1 FROM memoria_integrantes WHERE memoria_id = ? AND integrante_id = ?', id, 'lucio').length).toBe(1);
+      expect(await textosQueVe(lucio, id)).toEqual([]);
+    });
+
+    it('MEM-42: a citada acrescenta gente de fora pela correção enquanto quem criou restringe: a lista fica exatamente a escolhida', async () => {
+      const base = { titulo: 'Acrescentar de fora e restringir', ano: 2019, tipo: 'causo', pessoas: ['gui', 'giovanna'], visibilidade: 'nucleos', nucleos: [BN] };
+      const id = (await pedir('memorias', gui, base)).corpo.id as string;
+      const aberta = { ...base, id, visibilidade: undefined, nucleos: undefined };
+      await pedir('memorias', gui, { ...base, id, visibilidade: 'todos' });
+      expect(familiasDa(id)).toEqual([BN]);
+      // A Giovanna acrescenta o Magno e o Lúcio (Bayara Bracarense e Bracarense); antes de ela gravar, o Gui restringe
+      const corrigiu = await cruzar(
+        () => pedir('memorias', giovanna, { ...aberta, pessoas: ['gui', 'giovanna', 'lucas-magno', 'lucio'] }),
+        () => pedir('memorias', gui, { ...base, id }),
+      );
+      expect(corrigiu.status).toBe(200);
+      expect(visibilidadeDa(id)).toBe('nucleos');
+      expect(familiasDa(id)).toEqual([BN]);
+    });
+
     it('aceitar uma sugestão enquanto a memória é restringida: a memória fica restrita', async () => {
       const { id, base } = await memoriaQueEspera('Aceitar e restringir');
       await pedir('sugestoes', gui, { memoria: id, acao: 'sugerir-dados', lugar: 'Mariana' }, true);

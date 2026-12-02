@@ -1287,6 +1287,30 @@ export type GravarQuemVe = 'mudou' | 'marcas' | 'nao';
 /** A memória ainda está aberta a todos na hora do lote: só então as marcas de família são gravadas. */
 const AINDA_ABERTA = `EXISTS (SELECT 1 FROM memorias WHERE id = ?1 AND visibilidade = 'todos')`;
 
+/**
+ * A soma das famílias (MEM-41, Gui, 2/12/2026; docs/regras/formularios.md, "Famílias da memória"): quem entrou em
+ * "Quem estava?" traz as famílias dela, como membro ou como parente, para a etiqueta de uma memória aberta a todos.
+ * Só acrescenta (nada do que está marcado sai), só se a memória ainda estiver aberta a todos na hora do lote (somar
+ * uma família a uma memória restrita a abriria) e nunca pela pessoa que está na lixeira. Vai depois da ficha e das
+ * marcas, no mesmo lote, em todo caminho que acrescenta alguém: a criação, a etapa, a correção (também a dos dados,
+ * pelo administrador), entrar em "Quem estava", aceitar uma sugestão e restaurar uma versão. Quem entra é quem não
+ * estava na memória lida. Vai também quando o pedido traz a lista escolhida à mão (revisão MEM-42, ponto 3): a lista
+ * vale para o resto, e o que foi desmarcado à mão fica desmarcado, a não ser que alguém dessa família entre no mesmo
+ * pedido. O pedido que restringe a memória no mesmo lote não soma nada (a rota não manda, e AINDA_ABERTA recusa).
+ */
+function comandoDaSomaDasFamilias(memoriaId: string, pessoas: readonly string[]): D1PreparedStatement[] {
+  if (pessoas.length === 0) return [];
+  return [
+    db()
+      .prepare(
+        `INSERT OR IGNORE INTO memoria_nucleos (memoria_id, nucleo_id)
+         SELECT DISTINCT ?1, familia.nucleo_id FROM nucleo_membros familia JOIN integrantes pessoa ON pessoa.id = familia.integrante_id
+         WHERE familia.integrante_id IN (SELECT value FROM json_each(?2)) AND pessoa.excluida_em IS NULL AND ${AINDA_ABERTA}`,
+      )
+      .bind(memoriaId, JSON.stringify([...pessoas])),
+  ];
+}
+
 function comandosDeLigacao(id: string, dados: DadosDaMemoria, quemVe: GravarQuemVe = 'mudou', { semFotos = false }: { semFotos?: boolean } = {}): D1PreparedStatement[] {
   const comandos = [db().prepare('DELETE FROM memoria_integrantes WHERE memoria_id = ?').bind(id)];
   if (quemVe === 'mudou') {
@@ -1341,7 +1365,12 @@ const comandoDaPrincipal = (memoriaId: string) =>
  * o laço aberto), gravado no mesmo lote; `junto`: o que vem depois dela (o relato de quem publica, os
  * avisos). Se um comando falha, nada fica (Y3 do PR #160).
  */
-export async function criarMemoria(id: string, dados: DadosDaMemoria, usuario: Usuario, { antes = [], junto = [] }: { antes?: Comando[]; junto?: Comando[] } = {}): Promise<void> {
+export async function criarMemoria(
+  id: string,
+  dados: DadosDaMemoria,
+  usuario: Usuario,
+  { antes = [], junto = [], somarFamilias = true }: { antes?: Comando[]; junto?: Comando[]; somarFamilias?: boolean } = {},
+): Promise<void> {
   await loteDaMemoria([
     ...antes,
     db()
@@ -1352,6 +1381,7 @@ export async function criarMemoria(id: string, dados: DadosDaMemoria, usuario: U
       .bind(id, dados.titulo, dados.ano, dados.mes ?? null, dados.dia ?? null, dados.aproximada ? 1 : 0, dados.tipo, dados.tipoOutro ?? null, dados.lugar ?? null, dados.visibilidade, dados.situacao, usuario.pessoa),
     marcarPublicacao(id),
     ...comandosDeLigacao(id, dados),
+    ...(somarFamilias ? comandoDaSomaDasFamilias(id, dados.integrantes) : []),
     ...junto,
   ]);
 }
@@ -1386,6 +1416,8 @@ const marcarPublicacao = (id: string) =>
  * `conferir`: o lote conta com a memória que leu (mudar quem vê ou gravar o relato junto): se ela mudou
  * no meio tempo, nada é gravado (MemoriaMudou), nem o que vai em `antes` e `junto` (Y3 do PR #160).
  * `conferirLegendas`: na ficha, a legenda de uma foto do relato também conta para a versão.
+ * `somarFamilias`: quem entrou em "Quem estava" traz as famílias dela para a etiqueta (comandoDaSomaDasFamilias).
+ *   A rota da memória desliga quando o pedido restringe a memória.
  */
 export async function atualizarMemoria(
   anterior: Memoria,
@@ -1393,8 +1425,8 @@ export async function atualizarMemoria(
   usuario: Usuario,
   fotosRemovidas: number[],
   {
-    junto = [], antes = [], quemVe = 'nao', conferir = false, conferirLegendas = false, soDados = false,
-  }: { junto?: Comando[]; antes?: Comando[]; quemVe?: GravarQuemVe; conferir?: boolean; conferirLegendas?: boolean; soDados?: boolean } = {},
+    junto = [], antes = [], quemVe = 'nao', conferir = false, conferirLegendas = false, soDados = false, somarFamilias = true,
+  }: { junto?: Comando[]; antes?: Comando[]; quemVe?: GravarQuemVe; conferir?: boolean; conferirLegendas?: boolean; soDados?: boolean; somarFamilias?: boolean } = {},
 ): Promise<void> {
   if (quemVe === 'mudou' && anterior.criadaPor !== usuario.pessoa) throw new Error('Só quem criou muda quem pode ver.');
   if (soDados && quemVe !== 'nao') throw new Error('A correção só dos dados não grava quem pode ver.');
@@ -1437,6 +1469,8 @@ export async function atualizarMemoria(
     marcarPublicacao(anterior.id),
     ...fotosRemovidas.map((id) => db().prepare(`UPDATE fotos SET removida_em = datetime('now'), removida_por = ? WHERE id = ?`).bind(usuario.pessoa, id)),
     ...comandosDeLigacao(anterior.id, dados, quemVe, { semFotos: soDados }),
+    // Quem entrou agora em "Quem estava" traz as famílias dela (MEM-41): a soma conta com quem a ficha lida tinha
+    ...(somarFamilias ? comandoDaSomaDasFamilias(anterior.id, dados.integrantes.filter((i) => !anterior.integrantes.includes(i))) : []),
     ...junto,
   ]);
 }
