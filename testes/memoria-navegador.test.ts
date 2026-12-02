@@ -40,6 +40,18 @@ describe.skipIf(!B)('a memória como conversa de WhatsApp, no navegador (MEM-36)
     return pagina;
   }
 
+  // O banco do servidor local, só para ler, pela Local Explorer do Wrangler (/cdn-cgi/local/explorer), que só existe no
+  // computador. Em outro endereço, a conferência no banco fica de fora (undefined)
+  const consultarLocal = async (sql: string): Promise<Record<string, unknown>[] | undefined> => {
+    if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(B!.replace(/\/$/, ''))) return undefined;
+    const api = `${B!.replace(/\/$/, '')}/cdn-cgi/local/explorer/api`;
+    const bancos = (await (await fetch(`${api}/d1/database`)).json()).result as { name: string; uuid: string }[];
+    const banco = bancos.find((b) => b.name === 'DB');
+    if (!banco) return undefined;
+    const resposta = await fetch(`${api}/d1/database/${banco.uuid}/raw`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sql, params: [] }) });
+    const [r] = (await resposta.json()).result as { results: { columns: string[]; rows: unknown[][] } }[];
+    return r.results.rows.map((l) => Object.fromEntries(r.results.columns.map((c, i) => [c, l[i]])));
+  };
   const M = '/memorias/2023-chico-chega';
   const ultimo = (p: Pagina) => p.locator('[data-fio] [data-msg]').last();
   const enviarTexto = async (p: Pagina, texto: string) => {
@@ -196,8 +208,12 @@ describe.skipIf(!B)('a memória como conversa de WhatsApp, no navegador (MEM-36)
     await expect.poll(() => balaoDaVo.textContent(), { timeout: 15_000 }).toContain('Você apagou esta mensagem');
     expect(pedidos).toEqual(['lucas-magno', 'vo-bela']);
     await p.reload();
-    expect(await p.locator(`#mensagem-${idDaVo}`).textContent()).toContain('Você apagou esta mensagem');
+    // Era a única mensagem da Vó Bela: o relato sem mensagem ativa sai da conversa (revisão MEM-38, B1), e no banco a
+    // linha continua, com a marca de apagada e o texto nulo
+    expect(await p.locator(`#mensagem-${idDaVo}`).count()).toBe(0);
     expect(await p.locator('[data-fio]').textContent()).not.toContain(daVo);
+    const linha = await consultarLocal(`SELECT texto, apagada_em IS NOT NULL AS apagada FROM relato_mensagens WHERE id = ${Number(idDaVo)}`);
+    if (linha) expect(linha).toEqual([{ texto: null, apagada: 1 }]);
     const idDoLucas = await p.locator('[data-fio] [data-msg]').filter({ hasText: doLucas }).getAttribute('data-id');
     await apagar(p, p.locator(`#mensagem-${idDoLucas}`));
   }, 90_000);
