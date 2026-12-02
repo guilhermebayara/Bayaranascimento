@@ -2,6 +2,7 @@
 // banco SQLite em memória (testes/apoio/d1.ts), como testes/ampliar-relatos.test.ts.
 import { describe, expect, it, vi } from 'vitest';
 import { temSqlite, type D1DeTeste } from './apoio/d1';
+import { plantarRascunhoDeAntes } from './apoio/rascunho-de-antes';
 import { comPublicoDaPagina } from './apoio/pedido';
 
 const comSqlite = await temSqlite();
@@ -101,7 +102,7 @@ describe.skipIf(!comSqlite)('revisão Y: o que falha no PR #160', async () => {
     // Memória da Giovanna, só da Bayara Nascimento. O Gui começa o relato do Aguilar, a Elizete publica o dela, o Gui descarta o rascunho
     const base = { titulo: 'Rascunho na lixeira', ano: 2016, tipo: 'causo', pessoas: ['giovanna'], visibilidade: 'nucleos', nucleos: [BN] };
     const id = (await pedir('memorias', giovanna, base)).corpo.id as string;
-    await pedir('relatos', gui, { memoria: id, por: 'aguilar', texto: 'Rascunho do Gui.', situacao: 'rascunho' });
+    plantarRascunhoDeAntes(banco.sqlite, { memoria: id, por: 'aguilar', registradoPor: gui.pessoa, texto: 'Rascunho do Gui.' });
     await pedir('relatos', elizete, { memoria: id, por: 'aguilar', texto: 'Publicado pela Elizete.' });
     await pedir('lixeira', gui, { acao: 'descartar-relato', memoria: id, por: 'aguilar' }, true);
     expect((await repo.listarRascunhosDeRelatoDescartados(gui)).length).toBe(1);

@@ -65,9 +65,9 @@ describe('a peça no padrão das redes', () => {
     expect(peca).toContain('data-reacoes-numero');
     expect(peca).not.toContain('Quem marcou</summary>');
   });
-  it('na memória, em cada relato e em cada foto (a da foto, na foto aberta, desde a MEM-30)', () => {
+  it('na memória, em cada mensagem (MEM-36, pela folha de ações da conversa) e em cada foto (na foto aberta, desde a MEM-30)', () => {
     expect(pagina).toContain('alvo="memoria"');
-    expect(readFileSync('src/components/memoria/Vozes.astro', 'utf-8')).toContain('alvo="relato"');
+    expect(readFileSync('src/lib/cliente/grupo.ts', 'utf-8')).toContain(`dados.set('alvo', 'mensagem')`);
     // A parede fica sem símbolo nenhum (escolha 2 do Gui, 1º/12/2026): reagir à foto acontece na galeria
     expect(pagina.slice(pagina.indexOf('<dialog class="galeria"'))).toContain('alvo="foto"');
     expect(readFileSync('src/components/memoria/Parede.astro', 'utf-8')).not.toContain('<Reacoes');
@@ -122,15 +122,17 @@ describe.skipIf(!comSqlite)('reações pela rota', async () => {
   sql(`INSERT INTO memoria_nucleos VALUES ('t-rea', 'bayara-nascimento')`);
   sql(`INSERT INTO memoria_integrantes VALUES ('t-rea', 'gui')`);
   sql(`INSERT INTO relatos (memoria_id, por, registrado_por, texto, publicado_em) VALUES ('t-rea', 'gui', 'gui', 'Comemos muito', datetime('now'))`);
+  sql(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto) SELECT id, 0, 'texto', 'Comemos muito' FROM relatos WHERE memoria_id = 't-rea'`);
   sql(`INSERT INTO fotos (memoria_id, chave, enviada_por) VALUES ('t-rea', '2026/aaaaaaaa-0000-0000-0000-0000000000f1.jpg', 'gui')`);
   const relato = linha<{ id: number }>(`SELECT id FROM relatos WHERE memoria_id = 't-rea'`).id;
   const foto = linha<{ id: number }>(`SELECT id FROM fotos WHERE memoria_id = 't-rea'`).id;
-  const alvos = new Set([`relato:${relato}`, `foto:${foto}`]);
+  const mensagem = linha<{ id: number }>(`SELECT id FROM relato_mensagens WHERE relato_id = ?`, relato).id;
+  const alvos = new Set([`mensagem:${mensagem}`, `foto:${foto}`]);
 
   it('quem vê reage, e o segundo toque desmarca', async () => {
-    await pedir(elizete, { acao: 'reagir', memoria: 't-rea', alvo: 'relato', alvoId: String(relato), simbolo: 'coracao' });
-    expect((await repo.listarReacoes('t-rea', gui, alvos)).get(`relato:${relato}`)?.get('coracao')).toEqual(['elizete']);
-    await pedir(elizete, { acao: 'reagir', memoria: 't-rea', alvo: 'relato', alvoId: String(relato), simbolo: 'coracao' });
+    await pedir(elizete, { acao: 'reagir', memoria: 't-rea', alvo: 'mensagem', alvoId: String(mensagem), simbolo: 'coracao' });
+    expect((await repo.listarReacoes('t-rea', gui, alvos)).get(`mensagem:${mensagem}`)?.get('coracao')).toEqual(['elizete']);
+    await pedir(elizete, { acao: 'reagir', memoria: 't-rea', alvo: 'mensagem', alvoId: String(mensagem), simbolo: 'coracao' });
     expect((await repo.listarReacoes('t-rea', gui, alvos)).size).toBe(0);
   });
 
@@ -149,7 +151,9 @@ describe.skipIf(!comSqlite)('reações pela rota', async () => {
 
   it('item que não é desta memória ou que a pessoa não vê é recusado', async () => {
     expect(await pedir(elizete, { acao: 'reagir', memoria: 't-rea', alvo: 'foto', alvoId: '999999', simbolo: 'riso' })).toContain('Foto não encontrada');
-    expect(await pedir(elizete, { acao: 'reagir', memoria: 't-rea', alvo: 'relato', alvoId: String(relato), simbolo: 'emoji' })).toContain('Reação desconhecida');
+    expect(await pedir(elizete, { acao: 'reagir', memoria: 't-rea', alvo: 'mensagem', alvoId: String(mensagem), simbolo: 'emoji' })).toContain('Reação desconhecida');
+    // A reação no relato inteiro deixou de existir (MEM-36)
+    expect(await pedir(elizete, { acao: 'reagir', memoria: 't-rea', alvo: 'relato', alvoId: String(relato), simbolo: 'riso' })).toContain('Reação desconhecida');
   });
 
   it('"eu estava lá" oferece entrar em Quem estava, e só depois dele dá para entrar', async () => {

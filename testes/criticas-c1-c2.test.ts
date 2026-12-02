@@ -66,8 +66,8 @@ describe('críticas C1 e C2: os pontos pequenos', () => {
     expect(rota).not.toContain("texto('publicar')");
     const pagina = tela('pages/memorias/[id]/relato.astro');
     expect(pagina).toContain('<button type="button" class="botao" data-publicar hidden>');
-    // O recado vai junto da voz (resposta 7A do Gui, 30/11/2026): a página da memória recebe a voz em ?voz=
-    expect(pagina).toMatch(/ir\.searchParams\.set\('ok', 'Relato publicado\.'\);[\s\S]{0,250}if \(voz\) ir\.searchParams\.set\('voz', voz\);\s*location\.assign\(ir\);/);
+    // Publicar o rascunho de antes leva à conversa da memória, onde as mensagens entram (MEM-36)
+    expect(pagina).toMatch(/ir\.hash = '#conversa';\s*location\.assign\(ir\);/);
     expect(pagina).not.toContain('data-confirmacao');
   });
 
@@ -77,6 +77,6 @@ describe('críticas C1 e C2: os pontos pequenos', () => {
     // O cartão leva ao lugar de contar da própria memória (MEM-30)
     expect(tela('components/painel/Contar.astro')).toMatch(/<a class="botao" href=\{`\/memorias\/\$\{memoria\.id\}#contar`\}>\s*Contar como foi/);
     // Depois de publicado, "Contar mais" (resposta 12A do Gui, 30/11/2026; antes, "Editar meu relato")
-    expect(tela('pages/memorias/[id].astro')).toContain(": lugar.estado === 'publicado' ? 'Contar mais' : 'Contar como foi';");
+    expect(tela('pages/memorias/[id].astro')).toContain("temConteudo(meu.id) ? 'Contar mais' : 'Contar como foi';");
   });
 });

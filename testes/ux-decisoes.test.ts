@@ -74,7 +74,6 @@ describe('corrigir e desfazer', () => {
 describe('escolher pessoa', () => {
   it('"Com quem", "Quem está contando" e "Partir de" usam a busca com sugestão', () => {
     expect(fonte('src/pages/pessoas/[id]/editar.astro')).toMatch(/buscaDePessoa\(comQuem, \{ nomeNovo/);
-    expect(fonte('src/pages/memorias/[id]/relato.astro')).toContain('buscaDePessoa(');
     expect(fonte('src/pages/nova.astro')).toContain('buscaDePessoa(relatoPor)');
     expect(fonte('src/pages/arvore.astro')).toContain('buscaDePessoa(centro)');
   });
@@ -87,14 +86,14 @@ describe('ação principal', () => {
     const atalho = pagina.indexOf('abre__atalho');
     expect(atalho).toBeGreaterThan(pagina.indexOf('<h1'));
     expect(atalho).toBeLessThan(pagina.indexOf('class="corpo grade"'));
-    // A ordem de hoje (escolha 1 do Gui, 1º/12/2026, MEM-30): os relatos, o lugar de contar e, depois, a parede
-    expect(pagina.indexOf('<Parede')).toBeGreaterThan(pagina.indexOf('<Vozes'));
-    const vozes = fonte('src/components/memoria/Vozes.astro');
-    expect(vozes.indexOf('<LugarDeContar')).toBeGreaterThan(vozes.indexOf('<div class="vozes__fio">'));
+    // A ordem de hoje (MEM-36): a conversa, com a caixa no fim dela, e depois a parede
+    expect(pagina.indexOf('<Parede')).toBeGreaterThan(pagina.indexOf('<ConversaEmGrupo'));
+    const conversa = fonte('src/components/memoria/ConversaEmGrupo.astro');
+    expect(conversa.indexOf('data-caixa')).toBeGreaterThan(conversa.indexOf('<ol class="papo__fio"'));
     // O atalho desce até o lugar de contar, na própria página; a página do relato fica para ?por=
     expect(pagina).toContain('<a class="acao" href="#contar" data-ir-contar>');
     expect(pagina.match(/href=\{`\/memorias\/\$\{memoria\.id\}\/relato`\}/g)).toBeNull();
-    expect(fonte('src/components/memoria/LugarDeContar.astro')).toContain('<article class="lugar" id="contar"');
+    expect(fonte('src/components/memoria/ConversaEmGrupo.astro')).toContain('<div class="papo__pe" id="contar" data-pe>');
   });
 
   it('fica no alto da pessoa e do capítulo', () => {

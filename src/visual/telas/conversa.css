@@ -1,6 +1,6 @@
 /* O relato como conversa (escolha do Gui depois da sessão I, 18/11/2026; protótipo em tst-relato-conversa).
    A janela de escrever (src/components/conversa/Janela.astro) e as vozes da memória
-   (src/components/conversa/Voz.astro). Cada mensagem é um balão: as de quem olha à direita, no pastel
+   (a página do relato e a memória nova). Cada mensagem é um balão: as de quem olha à direita, no pastel
    da família, e as dos outros à esquerda, em branco. A caixa de escrever tem o "+", o texto que cresce
    e o botão redondo, na cor viva, que grava ou envia. */
 

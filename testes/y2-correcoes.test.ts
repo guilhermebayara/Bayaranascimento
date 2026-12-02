@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { foraDoIndiceDaBusca } from './apoio/indice-da-busca';
 import { temSqlite, type ComandoDeTeste, type D1DeTeste } from './apoio/d1';
+import { plantarRascunhoDeAntes } from './apoio/rascunho-de-antes';
 import { comPublicoDaPagina } from './apoio/pedido';
 
 const comSqlite = await temSqlite();
@@ -187,7 +188,7 @@ describe.skipIf(!comSqlite)('W3: o que sobrou da revisão Y2', async () => {
     it('o rascunho descartado no meio da ampliação não ganha pedido', async () => {
       const base = { titulo: 'Descartar no meio', ano: 2020, tipo: 'causo', pessoas: ['giovanna'], visibilidade: 'nucleos', nucleos: [BN] };
       const id = (await pedir('memorias', giovanna, base)).corpo.id as string;
-      await pedir('relatos', gui, { memoria: id, por: 'aguilar', texto: 'Rascunho do Gui.', situacao: 'rascunho' });
+      plantarRascunhoDeAntes(banco.sqlite, { memoria: id, por: 'aguilar', registradoPor: gui.pessoa, texto: 'Rascunho do Gui.' });
       await pedir('relatos', elizete, { memoria: id, por: 'aguilar', texto: 'Publicado pela Elizete.' });
       await cruzar(
         () => pedir('memorias', giovanna, { ...base, id, visibilidade: 'todos' }),

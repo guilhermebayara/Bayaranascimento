@@ -34,7 +34,9 @@ export const SIMBOLOS_DAS_REACOES: Simbolo[] = [
 
 export const ehSimbolo = (valor: string): valor is SimboloDaReacao => (SIMBOLOS as readonly string[]).includes(valor);
 
-export const ALVOS = ['memoria', 'relato', 'foto'] as const;
+// A reação é da memória inteira, de cada mensagem da conversa (MEM-36, migração 119; a do relato inteiro deixou
+// de existir) e de cada foto, na galeria
+export const ALVOS = ['memoria', 'mensagem', 'foto'] as const;
 export type AlvoDaReacao = (typeof ALVOS)[number];
 export const ehAlvo = (valor: string): valor is AlvoDaReacao => (ALVOS as readonly string[]).includes(valor);
 

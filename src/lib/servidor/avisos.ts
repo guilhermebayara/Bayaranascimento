@@ -3,6 +3,7 @@
 import { quemRecebeQuemEstava, quemRecebeRelatoNovo, type Destinatarios } from '../avisos';
 import { pessoasComAcesso } from './acesso';
 import { podeVerMemoria, type AcessoDaMemoria, type Publico, type PublicoConhecido, type Usuario } from './permissoes';
+import { estaNoPublicoDoRelato } from './quem-ve';
 import { comandosDaMudancaDeQuemVe, criarAvisos, listarIntegrantes, listarNucleos, quemJaEntrou, type AvisoNovo, type Comando, type Relato } from './repositorio';
 
 async function destinatarios(autor: string): Promise<Destinatarios> {
@@ -11,20 +12,24 @@ async function destinatarios(autor: string): Promise<Destinatarios> {
 }
 
 /** Só recebe quem vê a memória: ser citado não dá acesso a uma memória restrita. */
-async function soQuemVe(pessoas: string[], memoria: AcessoDaMemoria): Promise<string[]> {
+async function soQuemVe(pessoas: string[], memoria: AcessoDaMemoria, relato?: { registradoPor: string; soParaNucleos?: readonly string[] | null }): Promise<string[]> {
   if (pessoas.length === 0) return [];
   const integrantes = await listarIntegrantes();
   return pessoas.filter((p) => {
     const i = integrantes.find((x) => x.id === p);
     const usuario: Usuario = { pessoa: p, nome: '', admin: false, nucleos: i?.nucleos ?? [] };
-    return Boolean(i) && podeVerMemoria(usuario, memoria);
+    return Boolean(i) && podeVerMemoria(usuario, memoria) && (!relato || estaNoPublicoDoRelato(relato, usuario));
   });
 }
 
-/** Quem recebe o aviso quando um relato é publicado, para gravar junto com ele. */
-export async function avisosDeRelatoNovo(memoria: AcessoDaMemoria & { id: string }, relato: { por: string; registradoPor: string }, autor: Usuario): Promise<AvisoNovo[]> {
+/**
+ * Quem recebe o aviso quando um relato nasce (na conversa, com a primeira mensagem; MEM-36), para gravar junto com
+ * ele. O relato que nasce esperando o sim (relatoQueNasce) só avisa quem está no público dele: nada sai para quem
+ * passou a ver enquanto ele espera (ponto 15 da MEM-36).
+ */
+export async function avisosDeRelatoNovo(memoria: AcessoDaMemoria & { id: string }, relato: { por: string; registradoPor: string; soParaNucleos?: readonly string[] | null }, autor: Usuario): Promise<AvisoNovo[]> {
   if (memoria.situacao !== 'publicada') return [];
-  const para = await soQuemVe(quemRecebeRelatoNovo(memoria, relato, await destinatarios(autor.pessoa)), memoria);
+  const para = await soQuemVe(quemRecebeRelatoNovo(memoria, relato, await destinatarios(autor.pessoa)), memoria, relato);
   return para.map((p) => ({ para: p, tipo: 'relato-novo', memoriaId: memoria.id, de: autor.pessoa }));
 }
 

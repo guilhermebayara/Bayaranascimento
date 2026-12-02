@@ -89,7 +89,8 @@ describe('formulários em etapas', () => {
     const relato = ler('src/pages/memorias/[id]/relato.astro');
     // Na página da memória, a janela não repete o id da âncora, que mora na voz (MEM-30)
     expect(ler('src/components/conversa/Janela.astro')).toContain('{mensagens.map((m) => <Mensagem mensagem={m} minha semAncora={semAncoras} />)}');
-    expect(relato).toMatch(/\{!publicado && \(\s*<button type="button" class="botao" data-publicar hidden>\s*Publicar relato/);
+    // Desde a MEM-36, a página do relato só serve ao rascunho de antes: "Publicar relato" sempre nasce escondido
+    expect(relato).toMatch(/<button type="button" class="botao" data-publicar hidden>\s*Publicar relato/);
     expect(relato).not.toContain('[data-publicar][hidden] { display: inline-flex !important; }');
   });
   it('o rascunho guardado se diz no alto, na linha de estado junto da frase (resposta 2 do Gui no conceito, 30/11/2026)', () => {

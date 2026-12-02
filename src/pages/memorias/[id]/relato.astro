@@ -1,111 +1,78 @@
 ---
-// O relato de outra pessoa (?por=), como conversa (escolha do Gui depois da sessão I, 18/11/2026; regras em
-// src/lib/conversa.ts). Sem ?por=, a página leva ao lugar de contar da própria memória (MEM-30). À esquerda, a janela de escrever: cada envio vira uma mensagem, gravada na hora.
-// O relato nasce rascunho e entra na memória com "Publicar relato"; depois, cada mensagem nova entra na
-// hora. Ao lado, no computador (embaixo, no celular), os relatos dos outros, como estão na memória, com
-// "Citar" em cada mensagem: a citação vai no relato de quem cita.
+// A página do relato, só para o que sobrou de antes do envio direto (MEM-36; docs/regras/relatos.md, "A página do
+// relato"). Contar acontece na conversa da própria memória: esta página leva para lá, a não ser em dois casos que
+// vêm de antes e continuam até acabarem na produção:
+// - o rascunho que quem olha registrava por outra pessoa (?por=), que continua aqui, com "Publicar relato";
+// - o relato de quem olha registrado por outra pessoa, com "o rascunho que ficou" (obterRascunhoQueFicou), para
+//   copiar o texto e "Descartar este rascunho".
+// Sem ?por=, ela leva à caixa da conversa (#contar). Com um ?por= de quem quem olha pode escrever por, leva à
+// conversa com a faixa "Escrevendo por" já posta. Antes, confere a memória: quem não a vê recebe o mesmo que para
+// uma memória que não existe. O ?por= que não pode abre a conversa sem a faixa, sem dizer o motivo (ponto 14).
 import Pagina from '../../../components/formularios/Pagina.astro';
 import Janela from '../../../components/conversa/Janela.astro';
-import Voz from '../../../components/conversa/Voz.astro';
-import { formatarData, jaFaleceu } from '../../../lib/datas';
-import { resumoDaMensagem } from '../../../lib/conversa';
-import { enderecoDoRetrato } from '../../../lib/retratos';
-import { coresDasPessoas } from '../../../lib/familias';
-import { pessoasComAcesso } from '../../../lib/servidor/acesso';
+import { formatarData } from '../../../lib/datas';
 import { conversaDosRelatos } from '../../../lib/servidor/conversa';
-import { chaveDoPublico, donoDoRelato, veORelato } from '../../../lib/servidor/permissoes';
+import { chaveDoPublico, donoDoRelato } from '../../../lib/servidor/permissoes';
 import { situacaoDaTranscricaoAgora } from '../../../lib/servidor/transcricao';
 import {
-  familiasDe,
-  listarCasais,
-  listarFotosDoRelato,
-  listarIntegrantes,
-  listarIntegrantesQueVe,
   listarAudiosDosRelatos,
+  listarFotosDoRelato,
+  listarIntegrantesQueVe,
   listarMensagensGravadas,
-  listarNucleos,
-  marcaDaConversa,
   listarRelatos,
+  marcaDaConversa,
   nomesDasPessoasExcluidas,
   obterMemoria,
-  obterMensagem,
   obterRascunhoQueFicou,
   obterRelato,
-  pessoasQueONaoVe,
 } from '../../../lib/servidor/repositorio';
 
 const { usuario } = Astro.locals;
 const memoria = await obterMemoria(usuario, Astro.params.id ?? '');
 if (!memoria) return new Response('Memória não encontrada', { status: 404 });
 if (memoria.situacao === 'rascunho') return Astro.redirect(`/nova?id=${memoria.id}`);
-// Contar o próprio relato acontece na página da memória, no lugar de contar, no pé dos relatos (MEM-30,
-// escolha do Gui de 1º/12/2026). Sem ?por=, esta página leva para lá, com a citação junto (?cita=). Só
-// depois de conferir a memória: quem não a vê recebe o mesmo que para uma memória que não existe. Com ?por=,
-// ela continua como era: para quem registra o relato de quem não acessa o site e para o relato que outra
-// pessoa registrou em nome de quem olha (o rascunho que ficou)
-if (!Astro.url.searchParams.has('por')) {
-  const cita = Number(Astro.url.searchParams.get('cita')) || 0;
-  return Astro.redirect(`/memorias/${encodeURIComponent(memoria.id)}${cita ? `?cita=${cita}` : ''}#contar`);
-}
+const naMemoria = `/memorias/${encodeURIComponent(memoria.id)}`;
+const pedido = Astro.url.searchParams.get('por');
+if (!pedido) return Astro.redirect(`${naMemoria}#contar`);
 
-const integrantes = await listarIntegrantes();
+const por = pedido;
+const existente = await obterRelato(memoria.id, por, usuario);
+const relatos = await listarRelatos(usuario, memoria.id);
+// O relato de "por" registrado por outra pessoa, se quem olha o vê
+const bloqueado = Boolean(existente) && donoDoRelato(existente!) !== usuario.pessoa && relatos.some((r) => r.id === existente!.id);
+// O rascunho de antes que quem olha registrava por outra pessoa: continua aqui, até publicar ou descartar
+const rascunhoDeAntes = existente && !bloqueado && existente.situacao === 'rascunho' && existente.registradoPor === usuario.pessoa && por !== usuario.pessoa ? existente : undefined;
+// O rascunho de quem não publicou primeiro (resposta do Gui à P4 do QA de 23/11/2026): só quem o escreveu vê o texto
+const rascunhoQueFicou = bloqueado ? await obterRascunhoQueFicou(memoria.id, por, usuario) : undefined;
+// O próprio relato registrado por outra pessoa ("Ver o meu relato") fica aqui, sem caixa. Todo o resto vai para a
+// conversa: com o ?por= de quem pode estar em "Por outra pessoa", a faixa já vem posta; com o que não pode, a página
+// da memória abre sem ela, e nada diz o motivo
+const meuPorOutra = bloqueado && por === usuario.pessoa;
+if (!rascunhoDeAntes && !rascunhoQueFicou && !meuPorOutra) return Astro.redirect(`${naMemoria}?por=${encodeURIComponent(por)}#contar`);
+
+// Os nomes só de quem quem olha vê (C1: quem só existe num laço privado de outra pessoa some em todo lugar)
+const integrantes = await listarIntegrantesQueVe(usuario);
 const nomesNaLixeira = await nomesDasPessoasExcluidas();
 const achar = (id: string) => integrantes.find((i) => i.id === id);
 const nome = (id: string) => achar(id)?.apelido ?? achar(id)?.nome ?? nomesNaLixeira.get(id) ?? 'Alguém';
-const ordemDosNucleos = (await listarNucleos()).map((n) => n.id);
-const retratoDe = (id: string) => (achar(id)?.retrato ? enderecoDoRetrato(achar(id)!.retrato!) : null);
-const corDe = coresDasPessoas(integrantes, await listarCasais(usuario), ordemDosNucleos);
-const familiaDe = (id: string) => (achar(id) ? corDe(id) : undefined);
-
-// Em nome de quem dá para escrever: a própria pessoa e quem não acessa o site, entre quem ela vê (C1)
-const visiveis = await listarIntegrantesQueVe(usuario);
-const comAcesso = await pessoasComAcesso();
-const semAcesso = visiveis.filter((i) => i.tipo === 'pessoa' && !comAcesso.has(i.id) && i.id !== usuario.pessoa);
-const pedido = Astro.url.searchParams.get('por');
-const por = pedido && semAcesso.some((p) => p.id === pedido) ? pedido : usuario.pessoa;
-const opcoes = [{ id: usuario.pessoa, rotulo: `Eu, ${usuario.nome}` }, ...semAcesso.map((p) => ({ id: p.id, rotulo: `${p.nome}, e eu estou escrevendo` }))];
-
-const existente = await obterRelato(memoria.id, por, usuario);
-const bloqueado = Boolean(existente) && donoDoRelato(existente!) !== usuario.pessoa;
-const relatos = await listarRelatos(usuario, memoria.id);
-const quemRegistrou = bloqueado && relatos.some((r) => r.id === existente!.id) ? nome(donoDoRelato(existente!)) : undefined;
-const publicado = existente?.situacao === 'publicada' && !bloqueado;
-// O rascunho de quem não publicou primeiro (resposta do Gui à P4 do QA de 23/11/2026): só quem o escreveu
-// vê o texto, embaixo do recado, para copiar, com "Descartar este rascunho"
-const rascunhoQueFicou = bloqueado ? await obterRascunhoQueFicou(memoria.id, por, usuario) : undefined;
+const quemRegistrou = bloqueado ? nome(donoDoRelato(existente!)) : undefined;
 const paragrafosDoRascunho = (rascunhoQueFicou?.texto ?? '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-
-// Os relatos dos outros, publicados, como na memória (quem contou primeiro antes). O relato que outra
-// pessoa registrou em nome de "por" continua aqui, porque não é o de quem escreve
-const dosOutros = relatos.filter((r) => r.situacao === 'publicada' && (bloqueado || r.id !== existente?.id));
 // O título diz de quem é o relato (resposta do Gui à P5 do QA de 23/11/2026)
 const tituloDaPagina = por === usuario.pessoa ? 'Meu relato' : `Relato de ${nome(por)}`;
-const fotosDoMeu = existente && !bloqueado ? await listarFotosDoRelato(existente.id) : [];
-const fotos = [...memoria.fotos, ...fotosDoMeu.filter((f) => !memoria.fotos.some((m) => m.id === f.id))];
-const conversa = await conversaDosRelatos([...(existente && !bloqueado ? [existente] : []), ...dosOutros], fotos, nome, undefined, relatos);
-// A marca da conversa que a janela leu (revisão MEM-31 da MEM-30): vai em cada gravação, e a conversa que outra
-// aba mudou desde então recebe 409, sem gravar nada
-const meuRelato = existente && !bloqueado ? existente : undefined;
-const marca = meuRelato
-  ? await marcaDaConversa(meuRelato, (await listarMensagensGravadas([meuRelato.id])).get(meuRelato.id) ?? [], (await listarAudiosDosRelatos([meuRelato.id])).get(meuRelato.id) ?? [], fotosDoMeu)
+const fotosDoRascunho = rascunhoDeAntes ? await listarFotosDoRelato(rascunhoDeAntes.id) : [];
+const fotos = [...memoria.fotos, ...fotosDoRascunho.filter((f) => !memoria.fotos.some((m) => m.id === f.id))];
+const conversa = rascunhoDeAntes ? await conversaDosRelatos([rascunhoDeAntes], fotos, nome, undefined, relatos) : new Map();
+// A marca da conversa que a janela leu (revisão MEM-31 da MEM-30): a conversa que outra aba mudou recebe 409
+const marca = rascunhoDeAntes
+  ? await marcaDaConversa(rascunhoDeAntes, (await listarMensagensGravadas([rascunhoDeAntes.id])).get(rascunhoDeAntes.id) ?? [], (await listarAudiosDosRelatos([rascunhoDeAntes.id])).get(rascunhoDeAntes.id) ?? [], fotosDoRascunho)
   : '';
-const minhas = existente && !bloqueado ? (conversa.get(existente.id) ?? []) : [];
-
-// "Citar", vindo da memória: só uma mensagem publicada de outra pessoa, nesta memória, que quem escreve vê
-const pedidoDeCitacao = Number(Astro.url.searchParams.get('cita')) || 0;
-let citando: { id: number; quem: string; resumo: string } | null = null;
-if (pedidoDeCitacao && !bloqueado) {
-  const citada = await obterMensagem(pedidoDeCitacao);
-  if (citada && citada.memoriaId === memoria.id && citada.situacao === 'publicada' && citada.relatoId !== existente?.id && veORelato(citada, usuario, await pessoasQueONaoVe(usuario))) {
-    citando = { id: citada.id!, quem: nome(citada.por), resumo: resumoDaMensagem(citada) };
-  }
-}
+const minhas = rascunhoDeAntes ? (conversa.get(rascunhoDeAntes.id) ?? []) : [];
 const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
 ---
 
-<Pagina titulo={tituloDaPagina} aba={`${por === usuario.pessoa ? 'Relato' : tituloDaPagina}: ${memoria.titulo}`} rotulo="Relato" nucleos={memoria.nucleos} secao="explorar" larga>
+<Pagina titulo={tituloDaPagina} aba={`${tituloDaPagina}: ${memoria.titulo}`} rotulo="Relato" nucleos={memoria.nucleos} secao="explorar" larga>
   <p slot="abertura">
-    <a href={`/memorias/${memoria.id}`}>{memoria.titulo}</a>, {formatarData(memoria)}. Conte como você lembra desse momento: um texto, um áudio ou uma foto por vez, na ordem que vierem.
+    <a href={naMemoria}>{memoria.titulo}</a>, {formatarData(memoria)}.
   </p>
 
   <div class="relato-conversa">
@@ -113,7 +80,20 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       <h2 class="rotulo suave" id="titulo-seu-relato">{por === usuario.pessoa ? 'Seu relato' : `O relato de ${nome(por)}`}</h2>
 
       {
-        bloqueado ? (
+        rascunhoDeAntes ? (
+          <Janela modo="ao-vivo" memoria={memoria.id} publico={chaveDoPublico(memoria)} por={por} mensagens={minhas} publicado={false} transcricaoAutomatica={transcricaoAutomatica} comFotos citando={null} marca={marca}>
+            <p class="relato-conversa__acoes">
+              {/* "Publicar relato" só aparece quando há o que publicar, e o script o leva para dentro da linha de
+                  estado, logo abaixo da caixa. Só com script: sem ele, nada grava */}
+              <button type="button" class="botao" data-publicar hidden>
+                Publicar relato
+              </button>
+              <a class="acao" href={`${naMemoria}#conversa`} data-voltar-para-a-memoria>
+                Voltar para a memória
+              </a>
+            </p>
+          </Janela>
+        ) : (
           <>
             <p class="recado">Esse relato já foi registrado por {quemRegistrou ?? 'outra pessoa'}, e só quem registrou pode alterar.</p>
             {rascunhoQueFicou && (
@@ -139,110 +119,28 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
                 </form>
               </div>
             )}
-          </>
-        ) : (
-          <Janela modo="ao-vivo" memoria={memoria.id} publico={chaveDoPublico(memoria)} por={por} mensagens={minhas} publicado={publicado} transcricaoAutomatica={transcricaoAutomatica} comFotos citando={citando} marca={marca}>
-            <p class="relato-conversa__acoes">
-              {/* "Publicar relato" só aparece quando há o que publicar (resposta 3A do Gui, 30/11/2026), e o script o
-                  leva para dentro da linha de estado, logo abaixo da caixa. Só com script: sem ele, nada grava */}
-              {!publicado && (
-                <button type="button" class="botao" data-publicar hidden>
-                  Publicar relato
-                </button>
-              )}
-              {/* Depois de publicado, a saída é "Ver na memória", na linha (resposta 7 do Gui no conceito): o script
-                  troca este link por ela. Antes, "Voltar para a memória" fica embaixo, em texto. Sem script, o
-                  link continua, com a leitura */}
-              <a class="acao" href={`/memorias/${memoria.id}${existente ? `#relato-${existente.id}` : ''}`} data-voltar-para-a-memoria>
-                Voltar para a memória
+            <p>
+              <a class="acao" href={`${naMemoria}#conversa`}>
+                Ver a conversa
               </a>
             </p>
-          </Janela>
+          </>
         )
       }
-
-      {/* Quem está contando: quase sempre quem escreve. A linha recolhida fica depois da janela e abre a
-          escolha; trocar abre o relato daquela pessoa (resposta do Gui à P137 do QA de design, 17/11/2026) */}
-      {
-        semAcesso.length > 0 && (
-          <details class="mais-opcoes" data-outra-pessoa open={por !== usuario.pessoa}>
-            <summary>Estou escrevendo por outra pessoa</summary>
-            <form method="get" action={`/memorias/${memoria.id}/relato`} class="em-linha" data-quem-conta>
-              <label class="campo">
-                <span>Quem está contando</span>
-                <select name="por">
-                  {opcoes.map((o) => (
-                    <option value={o.id} selected={o.id === por}>
-                      {o.rotulo}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button class="acao" type="submit" data-trocar-sem-script>
-                Abrir o relato
-              </button>
-            </form>
-          </details>
-        )
-      }
-
     </section>
-
-    {
-      dosOutros.length > 0 && (
-        <section class="relato-conversa__memoria" aria-labelledby="titulo-na-memoria">
-          <h2 class="rotulo suave" id="titulo-na-memoria">
-            Na memória
-          </h2>
-          {!bloqueado && <p class="dica">Toque em “Citar” para responder a uma mensagem no seu relato. A citação fica no seu relato.</p>}
-          <div class="voz-fio">
-            {dosOutros.map((r) => (
-              <Voz nome={nome(r.por)} retrato={retratoDe(r.por)} familia={familiaDe(r.por)} falecido={Boolean(achar(r.por) && jaFaleceu(achar(r.por)!))} registradoPor={r.registradoPor !== r.por ? nome(r.registradoPor) : null} mensagens={conversa.get(r.id) ?? []} minha={r.por === usuario.pessoa} citarEm={bloqueado ? undefined : `/memorias/${memoria.id}/relato?${por !== usuario.pessoa ? `por=${por}&` : ''}cita=`} />
-            ))}
-          </div>
-        </section>
-      )
-    }
   </div>
-
 </Pagina>
 
 <script>
-  import { buscaDePessoa } from '../../../lib/cliente/busca-pessoa';
   import { ligarConversa } from '../../../lib/cliente/conversa';
   import { linhaFixa } from '../../../lib/cliente/estado';
   import { scriptCarregou } from '../../../lib/cliente/sem-script';
   import { LINHA } from '../../../lib/linha-de-estado';
 
-  // Quem está contando: escolher abre o relato daquela pessoa
-  const quemConta = document.querySelector<HTMLFormElement>('[data-quem-conta]');
-  if (quemConta) {
-    const select = quemConta.querySelector<HTMLSelectElement>('select[name="por"]')!;
-    buscaDePessoa(select);
-    quemConta.querySelector<HTMLElement>('[data-trocar-sem-script]')!.hidden = true;
-    select.addEventListener('change', () => quemConta.requestSubmit());
-    const linha = document.querySelector<HTMLDetailsElement>('[data-outra-pessoa]')!;
-    // Fechar a linha volta para "Eu"
-    linha.addEventListener('toggle', () => {
-      if (!linha.open && select.selectedIndex !== 0) {
-        select.selectedIndex = 0;
-        quemConta.requestSubmit();
-      }
-    });
-  }
-
   const janela = document.querySelector<HTMLElement>('[data-conversa]');
   if (janela) {
     // O script carregou: sai o recado "O site ainda não terminou de carregar." e aparece a caixa
     scriptCarregou(janela);
-    // "Citar" ao lado: na janela, o botão cita sem sair da página
-    for (const citar of document.querySelectorAll<HTMLAnchorElement>('.relato-conversa__memoria a.msg__citar')) {
-      const id = new URL(citar.href).searchParams.get('cita') ?? '';
-      const botao = Object.assign(document.createElement('button'), { type: 'button', className: citar.className, textContent: 'Citar' });
-      botao.dataset.citar = id;
-      botao.dataset.quem = citar.closest('.voz')?.querySelector('.voz__quem .mao')?.textContent ?? '';
-      citar.replaceWith(botao);
-    }
     // A linha de estado, logo abaixo da caixa (resposta 1 do Gui no conceito, 30/11/2026). Ela diz em que pé
     // o relato está e carrega a única ação de decisão: "Publicar relato" enquanto é rascunho e "Ver na memória"
     // depois (resposta 7). O estado deixa de ser um recado que passa
@@ -283,13 +181,9 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
           publicar.disabled = false;
           return;
         }
-        // Publicar leva à memória, no relato de quem escreve, com o recado junto da voz (crítica C1, 7A): ver a
-        // própria voz entrando na conversa é a recompensa do gesto
+        // Publicar leva à conversa da memória, onde as mensagens entram (MEM-36)
         const ir = new URL(destino, location.href);
-        ir.searchParams.set('ok', 'Relato publicado.');
-        // A voz em que o recado aparece, a mesma da âncora (resposta 7A do Gui, 30/11/2026)
-        const voz = /^#relato-(\d+)$/.exec(ir.hash)?.[1];
-        if (voz) ir.searchParams.set('voz', voz);
+        ir.hash = '#conversa';
         location.assign(ir);
       });
     }

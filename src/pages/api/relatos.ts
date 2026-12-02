@@ -1,4 +1,7 @@
-// Escreve ou edita um relato em uma memória que a pessoa vê.
+// Escreve ou edita um relato em uma memória que a pessoa vê. Na conversa de uma memória publicada (MEM-36, a
+// memória como conversa de WhatsApp; docs/regras/relatos.md, "A conversa"), cada mensagem entra na hora: o relato
+// que nasce já nasce publicado, a mensagem que sai da lista fica no lugar, marcada como apagada, e o texto que
+// muda ganha a marca de editada.
 import type { APIRoute } from 'astro';
 import { z } from 'astro/zod';
 import { pessoasComAcesso } from '../../lib/servidor/acesso';
@@ -8,7 +11,7 @@ import { erro, json, mesmaOrigem } from '../../lib/servidor/http';
 import { recadoDaValidacao, recadoDoTetoDoRelato } from '../../lib/servidor/recados-de-validacao';
 import { chaveDoPublico, podeEscreverRelato, publicoDaChave, relatoQueNasce, veORelato, type Publico, type Usuario } from '../../lib/servidor/permissoes';
 import { AUDIOS_POR_RELATO } from '../../lib/audios';
-import { MENSAGENS_POR_RELATO, mensagensDerivadas, soAcrescentou, textoDasMensagens, type Mensagem } from '../../lib/conversa';
+import { MENSAGENS_POR_RELATO, apagada, mensagensDerivadas, soAcrescentou, textoDasMensagens, type Mensagem } from '../../lib/conversa';
 import {
   acompanharConversa,
   audiosQueEntram,
@@ -162,7 +165,19 @@ async function tratar(bruto: unknown, locals: App.Locals, conversa: ReturnType<t
 
   const existente = await obterRelato(memoriaId, por, usuario);
   const decisao = podeEscreverRelato(usuario, por, existente, await pessoasComAcesso());
-  if (!decisao.ok) return erro(403, decisao.motivo);
+  if (!decisao.ok) {
+    // Uma pessoa registra por cada pessoa em cada memória (resposta 4 do Gui, 2/12): o segundo envio pela mesma Vó
+    // Bela recebe o recado com o nome de quem registrou, só quando quem envia vê aquele relato
+    if (existente && por !== usuario.pessoa && existente.registradoPor !== usuario.pessoa && veORelato(existente, usuario, await pessoasQueONaoVe(usuario))) {
+      const quem = (await listarIntegrantesQueVe(usuario)).find((i) => i.id === existente.registradoPor);
+      return erro(403, `Esse relato já foi registrado por ${quem?.apelido ?? quem?.nome ?? 'outra pessoa'}, e só quem registrou pode alterar.`);
+    }
+    return erro(403, decisao.motivo);
+  }
+  // Numa memória publicada, relato nenhum nasce rascunho (MEM-36): a primeira mensagem já entra na memória. O
+  // rascunho que já existe (de antes do envio direto) continua podendo ser gravado como rascunho pela página do
+  // relato, até acabar
+  if (memoria.situacao === 'publicada' && lido.data.situacao === 'rascunho' && existente?.situacao !== 'rascunho') return erro(400, 'Envio inválido.');
   // Em memória ainda em rascunho, o relato também fica em rascunho. Relato publicado não volta atrás.
   let situacao = lido.data.situacao;
   if (memoria.situacao === 'rascunho') situacao = 'rascunho';
@@ -188,7 +203,9 @@ async function tratar(bruto: unknown, locals: App.Locals, conversa: ReturnType<t
     if (e instanceof RelatoMudou && envio && (await envioJaGravado(envio))) return repetirResposta();
     throw e;
   }
-  const { mensagens: antes, audios: audiosAtuais, marca: marcaLida } = lidos;
+  const { audios: audiosAtuais, marca: marcaLida } = lidos;
+  // As mensagens que contam: a apagada fica só como o lugar dela e não volta pela lista
+  const antes = lidos.mensagens.filter((m) => !apagada(m));
   // Se a leitura já trouxe a mensagem que completou a conversa, o código que gravou junto com ela também existe.
   if (envio && await envioJaGravado(envio)) return repetirResposta();
   // A conversa de partida da janela: se ela não é a que o banco tem agora, outra gravação chegou antes (a outra
@@ -198,9 +215,12 @@ async function tratar(bruto: unknown, locals: App.Locals, conversa: ReturnType<t
   // não entra na marca: quando só o público mudou, a conta continua a de sempre
   if (lido.data.marca !== undefined && lido.data.marca !== marcaLida) throw new RelatoMudou();
   const texto = mensagens ? textoDasMensagens(mensagens) : lido.data.texto;
-  // O relato precisa de texto ou de pelo menos um áudio; na conversa, de pelo menos uma mensagem
+  // O relato precisa de texto ou de pelo menos um áudio; na conversa, de pelo menos uma mensagem. Na conversa de
+  // uma memória publicada, apagar a última mensagem pode (MEM-36): o relato fica sem mensagem nenhuma, some da
+  // conversa e das contas e continua no banco, para o histórico
+  const apagandoAUltima = existente?.situacao === 'publicada' && memoria.situacao === 'publicada' && mensagens?.length === 0;
   if (mensagens) {
-    if (!mensagens.some((m) => (m.tipo === 'texto' ? m.texto?.trim() : true))) return erro(400, 'Mande pelo menos uma mensagem: um texto, um áudio ou uma foto.');
+    if (!apagandoAUltima && !mensagens.some((m) => (m.tipo === 'texto' ? m.texto?.trim() : true))) return erro(400, 'Mande pelo menos uma mensagem: um texto, um áudio ou uma foto.');
   } else {
     const temAudio = (audios ?? audiosAtuais).length > 0;
     if (!texto.trim() && !temAudio) return erro(400, 'Escreva o relato ou grave um áudio antes de salvar.');
@@ -230,13 +250,17 @@ async function tratar(bruto: unknown, locals: App.Locals, conversa: ReturnType<t
   const validas = mensagens
     ? await mensagensValidas(mensagens, existente?.id, memoriaId, usuario, new Set(audiosQueFicam), new Set(fotosDoRelato.ficam))
     : mensagensDerivadas(textoArrumado, audiosQueFicam, fotosDoRelato.ficam);
+  // O aviso de relato novo sai uma vez por pessoa em cada memória, quando o relato nasce (na conversa, com a
+  // primeira mensagem; MEM-36), e só para quem vê o relato naquele instante: o que nasce esperando só avisa o
+  // público dele. O relato que espera já existente guarda a espera dele (existente.soParaNucleos)
   const avisos = situacao === 'publicada' && existente?.situacao !== 'publicada'
-    ? await avisosDeRelatoNovo(memoria, { por, registradoPor: usuario.pessoa }, usuario)
+    ? await avisosDeRelatoNovo(memoria, { por, registradoPor: usuario.pessoa, soParaNucleos: nasce?.soParaNucleos ?? existente?.soParaNucleos ?? null }, usuario)
     : [];
   const junto = [
     ...(audiosAceitos ? comandosDosAudios(relato, memoriaId, audiosAceitos) : []),
     ...(fotosDoRelato.ligar ? comandosDasFotosDoRelato(relato, memoriaId, situacao, fotosDoRelato.aceitas, usuario) : []),
-    ...await comandosDasMensagens(relato, validas),
+    // Na conversa (o relato já publicado), a mensagem que sai fica marcada como apagada, e a que muda, como editada
+    ...await comandosDasMensagens(relato, validas, existente?.situacao === 'publicada' && situacao === 'publicada' ? { quem: usuario.pessoa } : undefined),
     ...comandosDosAvisos(avisos, relato),
   ];
   try {
@@ -257,8 +281,9 @@ async function tratar(bruto: unknown, locals: App.Locals, conversa: ReturnType<t
 const noRelato = (memoriaId: string, relatoId: number | undefined) => `/memorias/${memoriaId}${relatoId ? `#relato-${relatoId}` : ''}`;
 
 /**
- * As mensagens que ficam: só as que apontam para um áudio ou uma foto que está mesmo no relato, e a citação
- * só de uma mensagem publicada de outra pessoa, nesta memória, que quem escreve vê.
+ * As mensagens que ficam: só as que apontam para um áudio ou uma foto que está mesmo no relato. Qualquer mensagem
+ * responde a qualquer mensagem (MEM-36): a citação vale em texto, foto ou áudio, e aponta para uma mensagem
+ * publicada desta memória, de outra pessoa ou da própria, que quem escreve vê e que não foi apagada.
  */
 async function mensagensValidas(
   mensagens: { id?: number; tipo: Mensagem['tipo']; texto?: string; audioId?: number; fotoId?: number; citaId?: number | null }[],
@@ -272,12 +297,12 @@ async function mensagensValidas(
   const citaveis = new Map<number, boolean>();
   for (const id of new Set(mensagens.map((m) => m.citaId).filter((c): c is number => Boolean(c)))) {
     const citada = await obterMensagem(id);
-    citaveis.set(id, Boolean(citada && citada.memoriaId === memoriaId && citada.relatoId !== relatoId && citada.situacao === 'publicada' && veORelato(citada, usuario, naoVe)));
+    citaveis.set(id, Boolean(citada && !apagada(citada) && citada.memoriaId === memoriaId && citada.situacao === 'publicada' && veORelato(citada, usuario, naoVe)));
   }
   return mensagens
     .map(paraMensagem)
     .filter((m) => (m.tipo === 'audio' ? audiosFicaram.has(m.audioId!) : m.tipo === 'foto' ? fotosFicaram.has(m.fotoId!) : Boolean(m.texto?.trim())))
-    .map((m) => ({ ...m, citaId: m.tipo === 'texto' && m.citaId && citaveis.get(m.citaId) ? m.citaId : null }));
+    .map((m) => ({ ...m, citaId: m.citaId && citaveis.get(m.citaId) ? m.citaId : null }));
 }
 
 /** A mensagem como o banco guarda, sem a transcrição e a legenda, que moram no áudio e na foto */

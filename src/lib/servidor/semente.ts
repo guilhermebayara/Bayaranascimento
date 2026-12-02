@@ -1673,3 +1673,70 @@ export async function semearVozesDoNatalDeExemplo(db: D1Database): Promise<void>
   // O relato do Gui vem antes dos novos: quem contou primeiro vem antes
   await db.prepare(`UPDATE relatos SET criado_em = datetime('now', '-1 day') WHERE memoria_id = ? AND por = 'gui' AND criado_em > datetime('now', '-1 day')`).bind(memoria).run();
 }
+
+// A conversa de exemplo (MEM-36, a memória como conversa de WhatsApp; docs/historico/briefs/memoria-whatsapp.md): "O Chico
+// chega", da família Bayara Bracarense, vista como a Giovanna, ganha mensagens em horas e dias diferentes, uma
+// resposta do Lucas Magno citando a Giovanna, uma foto com legenda, um áudio e uma reação. As horas partem da
+// primeira mensagem da Giovanna, para a resposta nunca chegar antes da mensagem citada. As prévias dividem o banco:
+// entra uma vez só, protegida pela existência da resposta. Como as vozes do Natal, fica fora dos testes, que
+// conferem o acervo de exemplo de sempre.
+export async function semearConversaDeExemplo(db: D1Database): Promise<void> {
+  if (!AMBIENTES_COM_EXEMPLOS.includes(ambiente()) || ehHomologacao()) return;
+  if (import.meta.env.VITEST) return;
+  const memoria = '2023-chico-chega';
+  const resposta = 'Eu fui contra. Durou dez minutos.';
+  const ja = await db
+    .prepare(`SELECT 1 AS ok FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND m.texto = ?`)
+    .bind(memoria, resposta)
+    .first();
+  if (ja) return;
+  const primeira = await db
+    .prepare(`SELECT r.id AS relato, m.id, m.enviada_em FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id
+      WHERE r.memoria_id = ? AND r.por = 'giovanna' AND r.situacao = 'publicada' AND m.tipo = 'texto' ORDER BY m.ordem, m.id LIMIT 1`)
+    .bind(memoria)
+    .first<{ relato: number; id: number; enviada_em: string }>();
+  const doMagno = await db
+    .prepare(`SELECT id, texto FROM relatos WHERE memoria_id = ? AND por = 'lucas-magno' AND situacao = 'publicada'`)
+    .bind(memoria)
+    .first<{ id: number; texto: string }>();
+  if (!primeira || !doMagno) return;
+  const giovanna = primeira.relato;
+  // As horas partem de dois dias atrás: as duas primeiras mensagens vão para lá, e o resto vem depois delas
+  const base = "datetime('now', '-2 days')";
+  const ultima = (relato: number) => `(SELECT COALESCE(MAX(ordem), -1) + 1 FROM relato_mensagens WHERE relato_id = ${relato})`;
+  const mensagem = (relato: number, tipo: 'texto' | 'audio' | 'foto', campos: { texto?: string; audio?: number; foto?: number; cita?: number }, depois: string) =>
+    db
+      .prepare(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto, audio_id, foto_id, cita_id, enviada_em) VALUES (?, ${ultima(relato)}, ?, ?, ?, ?, ?, datetime(${base}, ?))`)
+      .bind(relato, tipo, campos.texto ?? null, campos.audio ?? null, campos.foto ?? null, campos.cita ?? null, depois);
+  await db.batch([
+    db.prepare(`UPDATE relato_mensagens SET enviada_em = ${base} WHERE id = ?`).bind(primeira.id),
+    db.prepare(`UPDATE relato_mensagens SET enviada_em = datetime(${base}, '+2 minutes') WHERE relato_id = ?`).bind(doMagno.id),
+  ]);
+
+  // A foto da Giovanna, logo depois da primeira mensagem, com a legenda embaixo
+  const { n } = (await db.prepare(`SELECT COALESCE(MAX(ordem), -1) + 1 AS n FROM fotos WHERE memoria_id = ?`).bind(memoria).first<{ n: number }>()) ?? { n: 0 };
+  const foto = await db
+    .prepare(`INSERT INTO fotos (memoria_id, chave, legenda, principal, ordem, enviada_por, relato_id) VALUES (?, ?, 'Voltando para casa, no colo', 0, ?, 'giovanna', ?)`)
+    .bind(memoria, fotoDeMemoriaDeExemplo(memoria, n), n, giovanna)
+    .run();
+  const fotoId = Number(foto.meta.last_row_id);
+  await db.batch([mensagem(giovanna, 'foto', { foto: fotoId }, '+3 minutes')]);
+  // No dia seguinte: o Lucas Magno responde citando a Giovanna, e ela manda um áudio e mais uma mensagem
+  const audio = await db
+    .prepare(`INSERT INTO audios (relato_id, memoria_id, chave, tipo, tamanho, duracao, transcricao, ordem, enviado_por) VALUES (?, ?, ?, ?, 50101, 11.7, ?, 0, 'giovanna')`)
+    .bind(giovanna, memoria, chaveDeAudioDeExemplo('vo-bela-canja.m4a'), TIPO_DOS_AUDIOS_DE_EXEMPLO, 'Áudio de exemplo, com a voz emprestada de outro relato: a Giovanna conta da primeira noite.')
+    .run();
+  const depois = 'E na primeira noite ele dormiu em cima do meu pé.';
+  await db.batch([
+    mensagem(doMagno.id, 'texto', { texto: resposta, cita: primeira.id }, '+1440 minutes'),
+    mensagem(giovanna, 'audio', { audio: Number(audio.meta.last_row_id) }, '+1480 minutes'),
+    mensagem(giovanna, 'texto', { texto: depois }, '+1481 minutes'),
+    // O texto do relato acompanha as mensagens de texto, como a gravação faz
+    db.prepare(`UPDATE relatos SET texto = texto || ? WHERE id = ?`).bind(`\n\n${resposta}`, doMagno.id),
+    db.prepare(`UPDATE relatos SET texto = texto || ? WHERE id = ?`).bind(`\n\n${depois}`, giovanna),
+    // O coração do Lucas Magno na foto da Giovanna
+    db
+      .prepare(`INSERT OR IGNORE INTO reacoes (memoria_id, alvo, alvo_id, pessoa, simbolo) SELECT ?, 'mensagem', id, 'lucas-magno', 'coracao' FROM relato_mensagens WHERE relato_id = ? AND foto_id = ?`)
+      .bind(memoria, giovanna, fotoId),
+  ]);
+}

@@ -4,6 +4,7 @@ import { baixarCopiaEmPartes, type IndiceDaCopia } from '../src/lib/copia-em-par
 import { arrumarTexto } from '../src/lib/servidor/conteudo';
 import { abrirBancoDeExemplo } from './apoio/banco-de-exemplo';
 import { ComandoDeTeste, temSqlite, type DatabaseSync } from './apoio/d1';
+import { plantarRascunhoDeAntes } from './apoio/rascunho-de-antes';
 import { restaurarCopia } from './apoio/restaurar';
 
 const env = vi.hoisted(() => ({ AMBIENTE: 'previa', DB: undefined as unknown, FOTOS: undefined as unknown }));
@@ -54,7 +55,7 @@ describe.skipIf(!(await temSqlite()))('Relato como conversa em um lote', async (
       const m = db.prepare(`SELECT m.tipo, m.texto,
         (SELECT 1 FROM audios a WHERE a.id = m.audio_id AND a.relato_id = m.relato_id AND a.removido_em IS NULL) AS audio,
         (SELECT 1 FROM fotos f WHERE f.id = m.foto_id AND f.relato_id = m.relato_id AND f.removida_em IS NULL) AS foto
-        FROM relato_mensagens m WHERE relato_id = ? ORDER BY ordem, id`).all(r.id) as { tipo: Mensagem['tipo']; texto?: string; audio: number | null; foto: number | null }[];
+        FROM relato_mensagens m WHERE relato_id = ? AND m.apagada_em IS NULL ORDER BY ordem, id`).all(r.id) as { tipo: Mensagem['tipo']; texto?: string; audio: number | null; foto: number | null }[];
       expect(arrumarTexto(textoDasMensagens(m)), `Relato ${r.id} depois da gravação`).toBe(arrumarTexto(r.texto));
       expect(m.filter((f) => f.tipo === 'audio').every((f) => f.audio === 1)).toBe(true);
       expect(m.filter((f) => f.tipo === 'foto').every((f) => f.foto === 1)).toBe(true);
@@ -84,7 +85,15 @@ describe.skipIf(!(await temSqlite()))('Relato como conversa em um lote', async (
       exec.mockRestore();
     }
   }
-  const salvar = (id: string, campos: Record<string, unknown>) => postar(relatos, '/api/relatos', { memoria: id, por: 'elizete', ...campos });
+  // Numa memória publicada, relato nenhum nasce rascunho (MEM-36). O rascunho que estes testes gravam é o de antes
+  // do envio direto, que continua podendo ser gravado como rascunho: ele é plantado vazio, e a rota o grava
+  const salvar = (id: string, campos: Record<string, unknown>) => {
+    const situacao = linha<{ situacao: string }>('SELECT situacao FROM memorias WHERE id = ?', id)?.situacao;
+    if (campos.situacao === 'rascunho' && situacao === 'publicada' && !linha('SELECT 1 AS ok FROM relatos WHERE memoria_id = ? AND por = ?', id, 'elizete')) {
+      plantarRascunhoDeAntes(banco.sqlite, { memoria: id, por: 'elizete', registradoPor: 'elizete', texto: '' });
+    }
+    return postar(relatos, '/api/relatos', { memoria: id, por: 'elizete', ...campos });
+  };
   const versaoDaMemoria = (id: string) => linha<{ versao: number }>('SELECT versao FROM memorias WHERE id = ?', id).versao;
   async function gravar(id: string, mensagens: Mensagem[], situacao = 'publicada') {
     const resp = await conferirCadaLote(id, () => salvar(id, { mensagens, situacao }));
@@ -197,7 +206,8 @@ describe.skipIf(!(await temSqlite()))('Relato como conversa em um lote', async (
     const id = memoria('mem8-formulario');
     const { audio, foto } = midias();
     const resp = await conferirCadaLote(id, () => salvar(id, { mensagens: [texto('Com o código.'), texto('Outro parágrafo.')], envio: 'mem8-formulario', situacao: 'rascunho' }));
-    expect(resp.status).toBe(201);
+    // O rascunho de antes já existia (plantado vazio): a rota o grava, com 200
+    expect(resp.status).toBe(200);
     expect(linha<{ n: number }>('SELECT COUNT(*) AS n FROM envios').n).toBeGreaterThan(0);
     const antiga = await conferirCadaLote(id, () => salvar(id, { texto: 'Texto de formulário antigo.\n\nSegundo parágrafo.', audios: [{ id: audio.audioId }], fotos: [{ id: foto.fotoId }], situacao: 'rascunho' }));
     expect(antiga.status).toBe(200);
@@ -303,7 +313,7 @@ describe.skipIf(!(await temSqlite()))('Relato como conversa em um lote', async (
     const id = memoria('mem10-legendas');
     const { audio, foto } = midias();
     const primeira = await salvar(id, { situacao: 'rascunho', mensagens: [texto('Base.'), { ...audio, transcricao: 'A voz anotada.' }, { ...foto, legenda: 'O retrato.' }] });
-    expect(primeira.status).toBe(201);
+    expect(primeira.status).toBe(200);
     const [a, som, imagem] = ((await primeira.json()) as { mensagens: Mensagem[] }).mensagens;
     const lista = [{ ...a, texto: 'Base.' }, { ...som, transcricao: 'A voz anotada.' }, { ...imagem, legenda: 'O retrato.' }, texto('Mais um parágrafo.')];
     expect((await conferirCadaLote(id, () => salvar(id, { situacao: 'rascunho', mensagens: lista, envio: 'mem10-legendas-1' }))).status).toBe(200);
