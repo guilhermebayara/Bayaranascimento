@@ -69,7 +69,9 @@ describe('7A: “Relato publicado.” junto da voz de quem publicou', () => {
   });
   it('só uma voz que quem olha registrou e publicou; sem ela na conversa, o recado fica no alto, como antes', () => {
     expect(memoria).toContain("const meusPublicados = relatos.filter((r) => r.situacao === 'publicada' && r.registradoPor === usuario.pessoa);");
-    expect(memoria).toContain("ok === 'Relato publicado.' && !erro && relatos.length > 0 && !relatoSoNaAbertura");
+    expect(memoria).toContain("ok === 'Relato publicado.' && !erro && relatos.length > 0\n");
+    // A voz de quem olha aparece sempre (MEM-33): o relato que coube na abertura não tira mais o recado da voz
+    expect(memoria).not.toContain('relatos.length > 0 && !relatoSoNaAbertura');
     expect(memoria).toContain('const recadoNoAlto = vozDoRecado === undefined ? ok : null;');
     expect(memoria).toContain('{(recadoNoAlto || erro) && <Recado erro={Boolean(erro)}>{erro ?? recadoNoAlto}</Recado>}');
   });

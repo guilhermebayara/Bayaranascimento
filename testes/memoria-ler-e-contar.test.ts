@@ -556,6 +556,82 @@ describe.skipIf(!(await temSqlite()))('MEM-30: a memória como lugar de ler e co
       expect(linha<{ n: number }>(`SELECT COUNT(*) AS n FROM reacoes WHERE alvo = 'foto' AND alvo_id = ? AND pessoa = 'lucas-magno'`, fotoDaMemoria).n).toBe(1);
     });
   });
+
+  describe('MEM-33 (Gui, 1º/12): a parede sem a conta de reações, e a voz de quem olha sempre à vista', () => {
+    const parede = (html: string) => html.slice(html.indexOf('<section class="parte parede-calma"'), html.indexOf('</section>', html.indexOf('<section class="parte parede-calma"')));
+
+    it('a foto que já recebeu reações não mostra "N pessoas reagiram" na parede, e a reação continua na foto aberta', async () => {
+      // O Lucas e a Elizete reagem à foto da memória (no ponto 7, o Lucas já reagiu; aqui, garantimos as duas marcas)
+      for (const quem of [lucas, elizete]) {
+        const dados = new FormData();
+        for (const [k, v] of Object.entries({ memoria: M, acao: 'reagir', alvo: 'foto', alvoId: String(fotoDaMemoria), simbolo: 'riso', volta: `/memorias/${M}` })) dados.set(k, v);
+        await postar(reacoes, '/api/reacoes', quem, dados);
+      }
+      expect(linha<{ n: number }>(`SELECT COUNT(DISTINCT pessoa) AS n FROM reacoes WHERE alvo = 'foto' AND alvo_id = ?`, fotoDaMemoria).n).toBeGreaterThanOrEqual(2);
+      for (const quem of [gui, giovanna, lucas, elizete]) {
+        const { html } = await abrir(quem);
+        const p = parede(html);
+        expect(p, quem.pessoa).toContain('mem30-principal');
+        expect(p, quem.pessoa).not.toMatch(/reagiu|reagiram/);
+        expect(p, quem.pessoa).not.toContain('parede-calma__conta');
+        expect(html, quem.pessoa).not.toMatch(/\d+ pessoas? reagi/);
+        // Na foto aberta, a galeria segue com reagir e as reações recebidas
+        const galeria = html.slice(html.indexOf('<dialog class="galeria"'), html.indexOf('</dialog>'));
+        expect(galeria, quem.pessoa).toContain(`name="alvoId" value="${fotoDaMemoria}"`);
+        expect(galeria, quem.pessoa).toContain('class="reacoes');
+      }
+      // O código também não guarda mais a conta
+      expect(ler('src/lib/reacoes.ts')).not.toContain('quantasPessoasReagiram');
+      expect(ler('src/components/memoria/Parede.astro')).not.toContain('quantasPessoasReagiram');
+      expect(ler('src/visual/telas/vozes.css')).not.toContain('parede-calma__conta');
+    });
+
+    describe('o relato que coube inteiro na abertura', () => {
+      const U = 'mem33-voz-na-abertura';
+      const texto = 'Um relato curto, que cabe inteiro na abertura da memória.';
+      sql(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao) VALUES (?, 'A voz na abertura', 2007, 'outro', 'gui', 'publicada')`, U);
+      const meu = { relato: id(sql(`INSERT INTO relatos (memoria_id, por, registrado_por, texto, situacao) VALUES (?, 'giovanna', 'giovanna', ?, 'publicada')`, U, texto)) };
+      sql(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto) VALUES (?, 0, 'texto', ?)`, meu.relato, texto);
+      const vozDe = (html: string, relatoId: number) => html.slice(html.indexOf(`<article class="voz`), html.indexOf('</article>', html.indexOf(`id="relato-${relatoId}"`)));
+
+      it('quem contou recebe a própria voz à vista, sem hidden, e a linha da caixa já aponta para ela', async () => {
+        const { html } = await abrir(giovanna, `/memorias/${U}`);
+        const tag = new RegExp(`<article class="voz[^"]*"[^>]*id="relato-${meu.relato}"[^>]*>`).exec(html)?.[0] ?? html.match(new RegExp(`<article[^>]*id="relato-${meu.relato}"[^>]*>`))?.[0];
+        expect(tag, 'a voz de quem olha está na página').toBeTruthy();
+        expect(tag).not.toMatch(/\bhidden\b/);
+        expect(vozDe(html, meu.relato)).toContain(texto);
+        const lugar = lugarDe(html);
+        expect(lugar).toContain(`<a href="#relato-${meu.relato}">na sua voz</a>, acima.`);
+        expect(lugar).not.toContain('no alto da página');
+        // O sinal no alto dos relatos conta a voz que agora aparece
+        expect(html).toContain('1 pessoa contou.');
+      });
+
+      it('quem só lê não recebe voz nenhuma: o relato dos outros continua só na abertura', async () => {
+        for (const quem of [gui, lucas, elizete]) {
+          const { html } = await abrir(quem, `/memorias/${U}`);
+          expect(html, quem.pessoa).not.toContain(`id="relato-${meu.relato}"`);
+          expect(html, quem.pessoa).not.toContain('1 pessoa contou.');
+        }
+      });
+
+      it('o relato que espera o sim e o rascunho nunca viram a voz de quem não os vê', async () => {
+        const E2 = 'mem33-espera';
+        sql(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao) VALUES (?, 'O relato que espera, só um', 2008, 'outro', 'gui', 'publicada')`, E2);
+        const familia = giovanna.nucleos[0];
+        const espera = id(sql(`INSERT INTO relatos (memoria_id, por, registrado_por, texto, situacao, so_para_nucleos, publico_conhecido) VALUES (?, 'giovanna', 'giovanna', 'MEM33-QUE-ESPERA', 'publicada', ?, ?)`, E2, JSON.stringify([familia]), JSON.stringify([familia])));
+        sql(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto) VALUES (?, 0, 'texto', 'MEM33-QUE-ESPERA')`, espera);
+        const quem = [gui, elizete, lucas].find((u) => !u.nucleos.includes(familia))!;
+        const { html, devolvido, deOnde } = await abrir(quem, `/memorias/${E2}`);
+        expect(html).not.toContain('MEM33-QUE-ESPERA');
+        expect(html).not.toContain(`id="relato-${espera}"`);
+        expect(devolvido.flatMap((d, i) => (d.includes('MEM33-QUE-ESPERA') ? [deOnde[i]] : [])).every((q) => q.includes('SELECT r.* FROM relatos r JOIN memorias m'))).toBe(true);
+        // O rascunho de quem olha fica na janela, e nunca como voz
+        const rasc = await abrir(elizete);
+        expect(rasc.html).not.toContain(`id="relato-${daElizete.relato}"`);
+      });
+    });
+  });
 });
 
 describe('MEM-30: as contas dos relatos e as escolhas do Gui (sem banco)', async () => {
@@ -579,7 +655,23 @@ describe('MEM-30: as contas dos relatos e as escolhas do Gui (sem banco)', async
     const { vozes, rascunhosPorOutros } = vozesDaConversa(lista, lista[1], false);
     expect(vozes.map((v) => v.id)).toEqual([1]);
     expect(rascunhosPorOutros.map((v) => v.id)).toEqual([3]);
+    // O relato que coube na abertura não repete a voz dos outros, nem o rascunho de quem olha
     expect(vozesDaConversa(lista, lista[1], true).vozes).toEqual([]);
+  });
+  it('MEM-33: o relato que coube na abertura não tira a voz de quem olha, só as dos outros', () => {
+    const meu = r(1, 'gui', 'gui', 'publicada');
+    expect(vozesDaConversa([meu], meu, true).vozes.map((v) => v.id)).toEqual([1]);
+    expect(vozesDaConversa([meu], meu, false).vozes.map((v) => v.id)).toEqual([1]);
+    // Quando o único relato é de outra pessoa, quem olha não tem voz para repetir
+    const deOutra = r(2, 'giovanna', 'giovanna', 'publicada');
+    expect(vozesDaConversa([deOutra], undefined, true).vozes).toEqual([]);
+    // Nenhuma voz que quem olha não vê: só o próprio relato publicado, nunca o dos outros
+    const lista = [r(2, 'giovanna', 'giovanna', 'publicada'), meu];
+    expect(vozesDaConversa(lista, meu, true).vozes.map((v) => v.id)).toEqual([1]);
+    // O script não guarda mais o caminho da voz escondida
+    expect(ler('src/lib/cliente/contar-na-memoria.ts')).not.toContain('voz.hidden');
+    expect(ler('src/components/memoria/Vozes.astro')).not.toContain('minhaEscondida');
+    expect(ler('src/components/conversa/Voz.astro')).not.toContain('escondida');
   });
   it('"4 pessoas contaram" conta uma vez cada pessoa', () => {
     expect(contaDeQuemContou([{ por: 'gui' }, { por: 'giovanna' }, { por: 'gui' }])).toBe(2);

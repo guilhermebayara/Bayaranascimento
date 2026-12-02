@@ -74,18 +74,22 @@ describe.skipIf(!B)('a memória como lugar de ler e contar, no navegador (MEM-30
     expect(await p.locator(`#relato-${await lugar.getAttribute('data-relato')}`).textContent()).not.toContain(texto);
   }, 90_000);
 
-  it('o relato que coube inteiro na abertura: a voz fica escondida e aparece com a mensagem nova', async () => {
+  it('o relato que coube inteiro na abertura: a voz de quem olha está à vista desde a chegada, e a mensagem nova entra nela', async () => {
     const p = await abrir('giovanna', '/memorias/2001-carro-quebrou');
     const lugar = p.locator('[data-contar]');
-    const voz = p.locator(`#relato-${await lugar.getAttribute('data-relato')}`);
-    expect(await voz.isVisible()).toBe(false);
-    expect(await lugar.locator('[data-ja-onde]').textContent()).toContain('no alto da página');
+    const relato = await lugar.getAttribute('data-relato');
+    const voz = p.locator(`#relato-${relato}`);
+    // MEM-33 (Gui, 1º/12): a voz aparece desde o início, mesmo repetindo o texto da abertura, e a linha da caixa já aponta para ela
+    expect(await voz.isVisible()).toBe(true);
+    expect(await voz.locator('.voz__mensagens > .msg').count()).toBeGreaterThan(0);
+    expect(await lugar.locator('[data-ja]').textContent()).toContain('na sua voz, acima');
+    expect(await lugar.locator(`[data-ja] a[href="#relato-${relato}"]`).count()).toBe(1);
     const texto = `Mensagem do teste de navegador ${Date.now()}`;
     await lugar.locator('[data-campo]').fill(texto);
     await lugar.locator('[data-campo]').press('Enter');
-    await expect.poll(() => voz.isVisible()).toBe(true);
-    expect(await voz.textContent()).toContain(texto);
-    expect(await lugar.locator('[data-ja-onde]').textContent()).toContain('na sua voz');
+    await expect.poll(() => voz.textContent()).toContain(texto);
+    expect(await voz.isVisible()).toBe(true);
+    expect(await lugar.locator('[data-ja]').textContent()).toContain('na sua voz, acima');
     // Volta como estava: apaga a mensagem pela janela
     await expect.poll(() => voz.locator('.voz__mensagens > .msg').last().getAttribute('data-id')).toMatch(/^\d+$/);
     await lugar.locator('[data-mostrar-as-minhas]').click();

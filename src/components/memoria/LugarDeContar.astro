@@ -80,16 +80,8 @@ const ditas = minhas.filter((m) => m.id).length;
       <p class="lugar__ja ficha suave" data-ja>
         <span>
           <span data-ja-quantas>{ditas === 1 ? 'A mensagem que você já mandou está' : `As ${ditas} mensagens que você já mandou estão`}</span>{' '}
-          {/* O relato que coube inteiro na abertura não repete a voz: as mensagens estão no alto da página */}
-          {p.semRepetir ? (
-            <span data-ja-onde>
-              <a href="#alto">no alto da página</a>.
-            </span>
-          ) : (
-            <span data-ja-onde>
-              <a href={`#relato-${meu.id}`}>na sua voz</a>, acima.
-            </span>
-          )}
+          {/* A voz de quem olha aparece sempre, também quando o relato coube na abertura (Gui, 1º/12, MEM-33) */}
+          <a href={`#relato-${meu.id}`}>na sua voz</a>, acima.
         </span>
         <button type="button" class="acao acao--quieta" data-mostrar-as-minhas hidden>
           Mostrar aqui, para editar
