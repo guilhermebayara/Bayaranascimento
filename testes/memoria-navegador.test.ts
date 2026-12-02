@@ -146,4 +146,112 @@ describe.skipIf(!B)('a memória como conversa de WhatsApp, no navegador (MEM-36)
     expect(await por.locator('[data-por-faixa]').isVisible()).toBe(true);
     expect(await por.locator('[data-por-faixa]').textContent()).toContain('Escrevendo por');
   }, 60_000);
+
+  // --- A revisão MEM-37: os achados de uso que a construção corrigiu ----------------------------------------
+  it('achado A: editar uma mensagem guardada do rascunho de antes conserva a privacidade', async () => {
+    const caminho = '/memorias/2025-natal';
+    const elizete = await abrir('elizete', caminho);
+    const guardada = elizete.locator('[data-fio] [data-guardada]').first();
+    await guardada.locator('[data-acoes]').click();
+    await elizete.locator('[data-fazer="editar"]').click();
+    await elizete.locator('[data-campo]').fill('Edição local ainda privada');
+    const resposta = elizete.waitForResponse((r: any) => r.url().endsWith('/api/relatos'));
+    await elizete.locator('[data-campo]').press('Enter');
+    const corpo = await (await resposta).json();
+    expect(corpo.situacao).toBe('rascunho');
+    // Continua guardada, só para ela, com "Enviar agora" à vista
+    expect(await elizete.locator('[data-fio] [data-guardada]').first().textContent()).toContain('Edição local ainda privada');
+    expect(await elizete.locator('[data-enviar-guardadas]').isVisible()).toBe(true);
+    const gui = await abrir('gui', caminho);
+    expect(await gui.locator('[data-fio]').textContent()).not.toContain('Edição local ainda privada');
+  }, 90_000);
+
+  it('achado B: "Apagar para todos" com outro envio em andamento grava a exclusão, e o lugar só aparece depois de gravado', async () => {
+    // O Lucas manda uma mensagem pela Vó Bela, volta a escrever por ele e, com o envio dele atrasado, apaga a da Vó Bela
+    const p = await abrir('lucas-magno', `${M}?por=vo-bela`);
+    const daVo = `Pela Vó Bela, para apagar ${Date.now()}`;
+    await enviarTexto(p, daVo);
+    const idDaVo = await ultimo(p).getAttribute('data-id');
+    const balaoDaVo = p.locator(`#mensagem-${idDaVo}`);
+    await p.locator('[data-por-fechar]').click();
+    const pedidos: string[] = [];
+    let atrasar = true;
+    await p.route('**/api/relatos', async (rota: any) => {
+      pedidos.push(JSON.parse(rota.request().postData()).por);
+      if (atrasar) {
+        atrasar = false;
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+      await rota.continue();
+    });
+    const doLucas = `Do Lucas, enquanto apaga ${Date.now()}`;
+    await p.locator('[data-campo]').fill(doLucas);
+    await p.locator('[data-campo]').press('Enter');
+    await balaoDaVo.locator('[data-acoes]').click();
+    await p.locator('[data-folha-acoes] [data-fazer="apagar"]').click();
+    await p.locator('[data-apagar-de-vez]').click();
+    // Enquanto o primeiro envio não volta, a exclusão espera: o relógio, sem "Você apagou"
+    expect(await balaoDaVo.textContent()).not.toContain('Você apagou esta mensagem');
+    expect(await balaoDaVo.locator('[data-sinal]').getAttribute('data-sinal')).toBe('indo');
+    await expect.poll(() => balaoDaVo.textContent(), { timeout: 15_000 }).toContain('Você apagou esta mensagem');
+    expect(pedidos).toEqual(['lucas-magno', 'vo-bela']);
+    await p.reload();
+    expect(await p.locator(`#mensagem-${idDaVo}`).textContent()).toContain('Você apagou esta mensagem');
+    expect(await p.locator('[data-fio]').textContent()).not.toContain(daVo);
+    const idDoLucas = await p.locator('[data-fio] [data-msg]').filter({ hasText: doLucas }).getAttribute('data-id');
+    await apagar(p, p.locator(`#mensagem-${idDoLucas}`));
+  }, 90_000);
+
+  it('achado C: ao apagar, a citação dela some na hora dos balões já desenhados, e o alto acompanha quem entra e quem sai', async () => {
+    // A Giovanna manda uma mensagem, e o Lucas responde citando ela
+    const daGiovanna = await abrir('giovanna', M);
+    await enviarTexto(daGiovanna, `Para o Lucas citar ${Date.now()}`);
+    const citada = await ultimo(daGiovanna).getAttribute('data-id');
+    const lucas = await abrir('lucas-magno', M);
+    await lucas.locator(`#mensagem-${citada} [data-acoes]`).click();
+    await lucas.locator('[data-folha-acoes] [data-fazer="responder"]').click();
+    await enviarTexto(lucas, `A resposta do Lucas ${Date.now()}`);
+    const idDaResposta = await ultimo(lucas).getAttribute('data-id');
+    // A Giovanna abre a conversa com a resposta já desenhada e apaga a mensagem citada
+    const p = await abrir('giovanna', M);
+    expect(await p.locator(`[data-ir-para="${citada}"]`).count()).toBe(1);
+    await apagar(p, p.locator(`#mensagem-${citada}`));
+    expect(await p.locator(`[data-ir-para="${citada}"]`).count()).toBe(0);
+    expect(await p.locator(`[data-cita-id="${citada}"]`).count()).toBe(0);
+    await apagar(lucas, lucas.locator(`#mensagem-${idDaResposta}`));
+    // O alto: o Lucas Magno ainda não contou no Natal de 2025; entra com a primeira mensagem e sai ao apagar a última
+    const natal = await abrir('lucas-magno', '/memorias/2025-natal');
+    const alto = natal.locator('[data-na-conversa]');
+    expect(await alto.textContent()).not.toContain('Você');
+    await enviarTexto(natal, `A primeira do Lucas ${Date.now()}`);
+    await expect.poll(() => alto.textContent()).toMatch(/^Você/);
+    await apagar(natal, ultimo(natal));
+    await expect.poll(() => alto.textContent()).not.toContain('Você');
+  }, 90_000);
+
+  it('achado O: a mensagem recusada por 409 fica com o recado e "Tentar de novo", que relê a conversa e manda de novo, sem perder o texto', async () => {
+    const [a, b] = [await abrir('giovanna', M), await abrir('giovanna', M)];
+    const daPrimeira = `Da primeira aba, O ${Date.now()}`;
+    await enviarTexto(a, daPrimeira);
+    const daEsquecida = `Da aba esquecida, O ${Date.now()}`;
+    await b.locator('[data-campo]').fill(daEsquecida);
+    await b.locator('[data-campo]').press('Enter');
+    const recusada = ultimo(b);
+    await expect.poll(() => recusada.locator('[data-tentar]').isVisible(), { timeout: 15_000 }).toBe(true);
+    expect(await b.locator('[data-estado]').textContent()).toContain('Esta memória mudou enquanto você editava.');
+    expect(await recusada.textContent()).toContain(daEsquecida);
+    await recusada.locator('[data-tentar]').click();
+    // Relida, a conversa traz a mensagem da outra aba, e a da aba esquecida vai e grava
+    await expect.poll(() => ultimo(b).getAttribute('data-id'), { timeout: 15_000 }).toMatch(/^\d+$/);
+    expect(await ultimo(b).textContent()).toContain(daEsquecida);
+    expect(await b.locator('[data-fio]').textContent()).toContain(daPrimeira);
+    const c = await abrir('giovanna', M);
+    const fio = await c.locator('[data-fio]').textContent();
+    expect(fio).toContain(daPrimeira);
+    expect(fio).toContain(daEsquecida);
+    for (const t of [daEsquecida, daPrimeira]) {
+      const id = await c.locator('[data-fio] [data-msg]').filter({ hasText: t }).getAttribute('data-id');
+      await apagar(c, c.locator(`#mensagem-${id}`));
+    }
+  }, 90_000);
 });

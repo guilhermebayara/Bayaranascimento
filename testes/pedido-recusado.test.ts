@@ -508,7 +508,9 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       banco.sqlite.exec('DROP TRIGGER mem8_restaurar');
     }
     expect((await formulario(lixeira, '/api/lixeira', elizete, pedido)).erro).toBeNull();
-    expect(linha("SELECT r.texto, m.texto AS mensagem FROM relatos r JOIN relato_mensagens m ON m.relato_id = r.id WHERE r.id = ?", r)).toEqual({ texto: 'Antes.', mensagem: 'Antes.' });
+    expect(linha("SELECT r.texto, m.texto AS mensagem FROM relatos r JOIN relato_mensagens m ON m.relato_id = r.id WHERE r.id = ? AND m.apagada_em IS NULL", r)).toEqual({ texto: 'Antes.', mensagem: 'Antes.' });
+    // Na conversa publicada, a mensagem que não está na versão fica no lugar dela, apagada (revisão MEM-37, achado E)
+    expect(linha<{ n: number }>("SELECT COUNT(*) AS n FROM relato_mensagens WHERE relato_id = ? AND apagada_em IS NOT NULL AND texto IS NULL", r).n).toBe(1);
   });
 
   // MEM-24: a ficha e a janela gravam só pelo pedido em JSON, com o código da intenção (envio). O pedido

@@ -46,7 +46,8 @@ export function ordemComAsApagadas(antes: readonly Pick<Mensagem, 'id' | 'apagad
   let ancora: number | undefined;
   for (const m of antes) {
     if (m.id === undefined) continue;
-    if (vivas.has(m.id) && !apagada(m)) {
+    // A que está na lista fica (a apagada só volta pela restauração de uma versão, com o mesmo id)
+    if (vivas.has(m.id)) {
       ancora = m.id;
       continue;
     }

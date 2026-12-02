@@ -1,6 +1,6 @@
 // Excluir e recuperar: memórias na lixeira, versões anteriores e fotos removidas.
 import type { APIRoute } from 'astro';
-import { mensagensDerivadas, textoDasMensagens, type Mensagem } from '../../lib/conversa';
+import { apagada, mensagensDerivadas, textoDasMensagens, type Mensagem } from '../../lib/conversa';
 import { campo, conflitoNoFormulario, mesmaOrigem, voltar } from '../../lib/servidor/http';
 import { avisarQuemEstava, comoPublicoAntigo, paraQuemPassouAVer } from '../../lib/servidor/avisos';
 import { alcanceDaCorrecao, podeApagarDeVez, podeEditarMemoria, podeExcluirMemoria, podeVerVersao } from '../../lib/servidor/permissoes';
@@ -172,7 +172,10 @@ export const POST: APIRoute = async ({ request, locals, rewrite }) => {
       destinoDoConflito = agora.situacao === 'rascunho' ? `/nova?${new URLSearchParams({ id })}` : historico;
       const relato = await obterRelato(agora.id, por, usuario);
       if (!relato || relato.registradoPor !== usuario.pessoa) return voltar(request, historico, { erro: 'Só quem escreveu o relato pode restaurar uma versão dele.' });
-      const { mensagens: hoje, audios: audiosAtuais, fotos: fotosAtuais } = await conversa.ler(relato);
+      const lidas = await conversa.ler(relato);
+      const { audios: audiosAtuais, fotos: fotosAtuais } = lidas;
+      // As apagadas ficam só como o lugar delas: não voltam sozinhas nem entram na versão de hoje
+      const hoje = lidas.mensagens.filter((m) => !apagada(m));
       const versao = (await listarVersoes<Relato & { mensagens?: Mensagem[] }>('relato', String(relato.id))).find((v) => v.id === Number(campo(dados, 'versao', 12)));
       if (!versao) return voltar(request, historico, { erro: 'Versão não encontrada.' });
       // A versão traz os textos e a ordem. Dos áudios e fotos, só voltam os que ainda são do relato.
@@ -184,7 +187,11 @@ export const POST: APIRoute = async ({ request, locals, rewrite }) => {
         // Áudio ou foto de hoje que a versão não tinha continua, no fim.
         ...hoje.filter((m) => m.tipo !== 'texto' && !antigas.some((a) => a.tipo === m.tipo && a.audioId === m.audioId && a.fotoId === m.fotoId)),
       ];
-      const junto = await comandosDasMensagens(relato.id, voltam);
+      // Na conversa de uma memória publicada (revisão MEM-37, achado E), a mensagem que não está na versão fica no lugar
+      // dela, marcada como apagada, e nenhuma reação fica sem mensagem; a que estava apagada e volta na versão volta com
+      // o mesmo id. No rascunho, ninguém além de quem escreve a viu: a gravação de sempre
+      const naConversa = relato.situacao === 'publicada' && agora.situacao === 'publicada';
+      const junto = await comandosDasMensagens(relato.id, voltam, naConversa ? { quem: usuario.pessoa, reviver: true } : undefined);
       await salvarRelato(agora.id, por, textoDasMensagens(voltam), relato.situacao, usuario, relato, { guardar: true, mensagens: hoje }, { junto, conferir: agora.versao });
       return voltar(request, pagina, { ok: 'Texto do relato restaurado.' });
     });

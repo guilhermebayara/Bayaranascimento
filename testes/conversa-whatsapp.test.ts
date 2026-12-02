@@ -600,6 +600,70 @@ describe.skipIf(!(await temSqlite()))('MEM-36: a memória como conversa de Whats
     });
   });
 
+  // --- A revisão MEM-37: os achados de uso que a construção corrigiu ----------------------------------------
+  describe('revisão MEM-37', () => {
+    it('achado A (rota): o rascunho de antes, editado ou com uma das guardadas apagada, continua rascunho e só quem registrou o vê', async () => {
+      const A = 'mem37-rascunho';
+      sql(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao) VALUES (?, 'O rascunho que continua rascunho', 2015, 'outro', 'gui', 'publicada')`, A);
+      const rasc = relatoCom(A, 'elizete', 'elizete', 'rascunho', 'PRIMEIRA-GUARDADA');
+      const segunda = id(sql(`INSERT INTO relato_mensagens (relato_id, ordem, tipo, texto) VALUES (?, 1, 'texto', 'SEGUNDA-GUARDADA')`, rasc.relato));
+      const marca = marcasDe((await abrir(elizete, `/memorias/${A}`)).html).elizete;
+      // Editar uma guardada (a tela manda "rascunho" enquanto há guardadas e a pessoa não tocou em "Enviar agora")
+      const editada = await postar(relatos, '/api/relatos', elizete, { memoria: A, por: 'elizete', publico: 'todos', situacao: 'rascunho', marca, mensagens: [{ id: rasc.mensagem, ...texto('PRIMEIRA-EDITADA') }, { id: segunda, ...texto('SEGUNDA-GUARDADA') }] });
+      expect(editada.status).toBe(200);
+      const corpo = (await editada.json()) as { situacao: string; marca: string };
+      expect(corpo.situacao).toBe('rascunho');
+      // Apagar uma entre as guardadas
+      const apagou = await postar(relatos, '/api/relatos', elizete, { memoria: A, por: 'elizete', publico: 'todos', situacao: 'rascunho', marca: corpo.marca, mensagens: [{ id: segunda, ...texto('SEGUNDA-GUARDADA') }] });
+      expect(apagou.status).toBe(200);
+      expect(linha('SELECT situacao FROM relatos WHERE id = ?', rasc.relato)).toEqual({ situacao: 'rascunho' });
+      for (const quem of [gui, giovanna, lucas]) {
+        const { html } = await abrir(quem, `/memorias/${A}`);
+        for (const segredo of ['PRIMEIRA-EDITADA', 'SEGUNDA-GUARDADA']) expect(html, `${quem.pessoa}: ${segredo}`).not.toContain(segredo);
+      }
+      expect(fioDe((await abrir(elizete, `/memorias/${A}`)).html)).toContain('SEGUNDA-GUARDADA');
+      // E a tela manda "rascunho" nesses gestos, e "publicada" só em "Enviar agora" e na mensagem nova
+      const cliente = ler('src/lib/cliente/grupo.ts');
+      expect(cliente).toContain("const situacao = publicar || !temGuardadas(quem) ? 'publicada' : 'rascunho';");
+    });
+
+    it('achado E: restaurar uma versão deixa no lugar a mensagem que não está nela, a reação de outra pessoa continua com mensagem, e a apagada volta com o mesmo id', async () => {
+      const R = 'mem37-restaurar';
+      sql(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao) VALUES (?, 'Restaurar no lugar', 2016, 'outro', 'gui', 'publicada')`, R);
+      const primeira = await postar(relatos, '/api/relatos', giovanna, { memoria: R, por: 'giovanna', publico: 'todos', mensagens: [texto('A PRIMEIRA, QUE FICA.')] });
+      const c1 = (await primeira.json()) as { marca: string; mensagens: { id: number }[] };
+      const a = c1.mensagens[0].id;
+      // Editar a primeira guarda a versão de antes, só com ela, no texto de antes
+      const editou = await postar(relatos, '/api/relatos', giovanna, { memoria: R, por: 'giovanna', publico: 'todos', marca: c1.marca, mensagens: [{ id: a, ...texto('A PRIMEIRA, EDITADA.') }] });
+      expect(editou.status).toBe(200);
+      const c2 = (await editou.json()) as { marca: string };
+      // Depois, a segunda mensagem (acrescentar no fim não guarda versão), e o Lucas reage a ela
+      const segunda = await postar(relatos, '/api/relatos', giovanna, { memoria: R, por: 'giovanna', publico: 'todos', marca: c2.marca, mensagens: [{ id: a, ...texto('A PRIMEIRA, EDITADA.') }, texto('A SEGUNDA, COM REAÇÃO.')] });
+      const c3 = (await segunda.json()) as { marca: string; mensagens: { id: number }[] };
+      const b = c3.mensagens[1].id;
+      expect(erroDe(await postar(reacoes, '/api/reacoes', lucas, formulario({ memoria: R, acao: 'reagir', alvo: 'mensagem', alvoId: String(b), simbolo: 'coracao' })))).toBeNull();
+      // A Giovanna apaga a primeira, e depois restaura a versão que só tinha a primeira, no texto de antes
+      expect((await postar(relatos, '/api/relatos', giovanna, { memoria: R, por: 'giovanna', publico: 'todos', marca: c3.marca, mensagens: [{ id: b, ...texto('A SEGUNDA, COM REAÇÃO.') }] })).status).toBe(200);
+      const relatoId = linha<{ id: number }>('SELECT id FROM relatos WHERE memoria_id = ? AND por = ?', R, 'giovanna').id;
+      const versoes = banco.sqlite.prepare(`SELECT id, dados FROM versoes WHERE tipo = 'relato' AND item_id = ? ORDER BY id`).all(String(relatoId)) as { id: number; dados: string }[];
+      const soAPrimeira = versoes.find((v) => JSON.parse(v.dados).mensagens.length === 1 && JSON.parse(v.dados).mensagens[0].texto === 'A PRIMEIRA, QUE FICA.')!;
+      expect(soAPrimeira, JSON.stringify(versoes.map((v) => JSON.parse(v.dados).mensagens))).toBeDefined();
+      const r = await postar(lixeira, '/api/lixeira', giovanna, formulario({ acao: 'restaurar-relato', memoria: R, por: 'giovanna', versao: String(soAPrimeira.id) }));
+      expect(erroDe(r)).toBeNull();
+      const mensagens = banco.sqlite.prepare('SELECT id, texto, apagada_em IS NOT NULL AS apagada FROM relato_mensagens WHERE relato_id = ? ORDER BY ordem, id').all(relatoId);
+      // A primeira volta com o mesmo id; a segunda fica no lugar, apagada
+      expect(mensagens).toEqual([{ id: a, texto: 'A PRIMEIRA, QUE FICA.', apagada: 0 }, { id: b, texto: null, apagada: 1 }]);
+      // Nenhuma reação sem mensagem
+      expect(linha<{ n: number }>(`SELECT COUNT(*) AS n FROM reacoes x WHERE x.alvo = 'mensagem' AND NOT EXISTS (SELECT 1 FROM relato_mensagens m WHERE m.id = x.alvo_id)`).n).toBe(0);
+      expect(linha<{ n: number }>(`SELECT COUNT(*) AS n FROM reacoes WHERE alvo = 'mensagem' AND alvo_id = ?`, b).n).toBe(1);
+      // Na página, a segunda fica como o lugar dela
+      const fio = fioDe((await abrir(lucas, `/memorias/${R}`)).html);
+      expect(fio).toContain(`mensagem-${b}`);
+      expect(fio).toContain('Esta mensagem foi apagada');
+      expect(fio).toContain('A PRIMEIRA, QUE FICA.');
+    });
+  });
+
   // --- A marca da conversa (revisões MEM-31 e MEM-32 da MEM-30), agora com a caixa da conversa -------------
   describe('revisão MEM-31: a segunda aba com a conversa de antes', () => {
     const gravar = (quem: Usuario, marca: string | undefined, envio: string, mensagens: Record<string, unknown>[], memoriaId = M) =>

@@ -3917,10 +3917,11 @@ export function acompanharConversa() {
  * o texto que muda ganha a marca de editada. No rascunho (a memória nova, a página do relato do que sobrou), a
  * que sai é apagada da tabela, como antes: ninguém além de quem escreve chegou a vê-la.
  */
-export async function comandosDasMensagens(relato: RelatoNoLote, mensagens: Mensagem[], conversa?: { quem: string }): Promise<Comando[]> {
+export async function comandosDasMensagens(relato: RelatoNoLote, mensagens: Mensagem[], conversa?: { quem: string; reviver?: boolean }): Promise<Comando[]> {
   const antes = typeof relato === 'number' ? ((await listarMensagensGravadas([relato])).get(relato) ?? []) : [];
-  // A apagada não volta pela lista: o id dela, se vier, não vale
-  const deste = new Set(antes.filter((m) => !apagada(m)).map((m) => m.id));
+  // A apagada não volta pela lista: o id dela, se vier, não vale. Só restaurar uma versão pelo histórico (`reviver`)
+  // traz de volta a mensagem que estava apagada, com o mesmo id (revisão MEM-37, achado E)
+  const deste = new Set(antes.filter((m) => conversa?.reviver || !apagada(m)).map((m) => m.id));
   const ficam = new Set(mensagens.filter((m) => m.id !== undefined && deste.has(m.id)).map((m) => m.id));
   const r = relatoNoLote(relato);
   const audios = mensagens.filter((m) => m.tipo === 'audio').map((m) => m.audioId);
@@ -3956,7 +3957,9 @@ export async function comandosDasMensagens(relato: RelatoNoLote, mensagens: Mens
       return m.id !== undefined
         ? db()
             .prepare(`UPDATE relato_mensagens SET ordem = ?, tipo = ?, texto = ?, audio_id = ?, foto_id = ?, cita_id = ?${
-              conversa ? `, editada_em = CASE WHEN tipo = 'texto' AND COALESCE(texto, '') <> COALESCE(?, '') THEN datetime('now') ELSE editada_em END` : ''
+              conversa
+                ? `, editada_em = CASE WHEN tipo = 'texto' AND apagada_em IS NULL AND COALESCE(texto, '') <> COALESCE(?, '') THEN datetime('now') ELSE editada_em END, apagada_em = NULL, apagada_por = NULL`
+                : ''
             } WHERE id = ? AND relato_id = ?`)
             .bind(ordem, m.tipo, texto, m.audioId ?? null, m.fotoId ?? null, m.citaId ?? null, ...(conversa ? [texto] : []), m.id, relato)
         : db()

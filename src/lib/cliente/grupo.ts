@@ -195,44 +195,74 @@ export function ligarConversaEmGrupo(): void {
   };
   const daPessoa = (quem: string) => baloes().filter((li) => li.dataset.por === quem && li.hasAttribute('data-posso') && !li.hasAttribute('data-apagada') && !li.hasAttribute('data-subindo'));
 
-  const sinal = (li: HTMLElement, como: 'indo' | 'enviada' | 'falhou') => {
-    li.toggleAttribute('data-indo', como !== 'enviada');
+  const sinal = (li: HTMLElement, como: 'indo' | 'enviada' | 'guardada' | 'falhou') => {
+    li.toggleAttribute('data-indo', como === 'indo' || como === 'falhou');
     const s = q('[data-sinal]', li);
     if (!s) return;
     s.dataset.sinal = como;
-    q('[data-sinal-texto]', s)!.textContent = como === 'enviada' ? 'Enviada' : como === 'indo' ? 'Enviando' : 'Não foi enviada';
+    q('[data-sinal-texto]', s)!.textContent = como === 'enviada' ? 'Enviada' : como === 'guardada' ? 'Guardada, só você vê' : como === 'indo' ? 'Enviando' : 'Não foi enviada';
   };
 
   // --- Gravar a lista de uma pessoa, uma gravação por vez ---
+  // A fila guarda cada intenção inteira (revisão MEM-37, achado B): quem conta, se a lista pode ir vazia (apagar a
+  // última) e se a gravação publica. A lista é lida na hora de mandar, e cada intenção só responde quando foi gravada:
+  // a tela só mostra o que já está no banco. Duas intenções da mesma pessoa que esperam juntas viram uma, com as duas
+  // vontades somadas (a lista lida depois já traz as duas mudanças).
+  // `publicar`: a mensagem nova e "Enviar agora" publicam o rascunho de antes; editar, apagar uma entre as guardadas, a
+  // legenda e a transcrição, não (achado A): o rascunho continua rascunho, e só quem registrou o vê
+  interface Intencao { quem: string; vazia: boolean; publicar: boolean; avisados: ((ok: boolean) => void)[] }
+  const filaDeEnvios: Intencao[] = [];
   let gravando = false;
-  const fila = new Set<string>();
   let pendente: { corpo: string; envio: string } | undefined;
-  let esperandoARede = false;
+  let esperandoARede: Intencao | undefined;
   addEventListener('online', () => {
-    if (!esperandoARede) return;
-    esperandoARede = false;
-    void gravar(por);
+    const i = esperandoARede;
+    if (!i) return;
+    esperandoARede = undefined;
+    void gravar(i.quem, i);
   });
-  // `vazia`: apagar a última mensagem de quem conta manda a lista vazia (MEM-36)
-  const gravar = async (quem: string, { vazia = false } = {}): Promise<boolean> => {
-    if (gravando) {
-      fila.add(quem);
-      return true;
+  const temGuardadas = (quem: string) => daPessoa(quem).some((li) => li.hasAttribute('data-guardada'));
+  const gravar = (quem: string, { vazia = false, publicar = true }: { vazia?: boolean; publicar?: boolean } = {}): Promise<boolean> =>
+    new Promise((avisar) => {
+      const junto = filaDeEnvios.find((i) => i.quem === quem);
+      if (junto) {
+        junto.vazia ||= vazia;
+        junto.publicar ||= publicar;
+        junto.avisados.push(avisar);
+      } else filaDeEnvios.push({ quem, vazia, publicar, avisados: [avisar] });
+      void andar();
+    });
+  const andar = async () => {
+    if (gravando) return;
+    const intencao = filaDeEnvios.shift();
+    if (!intencao) return;
+    gravando = true;
+    let ok = false;
+    try {
+      ok = await mandar(intencao);
+    } finally {
+      gravando = false;
+      for (const avisar of intencao.avisados) avisar(ok);
+      void andar();
     }
+  };
+  const mandar = async (intencao: Intencao): Promise<boolean> => {
+    const { quem, vazia, publicar } = intencao;
     const lis = daPessoa(quem);
     const lidas = lis.map(lerBalao);
     if (!lidas.length && !vazia) return false;
-    gravando = true;
     const marca = marcas[quem] ?? '';
-    const corpo = JSON.stringify({ memoria, por: quem, publico, situacao: 'publicada', mensagens: lidas, marca });
+    const situacao = publicar || !temGuardadas(quem) ? 'publicada' : 'rascunho';
+    const corpo = JSON.stringify({ memoria, por: quem, publico, situacao, mensagens: lidas, marca });
     if (pendente?.corpo !== corpo) pendente = { corpo, envio: crypto.randomUUID() };
-    const intencao = pendente;
+    const envio = pendente;
     try {
-      const resposta = await fetch('/api/relatos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...JSON.parse(corpo), envio: intencao.envio }) });
+      const resposta = await fetch('/api/relatos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...JSON.parse(corpo), envio: envio.envio }) });
       const r = (await resposta.json()) as { erro?: string; mensagens?: MensagemGravada[]; marca?: string };
       if (resposta.status >= 500) throw new Falha('servidor', r.erro ?? '');
+      if (resposta.status === 409) throw new Conflito(r.erro ?? 'Esta memória mudou enquanto você editava.');
       if (!resposta.ok) throw new Falha('recusa', r.erro ?? 'Não consegui enviar.');
-      if (pendente === intencao) pendente = undefined;
+      if (pendente === envio) pendente = undefined;
       if (r.marca !== undefined) marcas[quem] = r.marca;
       // Os ids e a hora que a gravação devolveu, na ordem: cada balão fica com os da mensagem gravada do mesmo tipo.
       // As apagadas, que a resposta também traz, ficam de fora
@@ -249,44 +279,46 @@ export function ligarConversaEmGrupo(): void {
           hora.dataset.hora = '';
           if (!hora.textContent) hora.textContent = horaDe(g.enviadaEm);
         }
-        // O rascunho de antes foi junto: deixou de ser só de quem olha
-        li.removeAttribute('data-guardada');
-        li.classList.remove('balao--guardado');
-        q('[data-so-voce]', li)?.remove();
-        sinal(li, 'enviada');
+        if (situacao === 'publicada') {
+          // O rascunho de antes foi junto: deixou de ser só de quem olha
+          li.removeAttribute('data-guardada');
+          li.classList.remove('balao--guardado');
+          q('[data-so-voce]', li)?.remove();
+        }
+        sinal(li, situacao === 'publicada' ? 'enviada' : 'guardada');
         tentarAqui(li, false);
         gravadas.splice(0, i + 1);
       }
-      q('[data-aviso-guardadas]', pe)?.remove();
+      if (situacao === 'publicada') q('[data-aviso-guardadas]', pe)?.remove();
       arrumar();
+      atualizarAlto();
       avisar('');
       return true;
     } catch (e) {
-      const falha = e instanceof Falha ? e : e instanceof SyntaxError ? new Falha('servidor', '') : paraFalha(e);
-      if (falha.tipo === 'recusa' && pendente === intencao) pendente = undefined;
+      const conflito = e instanceof Conflito;
+      const falha = conflito ? new Falha('recusa', e.message) : e instanceof Falha ? e : e instanceof SyntaxError ? new Falha('servidor', '') : paraFalha(e);
+      if (falha.tipo === 'recusa' && pendente === envio) pendente = undefined;
+      // A conversa que outra aba mudou (409, achado O): "Tentar de novo" relê a conversa e manda de novo, sem perder o
+      // que a pessoa escreveu. Sem rede ou com o servidor fora, manda a mesma intenção de novo
       const tentar = () => {
         for (const li of lis) if (li.hasAttribute('data-indo')) sinal(li, 'indo');
         for (const li of lis) tentarAqui(li, false);
-        void gravar(quem, { vazia });
+        avisar('');
+        if (conflito) void relerEMandar(intencao);
+        else void gravar(quem, intencao);
       };
       // A mensagem que não foi enviada fica com "Tentar de novo" junto dela, além do recado embaixo da caixa
       for (const li of lis) if (li.hasAttribute('data-indo')) {
         sinal(li, 'falhou');
-        if (falha.tipo !== 'recusa') tentarAqui(li, true, tentar);
+        if (falha.tipo !== 'recusa' || conflito) tentarAqui(li, true, tentar);
       }
-      if (falha.tipo === 'recusa') avisar(falha.frase, 'erro');
+      if (conflito) avisar(falha.frase, 'erro', tentar);
+      else if (falha.tipo === 'recusa') avisar(falha.frase, 'erro');
       else if (falha.tipo === 'sem-rede') {
-        esperandoARede = true;
+        esperandoARede = intencao;
         avisar('A mensagem não foi enviada. Sem conexão. Vai sozinha quando a internet voltar.', 'erro', tentar);
       } else avisar('A mensagem não foi enviada. O site não respondeu agora.', 'erro', tentar);
       return false;
-    } finally {
-      gravando = false;
-      const proxima = fila.values().next().value;
-      if (proxima !== undefined) {
-        fila.delete(proxima);
-        void gravar(proxima);
-      }
     }
   };
   const tentarAqui = (li: HTMLElement, mostrar: boolean, tentar?: () => void) => {
@@ -294,6 +326,64 @@ export function ligarConversaEmGrupo(): void {
     if (!b) return;
     b.hidden = !mostrar;
     b.onclick = tentar ? () => tentar() : null;
+  };
+
+  // Reler a conversa depois de um 409 (achado O): a página é pedida de novo, a fila do banco entra no lugar da que a aba
+  // tinha, e o que a pessoa escreveu e não foi gravado volta por cima dela: as mensagens novas no fim, a edição na
+  // mensagem que ainda existe e o apagar na que ainda existe. Depois, a mesma intenção vai de novo, com a marca de agora
+  const relerEMandar = async (intencao: Intencao) => {
+    try {
+      const html = await (await fetch(location.pathname + location.search, { headers: { Accept: 'text/html' } })).text();
+      const nova = new DOMParser().parseFromString(html, 'text/html');
+      const novoFio = nova.querySelector('[data-fio]');
+      const novaRaiz = nova.querySelector<HTMLElement>('[data-papo]');
+      if (!novoFio || !novaRaiz) throw new Error();
+      const minhas = baloes().filter((li) => li.dataset.por === intencao.quem && li.hasAttribute('data-indo'));
+      const novas = minhas.filter((li) => !li.dataset.id);
+      const editadas = new Map(minhas.filter((li) => li.dataset.id && !li.hasAttribute('data-apagada')).map((li) => [li.dataset.id!, li]));
+      const apagadas = new Set(minhas.filter((li) => li.dataset.id && li.hasAttribute('data-apagada')).map((li) => li.dataset.id!));
+      fio.replaceChildren(...[...novoFio.children].map((filho) => document.importNode(filho, true)));
+      Object.assign(marcas, JSON.parse(novaRaiz.dataset.marcas || '{}'));
+      for (const [id, antiga] of editadas) {
+        const li = q(`#mensagem-${CSS.escape(id)}`, fio);
+        if (!li || !li.hasAttribute('data-posso')) continue;
+        const texto = q('[data-texto]', antiga)?.textContent;
+        if (texto !== undefined && q('[data-texto]', li)) q('[data-texto]', li)!.textContent = texto;
+        const foto = q('[data-foto]', antiga);
+        if (foto && q('[data-foto]', li)) q('[data-foto]', li)!.dataset.legenda = foto.dataset.legenda ?? '';
+        const audio = q('[data-audio]', antiga);
+        if (audio && q('[data-audio]', li)) q('[data-audio]', li)!.dataset.transcricao = audio.dataset.transcricao ?? '';
+        sinal(li, 'indo');
+      }
+      for (const id of apagadas) {
+        const li = q(`#mensagem-${CSS.escape(id)}`, fio);
+        if (li?.hasAttribute('data-posso')) li.dataset.apagada = '';
+      }
+      for (const li of novas) {
+        delete li.dataset.id;
+        fio.append(li);
+      }
+      for (const a of fio.querySelectorAll<HTMLElement>('[data-audio]')) ligarAudio(a);
+      arrumar();
+      atualizarAlto();
+      await gravar(intencao.quem, intencao);
+    } catch {
+      avisar('A mensagem não foi enviada. O site não respondeu agora.', 'erro', () => void relerEMandar(intencao));
+    }
+  };
+
+  // O alto do quadro acompanha quem entra (a primeira mensagem) e quem sai (apagar a última), como o servidor monta
+  // (quemEstaNaConversa): quem olha primeiro, como "Você" (achado C)
+  const atualizarAlto = () => {
+    const alto = q('[data-na-conversa]');
+    if (!alto) return;
+    const pessoas = new Map<string, string>();
+    for (const li of baloes()) {
+      if (li.hasAttribute('data-guardada') || li.hasAttribute('data-apagada') || !li.dataset.id) continue;
+      if (!pessoas.has(li.dataset.por!)) pessoas.set(li.dataset.por!, li.dataset.por === eu ? 'Você' : (li.dataset.nome ?? ''));
+    }
+    const nomes = [...[...pessoas].filter(([id]) => id === eu), ...[...pessoas].filter(([id]) => id !== eu)].map(([, nome]) => nome);
+    alto.textContent = nomes.length === 0 ? 'Ninguém contou ainda' : nomes.length === 1 ? nomes[0]! : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`;
   };
 
   // --- O balão novo, clonado do molde ---
@@ -405,7 +495,8 @@ export function ligarConversaEmGrupo(): void {
     if (modo === 'edicao') {
       if (!novo) return avisar('A mensagem ficou vazia. Para tirar, use “Apagar”.', 'erro');
       q('[data-texto]', li)!.textContent = novo;
-      q<HTMLElement>('[data-editada]', li)!.hidden = false;
+      // "Editada" só na mensagem que os outros já leram: no rascunho de antes, não
+      if (!li.hasAttribute('data-guardada')) q<HTMLElement>('[data-editada]', li)!.hidden = false;
     } else if (modo === 'legenda') {
       const foto = q('[data-foto]', li)!;
       if (novo) foto.dataset.legenda = novo;
@@ -426,7 +517,8 @@ export function ligarConversaEmGrupo(): void {
     campo.value = '';
     fecharFaixa();
     sinal(li, 'indo');
-    void gravar(li.dataset.por!);
+    // Mexer numa mensagem não publica o rascunho de antes (achado A)
+    void gravar(li.dataset.por!, { publicar: false });
   };
 
   if (campo) {
@@ -968,31 +1060,58 @@ export function ligarConversaEmGrupo(): void {
       } else if (fazer === 'apagar') abrir(apagar);
     });
   }
-  // Apagar: a mensagem sai para todo mundo e o lugar dela fica, "Você apagou esta mensagem". Apagar a última pode:
-  // a lista vai vazia (MEM-36)
-  q('[data-apagar-de-vez]', apagar)!.addEventListener('click', async () => {
-    const li = alvo;
-    apagar.close();
-    if (!li) return;
+  // Apagar: a mensagem sai para todo mundo e o lugar dela fica, "Você apagou esta mensagem". Apagar a última pode: a
+  // lista vai vazia (MEM-36). Enquanto vai, o relógio; o lugar só aparece depois de gravado (achado B). As citações
+  // dela, nos balões já desenhados, somem na hora (achado C). Apagar uma entre as guardadas do rascunho de antes não
+  // publica nada (achado A), e apagar a única guardada é descartar o rascunho, que vai para a lixeira
+  const apagarMensagem = async (li: HTMLElement) => {
     const quem = li.dataset.por!;
-    li.querySelector('audio')?.pause();
-    li.dataset.apagada = '';
-    const ok = await gravar(quem, { vazia: true });
-    if (!ok) {
-      delete li.dataset.apagada;
+    if (li.hasAttribute('data-guardada') && daPessoa(quem).length === 1) {
+      q<HTMLFormElement>('form[data-aviso-guardadas]', pe)?.requestSubmit();
       return;
     }
-    li.classList.add('balao--apagada');
-    const corpo = q('[data-corpo]', li)!;
-    for (const filho of [...corpo.children]) if (!filho.matches('.balao__nome, .balao__pe')) filho.remove();
-    const dito = Object.assign(document.createElement('p'), { className: 'balao__texto balao__texto--apagada', textContent: 'Você apagou esta mensagem' });
-    q('.balao__pe', corpo)!.before(dito);
-    q('[data-sinal]', li)?.remove();
-    q<HTMLElement>('[data-editada]', li)?.setAttribute('hidden', '');
-    q<HTMLElement>('[data-reacoes-da-mensagem]', li)!.hidden = true;
-    li.removeAttribute('data-posso');
-    li.removeAttribute('data-cita-id');
+    li.querySelector('audio')?.pause();
+    li.dataset.apagada = '';
+    sinal(li, 'indo');
+    const ok = await gravar(quem, { vazia: true, publicar: false });
+    if (!ok) {
+      delete li.dataset.apagada;
+      sinal(li, li.hasAttribute('data-guardada') ? 'guardada' : 'enviada');
+      tentarAqui(li, false);
+      avisar('A mensagem não foi apagada.', 'erro', () => void apagarMensagem(li));
+      return;
+    }
+    if (li.hasAttribute('data-guardada')) {
+      // No rascunho, a guardada sai da tela: ninguém além de quem escreve chegou a vê-la
+      li.remove();
+    } else {
+      li.classList.add('balao--apagada');
+      const corpo = q('[data-corpo]', li)!;
+      for (const filho of [...corpo.children]) if (!filho.matches('.balao__nome, .balao__pe')) filho.remove();
+      const dito = Object.assign(document.createElement('p'), { className: 'balao__texto balao__texto--apagada', textContent: 'Você apagou esta mensagem' });
+      q('.balao__pe', corpo)!.before(dito);
+      q('[data-sinal]', li)?.remove();
+      q<HTMLElement>('[data-editada]', li)?.setAttribute('hidden', '');
+      q<HTMLElement>('[data-reacoes-da-mensagem]', li)!.hidden = true;
+      li.removeAttribute('data-posso');
+      li.removeAttribute('data-cita-id');
+      li.removeAttribute('data-indo');
+      const id = li.dataset.id;
+      if (id) {
+        for (const outro of fio.querySelectorAll<HTMLElement>(`[data-msg][data-cita-id="${CSS.escape(id)}"]`)) {
+          q('.balao__cita', outro)?.remove();
+          outro.removeAttribute('data-cita-id');
+        }
+      }
+    }
+    arrumar();
+    atualizarAlto();
     campo?.focus();
+  };
+  q('[data-apagar-de-vez]', apagar)!.addEventListener('click', () => {
+    const li = alvo;
+    apagar.close();
+    if (li) void apagarMensagem(li);
   });
 
   // O rascunho de antes do envio direto: "Enviar agora" manda as mensagens guardadas
@@ -1023,6 +1142,9 @@ export function ligarConversaEmGrupo(): void {
   });
   arrumar();
 }
+
+/** A conversa que outra aba mudou: o 409 da gravação (revisão MEM-37, achado O) */
+class Conflito extends Error {}
 
 /**
  * A onda de um áudio, do som de verdade: os picos de cada pedaço, de 25 a 100, como as barras da onda desenhada.
