@@ -1,6 +1,6 @@
 # A memória como conversa de WhatsApp (MEM-35)
 
-Situação: escrito em 2/12/2026 pela sessão MEM-35, junto com a prévia `tst-memoria-whatsapp`. **Espera a aprovação do Gui e as respostas às quatro perguntas do fim.** Nada daqui é regra ainda: as regras em vigor continuam as de `docs/regras/`. Este brief é para a sessão de construção, que não tem a conversa de onde ele saiu.
+Situação: **Aprovado pelo Gui em 2/12/2026, pronto para a construção.** Escrito em 2/12/2026 pela sessão MEM-35, junto com a prévia `tst-memoria-whatsapp`, que o Gui aprovou como está no commit ba1e2a5. As respostas dele às quatro perguntas estão no fim. Até a construção terminar, as regras em vigor continuam as de `docs/regras/`. Este brief é para a sessão de construção, que não tem a conversa de onde ele saiu.
 
 A prévia: `https://tst-memoria-whatsapp.memorias.bayara.com.br/memorias/2023-chico-chega`, entrando como Giovanna pelo "Ver como". O relatório dela, com o que é de verdade e o que é só aparência, está em [`docs/visual/memoria-whatsapp/leia-me.md`](../visual/memoria-whatsapp/leia-me.md), ao lado das capturas.
 
@@ -45,7 +45,7 @@ Capturas em `docs/visual/memoria-whatsapp/`. O código da prévia: `src/componen
 
 **A caixa de escrever,** no pé do quadro: o "+" dos anexos, o campo "Mensagem", que cresce com o texto, e o botão redondo na cor viva. Com o campo vazio, ele é o microfone; com texto, a seta de enviar. Sem a dica do Enter. No computador, Enter envia e Shift com Enter muda de linha, como no WhatsApp Web; no celular, o Enter do teclado muda de linha e quem envia é a seta.
 
-**Onde a caixa mora.** No toque, ela fica no fim da conversa e anda com a página; com o teclado aberto, a rolagem do aparelho a deixa logo acima dele, com as últimas mensagens em cima (captura `390-11-teclado-aberto`). Com mouse, fica presa ao pé da janela enquanto a conversa está na tela. O motivo é a banda do Safari do iPhone (`docs/visual.md`, "Safari do iPhone e peças paradas"), e `testes/visual.test.ts` só aceita `sticky` com cursor. É a pergunta 1.
+**Onde a caixa mora.** No toque, ela fica no fim da conversa e anda com a página; com o teclado aberto, a rolagem do aparelho a deixa logo acima dele, com as últimas mensagens em cima (captura `390-11-teclado-aberto`). Com mouse, fica presa ao pé da janela enquanto a conversa está na tela. O motivo é a banda do Safari do iPhone (`docs/visual.md`, "Safari do iPhone e peças paradas"), e `testes/visual.test.ts` só aceita `sticky` com cursor. Fica assim (resposta 1; Gui, 2/12), e o Gui confere no iPhone antes do merge.
 
 **Fotos.** "+", "Fotos" (uma ou várias) ou "Câmera". Abre a prévia, na tela inteira: a foto grande, a fila de miniaturas para passar de uma para outra, "+" para escolher mais, a lixeira para tirar a foto da vez, o campo "Adicione uma legenda…" e a seta. Cada foto tem a sua legenda. Enviadas, cada uma chega num balão com a legenda embaixo, na coluna `fotos.legenda` de sempre. Todas as fotos têm a mesma largura no balão. Tocar na foto abre a galeria da memória.
 
@@ -111,7 +111,7 @@ Cada ponto diz o arquivo de `docs/regras/` que muda.
 
 - **A reação passa a ser de cada mensagem,** e a do relato inteiro deixa de existir. A da memória inteira e a de cada foto, na galeria, continuam como estão.
 - Uma reação por pessoa em cada mensagem, como no WhatsApp. Na memória e na foto, a regra de hoje (mais de um símbolo por pessoa) continua.
-- Os quatro símbolos do site, desenhados, continuam (pergunta 3).
+- Os quatro símbolos do site, desenhados, continuam (resposta 3; Gui, 2/12).
 - Só reage quem vê a mensagem; quem não vê recebe o mesmo que para uma mensagem que não existe. Os nomes e a conta só contam quem a pessoa vê.
 - "Eu estava lá" numa mensagem continua oferecendo "Entrar em Quem estava", como hoje.
 - Sem script, a reação em mensagem não existe (a folha de ações é de script). A da memória continua funcionando sem script.
@@ -122,14 +122,14 @@ Cada ponto diz o arquivo de `docs/regras/` que muda.
 - **Apagar** tira a mensagem da conversa para todos e deixa o lugar dela marcado ("Esta mensagem foi apagada"). Nada é apagado de vez: o texto fica na versão do histórico de quem mandou; a foto vai para a lixeira da memória, com o nome de quem tirou, como a foto removida de hoje; o áudio sai do relato e o arquivo continua no bucket.
 - **Apagar a última mensagem pode.** O relato fica sem mensagem nenhuma, some da conversa e das contas (quem contou, "mais contadas", novidades) e continua no banco, para o histórico. Hoje a rota recusa ("Um relato publicado precisa de pelo menos uma mensagem").
 - "Restaurar esta versão" continua trazendo os textos; o áudio e a foto que saíram voltam pela lixeira da memória (foto) ou não voltam (áudio, como hoje).
-- Sem prazo para editar e apagar (pergunta 2).
+- Sem prazo para editar e apagar (resposta 2; Gui, 2/12).
 - O rascunho de relato descartado continua na lixeira de quem escreveu, só para os rascunhos que já existem.
 
 ### Registrar por outra pessoa (`permissoes.md`; `relatos.md`, "A página do relato" e "O rascunho de quem não publicou primeiro"; `formularios.md`)
 
 - **O caminho passa a ser a faixa "Escrevendo por Vó Bela",** na própria conversa, pelo "+". Para os 12 áudios da Vó Bela: "+", "Por outra pessoa", "Vó Bela"; depois "+", "Áudio", e escolher os arquivos.
 - Quem pode: qualquer pessoa que vê a memória, por quem não acessa o site e ela vê. As mensagens ficam "registrado por" quem mandou.
-- **Uma pessoa registra por cada pessoa em cada memória,** como hoje (pergunta 4). Quem mandou a primeira mensagem por Vó Bela é quem edita, apaga e responde ao pedido de liberar. Para os outros, Vó Bela não aparece em "Por outra pessoa" naquela memória, e eles podem "Responder em particular" a quem registrou.
+- **Uma pessoa registra por cada pessoa em cada memória,** como hoje (resposta 4; Gui, 2/12). Quem mandou a primeira mensagem por Vó Bela é quem edita, apaga e responde ao pedido de liberar. Para os outros, Vó Bela não aparece em "Por outra pessoa" naquela memória, e eles podem "Responder em particular" a quem registrou.
 - **Os rascunhos paralelos deixam de nascer.** Sem rascunho, não há dois rascunhos do mesmo relato. Dois envios ao mesmo tempo, por duas pessoas, pela mesma Vó Bela: o primeiro cria o relato e o segundo é recusado com "Esse relato já foi registrado por Fulano, e só quem registrou pode alterar." (o índice `relatos_um_publicado` já garante).
 - Quem tem acesso e teve o relato registrado por outra pessoa (caso de antes do Natal) continua sem caixa naquela memória, com "O seu relato foi registrado por outra pessoa." e "Ver o meu relato".
 
@@ -207,16 +207,16 @@ A revisão confere cada ponto no código construído, com os quatro perfis do "V
 19. **A cópia e o espelho.** As colunas novas entram na cópia do acervo e ficam fora da cópia para o espelho; a guarda (`scripts/copia-para-o-espelho.mjs`) continua passando.
 20. **A prévia não vaza para a construção.** Saem `?conversa=antes`, o desvio por `import.meta.env.VITEST` na página e a reação guardada como relato negativo (`CHAVE_DA_REACAO_NA_MENSAGEM`).
 
-## Perguntas ao Gui
+## Respostas do Gui (2/12)
 
-Só o que não se resolveu fazendo como o WhatsApp. Cada uma com a recomendação.
+O Gui aprovou a prévia como está no commit ba1e2a5 e respondeu às quatro perguntas, todas pela recomendação. As perguntas, com as alternativas que ficaram de fora, estão no relatório da prévia (`docs/visual/memoria-whatsapp/leia-me.md`) e na versão anterior deste arquivo (commit ba1e2a5).
 
-1. **No celular, a caixa fica no fim da conversa ou presa embaixo da tela?** No WhatsApp ela fica presa. Aqui, uma peça presa na borda faz o Safari do iPhone desenhar a banda, e os testes proíbem. Na prévia, ela fica no fim da conversa: "Contar como foi" leva até ela, e com o teclado aberto ela fica logo acima dele, como no WhatsApp. **Recomendo deixar assim** e conferir no seu iPhone. A alternativa que repensa a tela: a conversa abre na tela inteira, por cima da memória, com o alto, a fila rolando por dentro e a caixa embaixo (igual ao WhatsApp, mas com uma tela a mais para entrar e sair).
-2. **Editar e apagar têm prazo?** No WhatsApp, editar vale por 15 minutos e apagar para todos, por cerca de dois dias. **Recomendo sem prazo:** o acervo é para a vida toda, e corrigir um nome daqui a um mês é uso normal. "Editada" e "Esta mensagem foi apagada" continuam aparecendo, como lá.
-3. **As reações são os quatro desenhos do site ou os emojis do WhatsApp?** A regra de hoje é "nunca emoji do aparelho" (17/11). **Recomendo manter os quatro desenhos,** na barra de cima das ações, como a barra de reações de lá, com uma reação por pessoa em cada mensagem.
-4. **Por quem não acessa o site, uma pessoa registra em cada memória, ou várias?** No WhatsApp cada um só fala por si, então não há resposta de lá. **Recomendo uma, como hoje:** quem mandou primeiro por Vó Bela cuida das mensagens dela naquela memória, e os outros falam com essa pessoa por "Responder em particular". Várias pessoas registrando pela mesma pessoa pede guardar quem registrou em cada mensagem e decidir quem responde ao pedido de liberar.
+1. **A caixa fica no fim da conversa,** logo acima do teclado quando ele abre, e presa ao pé da janela só com mouse. O Gui confere no iPhone antes do merge. (Gui, 2/12)
+2. **Editar e apagar sem prazo.** "Editada" e "Esta mensagem foi apagada" continuam aparecendo. (Gui, 2/12)
+3. **As reações são os quatro desenhos do site,** uma por pessoa em cada mensagem. (Gui, 2/12)
+4. **Por quem não acessa o site, uma pessoa registra em cada memória,** como hoje. (Gui, 2/12)
 
-Textos novos de interface, que são decisão do Gui e estão na prévia como proposta: o título "Conversa" no lugar de "Relatos"; "Responder em particular" no lugar de "Deixar um recado para Fulano"; "Apagar para todos"; "Escrevendo por Vó Bela"; "Você apagou esta mensagem".
+**Os textos novos de interface** ficam como estão na prévia, e o Gui pode rever na homologação: o título "Conversa", no lugar de "Relatos"; "Responder em particular", no lugar de "Deixar um recado para Fulano"; "Apagar para todos"; "Escrevendo por Vó Bela"; e "Você apagou esta mensagem". (chat, 2/12)
 
 ## Ordem de construção e conferências
 
