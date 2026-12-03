@@ -52,3 +52,5 @@ Origem: o `CLAUDE.md`, "Conferências", até 26/11/2026; o processo está no [hi
 Em `testes/pessoas-dia25.test.ts`, cada página de pessoa e as contagens dos grupos de Pessoas são comparadas com as memórias visíveis antes do filtro por integrante, para os quatro leitores da medição, com laço privado e relato em espera.
 
 `testes/marca-do-pacote.test.ts` refaz o pacote dos quatro leitores a cada tipo de operação nas tabelas da cópia e compara marca e conteúdo. Também confere os gatilhos instalados e o esquema das tabelas cujas atualizações têm exceções. `estimar-natal.mjs --entre-aberturas=coracao` mede o cenário em que apenas um coração separa duas aberturas do Explorar. A execução padrão continua medindo a perda do cache do pacote em toda abertura.
+
+Na estimativa da MEM-48, `--inicio-frio` intercala uma gravação antes de cada abertura do Início para medir os cartões quando a visita perde o cache. Pode ser combinado com `--entre-aberturas=coracao`.

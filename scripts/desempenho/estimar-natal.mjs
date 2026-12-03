@@ -16,8 +16,8 @@
 // - O Explorar com a lista leve (sessão D2, 3/12/2026; docs/regras/explorar.md, "A lista leve"): só abrir o
 //   Explorar pede a página. Trocar para o mural, para a lista ou de família é um toque no celular, que desenha
 //   a tela a partir da lista que já chegou, sem pedido (TOQUE: 0 linhas). A abertura é medida sem o cache do
-//   pacote (SEM_CACHE: a marca do acervo sobe antes de cada pedido), o pior caso do dia 25, em que a família
-//   reage e conversa o dia todo e cada gravação troca a marca. O mesmo vale para o Explorar com a busca.
+//   pacote por padrão, inclusive na busca. Com --entre-aberturas=coracao, a família reage entre os pedidos.
+//   O Início usa o cache da visita. Com --inicio-frio, uma gravação também ocorre antes de cada abertura dele.
 // - Cada pessoa vê 150 fotos e 20 retratos diferentes no dia, cada um uma vez: as fotos ficam guardadas
 //   no aparelho por 7 dias (decisão do Gui de 23/11, da sessão D1b). Sem essa guarda, cada foto vista de
 //   novo voltaria ao servidor.
@@ -56,7 +56,7 @@ const PESSOAS = [
   { como: 'elizete', quantas: 4, quem: 'quem não administra (como a Elizete)' },
 ];
 const PAGINAS_POR_PESSOA = [
-  ['Início', '/', 3],
+  ['Início', '/', 3, process.argv.includes('--inicio-frio') ? 'sem cache' : undefined],
   ['Explorar, linha do tempo', '/explorar', 3, 'sem cache'],
   ['Explorar, mural', '/explorar?ver=mural', 2, 'toque'],
   ['Explorar, lista', '/explorar?ver=lista', 1, 'toque'],
@@ -244,7 +244,7 @@ for (const { como, quantas, quem } of PESSOAS) {
     }
     const linhas = await linhasDe(caminho, como, vezes * quantas, modo === 'sem cache' ? entreAberturas : undefined);
     paginas += linhas * vezes;
-    console.log(`  ${como.padEnd(8)} ${nome.padEnd(30)} ${formatar(linhas).padStart(8)} linhas × ${vezes}${modo === 'sem cache' ? (entreCoracoes ? '   (após um coração)' : '   (sem o cache do pacote)') : ''}`);
+    console.log(`  ${como.padEnd(8)} ${nome.padEnd(30)} ${formatar(linhas).padStart(8)} linhas × ${vezes}${modo === 'sem cache' ? (entreCoracoes ? '   (após um coração)' : '   (sem o cache)') : ''}`);
   }
   const { foto, retrato } = await arquivos(como);
   const porFoto = foto ? await linhasDe(foto, como, FOTOS_POR_PESSOA * quantas) : 0;
