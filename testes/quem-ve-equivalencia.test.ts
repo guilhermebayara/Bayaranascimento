@@ -301,6 +301,29 @@ describe.skipIf(!comSqlite)('quem vê o quê: o SQL e o TS dizem o mesmo', async
     }
   });
 
+  async function acessoAntigoAoAudio(u: Usuario, chave: string) {
+    let linhas = todas<LinhaDeRelato & { guardar: number }>(`SELECT r.por, r.registrado_por, r.so_para_nucleos,
+         (a.removido_em IS NULL AND EXISTS (
+           SELECT 1 FROM relatos r3 JOIN memorias m3 ON m3.id = r3.memoria_id
+           WHERE r3.id = a.relato_id AND r3.situacao = 'publicada' AND m3.situacao = 'publicada' AND m3.excluida_em IS NULL
+         )) AS guardar
+       FROM audios a LEFT JOIN relatos r ON r.id = a.relato_id WHERE a.chave = ?2 AND (
+         (a.relato_id IS NULL AND a.enviado_por = ?1)
+         OR (
+           (a.removido_em IS NULL OR a.enviado_por = ?1)
+           AND EXISTS (
+             SELECT 1 FROM relatos r2 JOIN memorias m ON m.id = r2.memoria_id
+             WHERE r2.id = a.relato_id AND ${qv.sqlRelatoAberto('r2', '?1', { descartadoTambem: true })} AND ${qv.sqlVeMemoria()}
+           )
+         )
+       )`, u.pessoa, chave);
+    if (!linhas.some(r => r.por === null)) {
+      const naoVe = await repo.pessoasQueONaoVe(u);
+      linhas = linhas.filter(r => permissoes.veORelato(doRelato(r), u, naoVe));
+    }
+    return linhas.length ? { guardar: linhas.some(r => Boolean(r.guardar)) } : null;
+  }
+
   it('os áudios, nos dois sentidos, para cada leitor', async () => {
     type LinhaDeAudio = { chave: string; relato_id: number | null; enviado_por: string; removido_em: string | null };
     const audios = todas<LinhaDeAudio>('SELECT chave, relato_id, enviado_por, removido_em FROM audios');
@@ -313,6 +336,7 @@ describe.skipIf(!comSqlite)('quem vê o quê: o SQL e o TS dizem o mesmo', async
       const tsDiz: string[] = [];
       for (const chave of [...new Set(audios.map((a) => a.chave))]) {
         const acesso = await repo.acessoAoAudio(u, chave);
+        expect(acesso, u.pessoa + ' ' + chave).toEqual(await acessoAntigoAoAudio(u, chave));
         if (acesso) sqlDiz.push(`${chave} guardar=${acesso.guardar}`);
         // A regra, linha por linha: o áudio solto é de quem enviou; o do relato, de quem vê o relato à vista (com
         // a exceção do rascunho descartado, V-3) numa memória que vê

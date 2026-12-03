@@ -2850,38 +2850,29 @@ export async function podeOuvirAudio(usuario: Usuario, chave: string): Promise<b
  * não foi tirado do relato. Solto, de rascunho ou removido: o navegador confere a cada uso, como antes.
  */
 export async function acessoAoAudio(usuario: Usuario, chave: string): Promise<{ guardar: boolean } | null> {
-  // O áudio do relato de quem a pessoa não vê também fica de fora (ver veORelato)
-  const { results } = await db()
-    .prepare(
-      `SELECT r.por, r.registrado_por, r.so_para_nucleos,
-         (a.removido_em IS NULL AND EXISTS (
-           SELECT 1 FROM relatos r3 JOIN memorias m3 ON m3.id = r3.memoria_id
-           WHERE r3.id = a.relato_id AND r3.situacao = 'publicada' AND m3.situacao = 'publicada' AND m3.excluida_em IS NULL
-         )) AS guardar
-       FROM audios a LEFT JOIN relatos r ON r.id = a.relato_id WHERE a.chave = ?2 AND (
-         (a.relato_id IS NULL AND a.enviado_por = ?1)
-         OR (
-           (a.removido_em IS NULL OR a.enviado_por = ?1)
-           AND EXISTS (
-             SELECT 1 FROM relatos r2 JOIN memorias m ON m.id = r2.memoria_id
-             WHERE r2.id = a.relato_id AND ${sqlRelatoAberto('r2', '?1', { descartadoTambem: true })} AND ${FILTRO_VISIVEL}
-           )
-         )
-       )`,
-    )
-    .bind(usuario.pessoa, chave)
-    .all<{ por: string | null; registrado_por: string | null; so_para_nucleos: string | null; guardar: number }>();
-  type Linha = { por: string | null; registrado_por: string | null; so_para_nucleos: string | null; guardar: number };
-  let linhas = results as Linha[];
-  if (linhas.length === 0) return null;
-  // O áudio solto não tem relato
-  if (!linhas.some((r) => r.por === null)) {
-    const naoVe = await pessoasQueONaoVe(usuario);
-    linhas = linhas.filter((r) => veORelato({ por: r.por!, registradoPor: r.registrado_por!, soParaNucleos: lerNucleosDoRelato(r.so_para_nucleos) }, usuario, naoVe));
-    if (linhas.length === 0) return null;
-  }
-  // Um áudio de exemplo é dividido por vários relatos: basta um publicado que a pessoa ouve para guardar
-  return { guardar: linhas.some((r) => Boolean(r.guardar)) };
+  // As vozes de exemplo repetem a chave. Uma ocorrência publicada que o leitor ouve
+  // basta para o prazo. Só um autor em laço privado pode exigir montar os demais laços.
+  const publicada = await db().prepare(`SELECT 1 FROM audios a
+    JOIN relatos r ON r.id = a.relato_id JOIN memorias m ON m.id = r.memoria_id
+    WHERE a.chave = ?2 AND a.removido_em IS NULL AND r.situacao = 'publicada' AND ${FILTRO_PUBLICADA}
+      AND ${sqlEstaNoPublicoDoRelato('r', '?1')} AND (r.registrado_por = ?1 OR r.por NOT IN (${SQL.emPrivadosDeOutros}))
+    LIMIT 1`).bind(usuario.pessoa, chave, usuario.pessoa).first();
+  if (publicada) return { guardar: true };
+
+  const { naoVe, excluidas } = naoVeParaSql(await pessoasQueONaoVe(usuario));
+  // A linha solta de quem enviou já autorizava uma chave compartilhada na leitura anterior.
+  const resposta = await db().prepare(`WITH candidatas AS NOT MATERIALIZED (
+    SELECT r.por, r.registrado_por, r.so_para_nucleos,
+      (a.removido_em IS NULL AND r.situacao = 'publicada' AND m.situacao = 'publicada' AND m.excluida_em IS NULL) AS guardar
+    FROM audios a LEFT JOIN relatos r ON r.id = a.relato_id LEFT JOIN memorias m ON m.id = r.memoria_id
+    WHERE a.chave = ?2 AND ((a.relato_id IS NULL AND a.enviado_por = ?1)
+      OR ((a.removido_em IS NULL OR a.enviado_por = ?1) AND ${sqlRelatoAberto('r', '?1', { descartadoTambem: true })} AND ${FILTRO_VISIVEL}))
+  ), vistas AS NOT MATERIALIZED (
+    SELECT * FROM candidatas r WHERE EXISTS (SELECT 1 FROM candidatas WHERE por IS NULL)
+      OR ${sqlVeORelato('r', '?1', '?3', '?4')}
+  ) SELECT COALESCE((SELECT 1 FROM vistas WHERE guardar LIMIT 1), (SELECT 0 FROM vistas LIMIT 1)) AS guardar`)
+    .bind(usuario.pessoa, chave, naoVe, excluidas).first<{ guardar: number | null }>();
+  return resposta?.guardar == null ? null : { guardar: Boolean(resposta.guardar) };
 }
 
 /** Os áudios em que uma pessoa fala (os dos relatos dela), entre as memórias que quem pede vê. */
