@@ -1,0 +1,279 @@
+/* "Editar memória" (MEM-43, Gui, 2/12/2026): a ficha toda e as fotos numa página só, com um "Salvar". As fotos
+   em fila, cada uma com os próprios controles; o título e o tipo num bloco na cor do tipo; no computador, a lista
+   das partes à esquerda. Com o mouse, a lista acompanha a rolagem e "Salvar" fica preso embaixo da tela; no
+   toque, nada fica preso. Usa as peças e os tokens dos formulários (formulario.css); aqui fica só o que é desta tela. */
+
+.pagina-de-formulario .editar {
+  display: grid;
+  gap: var(--e-7);
+  min-width: 0;
+}
+.pagina-de-formulario .editar__alto {
+  display: grid;
+  gap: var(--e-2);
+  max-width: var(--coluna);
+}
+.pagina-de-formulario .editar__alto > * {
+  margin: 0;
+}
+.pagina-de-formulario .editar__titulo-da-pagina {
+  margin-top: var(--e-2);
+}
+/* O botão que não leva a lugar nenhum (subir a primeira foto) fica à vista, apagado, para o foco não pular */
+.pagina-de-formulario .editar .acao:disabled {
+  opacity: 0.4;
+  text-decoration: none;
+  cursor: default;
+}
+/* Entre as partes da ficha, o espaço de um grupo para outro; dentro de cada parte, o de sempre */
+.pagina-de-formulario .editar .formulario {
+  display: grid;
+  gap: var(--e-7);
+  min-width: 0;
+}
+.pagina-de-formulario .editar__barra {
+  display: grid;
+  gap: var(--e-2);
+  max-width: min(var(--coluna), var(--medida));
+}
+.pagina-de-formulario .editar__barra[hidden] {
+  display: none;
+}
+.pagina-de-formulario .editar__acrescentar {
+  justify-self: start;
+}
+/* O título que não muda, para o administrador: o mesmo campo, sem a linha de escrever */
+.pagina-de-formulario .editar input[readonly] {
+  border-bottom-style: dotted;
+  color: var(--tinta-suave);
+}
+
+/* A foto tirada fica no lugar, apagada, com "Desfazer", até salvar */
+.pagina-de-formulario .foto-tirada {
+  display: none;
+  margin: 0;
+}
+.pagina-de-formulario [data-tirada] .foto-tirada {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-1) var(--e-3);
+}
+.pagina-de-formulario [data-tirada] .foto__papel {
+  opacity: 0.35;
+  rotate: 0deg;
+}
+
+/* O título e o tipo num bloco na cor do tipo, como a abertura da memória; a cor muda junto com o tipo */
+.pagina-de-formulario .editar__abertura {
+  padding: var(--e-5);
+  border-radius: var(--raio-bloco);
+  background: var(--tipo-pastel);
+}
+/* A pergunta fica dentro do bloco, e não montada na borda dele, como a legenda faria */
+.pagina-de-formulario .editar__abertura > legend {
+  float: left;
+  width: 100%;
+}
+.pagina-de-formulario .editar__campo-do-titulo input {
+  font-family: var(--serifa);
+  font-variation-settings: var(--serifa-ajustes);
+  font-weight: var(--serifa-peso);
+  font-size: var(--t-titulo-3);
+  letter-spacing: var(--aperto-titulo);
+  line-height: 1.15;
+}
+
+/* --- As fotos em fila, cada uma com a legenda, a escolha da linha do tempo e a ordem ---------------- */
+
+.pagina-de-formulario .editar-fotos:empty {
+  display: none;
+}
+.pagina-de-formulario .editar-fotos {
+  display: grid;
+  gap: var(--e-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pagina-de-formulario .foto-em-fila {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) var(--toque);
+  grid-template-areas:
+    'foto campos alca'
+    'acoes acoes acoes';
+  align-items: start;
+  gap: var(--e-2) var(--e-4);
+  padding-top: var(--e-5);
+  border-top: 1px solid var(--fio);
+  background: var(--papel);
+}
+.pagina-de-formulario .foto-em-fila:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.pagina-de-formulario .foto-em-fila__foto {
+  grid-area: foto;
+}
+.pagina-de-formulario .foto-em-fila__campos {
+  grid-area: campos;
+  display: grid;
+  gap: var(--e-2);
+  min-width: 0;
+}
+.pagina-de-formulario .foto-em-fila__posicao {
+  margin: 0;
+}
+.pagina-de-formulario .foto-em-fila__acoes {
+  grid-area: acoes;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--e-4);
+}
+.pagina-de-formulario .foto-em-fila__so-quem {
+  margin: 0;
+}
+.pagina-de-formulario .foto-em-fila .foto-tirada {
+  grid-area: acoes;
+}
+.pagina-de-formulario .foto-em-fila[data-tirada] :is(.foto-em-fila__campos, .foto-em-fila__acoes, .foto-em-fila__alca) {
+  display: none;
+}
+/* A alça: três traços, do tamanho de um toque. É por ela que o dedo arrasta sem brigar com a rolagem. */
+.pagina-de-formulario .foto-em-fila__alca {
+  grid-area: alca;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--e-1);
+  width: var(--toque);
+  height: var(--toque);
+  border-radius: var(--raio-moldura);
+  color: var(--tinta-suave);
+  cursor: grab;
+  touch-action: none;
+}
+.pagina-de-formulario .foto-em-fila__alca > span {
+  width: 1.25rem;
+  height: 2px;
+  border-radius: var(--raio-pilula);
+  background: currentColor;
+}
+.pagina-de-formulario [data-uma-so] .foto-em-fila__alca,
+.pagina-de-formulario .foto-em-fila[data-e-a-principal] .foto-em-fila__alca {
+  visibility: hidden;
+}
+/* A foto da linha do tempo abre a memória e fica no alto: ela não sobe nem desce, só deixa de ser a escolhida */
+.pagina-de-formulario .foto-em-fila[data-e-a-principal] [data-mover] {
+  display: none;
+}
+.pagina-de-formulario .foto-em-fila[data-arrastando] {
+  position: relative;
+  z-index: 1;
+  box-shadow: var(--sombra-bilhete);
+}
+.pagina-de-formulario .foto-em-fila[data-arrastando] .foto-em-fila__alca {
+  cursor: grabbing;
+  color: var(--tinta);
+}
+
+/* No computador, as partes da memória ficam listadas à esquerda; com o mouse, a lista acompanha a rolagem */
+.pagina-de-formulario .editar__indice {
+  display: none;
+}
+.pagina-de-formulario .editar__indice ul {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pagina-de-formulario .editar__indice a {
+  display: flex;
+  align-items: center;
+  min-height: var(--toque);
+  color: var(--tinta-suave);
+  font-family: var(--mono);
+  font-size: var(--t-ficha);
+  letter-spacing: 0.09em;
+  text-decoration: none;
+}
+.pagina-de-formulario .editar__indice a:hover {
+  color: var(--tinta);
+  text-decoration: underline;
+}
+
+@media (min-width: 40rem) {
+  .pagina-de-formulario .foto-em-fila {
+    grid-template-columns: 8rem minmax(0, 1fr) var(--toque);
+    grid-template-areas:
+      'foto campos alca'
+      'foto acoes alca';
+    column-gap: var(--e-5);
+  }
+}
+
+/* --- No computador ----------------------------------------------------------------------------- */
+
+/* O alto e a lista das partes à esquerda, a ficha inteira à direita, na coluna de leitura. A segunda linha leva
+   a sobra, para a lista começar logo embaixo do alto. */
+@media (min-width: 62rem) {
+  .pagina-de-formulario > .editar {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: auto 1fr;
+    column-gap: var(--calha);
+  }
+  .pagina-de-formulario .editar > * {
+    grid-column: 5 / -1;
+  }
+  .pagina-de-formulario .editar > .editar__alto {
+    grid-column: 1 / 5;
+    grid-row: 1;
+    align-self: start;
+  }
+  .pagina-de-formulario .editar > .editar__indice {
+    display: block;
+    grid-column: 1 / 4;
+    grid-row: 2;
+    align-self: start;
+  }
+  .pagina-de-formulario .editar > .editar__formulario {
+    grid-row: 1 / span 2;
+  }
+}
+
+/* Com o mouse, a lista das partes acompanha a rolagem, e "Salvar" fica preso embaixo da tela (Gui, 2/12). A barra
+   é presa dentro do formulário: no fim da página ela volta ao lugar dela, depois de "Quem pode ver?", e não cobre
+   nada. Para o campo com foco nunca ficar atrás dela, a rolagem do foco desconta a altura da barra
+   (scroll-padding-bottom, com a altura que o script mede). No toque, nada fica preso: a banda do Safari do iPhone
+   (docs/visual.md, "Cuidados que custaram tempo"), e "Salvar" fica no fim da página. */
+@media (hover: hover) and (pointer: fine) {
+  /* --barra-do-salvar: a altura da barra, que o script mede; antes dele, uma barra de um botão */
+  :root:has(.editar__barra:not([hidden])) {
+    --barra-do-salvar: 7rem;
+    scroll-padding-bottom: calc(var(--barra-do-salvar) + var(--e-5));
+  }
+  .pagina-de-formulario .editar__barra {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    max-width: none;
+    padding-block: var(--e-3) var(--e-4);
+    border-top: 1px solid var(--fio);
+    background: var(--papel);
+  }
+}
+@media (min-width: 62rem) and (hover: hover) and (pointer: fine) {
+  .pagina-de-formulario .editar > .editar__indice {
+    position: sticky;
+    top: var(--e-6);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pagina-de-formulario .foto-em-fila {
+    transition: box-shadow 0.15s ease;
+  }
+}

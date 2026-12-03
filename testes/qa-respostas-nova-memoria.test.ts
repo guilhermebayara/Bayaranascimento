@@ -74,14 +74,15 @@ describe('Nova memória: as etapas', () => {
     expect(nova).not.toMatch(/target="_blank"/);
     expect(nova).toContain('Dá para criar o capítulo depois e colocar esta memória nele.');
   });
-  it('P135 revista pela 6A (Gui, 30/11): na correção, "Salvar" é o cheio em toda etapa, sem "Continuar", com "Voltar para a memória" em texto', () => {
-    const acoes = nova.slice(nova.indexOf('<div class="acoes acoes--etapas">'), nova.indexOf('</form>'));
-    const [correcao, caminho] = acoes.split(') : (');
-    expect(correcao).toContain('<a class="botao botao--leve acoes__saida" href={`/memorias/${memoria!.id}`}>Voltar para a memória</a>');
-    expect(correcao).toContain('<button type="submit" class="botao" data-salvar="publicada">Salvar</button>');
-    expect(correcao).not.toContain('data-etapa-continuar');
-    expect(correcao).not.toContain('data-etapa-voltar');
+  it('P135 revista pela 6A (Gui, 30/11) e pela MEM-43 (Gui, 2/12): em "Editar memória", "Salvar" é o cheio, sem "Continuar", com "Voltar para a memória" em texto', () => {
+    const editar = ler('src/pages/memorias/[id]/editar.astro');
+    const barra = editar.slice(editar.indexOf('<div class="editar__barra"'), editar.indexOf('</form>'));
+    expect(barra).toContain('<a class="botao botao--leve acoes__saida" href={`/memorias/${m.id}`}>Voltar para a memória</a>');
+    expect(barra).toContain('<button type="submit" class="botao" data-salvar>Salvar</button>');
+    expect(barra).not.toContain('data-etapa-continuar');
+    expect(barra).not.toContain('data-etapa-voltar');
     // No caminho (memória nova ou rascunho), "Voltar", "Continuar" e, só no fim, "Publicar memória"
+    const caminho = nova.slice(nova.indexOf('<div class="acoes acoes--etapas">'), nova.indexOf('</form>'));
     expect(caminho.indexOf('data-etapa-voltar')).toBeLessThan(caminho.indexOf('data-etapa-continuar'));
     expect(caminho.indexOf('Publicar memória')).toBeGreaterThan(caminho.indexOf('data-etapa-continuar'));
     expect(caminho).not.toContain('Salvar rascunho');

@@ -106,9 +106,11 @@ describe.skipIf(!(await temSqlite()))('Relato como conversa em um lote', async (
     const foto = Number(sql("INSERT INTO fotos (memoria_id, chave, enviada_por) VALUES (?, 'teste/ficha.jpg', 'gui')", id).lastInsertRowid);
     const ficha = { id, titulo: 'Memória de teste', ano: 2001, tipo: 'cotidiano', fotosMostradas: [foto], fotos: [{ id: foto, legenda: 'Foto da ficha.' }] };
     expect((await postar(memorias, '/api/memorias', ficha, gui)).status).toBe(200);
-    expect(versaoDaMemoria(id)).toBe(0);
-    expect((await postar(relatos, '/api/relatos', { memoria: id, por: 'gui', mensagens: [texto('O relato da ficha.')] }, gui)).status).toBe(201);
+    // Toda gravação da ficha sobe a versão, para a aba de "Editar memória" aberta antes (revisão MEM-44, ponto 4);
+    // a conversa relê a versão no pedido e grava normalmente
     expect(versaoDaMemoria(id)).toBe(1);
+    expect((await postar(relatos, '/api/relatos', { memoria: id, por: 'gui', mensagens: [texto('O relato da ficha.')] }, gui)).status).toBe(201);
+    expect(versaoDaMemoria(id)).toBe(2);
     conferirRelatos(banco.sqlite, id);
   });
 
@@ -162,23 +164,26 @@ describe.skipIf(!(await temSqlite()))('Relato como conversa em um lote', async (
     const { mensagens: [base, foto] } = await primeiro.json() as { mensagens: Mensagem[] };
     const ficha = { id, titulo: 'Memória de teste', ano: 2001, tipo: 'cotidiano', fotosMostradas: [fotoId], fotos: [{ id: fotoId, legenda: 'B' }] };
     expect((await postar(memorias, '/api/memorias', ficha, gui)).status).toBe(200);
-    expect(versaoDaMemoria(id)).toBe(2);
-    expect((await salvarDoGui([base, { ...foto, legenda: 'B' }])).status).toBe(200);
+    // A legenda da foto do relato confere a versão (+1), e a gravação da ficha a sobe de novo (+1, revisão MEM-44)
     expect(versaoDaMemoria(id)).toBe(3);
+    expect((await salvarDoGui([base, { ...foto, legenda: 'B' }])).status).toBe(200);
+    expect(versaoDaMemoria(id)).toBe(4);
     expect(linha('SELECT legenda FROM fotos WHERE id = ?', fotoId)).toEqual({ legenda: 'B' });
     conferirRelatos(banco.sqlite, id);
     const novaLegenda = { ...ficha, visibilidade: 'nucleos', nucleos: ['bayara-nascimento'], fotos: [{ id: fotoId, legenda: 'C' }] };
     expect((await postar(memorias, '/api/memorias', novaLegenda, gui)).status).toBe(200);
-    expect(versaoDaMemoria(id)).toBe(4);
+    expect(versaoDaMemoria(id)).toBe(5);
   });
 
-  it('restaurar pela lixeira uma foto sem relato conserva a versão da memória', async () => {
+  // Antes da revisão MEM-44, a foto sem relato conservava a versão; agora ela sobe, para a aba de "Editar memória"
+  // aberta antes receber 409 em vez de tirar a foto de novo sem saber (ponto 4)
+  it('restaurar pela lixeira uma foto sem relato sobe a versão da memória uma vez', async () => {
     const id = memoria('mem11-restaurar-foto-solta-do-relato');
     const foto = Number(sql("INSERT INTO fotos (memoria_id, chave, enviada_por, removida_em) VALUES (?, 'teste/ficha.jpg', 'gui', datetime('now'))", id).lastInsertRowid);
     const campos = new URLSearchParams({ acao: 'restaurar-foto', memoria: id, foto: String(foto) });
     expect((await postar(lixeira, '/api/lixeira', campos, gui)).status).toBe(303);
     expect(linha('SELECT removida_em FROM fotos WHERE id = ?', foto)).toEqual({ removida_em: null });
-    expect(versaoDaMemoria(id)).toBe(0);
+    expect(versaoDaMemoria(id)).toBe(1);
   });
 
   it('confere cada lote ao criar, publicar, editar, mover, apagar e acrescentar', async () => {

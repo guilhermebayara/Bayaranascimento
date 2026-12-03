@@ -800,6 +800,195 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     });
   });
 
+  // "Editar memória" numa tela só, com as fotos (MEM-43, Gui, 2/12): a ficha, a ordem das fotos, a foto da linha do
+  // tempo, as legendas e as fotos tiradas vão num pedido só, com a versão que a página leu, e num lote só
+  describe('MEM-43: editar a memória publicada numa tela só, com as fotos', () => {
+    const RECADO_MEMORIA_MUDOU = 'Esta memória mudou enquanto você editava. Abra de novo para ver como ficou.';
+    const gui = usuarioDe('gui');
+    const magno = usuarioDe('lucas-magno');
+    /** As fotos na ordem que a memória mostra: a da linha do tempo abre a página, e as outras vêm na ordem; as tiradas no fim */
+    const fotosDe = (id: string) =>
+      banco.sqlite.prepare('SELECT id, legenda, principal, removida_por AS r FROM fotos WHERE memoria_id = ? ORDER BY removida_em IS NOT NULL, principal DESC, ordem, id').all(id) as { id: number; legenda: string | null; principal: number; r: string | null }[];
+    /** A memória publicada do Gui, com a Elizete nela e três fotos enviadas por ele */
+    async function aMemoria(titulo: string) {
+      const ids = [1, 2, 3].map((n) => Number(banco.sqlite.prepare(`INSERT INTO fotos (chave, enviada_por) VALUES (?, 'gui')`).run(`teste/mem43-${titulo}-${n}.jpg`).lastInsertRowid));
+      const criada = await salvar(gui, {
+        titulo, ano: 2013, tipo, situacao: 'publicada', pessoas: ['gui', 'elizete'],
+        fotosMostradas: ids, fotos: ids.map((id, n) => ({ id, legenda: `Foto ${n + 1}`, principal: n === 0 })), envio: `${titulo} criação`,
+      });
+      expect(criada.status).toBe(201);
+      const id = criada.corpo.id as string;
+      /** O pedido da tela "Editar memória", como ela manda: a ficha inteira, as fotos na ordem e a versão lida */
+      const pedido = (extra: Record<string, unknown> = {}) => ({
+        id, titulo, ano: 2013, tipo, situacao: 'publicada', pessoas: ['gui', 'elizete'],
+        fotosMostradas: ids, fotos: ids.map((f, n) => ({ id: f, legenda: `Foto ${n + 1}`, principal: n === 0 })), versao: versaoDe(id), ...extra,
+      });
+      return { id, ids, pedido };
+    }
+
+    it('quem criou muda a ordem, a foto da linha do tempo e a legenda e tira uma foto, num pedido e num lote só', async () => {
+      const { id, ids, pedido } = await aMemoria('MEM-43 a ordem num lote');
+      const [a, b, c] = ids;
+      const versao = versaoDe(id);
+      const versoes = conta(`SELECT COUNT(*) AS n FROM versoes WHERE tipo = 'memoria' AND item_id = ?`, id);
+      // Conta os lotes que mexem na memória ou nas fotos dela
+      const lote = banco.batch.bind(banco);
+      const lotes: string[][] = [];
+      banco.batch = async (comandos) => {
+        if (comandos.some((x) => /UPDATE memorias|UPDATE fotos/.test(x.sql))) lotes.push(comandos.map((x) => x.sql));
+        return lote(comandos);
+      };
+      let resposta;
+      try {
+        resposta = await salvar(gui, pedido({ lugar: 'Porto Seguro', fotos: [{ id: c, legenda: 'Estrada', principal: false }, { id: a, legenda: 'Foto 1', principal: false }, { id: b, legenda: 'Foto 2', principal: true }].filter((f) => f.id !== a), envio: 'MEM-43 salvar' }));
+      } finally {
+        banco.batch = lote;
+      }
+      expect(resposta.status).toBe(200);
+      expect(resposta.corpo.versao).toBe(versao + 1);
+      expect(versaoDe(id)).toBe(versao + 1);
+      // A ordem nova, a principal e a legenda; a foto tirada vai para a lixeira com o nome de quem tirou
+      expect(fotosDe(id).map(({ id: f, legenda, principal }) => ({ f, legenda, principal }))).toEqual([
+        { f: b, legenda: 'Foto 2', principal: 1 },
+        { f: c, legenda: 'Estrada', principal: 0 },
+        { f: a, legenda: 'Foto 1', principal: 1 },
+      ]);
+      expect(linha<{ o: number }>('SELECT ordem AS o FROM fotos WHERE id = ?', c).o).toBeLessThan(linha<{ o: number }>('SELECT ordem AS o FROM fotos WHERE id = ?', b).o);
+      expect(fotosDe(id).map((f) => f.r)).toEqual([null, null, 'gui']);
+      expect(linha<{ l: string }>('SELECT lugar AS l FROM memorias WHERE id = ?', id).l).toBe('Porto Seguro');
+      // A versão de antes fica no histórico
+      expect(conta(`SELECT COUNT(*) AS n FROM versoes WHERE tipo = 'memoria' AND item_id = ?`, id)).toBe(versoes + 1);
+      // Um lote só: a ficha, a versão, a ordem, a principal e a foto tirada
+      expect(lotes).toHaveLength(1);
+      const [sqls] = lotes;
+      expect(sqls.some((s) => /UPDATE memorias SET versao = \?/.test(s))).toBe(true);
+      expect(sqls.some((s) => /UPDATE memorias SET titulo = \?/.test(s))).toBe(true);
+      expect(sqls.filter((s) => /UPDATE fotos SET memoria_id = \?, legenda = \?, principal = \?, ordem = \?/.test(s))).toHaveLength(2);
+      expect(sqls.some((s) => /UPDATE fotos SET removida_em/.test(s))).toBe(true);
+    });
+
+    it('a versão velha recebe 409 e nada é gravado, nem a ordem das fotos', async () => {
+      const { id, ids, pedido } = await aMemoria('MEM-43 versão velha');
+      const velha = pedido({ envio: 'MEM-43 velha' });
+      expect((await salvar(gui, pedido({ lugar: 'Outra aba', envio: 'MEM-43 outra aba' }))).status).toBe(200);
+      const antes = impressao();
+      expect(await salvar(gui, { ...velha, fotos: [...ids].reverse().map((f) => ({ id: f, principal: f === ids[2] })) })).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      expect(impressao()).toBe(antes);
+      expect(fotosDe(id).map((f) => f.id)).toEqual(ids);
+    });
+
+    it('o administrador de fora não muda o título, as fotos nem quem vê, e o banco fica igual', async () => {
+      const { pedido, ids } = await aMemoria('MEM-43 administrador');
+      const recusas: Record<string, unknown>[] = [
+        { titulo: 'Outro título' },
+        { fotos: [...ids].reverse().map((f, n) => ({ id: f, legenda: `Foto ${3 - n}`, principal: n === 2 })) },
+        { fotos: ids.map((f, n) => ({ id: f, legenda: `Foto ${n + 1}`, principal: n === 1 })) },
+        { fotos: ids.map((f, n) => ({ id: f, legenda: n === 0 ? 'Outra legenda' : `Foto ${n + 1}`, principal: n === 0 })) },
+        { visibilidade: 'nucleos', nucleos: [elizete.nucleos[0]] },
+      ];
+      for (const [n, extra] of recusas.entries()) {
+        const antes = impressao();
+        const r = await salvar(magno, pedido({ ...extra, envio: `MEM-43 administrador ${n}` }));
+        expect(r.status, JSON.stringify(extra)).toBe(403);
+        expect(impressao()).toBe(antes);
+      }
+      // A data, ela pode
+      expect((await salvar(magno, pedido({ ano: 2014, envio: 'MEM-43 administrador data' }))).status).toBe(200);
+    });
+
+    it('quem estava na memória não tira a foto que outra pessoa enviou, e o banco fica igual', async () => {
+      const { id, ids, pedido } = await aMemoria('MEM-43 foto de outra pessoa');
+      const antes = impressao();
+      const r = await salvar(elizete, pedido({ fotos: ids.slice(1).map((f, n) => ({ id: f, legenda: `Foto ${n + 2}`, principal: n === 0 })), envio: 'MEM-43 tirar a do Gui' }));
+      expect(r.status).toBe(403);
+      expect(impressao()).toBe(antes);
+      expect(fotosDe(id).every((f) => f.r === null)).toBe(true);
+    });
+
+    it('restaurar uma versão guarda a ordem das fotos de hoje e sobe a versão: a página aberta antes recebe 409', async () => {
+      const { id, ids, pedido } = await aMemoria('MEM-43 restaurar');
+      const aberta = pedido({ envio: 'MEM-43 aberta antes' });
+      const invertida = [...ids].reverse();
+      expect((await salvar(gui, pedido({ lugar: 'Depois', fotos: invertida.map((f) => ({ id: f, principal: f === ids[1] })), envio: 'MEM-43 inverter' }))).status).toBe(200);
+      const versao = linha<{ id: number }>(`SELECT id FROM versoes WHERE tipo = 'memoria' AND item_id = ? ORDER BY id LIMIT 1`, id).id;
+      const depois = versaoDe(id);
+      expect((await formulario(lixeira, '/api/lixeira', gui, { acao: 'restaurar-versao', memoria: id, versao: String(versao) })).erro).toBeNull();
+      const vista = fotosDe(id).map((f) => [f.id, f.principal]);
+      expect(vista).toEqual([[ids[1], 1], [ids[2], 0], [ids[0], 0]]);
+      expect(versaoDe(id)).toBe(depois + 1);
+      const antes = impressao();
+      expect(await salvar(gui, { ...aberta, versao: depois })).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+      expect(impressao()).toBe(antes);
+    });
+
+    // Revisão MEM-44, ponto 8: a versão de um rascunho que citava alguém de um laço "só eu vejo" não volta numa
+    // memória publicada sem essa pessoa. A restauração passa pela mesma conferência da edição: nada é gravado, e o
+    // recado é o de "Editar memória"
+    it('restaurar a versão de rascunho que cita quem só você vê é recusado com o recado da edição, sem mudar nada', async () => {
+      const { mensagemDaPessoaPrivada } = await import('../src/lib/memoria');
+      banco.sqlite.prepare(`INSERT INTO integrantes (id, nome, tipo, criado_por) VALUES ('mem44-secreta', 'Zuleica Secreta', 'pessoa', 'gui')`).run();
+      banco.sqlite.prepare(`INSERT INTO lacos_coracao (dono_id, pessoa_id, nome, privado) VALUES ('gui', 'mem44-secreta', 'amiga', 1)`).run();
+      const rascunho = await salvar(gui, { titulo: 'Aniversário da Zuleica', ano: 2013, tipo, situacao: 'rascunho', pessoas: ['gui', 'mem44-secreta'], envio: 'MEM-44 rascunho com a secreta' });
+      expect(rascunho.status).toBe(201);
+      const id = rascunho.corpo.id as string;
+      // Publicada sem ela e com outro título: a versão do rascunho fica no histórico
+      const publicada = await salvar(gui, { id, titulo: 'Um aniversário', ano: 2013, tipo, situacao: 'publicada', pessoas: ['gui'], envio: 'MEM-44 publicar sem a secreta' });
+      expect(publicada.status).toBe(200);
+      const versao = linha<{ id: number }>(`SELECT id FROM versoes WHERE tipo = 'memoria' AND item_id = ? AND json_extract(dados, '$.situacao') = 'rascunho' ORDER BY id DESC`, id).id;
+      const antes = impressao();
+      expect(await formulario(lixeira, '/api/lixeira', gui, { acao: 'restaurar-versao', memoria: id, versao: String(versao) })).toEqual({ status: 303, erro: mensagemDaPessoaPrivada(['Zuleica Secreta'], true) });
+      expect(impressao()).toBe(antes);
+      expect(linha('SELECT titulo FROM memorias WHERE id = ?', id)).toEqual({ titulo: 'Um aniversário' });
+      // Com o laço aberto, a mesma versão volta
+      banco.sqlite.prepare(`UPDATE lacos_coracao SET privado = 0 WHERE dono_id = 'gui' AND pessoa_id = 'mem44-secreta'`).run();
+      expect((await formulario(lixeira, '/api/lixeira', gui, { acao: 'restaurar-versao', memoria: id, versao: String(versao) })).erro).toBeNull();
+      expect(linha('SELECT titulo FROM memorias WHERE id = ?', id)).toEqual({ titulo: 'Aniversário da Zuleica' });
+    });
+
+    // Revisão MEM-44, ponto 4: no dia 25, muita gente toca em "Eu estava" enquanto quem criou corrige a ficha. Cada
+    // gravação que muda a ficha ou a galeria por fora da tela de editar sobe a versão no mesmo lote, e a aba de
+    // "Editar memória" aberta antes recebe 409 em vez de apagar o que a outra pessoa fez
+    it.each(['aceitar uma sugestão', 'entrar em Quem estava', 'acrescentar fotos', 'restaurar uma foto'] as const)(
+      'depois de %s, a aba de "Editar memória" aberta antes recebe 409, e o banco fica igual',
+      async (caso) => {
+        const giovanna = usuarioDe('giovanna');
+        const { id, pedido } = await aMemoria(`MEM-44 ${caso}`);
+        // A foto que vai voltar já estava tirada quando a aba abriu
+        const tirada = Number(banco.sqlite.prepare(`INSERT INTO fotos (memoria_id, chave, enviada_por, removida_em, removida_por, ordem) VALUES (?, ?, 'gui', datetime('now'), 'gui', 9)`).run(id, `teste/mem44-${id}.jpg`).lastInsertRowid);
+        if (caso === 'aceitar uma sugestão') {
+          expect((await formulario(sugestoes, '/api/sugestoes', giovanna, { memoria: id, acao: 'sugerir-dados', lugar: 'Caeté' })).erro).toBeNull();
+        }
+        if (caso === 'entrar em Quem estava') {
+          expect((await formulario(reacoes, '/api/reacoes', giovanna, { memoria: id, acao: 'reagir', alvo: 'memoria', simbolo: 'estava' })).erro).toBeNull();
+        }
+        // A aba abre aqui: a ficha inteira, as fotos e a versão de agora
+        const aberta = pedido({ lugar: 'Porto Seguro', envio: `MEM-44 ${caso} aba` });
+        const versao = versaoDe(id);
+        if (caso === 'aceitar uma sugestão') {
+          const sugestao = linha<{ id: number }>('SELECT id FROM sugestoes WHERE memoria_id = ?', id).id;
+          expect((await formulario(sugestoes, '/api/sugestoes', gui, { memoria: id, acao: 'aceitar', sugestao: String(sugestao) })).erro).toBeNull();
+          expect(linha('SELECT lugar FROM memorias WHERE id = ?', id)).toEqual({ lugar: 'Caeté' });
+        } else if (caso === 'entrar em Quem estava') {
+          expect((await formulario(reacoes, '/api/reacoes', giovanna, { memoria: id, acao: 'entrar' })).erro).toBeNull();
+          expect(conta(`SELECT COUNT(*) AS n FROM memoria_integrantes WHERE memoria_id = ? AND integrante_id = 'giovanna'`, id)).toBe(1);
+        } else if (caso === 'acrescentar fotos') {
+          const solta = Number(banco.sqlite.prepare(`INSERT INTO fotos (chave, enviada_por) VALUES (?, 'giovanna')`).run(`teste/mem44-solta-${id}.jpg`).lastInsertRowid);
+          const rota = await import('../src/pages/api/acrescentar-fotos');
+          const request = new Request('http://localhost/api/acrescentar-fotos', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost' }, body: JSON.stringify({ memoria: id, fotos: [{ id: solta }] }) });
+          expect((await rota.POST({ request, locals: { usuario: giovanna, tipos } } as never)).status).toBe(200);
+        } else {
+          expect(await formulario(lixeira, '/api/lixeira', gui, { acao: 'restaurar-foto', memoria: id, foto: String(tirada) })).toEqual({ status: 303, erro: null });
+          expect(linha('SELECT removida_em FROM fotos WHERE id = ?', tirada)).toEqual({ removida_em: null });
+        }
+        // A versão subiu uma vez, no mesmo lote da gravação
+        expect(versaoDe(id)).toBe(versao + 1);
+        const antes = impressao();
+        expect(await salvar(gui, aberta)).toEqual({ status: 409, corpo: { erro: RECADO_MEMORIA_MUDOU } });
+        expect(impressao()).toBe(antes);
+      },
+    );
+  });
+
   // "Quem pode ver" e as famílias num rascunho gravam na hora da escolha, num pedido próprio, com a chave e a
   // versão, nunca junto de uma etapa, e só para quem criou (Gui, 1º/12)
   describe('MEM-25: a escolha de quem vê no rascunho, num pedido próprio', () => {
@@ -1011,7 +1200,9 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
         expect(await resposta.json()).toEqual({ erro: RECADO_MEMORIA_MUDOU });
         expect(tentativas).toBe(1);
         expect(todosOsDados()).toBe(depoisDaPrimeira);
-        expect(linha('SELECT versao FROM memorias WHERE id = ?', id)).toEqual({ versao: 1 });
+        // A foto do relato confere a versão (+1), e toda gravação da ficha ou de uma foto também a sobe (+1), para a
+        // aba de "Editar memória" aberta antes (revisão MEM-44, ponto 4)
+        expect(linha('SELECT versao FROM memorias WHERE id = ?', id)).toEqual({ versao: 2 });
         expect(linha('SELECT legenda, removida_em FROM fotos WHERE id = ?', f)).toEqual({ legenda: legenda ? 'B' : 'A', removida_em: null });
       } finally {
         banco.batch = lote;

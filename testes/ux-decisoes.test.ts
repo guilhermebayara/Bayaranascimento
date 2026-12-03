@@ -30,7 +30,7 @@ describe('formulário de memória', () => {
     const api = fonte('src/pages/api/memorias.ts');
     expect(nova).toContain('Confira antes de publicar');
     expect(nova).toContain('Publicar memória');
-    expect(nova).toContain("'Memória publicada'");
+    expect(nova).toContain('<h2>Memória publicada</h2>');
     expect(nova + api).not.toMatch(/Memória guardada|Guardando…|antes de guardar/);
   });
 
@@ -200,11 +200,15 @@ describe('etapas da memória', () => {
   // MEM-41 (Gui, 2/12/2026): a sugestão não para quando a pessoa mexe nas famílias. Quem entra em "Quem estava"
   // soma as famílias dela, na criação e na correção, e nada sai sozinho (o servidor, em testes/familias-da-memoria.test.ts)
   it('as famílias de quem entra em "Quem estava" somam na etiqueta, com o aviso para conferir, e a restrita não muda', () => {
-    const nova = fonte('src/pages/nova.astro');
-    expect(nova).not.toContain('mexeuNosNucleos');
-    expect(nova).toContain('const somarFamilias = () => {');
-    expect(nova).toMatch(/if \(restrita\(\)\) return;/);
-    expect(nova).toContain('data-nucleos-sugeridos');
+    // A peça é uma só, na nova memória e em "Editar memória" (MEM-43)
+    const peca = fonte('src/lib/cliente/familias-da-memoria.ts');
+    expect(peca).not.toContain('mexeuNosNucleos');
+    expect(peca).toContain('const somarFamilias = () => {');
+    expect(peca).toMatch(/if \(restrita\(\)\) return;/);
+    for (const tela of ['src/pages/nova.astro', 'src/pages/memorias/[id]/editar.astro']) {
+      expect(fonte(tela)).toContain('ligarFamiliasDaMemoria(');
+      expect(fonte(tela)).toContain('data-nucleos-sugeridos');
+    }
   });
 
   it('pessoa e capítulo têm atalho para uma memória nova já preenchida', () => {

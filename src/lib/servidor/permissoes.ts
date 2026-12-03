@@ -545,7 +545,7 @@ export function podeJuntarCadastros(usuario: Usuario, fica: string, sai: string,
  */
 export function podeSugerirDados(usuario: Usuario, m: AcessoDaMemoria): Decisao {
   if (!podeVerMemoria(usuario, m) || m.situacao !== 'publicada') return nao('Memória não encontrada.');
-  if (m.criadaPor === usuario.pessoa) return nao('Você criou esta memória: corrija direto em “Corrigir esta memória”.');
+  if (m.criadaPor === usuario.pessoa) return nao('Você criou esta memória: mude direto em “Editar memória”.');
   return sim;
 }
 

@@ -1,6 +1,7 @@
 // Excluir e recuperar: memórias na lixeira, versões anteriores e fotos removidas.
 import type { APIRoute } from 'astro';
 import { apagada, mensagensDerivadas, textoDasMensagens, type Mensagem } from '../../lib/conversa';
+import { mensagemDaPessoaPrivada } from '../../lib/memoria';
 import { campo, conflitoNoFormulario, mesmaOrigem, voltar } from '../../lib/servidor/http';
 import { avisarQuemEstava, comoPublicoAntigo, paraQuemPassouAVer } from '../../lib/servidor/avisos';
 import { alcanceDaCorrecao, podeApagarDeVez, podeEditarMemoria, podeExcluirMemoria, podeVerVersao } from '../../lib/servidor/permissoes';
@@ -15,6 +16,7 @@ import {
   idsDasPessoasExcluidas,
   listarExcluidas,
   listarIntegrantes,
+  listarIntegrantesQueVe,
   listarNucleos,
   listarVersoes,
   descartarRascunhoDeRelato,
@@ -23,6 +25,7 @@ import {
   obterRascunhoQueFicou,
   obterRascunhoDeAntes,
   obterRelato,
+  pessoasQueSoVoceVe,
   restaurarExcluida,
   restaurarFoto,
   restaurarRascunhoDeRelato,
@@ -128,36 +131,61 @@ export const POST: APIRoute = async ({ request, locals, rewrite }) => {
   }
 
   if (acao === 'restaurar-versao') {
-    const decisao = podeEditarMemoria(usuario, memoria);
-    if (!decisao.ok) return voltar(request, pagina, { erro: decisao.motivo });
-    // Restaurar traz o título de volta: o administrador que corrige só os dados não restaura versões
-    if (alcanceDaCorrecao(usuario, memoria) !== 'tudo') return voltar(request, historico, { erro: 'Só quem criou a memória e quem está nela restauram uma versão, porque ela traz o título de volta.' });
-    const versao = (await listarVersoes<Memoria>('memoria', memoria.id))
-      .find((v) => v.id === Number(campo(dados, 'versao', 12)) && podeVerVersao(usuario, memoria, v.dados));
-    if (!versao) return voltar(request, historico, { erro: 'Versão não encontrada.' });
-    const antiga = versao.dados;
-    // Quem está na lixeira (excluir pessoa) volta na versão, escondido como hoje, para restaurar a pessoa devolvê-la
-    const existentes = new Set([...(await listarIntegrantes()).map((i) => i.id), ...(await idsDasPessoasExcluidas())]);
-    // Volta a ficha: título, data, tipo, lugar e pessoas. Quem vê, núcleos e fotos ficam como estão hoje,
-    // para uma restauração nunca abrir a memória a mais gente sem alguém decidir isso.
-    const restaurada: DadosDaMemoria = {
-      titulo: antiga.titulo,
-      ano: antiga.ano,
-      mes: antiga.mes ?? undefined,
-      dia: antiga.dia ?? undefined,
-      aproximada: Boolean(antiga.aproximada),
-      tipo: tipos.some((t) => t.id === antiga.tipo) ? antiga.tipo : memoria.tipo,
-      tipoOutro: antiga.tipoOutro ?? undefined,
-      lugar: antiga.lugar ?? undefined,
-      visibilidade: memoria.visibilidade,
-      situacao: memoria.situacao,
-      nucleos: memoria.nucleos,
-      integrantes: (antiga.integrantes ?? []).filter((i) => existentes.has(i)),
-      fotos: memoria.fotos.map((f) => ({ id: f.id, legenda: f.legenda ?? undefined, principal: f.principal })),
-    };
-    await atualizarMemoria(memoria, restaurada, usuario, []);
+    // A restauração sobe a versão da memória, conferida no lote: a tela "Editar memória" aberta antes dela recebe
+    // o recado de hoje em vez de gravar por cima (MEM-43). Se outra gravação chegou entre a leitura e o lote, a
+    // restauração lê a memória de novo e refaz a conta, com o público e as fotos de agora
+    let antes = memoria;
+    let restaurada: DadosDaMemoria | undefined;
+    const feito = await refazerSeAMemoriaMudou(async () => {
+      const agora = (await obterMemoria(usuario, id)) ?? memoria;
+      const decisao = podeEditarMemoria(usuario, agora);
+      if (!decisao.ok) return voltar(request, pagina, { erro: decisao.motivo });
+      // Restaurar traz o título de volta: o administrador que corrige só os dados não restaura versões
+      if (alcanceDaCorrecao(usuario, agora) !== 'tudo') return voltar(request, historico, { erro: 'Só quem criou a memória e quem está nela restauram uma versão, porque ela traz o título de volta.' });
+      const versao = (await listarVersoes<Memoria>('memoria', agora.id))
+        .find((v) => v.id === Number(campo(dados, 'versao', 12)) && podeVerVersao(usuario, agora, v.dados));
+      if (!versao) return voltar(request, historico, { erro: 'Versão não encontrada.' });
+      const antiga = versao.dados;
+      // Quem está na lixeira (excluir pessoa) volta na versão, escondido como hoje, para restaurar a pessoa devolvê-la
+      const existentes = new Set([...(await listarIntegrantes()).map((i) => i.id), ...(await idsDasPessoasExcluidas())]);
+      // Volta a ficha: título, data, tipo, lugar e pessoas. Quem vê, núcleos e fotos ficam como estão hoje,
+      // para uma restauração nunca abrir a memória a mais gente sem alguém decidir isso. As fotos vão na ordem
+      // que a memória mostra, e a ordem fica a de hoje
+      restaurada = {
+        titulo: antiga.titulo,
+        ano: antiga.ano,
+        mes: antiga.mes ?? undefined,
+        dia: antiga.dia ?? undefined,
+        aproximada: Boolean(antiga.aproximada),
+        tipo: tipos.some((t) => t.id === antiga.tipo) ? antiga.tipo : agora.tipo,
+        tipoOutro: antiga.tipoOutro ?? undefined,
+        lugar: antiga.lugar ?? undefined,
+        visibilidade: agora.visibilidade,
+        situacao: agora.situacao,
+        nucleos: agora.nucleos,
+        integrantes: (antiga.integrantes ?? []).filter((i) => existentes.has(i)),
+        fotos: agora.fotos.map((f) => ({ id: f.id, legenda: f.legenda ?? undefined, principal: f.principal })),
+      };
+      // A mesma conferência de "Editar memória" para quem só existe num laço "só eu vejo" (revisão MEM-44, ponto 8): a
+      // versão de um rascunho pode citar alguém que a memória publicada nunca mostrou. Com essa citação, nada é
+      // gravado, e o recado é o da edição. A escolha ("abrir para todos" ou "sem citar") fica na tela de editar
+      if (agora.situacao === 'publicada') {
+        const soMinhas = await pessoasQueSoVoceVe(usuario);
+        const privadas = restaurada.integrantes.filter((i) => soMinhas.has(i));
+        if (privadas.length > 0) {
+          const visiveis = await listarIntegrantesQueVe(usuario);
+          const nomes = privadas.map((p) => visiveis.find((i) => i.id === p)?.nome ?? p);
+          return voltar(request, historico, { erro: mensagemDaPessoaPrivada(nomes, true) });
+        }
+      }
+      antes = agora;
+      await atualizarMemoria(agora, restaurada, usuario, [], { conferir: true });
+      return undefined;
+    });
+    if (feito instanceof MemoriaMudou) return voltar(request, historico, { erro: RECADO_MEMORIA_MUDOU });
+    if (feito) return feito;
     // Restaurar é uma correção: quem a versão devolve a "Quem estava" recebe o aviso (QA de 23/11/2026, docs/historico/qa/2026-11-23-relatorio.md)
-    await avisarQuemEstava({ ...memoria, integrantes: restaurada.integrantes }, memoria.integrantes, usuario);
+    await avisarQuemEstava({ ...antes, integrantes: restaurada!.integrantes }, antes.integrantes, usuario);
     return voltar(request, pagina, { ok: 'Versão restaurada. A versão que estava no ar foi para o histórico.' });
   }
 

@@ -93,7 +93,7 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
     )
   }
 
-  {!dados && <p class="dica">Esta memória é sua: corrija direto em <a href={`/nova?id=${memoria.id}`}>Corrigir esta memória</a>.</p>}
+  {!dados && <p class="dica">Esta memória é sua: mude direto em <a href={`/memorias/${memoria.id}/editar`}>Editar memória</a>.</p>}
 </Pagina>
 
 <script>

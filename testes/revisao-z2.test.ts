@@ -1090,7 +1090,9 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
 
     it('a tela só mostra a etapa do relato enquanto a memória não foi publicada', () => {
       const nova = readFileSync('src/pages/nova.astro', 'utf-8');
-      expect(nova).toMatch(/!publicada && \(\s*<section data-etapa="Relato">/);
+      // A memória publicada não abre aqui: vai para "Editar memória", que não tem a etapa do relato (MEM-43)
+      expect(nova).toContain("if (memoria?.situacao === 'publicada') return Astro.redirect(`/memorias/${memoria.id}/editar`);");
+      expect(readFileSync('src/pages/memorias/[id]/editar.astro', 'utf-8')).not.toMatch(/data-relato-por|data-etapa="Relato"/);
       // E o script só manda o relato quando o seletor "quem conta" existe, que mora nessa etapa
       expect(nova).toContain(`const relatoPor = form.querySelector<HTMLSelectElement>('[data-relato-por]');`);
       expect(nova).toMatch(/relato:\s*relatoPor && por && \(relato\.trim\(\) \|\| mensagensDoRelato\.length\)/);

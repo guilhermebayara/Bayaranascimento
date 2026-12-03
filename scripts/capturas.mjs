@@ -195,8 +195,8 @@ const PAGINAS = [
   { nome: 'ajustes-2-pessoa-mural', url: '/pessoas/gui?ver=mural', como: 'giovanna', larguras: TODAS, desde: '#memorias-com', corte: 2400 },
   { nome: 'ajustes-2-pessoa-lista', url: '/pessoas/gui?ver=lista', como: 'giovanna', larguras: TODAS, desde: '#memorias-com', corte: 2400 },
   { nome: 'ajustes-3-capitulo-quem-aparece', url: '/capitulos/natais', como: 'giovanna', larguras: TODAS, corte: 1700 },
-  // Parte 2: a zona de perigo da correção (a frase da abertura e o resumo ao lado saíram em 18/11/2026)
-  { nome: 'ajustes-4-correcao-abertura-e-zona', url: '/nova?id=2025-natal', larguras: TODAS, antes: etapa(5) },
+  // Parte 2: a zona de perigo de "Editar memória" (a correção em etapas deu lugar a ela na MEM-43, 2/12/2026)
+  { nome: 'ajustes-4-editar-memoria-zona', url: '/memorias/2025-natal/editar', larguras: TODAS },
   { nome: 'ajustes-5-rascunho-quem-estava', url: '/nova?id=2024-almoco-de-domingo', larguras: TODAS, antes: etapa(2) },
   { nome: 'ajustes-5-relato', url: '/memorias/2025-natal/relato', larguras: TODAS },
   { nome: 'ajustes-6-capitulo-editar-zona', url: '/capitulos/natais/editar', larguras: TODAS },
@@ -210,11 +210,9 @@ const PAGINAS = [
   { nome: 'formularios-1-nova-1-erro', url: '/nova', larguras: TODAS, antes: (pagina) => pagina.locator('[data-etapa-continuar]').click() },
   { nome: 'formularios-1-nova-2-data-vazia', url: '/nova', larguras: TODAS, antes: ateAFrase },
   { nome: 'formularios-1-nova-2-data-so-o-ano', url: '/nova', larguras: TODAS, antes: async (pagina) => (await ateAFrase(pagina), pagina.locator('[data-anos] button').nth(5).click()) },
-  { nome: 'formularios-1-correcao-2-data-completa', url: '/nova?id=2025-natal', larguras: TODAS, antes: etapa(1) },
-  { nome: 'formularios-1-correcao-3-quem-estava', url: '/nova?id=2025-natal', larguras: TODAS, antes: etapa(2) },
-  { nome: 'formularios-1-correcao-4-fotos', url: '/nova?id=2025-natal', larguras: TODAS, antes: etapa(3) },
-  { nome: 'formularios-1-correcao-5-capitulo-e-temas', url: '/nova?id=2025-natal', larguras: TODAS, antes: etapa(4) },
-  { nome: 'formularios-1-correcao-6-quem-ve', url: '/nova?id=2025-natal', larguras: TODAS, antes: etapa(5) },
+  // "Editar memória" (MEM-43), no lugar da correção em etapas
+  { nome: 'formularios-1-editar-memoria', url: '/memorias/2013-estrada-ate-porto-seguro/editar', como: 'giovanna', larguras: TODAS },
+  { nome: 'formularios-1-editar-memoria-admin', url: '/memorias/2013-estrada-ate-porto-seguro/editar', como: 'lucas-magno', larguras: TODAS },
   { nome: 'formularios-1-rascunho-5-relato', url: '/nova?id=2024-almoco-de-domingo', larguras: TODAS, antes: etapa(4) },
   { nome: 'formularios-1-rascunho-7-resumo', url: '/nova?id=2024-almoco-de-domingo', larguras: TODAS, antes: etapa(6) },
   { nome: 'formularios-2-relato', url: '/memorias/2025-natal/relato', larguras: TODAS },

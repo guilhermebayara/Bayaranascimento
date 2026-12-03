@@ -1444,6 +1444,10 @@ export async function atualizarMemoria(
         WHERE f.relato_id IS NOT NULL AND f.legenda IS NOT json_extract(j.value, '$[1]')`,
       valores: [JSON.stringify(dados.fotos.map((f) => [f.id, f.legenda ?? null]))],
     } : undefined)] : []),
+    // Toda gravação da ficha sobe a versão, também a que não confere (aceitar uma sugestão, entrar em "Quem
+    // estava"): a aba de "Editar memória" aberta antes recebe 409 em vez de apagar o que outra pessoa fez
+    // (revisão MEM-44, ponto 4). A que confere sem condição já subiu a partir da lida.
+    ...(!precisaConferir || soPelasLegendas ? [subirVersao(anterior.id)] : []),
     ...antes,
     db()
       .prepare(`INSERT INTO versoes (tipo, item_id, dados, autor) VALUES ('memoria', ?, ?, ?)`)
@@ -1768,8 +1772,11 @@ export async function listarFotosRemovidas(memoriaId: string): Promise<(Foto & {
 export async function restaurarFoto(id: number, memoria: Pick<Memoria, 'id' | 'versao'>, usuario: Usuario): Promise<boolean> {
   const autorizada = 'id = ? AND memoria_id = ? AND (enviada_por = ? OR removida_por = ?) AND removida_em IS NOT NULL';
   const valores = [id, memoria.id, usuario.pessoa, usuario.pessoa];
-  const [, resultado] = await loteDaMemoria([
+  const [, , resultado] = await loteDaMemoria([
     conferirVersao(memoria.id, memoria.versao, { sql: `SELECT 1 FROM fotos WHERE ${autorizada} AND relato_id IS NOT NULL`, valores }),
+    // A foto que volta muda a galeria: a versão sobe, e a aba de "Editar memória" aberta antes recebe 409 em vez
+    // de tirá-la de novo sem saber (revisão MEM-44, ponto 4)
+    db().prepare(`UPDATE memorias SET versao = versao + 1 WHERE id = ? AND EXISTS (SELECT 1 FROM fotos WHERE ${autorizada})`).bind(memoria.id, ...valores),
     db().prepare(`UPDATE fotos SET removida_em = NULL, removida_por = NULL, principal = 0 WHERE ${autorizada}`).bind(...valores),
   ]);
   return (resultado.meta.changes ?? 0) > 0;
@@ -3233,6 +3240,9 @@ export async function acrescentarFotos(memoriaId: string, itens: { id: number; l
     // A principal é conferida no fim do lote, no banco: a única foto da memória pode ter sido tirada entre a
     // leitura e o lote (Z2, o outro lado da corrida do D8)
     comandoDaPrincipal(memoriaId),
+    // As fotos novas mudam a galeria: a versão sobe, e a aba de "Editar memória" aberta antes recebe 409 em vez
+    // de gravar uma lista de fotos sem elas (revisão MEM-44, ponto 4)
+    subirVersao(memoriaId),
   ]);
   return validos.length;
 }

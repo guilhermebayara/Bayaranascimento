@@ -37,7 +37,7 @@ const quemRestaura = voceOuOsOutrosAdmins(usuario.pessoa, await listarIntegrante
             {relatos === 1 ? ' 1 relato' : ` ${relatos} relatos`}, inclusive os que outras pessoas escreveram.
           </p>
           <p>Nada é apagado de vez: a memória vai para a lixeira, e {quemRestaura} {quemRestaura === 'você' ? 'pode' : 'podem'} restaurar tudo como estava.</p>
-          <p>Se a ideia é só corrigir alguma coisa, prefira <a href={`/nova?id=${memoria.id}`}>corrigir a memória</a>.</p>
+          <p>Se a ideia é só corrigir alguma coisa, prefira <a href={`/memorias/${memoria.id}/editar`}>editar a memória</a>.</p>
         </>
       )
     }

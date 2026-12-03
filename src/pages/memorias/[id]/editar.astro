@@ -1,0 +1,565 @@
+---
+// "Editar memória" (MEM-43, Gui, 2/12/2026; docs/regras/formularios.md, "Editar memória numa tela só"). A memória
+// publicada se edita numa página só, com um "Salvar": a ficha toda e as fotos (a ordem, a foto da linha do tempo,
+// as legendas, tirar e acrescentar). É a proposta A do conceito, com o bloco do título e do tipo na cor do tipo,
+// que veio da B. No computador, a lista das partes fica à esquerda; com o mouse, ela acompanha a rolagem e
+// "Salvar" fica preso embaixo da tela. As permissões são as de sempre (src/lib/servidor/permissoes.ts): quem não
+// pode editar volta para a memória, e a rota confere tudo de novo. O endereço antigo, /nova?id=, leva para cá.
+import '../../../visual/telas/editar-memoria.css';
+import Pagina from '../../../components/formularios/Pagina.astro';
+import CampoData from '../../../components/CampoData.astro';
+import QuemEstava from '../../../components/QuemEstava.astro';
+import Segmentado from '../../../components/visual/Segmentado.astro';
+import LinhaDeEstado from '../../../components/visual/LinhaDeEstado.astro';
+import ZonaDePerigo from '../../../components/visual/ZonaDePerigo.astro';
+import SemScript from '../../../components/formularios/SemScript.astro';
+import { fontesDaFoto } from '../../../lib/copias-das-fotos';
+import { lerEdicaoDaMemoria } from '../../../lib/servidor/edicao-da-memoria';
+import { TIPO_OUTRO } from '../../../lib/tipos';
+import { estiloDoTipo } from '../../../lib/visual';
+
+const { usuario } = Astro.locals;
+const edicao = await lerEdicaoDaMemoria(usuario, Astro.params.id ?? '', Astro.locals.tipos);
+if (!edicao) return new Response('Memória não encontrada', { status: 404 });
+if (edicao.semPermissao) return Astro.redirect(`/memorias/${edicao.memoria.id}`);
+const e = edicao;
+const m = e.memoria;
+// O rascunho continua no caminho da nova memória, que guarda a cada passo
+if (m.situacao !== 'publicada') return Astro.redirect(`/nova?${new URLSearchParams({ id: m.id })}`);
+const restrita = m.visibilidade === 'nucleos';
+const EXPLICA_QUEM_VE = {
+  todos: 'Todo mundo que entra no acervo vê esta memória. Dá para mudar depois.',
+  nucleos: e.familiaUnica
+    ? `Só quem é da família ${e.familiaUnica.nome} vê. Quem não pode ver não fica sabendo que a memória existe.`
+    : 'Só quem é das famílias escolhidas abaixo vê. Quem não pode ver não fica sabendo que a memória existe.',
+};
+const deQuemCriou = new Set(e.deQuemCriou);
+const naoMexeNasFotos = e.soDados;
+---
+
+<Pagina titulo="Editar memória" aba={`Editar memória: ${m.titulo}`} nucleos={m.nucleos} semAbertura>
+  <div class="editar" data-editar>
+    <header class="editar__alto">
+      <p class="rotulo suave">
+        <a class="acao acao--quieta" href={`/memorias/${m.id}`}>Voltar para a memória</a>
+      </p>
+      <h1 class="t-2 editar__titulo-da-pagina">Editar memória</h1>
+      {
+        e.soDados && (
+          <p class="dica editar__nota">
+            Como administrador, você corrige os dados desta memória: data, lugar, tipo de momento, quem estava, capítulos e temas. O título, as fotos e quem pode ver ficam com quem criou e com quem estava nela.
+          </p>
+        )
+      }
+    </header>
+
+    <nav class="editar__indice" aria-label="Partes da memória">
+      <ul>
+        <li><a href="#o-que-aconteceu">O que aconteceu</a></li>
+        <li><a href="#fotos">Fotos</a></li>
+        <li><a href="#quando-e-onde">Quando e onde</a></li>
+        <li><a href="#quem-estava">Quem estava</a></li>
+        <li><a href="#capitulos-e-temas">Capítulos e temas</a></li>
+        <li><a href="#quem-pode-ver">Quem pode ver</a></li>
+      </ul>
+    </nav>
+
+    <form class="formulario editar__formulario" data-formulario-edicao data-id={m.id} data-versao={m.versao} novalidate>
+      {/* --- O título e o tipo, num bloco na cor do tipo, como a abertura da memória (veio da proposta B) --- */}
+      <fieldset class="editar__parte editar__abertura" id="o-que-aconteceu" data-bloco-do-tipo style={estiloDoTipo(m.tipo)}>
+        <legend>O que aconteceu?</legend>
+        <label class="campo editar__campo-do-titulo">
+          <span>Título</span>
+          <input type="text" name="titulo" required maxlength="120" autocomplete="off" value={m.titulo} readonly={e.soDados} aria-describedby={e.soDados ? 'titulo-so-dados' : undefined} />
+        </label>
+        {e.soDados && <p class="dica" id="titulo-so-dados">O título fica com quem criou e com quem estava na memória.</p>}
+        <div class="campo">
+          <span id="rotulo-tipo">Que tipo de momento foi?</span>
+          <div role="radiogroup" aria-labelledby="rotulo-tipo" class="tipos-de-momento">
+            <div class="opcoes">
+              {
+                e.tiposAVista.map((tipo) => (
+                  <label class="opcao" style={estiloDoTipo(tipo.id)}>
+                    <input type="radio" name="tipo" value={tipo.id} checked={tipo.id === m.tipo} required />
+                    <span class="tipo">{tipo.rotulo}</span>
+                  </label>
+                ))
+              }
+            </div>
+            {
+              e.tiposRecolhidos.length > 0 && (
+                <details class="mais-opcoes" open={e.tiposRecolhidos.some((t) => t.id === m.tipo)}>
+                  <summary>Ver mais tipos ({e.tiposRecolhidos.length})</summary>
+                  <div class="opcoes">
+                    {e.tiposRecolhidos.map((tipo) => (
+                      <label class="opcao" style={estiloDoTipo(tipo.id)}>
+                        <input type="radio" name="tipo" value={tipo.id} checked={tipo.id === m.tipo} required />
+                        <span class="tipo">{tipo.rotulo}</span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              )
+            }
+          </div>
+        </div>
+        <label class="campo" data-tipo-outro hidden={m.tipo !== TIPO_OUTRO}>
+          <span>O que foi? <small>(opcional)</small></span>
+          <input type="text" name="tipoOutro" maxlength="40" autocomplete="off" value={m.tipoOutro ?? ''} placeholder="Ex.: Formatura" />
+        </label>
+      </fieldset>
+
+      {/* --- As fotos: uma por linha, cada uma com a legenda, a escolha da linha do tempo e a ordem ------ */}
+      <fieldset class="editar__parte editar__fotos" id="fotos">
+        <legend>Fotos</legend>
+        {
+          naoMexeNasFotos ? (
+            <p class="dica">A ordem, a foto da linha do tempo e as legendas ficam com quem criou e com quem estava na memória. Você pode tirar uma foto: ela vai para a lixeira, com o seu nome.</p>
+          ) : m.fotos.length > 0 ? (
+            <p class="dica">A foto marcada em “Usar na linha do tempo” abre a memória e fica no alto. Use “Subir” e “Descer”, ou arraste pela alça, para mudar a ordem das outras.</p>
+          ) : (
+            <p class="dica">Esta memória ainda não tem fotos.</p>
+          )
+        }
+        <p class="so-leitor" aria-live="polite" data-voz-das-fotos></p>
+        <ol class="editar-fotos" data-fotos-da-memoria data-travadas={naoMexeNasFotos ? '' : undefined}>
+          {e.fotos.map((foto) => (
+            <li class="foto-em-fila" data-foto data-foto-id={foto.id} data-mostrada>
+              <div class="foto-em-fila__foto">
+                <div class="foto__papel">{foto.chave ? <img {...fontesDaFoto(foto, 'pequena', '120px')} alt="" /> : <div class="foto__reserva">Foto</div>}</div>
+              </div>
+              <div class="foto-em-fila__campos">
+                <p class="foto-em-fila__posicao ficha suave" data-posicao />
+                <label class="campo">
+                  <span>Legenda</span>
+                  <input type="text" data-legenda maxlength="200" value={foto.legenda ?? ''} readonly={naoMexeNasFotos} />
+                </label>
+                <label class="marcar">
+                  <input type="radio" name="fotoPrincipal" value={foto.id} checked={foto.principal} disabled={naoMexeNasFotos} data-principal />
+                  <span>Usar na linha do tempo</span>
+                </label>
+              </div>
+              <div class="foto-em-fila__acoes" hidden data-espera-o-script>
+                {!naoMexeNasFotos && (
+                  <>
+                    <button type="button" class="acao acao--quieta" data-mover="-1" aria-label="Subir esta foto">
+                      Subir
+                    </button>
+                    <button type="button" class="acao acao--quieta" data-mover="1" aria-label="Descer esta foto">
+                      Descer
+                    </button>
+                  </>
+                )}
+                {foto.podeTirar ? (
+                  <button type="button" class="acao acao--quieta" data-tirar>
+                    Tirar foto
+                  </button>
+                ) : (
+                  <p class="dica foto-em-fila__so-quem">Só quem enviou e os administradores tiram.</p>
+                )}
+              </div>
+              {!naoMexeNasFotos && (
+                <span class="foto-em-fila__alca" data-alca aria-hidden="true" title="Arrastar para mudar a ordem">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+              )}
+              <p class="foto-tirada" data-so-tirada>
+                <span>Esta foto sai quando você salvar.</span>
+                <button type="button" class="acao" data-desfazer>
+                  Desfazer
+                </button>
+              </p>
+            </li>
+          ))}
+        </ol>
+        {
+          !naoMexeNasFotos && (
+            <label class="botao botao--leve botao--arquivo editar__acrescentar" hidden data-espera-o-script>
+              Acrescentar fotos
+              <input type="file" accept="image/*" multiple data-acrescentar-fotos class="oculto-visualmente" />
+            </label>
+          )
+        }
+      </fieldset>
+
+      <fieldset class="editar__parte" id="quando-e-onde">
+        <legend>Quando e onde?</legend>
+        <div class="campos-da-data">
+          <CampoData ano={m.ano || undefined} mes={m.mes} dia={m.dia} obrigatorio />
+        </div>
+        <label class="marcar">
+          <input type="checkbox" name="aproximada" checked={m.aproximada} />
+          <span>Não tenho certeza da data</span>
+        </label>
+        <label class="campo">
+          <span>Lugar <small>(opcional)</small></span>
+          <input type="text" name="lugar" maxlength="120" value={m.lugar ?? ''} placeholder="Ex.: Belo Horizonte" />
+        </label>
+      </fieldset>
+
+      <div class="editar__parte" id="quem-estava">
+        <QuemEstava integrantes={e.integrantes} marcados={e.marcados} grupos={e.gruposDePessoas} proximos={e.proximos} eu={usuario.pessoa} />
+      </div>
+
+      <fieldset class="editar__parte" id="capitulos-e-temas">
+        <legend>Capítulos e temas</legend>
+        {
+          e.capitulosReunidos.length > 0 && (
+            <div class="campo">
+              <span id="rotulo-capitulos">Faz parte de algum capítulo?</span>
+              <div class="opcoes" role="group" aria-labelledby="rotulo-capitulos">
+                {e.capitulosReunidos.map((c) => (
+                  <label class="opcao">
+                    <input type="checkbox" name="capitulos" value={c.id} checked={m.capitulos.includes(c.id)} />
+                    <span>{c.titulo}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )
+        }
+        <label class="campo">
+          <span>Temas</span>
+          <input type="text" name="temas" maxlength="500" autocomplete="off" list="lista-de-temas" value={e.temasDaMemoria} placeholder="Ex.: viagens, casas onde moramos" />
+          <span class="dica">Separados por vírgula.</span>
+        </label>
+        <datalist id="lista-de-temas">
+          {e.todosOsTemas.map((t) => <option value={t.nome} />)}
+        </datalist>
+      </fieldset>
+
+      <fieldset class="editar__parte quem-pode-ver" id="quem-pode-ver">
+        <legend>Quem pode ver?</legend>
+        <div class="quem-pode-ver__escolha">
+          <Segmentado
+            rotulo="Quem pode ver"
+            nome="visibilidade"
+            travado={e.travaQuemVe}
+            explicacao="quem-ve-explica"
+            opcoes={[
+              { valor: 'todos', texto: 'Toda a família', atual: !restrita },
+              { valor: 'nucleos', texto: e.familiaUnica ? `Só a família ${e.familiaUnica.nome}` : 'Famílias escolhidas', atual: restrita },
+            ]}
+          />
+          <p class="dica" id="quem-ve-explica" data-quem-ve-explica={e.travaQuemVe ? undefined : JSON.stringify(EXPLICA_QUEM_VE)}>
+            {e.travaQuemVe ? `Só ${e.quemCriou}, que criou a memória, muda quem pode ver.` : restrita ? EXPLICA_QUEM_VE.nucleos : EXPLICA_QUEM_VE.todos}
+          </p>
+        </div>
+        <div class="campo quem-pode-ver__familias" data-familias data-familia-unica={e.familiaUnica?.id} hidden={restrita && Boolean(e.familiaUnica)}>
+          <span id="rotulo-nucleos" data-rotulo-nucleos>{restrita ? 'Quais famílias podem ver?' : 'De quais famílias é esta memória?'}</span>
+          <div class="opcoes" role="group" aria-labelledby="rotulo-nucleos">
+            {e.nucleos.map((n) => (
+              <label class="opcao" hidden={restrita && !deQuemCriou.has(n.id)}>
+                <input type="checkbox" name="nucleos" value={n.id} checked={m.nucleos.includes(n.id)} disabled={e.travaNucleos} data-de-quem-criou={deQuemCriou.has(n.id) ? '' : undefined} />
+                <span>{n.nome}</span>
+              </label>
+            ))}
+          </div>
+          <p class="dica" data-nucleos-explica hidden={restrita}>Todos veem. As famílias marcadas servem para achar a memória no filtro de família.</p>
+          <p class="dica" data-nucleos-sugeridos hidden>Marcamos as famílias de quem estava na memória. Confira e mude se precisar.</p>
+        </div>
+        <script type="application/json" data-familias-pessoas set:html={JSON.stringify(e.familiasPorPessoa).replace(/</g, '\\u003c')} />
+      </fieldset>
+
+      {/* Salvar com alguém que só você vê: o servidor recusa com o nome, e a pessoa escolhe aqui */}
+      <div class="privada" data-privada role="alert" hidden>
+        <p class="privada__frase" data-privada-frase></p>
+        <div class="privada__escolhas">
+          <button type="button" class="botao botao--leve" data-privada-escolha="abrir"></button>
+          <button type="button" class="botao botao--leve" data-privada-escolha="sem-citar"></button>
+          <button type="button" class="botao botao--leve" data-privada-escolha="voltar">Voltar e revisar</button>
+        </div>
+      </div>
+
+      {/* Um caminho só de gravação: sem script, no lugar da barra do "Salvar", o recado de sempre. Com o mouse,
+          a barra fica presa embaixo da tela; no toque, ela fica no fim da página (docs/visual.md) */}
+      <SemScript />
+      <div class="editar__barra" hidden data-espera-o-script data-barra-do-salvar>
+        <LinhaDeEstado lugar="acoes" escondida />
+        <div class="acoes">
+          <a class="botao botao--leve acoes__saida" href={`/memorias/${m.id}`}>Voltar para a memória</a>
+          <button type="submit" class="botao" data-salvar>Salvar</button>
+        </div>
+      </div>
+    </form>
+
+    {
+      e.podeExcluir && (
+        <div class="editar__perigo">
+          <ZonaDePerigo>
+            <p>A memória vai para a lixeira, com as fotos e os relatos, e pode ser restaurada.</p>
+            <a class="acao" href={`/memorias/${m.id}/excluir`}>
+              Excluir esta memória
+            </a>
+          </ZonaDePerigo>
+        </div>
+      )
+    }
+  </div>
+</Pagina>
+
+<script>
+  import { ligarCamposDeAno } from '../../../lib/cliente/etapas';
+  import { ligarDatas } from '../../../lib/cliente/datas';
+  import { ligarQuemEstava } from '../../../lib/cliente/quem-estava';
+  import { ligarFamiliasDaMemoria } from '../../../lib/cliente/familias-da-memoria';
+  import { Falha, FRASES, linhaFixa, paraFalha } from '../../../lib/cliente/estado';
+  import { scriptCarregou } from '../../../lib/cliente/sem-script';
+  import { ligarOrdemDasFotos } from '../../../lib/cliente/ordem-das-fotos';
+  import { enviarFoto } from '../../../lib/cliente/fotos';
+  import { associarIds, ligarPessoasNovas, type NomeEnviado, type PessoaResolvida } from '../../../lib/cliente/pessoas-novas';
+  import { LINHA } from '../../../lib/linha-de-estado';
+
+  const form = document.querySelector<HTMLFormElement>('[data-formulario-edicao]');
+  if (form) {
+    // O script carregou: sai o recado "O site ainda não terminou de carregar." e aparece o que grava
+    scriptCarregou(document);
+    const id = form.dataset.id!;
+    let versao = Number(form.dataset.versao);
+    const linha = linhaFixa(form.querySelector<HTMLElement>('[data-linha-de-estado]')!);
+    const botao = form.querySelector<HTMLButtonElement>('[data-salvar]')!;
+
+    // A linha só aparece quando a pessoa mexe: "Você mudou esta memória · falta salvar"
+    const mudou = () => {
+      if (['recusado', 'falhou', 'sem-rede', 'demorando'].includes(linha.estado)) return;
+      linha.repouso('pendente', LINHA.mudou);
+    };
+    form.addEventListener('input', mudou);
+    form.addEventListener('change', (ev) => ev.isTrusted && mudou());
+
+    // Com o mouse, "Salvar" fica preso embaixo da tela. A rolagem do foco desconta a altura da barra
+    // (scroll-padding, em editar-memoria.css): o campo com foco nunca fica escondido atrás dela
+    const barra = form.querySelector<HTMLElement>('[data-barra-do-salvar]');
+    if (barra && 'ResizeObserver' in window) {
+      new ResizeObserver(() => document.documentElement.style.setProperty('--barra-do-salvar', `${barra.offsetHeight}px`)).observe(barra);
+    }
+
+    ligarCamposDeAno(form);
+    ligarDatas(form, [{ ano: 'ano', mes: 'mes', dia: 'dia' }]);
+    // "Adicionar alguém que não está no acervo" e o "Cadastrar" da busca: a mesma peça da nova memória (revisão MEM-44)
+    const pessoasNovas = ligarPessoasNovas(form);
+    const quemEstava = form.querySelector<HTMLElement>('[data-quem-estava]');
+    if (quemEstava) ligarQuemEstava(quemEstava, (nome) => pessoasNovas.adicionar(nome));
+    const pessoasMarcadas = () => [...form.querySelectorAll<HTMLInputElement>('input[name="pessoas"]:checked')].map((c) => c.value);
+    ligarFamiliasDaMemoria(form, pessoasMarcadas());
+
+    // "Outro" abre o campo, e o bloco do título acompanha a cor do tipo escolhido
+    const campoOutro = form.querySelector<HTMLElement>('[data-tipo-outro]');
+    const bloco = form.querySelector<HTMLElement>('[data-bloco-do-tipo]');
+    for (const radio of form.querySelectorAll<HTMLInputElement>('input[name="tipo"]')) {
+      radio.addEventListener('change', () => {
+        if (campoOutro) campoOutro.hidden = radio.value !== 'outro';
+        bloco?.setAttribute('style', radio.closest('label')?.getAttribute('style') ?? '');
+      });
+    }
+
+    // As fotos: a ordem, a principal, tirar e acrescentar. Tudo só vale quando a pessoa salva
+    const lista = form.querySelector<HTMLElement>('[data-fotos-da-memoria]')!;
+    const fotos = ligarOrdemDasFotos(lista, mudou);
+    if (lista.dataset.travadas !== undefined) lista.setAttribute('aria-label', 'Fotos da memória, na ordem de quem criou');
+    // As fotos que a página mostrava ao abrir: só sai da memória a que a pessoa viu e tirou
+    const fotosMostradas = [...lista.querySelectorAll<HTMLElement>('[data-mostrada]')].map((f) => Number(f.dataset.fotoId));
+
+    // Acrescentar fotos: o envio de hoje, com as cópias menores; a foto nova entra no fim da fila
+    form.querySelector<HTMLInputElement>('[data-acrescentar-fotos]')?.addEventListener('change', async (ev) => {
+      const entrada = ev.target as HTMLInputElement;
+      const arquivos = [...(entrada.files ?? [])];
+      entrada.value = '';
+      for (const arquivo of arquivos) {
+        const item = novaLinhaDeFoto();
+        lista.append(item);
+        fotos.arrumar();
+        mudou();
+        const papel = item.querySelector('.foto__papel')!;
+        try {
+          const { id: fotoId, pronta } = await enviarFoto(arquivo);
+          item.dataset.fotoId = String(fotoId);
+          item.dataset.estado = 'pronta';
+          item.querySelector<HTMLInputElement>('[data-principal]')!.value = String(fotoId);
+          const imagem = new Image();
+          imagem.alt = '';
+          imagem.src = URL.createObjectURL(pronta);
+          papel.replaceChildren(imagem);
+        } catch {
+          item.dataset.estado = 'erro';
+          papel.querySelector('.foto__reserva')!.textContent = 'Não foi possível enviar.';
+        }
+      }
+    });
+    /** A linha de uma foto que acabou de ser escolhida, com os mesmos controles das outras */
+    function novaLinhaDeFoto(): HTMLElement {
+      const item = document.createElement('li');
+      item.className = 'foto-em-fila';
+      item.dataset.foto = '';
+      item.dataset.fotoId = '';
+      item.dataset.estado = 'enviando';
+      item.innerHTML = `
+        <div class="foto-em-fila__foto"><div class="foto__papel"><div class="foto__reserva">Enviando…</div></div></div>
+        <div class="foto-em-fila__campos">
+          <p class="foto-em-fila__posicao ficha suave" data-posicao></p>
+          <label class="campo"><span>Legenda</span><input type="text" data-legenda maxlength="200" /></label>
+          <label class="marcar"><input type="radio" name="fotoPrincipal" value="" data-principal /><span>Usar na linha do tempo</span></label>
+        </div>
+        <div class="foto-em-fila__acoes">
+          <button type="button" class="acao acao--quieta" data-mover="-1" aria-label="Subir esta foto">Subir</button>
+          <button type="button" class="acao acao--quieta" data-mover="1" aria-label="Descer esta foto">Descer</button>
+          <button type="button" class="acao acao--quieta" data-tirar>Tirar foto</button>
+        </div>
+        <span class="foto-em-fila__alca" data-alca aria-hidden="true" title="Arrastar para mudar a ordem"><span></span><span></span><span></span></span>
+        <p class="foto-tirada" data-so-tirada><span>Esta foto sai quando você salvar.</span><button type="button" class="acao" data-desfazer>Desfazer</button></p>`;
+      return item;
+    }
+
+    // "Quem pode ver" e as famílias vão com "Salvar" só quando a pessoa mexeu neles nesta página: a página
+    // aberta antes de outra mudar o público não o repõe (revisão MEM-26, item 3)
+    let mexeuNoPublico = false;
+    for (const campo of form.querySelectorAll<HTMLInputElement>('input[name="visibilidade"], input[name="nucleos"]')) {
+      campo.addEventListener('change', (ev) => {
+        if (ev.isTrusted) mexeuNoPublico = true;
+      });
+    }
+
+    type Pedido = Record<string, unknown>;
+    type Intencao = { pedido: Pedido; envio: string; novas: NomeEnviado<HTMLElement>[] };
+    type Resultado = { id: string; url: string; versao?: number; pessoas: string[]; erro?: string; codigo?: string };
+    const novasPessoas = form.querySelector<HTMLElement>('[data-novas-pessoas]');
+    const resolvidas = new WeakMap<HTMLElement, PessoaResolvida>();
+
+    /** O pedido com o que está na tela: a ficha inteira, as fotos na ordem e a versão que a página leu */
+    const montarPedido = (): { erro: string } | Intencao => {
+      const dados = new FormData(form);
+      const titulo = String(dados.get('titulo') ?? '').trim();
+      if (!titulo) return { erro: 'Dê um título para a memória.' };
+      const anoEscrito = String(dados.get('ano') ?? '').trim();
+      const ano = anoEscrito && Number.isInteger(Number(anoEscrito)) ? Number(anoEscrito) : undefined;
+      if (ano === undefined) return { erro: 'Informe o ano, mesmo que seja aproximado.' };
+      const itens = fotos.ordem();
+      if (itens.some((i) => i.dataset.estado === 'enviando')) return { erro: 'Espere as fotos terminarem de enviar.' };
+      if (itens.some((i) => i.dataset.estado === 'erro')) return { erro: 'Uma foto não foi enviada. Tire a foto ou escolha de novo.' };
+      const linhas = [...(novasPessoas?.querySelectorAll<HTMLElement>('[data-nova-pessoa]') ?? [])];
+      const novas: NomeEnviado<HTMLElement>[] = [];
+      const novasDoPedido: { nome: string; tratamento: 'ela' | 'ele' | null }[] = [];
+      const refs = new Map<HTMLElement, string>();
+      for (const l of linhas) {
+        const nome = l.querySelector<HTMLInputElement>('[data-nome]')!.value.trim();
+        const ja = resolvidas.get(l);
+        if (ja && ja.nome === nome) {
+          refs.set(l, ja.id);
+          continue;
+        }
+        if (!nome) return { erro: 'Escreva o nome da pessoa que você adicionou, ou remova a linha.' };
+        refs.set(l, `nova:${novas.length}`);
+        novas.push({ linha: l, nome });
+        novasDoPedido.push({ nome, tratamento: (l.querySelector<HTMLInputElement>('[data-tratamento-novo]:checked')?.value || null) as 'ela' | 'ele' | null });
+      }
+      const pedido: Pedido = {
+        id,
+        versao,
+        situacao: 'publicada',
+        titulo,
+        ano,
+        mes: dados.get('mes') ? Number(dados.get('mes')) : undefined,
+        dia: dados.get('dia') ? Number(dados.get('dia')) : undefined,
+        aproximada: dados.get('aproximada') === 'on',
+        tipo: dados.get('tipo') ?? '',
+        tipoOutro: dados.get('tipo') === 'outro' ? String(dados.get('tipoOutro') ?? '').trim() || undefined : undefined,
+        pessoas: [...dados.getAll('pessoas').map(String), ...linhas.map((l) => refs.get(l)).filter((r): r is string => Boolean(r))],
+        novasPessoas: novasDoPedido,
+        lugar: String(dados.get('lugar') ?? '').trim() || undefined,
+        capitulos: dados.getAll('capitulos').map(String),
+        temas: String(dados.get('temas') ?? ''),
+        ...(mexeuNoPublico ? { nucleos: dados.getAll('nucleos').map(String), visibilidade: dados.get('visibilidade') ?? 'todos' } : {}),
+        // As fotos na ordem da tela, sem as tiradas, com a legenda e a foto da linha do tempo
+        fotosMostradas,
+        fotos: itens.map((item) => ({
+          id: Number(item.dataset.fotoId),
+          legenda: item.querySelector<HTMLInputElement>('[data-legenda]')?.value.trim() || undefined,
+          principal: item.querySelector<HTMLInputElement>('[data-principal]')?.checked ?? false,
+        })),
+      };
+      return { pedido, envio: crypto.randomUUID(), novas };
+    };
+
+    /** Manda uma intenção. Devolve o resultado, ou a falha já em português. */
+    const mandar = async (intencao: Intencao): Promise<{ ok: true; resultado: Resultado } | { ok: false; falha: Falha; resultado?: Resultado; status?: number }> => {
+      try {
+        const resposta = await fetch('/api/memorias', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...intencao.pedido, envio: intencao.envio }),
+        });
+        const resultado = (await resposta.json()) as Resultado;
+        if (resposta.status >= 500) return { ok: false, falha: new Falha('servidor', resultado.erro ?? ''), status: resposta.status };
+        if (!resposta.ok) return { ok: false, falha: new Falha('recusa', resultado.erro ?? 'Não consegui salvar.'), resultado, status: resposta.status };
+        return { ok: true, resultado };
+      } catch (erro) {
+        return { ok: false, falha: erro instanceof SyntaxError ? new Falha('servidor', '') : paraFalha(erro) };
+      }
+    };
+
+    // Salvar com alguém que só você vê: o servidor recusa com o nome de quem é só da pessoa, e ela escolhe
+    // entre abrir a pessoa para todos, salvar sem citá-la ou voltar e revisar
+    const privada = form.querySelector<HTMLElement>('[data-privada]')!;
+    let pedidoRecusado: Intencao | undefined;
+    const mostrarPrivada = (resultado: { pessoas: { nome: string }[] }, intencao: Intencao) => {
+      pedidoRecusado = intencao;
+      const nomes = resultado.pessoas.map((p) => p.nome);
+      const lista = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`;
+      privada.querySelector('[data-privada-frase]')!.textContent =
+        nomes.length > 1
+          ? `${lista} só aparecem para você: os laços de vocês estão marcados como “só eu vejo”. Salva com essas pessoas, a memória mostraria isso a todos.`
+          : `${lista} só aparece para você: o laço de vocês está marcado como “só eu vejo”. Salva assim, a memória mostraria isso a todos.`;
+      privada.querySelector('[data-privada-escolha="abrir"]')!.textContent = `Abrir ${lista} para todos e salvar`;
+      privada.querySelector('[data-privada-escolha="sem-citar"]')!.textContent = `Salvar sem citar ${lista}`;
+      linha.voltar();
+      privada.hidden = false;
+      privada.querySelector<HTMLButtonElement>('[data-privada-escolha]')?.focus();
+    };
+    for (const escolha of privada.querySelectorAll<HTMLButtonElement>('[data-privada-escolha]')) {
+      escolha.addEventListener('click', () => {
+        privada.hidden = true;
+        const qual = escolha.dataset.privadaEscolha;
+        if (!pedidoRecusado || qual === 'voltar') {
+          botao.disabled = false;
+          return botao.focus();
+        }
+        // Cada escolha é uma intenção nova, com o seu código
+        void enviar({ ...pedidoRecusado, pedido: { ...pedidoRecusado.pedido, pessoasPrivadas: qual }, envio: crypto.randomUUID() });
+      });
+    }
+
+    /** Salvar: pede a pessoa, nada vai sozinho (E4). "Tentar de novo" manda a mesma intenção, com o mesmo código */
+    async function enviar(intencao: Intencao) {
+      botao.disabled = true;
+      const desistir = linha.guardando(LINHA.salvando);
+      const enviado = await mandar(intencao);
+      desistir();
+      if (!enviado.ok) {
+        botao.disabled = false;
+        if (enviado.status === 409 && enviado.resultado?.codigo === 'pessoa-privada') return mostrarPrivada(enviado.resultado as unknown as { pessoas: { nome: string }[] }, intencao);
+        const tentar = () => void enviar(intencao);
+        const { falha } = enviado;
+        if (falha.tipo === 'recusa') return linha.mostrar('recusado', falha.frase);
+        if (falha.tipo === 'sem-rede') return linha.mostrar('sem-rede', LINHA.salvarSemRede, { tentar });
+        const daRota = falha.frase && falha.frase !== FRASES.servidor ? falha.frase : '';
+        return linha.mostrar('falhou', daRota ? `${daRota} ${FRASES.guardado}` : LINHA.salvarFalhou, { tentar });
+      }
+      const { resultado } = enviado;
+      if (resultado.versao !== undefined) versao = resultado.versao;
+      associarIds(intencao.novas, resultado.pessoas, (l) => l.querySelector<HTMLInputElement>('[data-nome]')!.value, resolvidas);
+      // Salvo: a pessoa volta para a memória, que mostra o recado e o que mudou
+      linha.mostrar('feito', LINHA.salvo);
+      location.assign(`${resultado.url}?${new URLSearchParams({ ok: LINHA.salvo })}`);
+    }
+
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      if (botao.disabled) return;
+      const intencao = montarPedido();
+      if ('erro' in intencao) return linha.mostrar('recusado', intencao.erro);
+      void enviar(intencao);
+    });
+  }
+</script>

@@ -242,7 +242,12 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   // A etapa de um rascunho vale para a versão que a página conhecia, e só enquanto a memória é rascunho. A
   // etapa velha (outra mais nova gravou antes, ou a memória já foi publicada) recebe o recado de hoje, sem
   // gravar nada. O lote confere de novo, na mesma transação (comandoDaEtapa)
-  const etapa = pedido.versao !== undefined;
+  // Na memória publicada, a versão vem da tela "Editar memória" (MEM-43, Gui, 2/12): a ficha, as fotos e quem vê
+  // valem para a versão que a página leu. A página aberta antes de outra gravação recebe o recado de hoje, sem
+  // gravar nada, e o lote confere a versão de novo, na mesma transação (atualizarMemoria, conferir)
+  const edicao = anterior?.situacao === 'publicada' && pedido.situacao === 'publicada' && pedido.versao !== undefined;
+  if (edicao && anterior.versao !== pedido.versao) return erro(409, RECADO_MEMORIA_MUDOU);
+  const etapa = pedido.versao !== undefined && !edicao;
   // A gravação de rascunho numa memória que já existe é sempre uma etapa, e a etapa leva a versão. A que chega
   // sem ela vem de uma aba aberta antes desta regra, que mandava o formulário inteiro, com o público: ela é
   // recusada sem gravar nada, e a linha pede para recarregar a página (revisão MEM-26, item 1)
@@ -526,8 +531,9 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
       antes: antesDaFicha,
       junto: [...mudanca.comandos, ...depoisDaFicha],
       quemVe: mudou ? 'mudou' : marcas ? 'marcas' : 'nao',
-      // A etapa confere a versão que a página conhecia (igual à lida, conferida acima) e que ainda é rascunho
-      conferir: comRelato || etapa,
+      // A etapa e a edição conferem a versão que a página conhecia (igual à lida, conferida acima); a etapa, também
+      // que a memória ainda é rascunho
+      conferir: comRelato || etapa || edicao,
       conferirLegendas: true,
       // O administrador que corrige só os dados grava só as colunas que pode mudar (revisão MEM-25, ponto 6)
       soDados: alcanceDaCorrecao(usuario, anterior) === 'dados',
