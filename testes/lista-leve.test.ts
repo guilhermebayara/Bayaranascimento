@@ -336,17 +336,23 @@ describe.skipIf(!comSqlite)('a lista leve do Explorar', async () => {
     });
   });
 
-  it('uma gravação entre as duas leituras da marca impede guardar o resultado do aquecimento', async () => {
-    const { banco, repo, leve } = await bancoDe('gui');
+  it('fechar um laço durante o aquecimento muda a própria resposta e impede guardar o resultado', async () => {
+    const { banco, repo, leve } = await bancoDe('lucas-magno');
+    const fecharOLaco = pessoaDeUmLaco(banco);
     const { abrirLeiturasPorMarca } = await import('../src/lib/servidor/guardado-por-marca');
-    const { noPedido } = await import('../src/lib/servidor/ambiente');
-    const u = usuarioDe(banco, 'gui');
+    const { noPedido, definirPessoaDoPedido, guardarApelidosDoPedido } = await import('../src/lib/servidor/ambiente');
+    const u = usuarioDe(banco, 'lucas-magno');
     await comCacheFalso(async guardados => {
       await noPedido(new Request('https://teste.invalid/explorar'), async () => {
+        definirPessoaDoPedido(u.pessoa);
         await abrirLeiturasPorMarca('pacote');
-        await repo.aquecerOPedido('gui', 'pagina', { apelidos: true });
-        banco.sqlite.prepare("UPDATE memorias SET titulo = 'Outra história' WHERE id = 'zz-rascunho'").run();
-        await leve.pacoteDoExplorar(u, 'https://teste.invalid');
+        await repo.aquecerOPedido(u.pessoa, 'pagina', { apelidos: true });
+        guardarApelidosDoPedido(await repo.listarMeusApelidos(u.pessoa));
+        fecharOLaco();
+        banco.sqlite.prepare('INSERT OR REPLACE INTO apelidos_meus (dono_id, pessoa_id, apelido) VALUES (?, ?, ?)').run(u.pessoa, 'gui', 'Apelido atualizado');
+        const pacote = await leve.pacoteDoExplorar(u, 'https://teste.invalid');
+        expect(pacote.pessoas.map(p => p.id)).not.toContain('zz-laco');
+        expect(pacote.pessoas.find(p => p.id === 'gui')?.apelido).toBe('Apelido atualizado');
         expect(guardados.size).toBe(0);
       });
     });

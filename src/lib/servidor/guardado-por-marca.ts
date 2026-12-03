@@ -12,8 +12,9 @@
 //   marca nova, que essa gravação subiu, já tem outra chave;
 // - o guardado é usado só com a marca de agora: acertar a chave não lê mais nada.
 // O Explorar usa para o pacote da lista leve; o Início (MEM-48) pode usar para o dele, com outro nome.
-import { esquecerAsLeiturasDoPedido, guardarMarcaAntesDoAquecimento, lerAgora, marcaAntesDoAquecimento, type MarcaDoPedido } from './ambiente';
+import { apelidosDoPedido, esquecerAsLeiturasDoPedido, guardarApelidosDoPedido, guardarMarcaAntesDoAquecimento, lerAgora, marcaAntesDoAquecimento, type MarcaDoPedido } from './ambiente';
 import { TABELA_DA_MARCA } from './marca-da-copia';
+import { listarMeusApelidos } from './repositorio';
 import type { Usuario } from './permissoes';
 
 declare const __VERSAO_DO_SITE__: string | undefined;
@@ -73,8 +74,15 @@ export async function guardadoPorMarca<T>({ nome, usuario, origem, validade, mon
   const marca = await marcaDeAgora(tipoDeMarca);
   if (marca === undefined) return montar();
   const inicial = marcaAntesDoAquecimento();
-  // Se houve gravação durante o aquecimento, este pedido não alimenta o cache.
-  if (inicial && (inicial.tipo !== tipoDeMarca || inicial.valor !== marca)) return montar();
+  async function descartarAquecimento() {
+    esquecerAsLeiturasDoPedido();
+    if (apelidosDoPedido()) guardarApelidosDoPedido(await listarMeusApelidos(usuario.pessoa));
+  }
+  // A própria resposta já precisa refletir uma restrição feita durante o aquecimento.
+  if (inicial && (inicial.tipo !== tipoDeMarca || inicial.valor !== marca)) {
+    await descartarAquecimento();
+    return montar();
+  }
   let chave: Request | undefined;
   try {
     const quem = paraHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([usuario.pessoa, usuario.admin, [...usuario.nucleos].sort(), usuario.nome, ...contexto]))));
@@ -85,7 +93,7 @@ export async function guardadoPorMarca<T>({ nome, usuario, origem, validade, mon
     // sem cache: monta do banco
   }
   // O que o pedido leu antes da marca (o aquecimento do começo) pode ser mais velho que ela: a montagem lê de novo
-  if (inicial === undefined) esquecerAsLeiturasDoPedido();
+  if (inicial === undefined) await descartarAquecimento();
   const montado = await montar();
   if (chave) {
     try {
