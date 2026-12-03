@@ -6,6 +6,7 @@ import Visual from '../../layouts/Visual.astro';
 import Entrada from '../../components/capitulos/Entrada.astro';
 import Vazio from '../../components/visual/Vazio.astro';
 import { ehEpoca, nomeDoModo, type Capitulo } from '../../lib/capitulos';
+import { NOMES_DAS_FORMAS } from '../../lib/explorar';
 import { listarCapitulos, coresDosCapitulosNoBanco, resumosDosCapitulos, listarTemasVisiveis } from '../../lib/servidor/repositorio';
 
 const { usuario } = Astro.locals;
@@ -26,6 +27,17 @@ const contar = (n: number) => `${n} ${n === 1 ? 'memória' : 'memórias'}`;
 
 <Visual titulo="Capítulos" secao="capitulos">
   <div class="sumario miolo grade">
+    {/* Capítulos mora dentro de Memórias (MEM-50, Gui, 3/12): a mesma fila das formas de ver do Explorar, com
+        "Capítulos" marcada. As outras três levam de volta ao Explorar. */}
+    <div class="sumario__formas">
+      <p class="so-leitor" id="formas-de-ver">Forma de ver</p>
+      <nav class="abas" aria-labelledby="formas-de-ver">
+        <a href="/explorar"><span class="opcao__texto">{NOMES_DAS_FORMAS.linha}</span></a>
+        <a href="/explorar?ver=mural"><span class="opcao__texto">{NOMES_DAS_FORMAS.mural}</span></a>
+        <a href="/explorar?ver=lista"><span class="opcao__texto">{NOMES_DAS_FORMAS.lista}</span></a>
+        <a href="/capitulos" aria-current="page"><span class="opcao__texto">Capítulos</span></a>
+      </nav>
+    </div>
     <header class="sumario__abre">
       {capitulos.length > 0 && <p class="rotulo suave">{capitulos.length} {capitulos.length === 1 ? 'capítulo' : 'capítulos'}</p>}
       <h1 class="serifa t-1">Capítulos</h1>
@@ -85,4 +97,8 @@ const contar = (n: number) => `${n} ${n === 1 ? 'memória' : 'memórias'}`;
       }
     </div>
   </div>
+  <script>
+    // No celular, a fila das formas de ver rola para o lado: "Capítulos", a última, fica à vista
+    document.querySelector('.sumario__formas [aria-current]')?.scrollIntoView({ inline: 'end', block: 'nearest' });
+  </script>
 </Visual>

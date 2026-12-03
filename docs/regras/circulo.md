@@ -4,7 +4,7 @@
 
 Migração `030`. Prazo geral: tudo resolvido até 10/12, e de lá ao Natal só alimentar o acervo.
 
-- **O que é:** "Seu círculo", em `/circulo`, no menu da conta. É só da pessoa logada, e só ela vê. A pessoa no centro e três faixas: Muito próximo, Próximo e Conhecido.
+- **O que é:** "Seu círculo social", em `/circulo`, no cartão Família (MEM-50; antes, "Seu círculo", no menu da conta). É só da pessoa logada, e só ela vê. A pessoa no centro e três faixas: Muito próximo, Próximo e Conhecido.
 - **Fora de Pessoas:** Pessoas não tem seletor segmentado (ele dava a entender que mudava a forma de organizar). Em Pessoas e no painel da árvore fica só o link discreto "Ver seu círculo". O menu e os links só aparecem para quem tem página de pessoa no acervo, porque sem ela não há centro.
 - **Quem aparece:** toda a família que a pessoa vê (quem é de alguma família ou tem parentesco com ela), os laços do coração dela, quem já faleceu (em tom suave) e os bichinhos. Todos aparecem em retrato redondo, quem olha no centro e as pessoas em volta (Gui, 18/11; o retrato de álbum fica no resto do site). Quem ela não vê não entra, e retrato que ela não pode ver não aparece.
 - **Proximidade contínua:** de 0 (colado no centro) a 99 (a borda); 100 é "Fora do círculo". Muito próximo de 0 a 32, Próximo de 33 a 65, Conhecido de 66 a 99. A posição é livre dentro da faixa. Vale para qualquer pessoa do círculo, na tabela `proximidades`, por dono.

@@ -131,10 +131,21 @@ describe('CSS do visual novo', () => {
   it('nada fica preso à rolagem no toque além do combinado', () => {
     // Ficam parados no alto, em qualquer aparelho, a barra de décadas (já era assim) e o ano da
     // linha do tempo (decisão do Gui, 16/11/2026, pensando nos mais velhos). Todo outro sticky
-    // precisa estar dentro de (hover: hover) and (pointer: fine), e fixed não entra.
+    // precisa estar dentro de (hover: hover) and (pointer: fine). Fixed só na barra que flutua (MEM-50,
+    // Gui, 3/12), numa regra só, sem encostar em nenhuma borda da tela: a banda do Safari nasce do
+    // elemento preso encostado na borda (docs/visual.md, "A barra").
     for (const arquivo of arquivos) {
       const css = ler(arquivo);
-      expect(css, arquivo).not.toMatch(/position\s*:\s*fixed/);
+      for (const m of css.matchAll(/position\s*:\s*fixed/g)) {
+        const antes = css.slice(0, m.index!);
+        const seletor = antes.slice(antes.lastIndexOf('}') + 1, antes.lastIndexOf('{')).replace(/\/\*[\s\S]*?\*\//g, '').trim();
+        const regra = css.slice(antes.lastIndexOf('{') + 1, css.indexOf('}', m.index!));
+        expect(`${arquivo}: ${seletor}`).toBe('estrutura.css: .barra--flutuante');
+        expect(regra).toMatch(/left:\s*var\(--barra-lado\);/);
+        expect(regra).toMatch(/right:\s*var\(--barra-lado\);/);
+        expect(regra).toMatch(/bottom:\s*calc\(var\(--barra-pe\) \+ env\(safe-area-inset-bottom, 0px\)\);/);
+        expect(regra).not.toMatch(/\btop\s*:|inset\s*:/);
+      }
       const presos = [...css.matchAll(/position\s*:\s*sticky/g)].map((m) => m.index!);
       for (const posicao of presos) {
         const antes = css.slice(0, posicao);
@@ -220,9 +231,9 @@ describe('conceito', () => {
   it('o topo leva à conta pelo retrato de quem está logado, e "Rascunhos" não está no menu', () => {
     // Decisão do Gui, 16/11/2026 ("Sua conta", em docs/regras/conta.md)
     const topo = Object.values(import.meta.glob<string>('../src/layouts/Visual.astro', { query: '?raw', import: 'default', eager: true }))[0]!;
-    // O retrato abre o menu da conta, que leva a "Sua conta" (decisão do Gui, 17/11/2026)
-    expect(topo.slice(topo.indexOf('<details class="conta-menu">'))).toMatch(/<a href="\/conta"[^>]*>\s*Sua conta/);
-    expect(topo.slice(topo.indexOf('const menu = ['), topo.indexOf('const telas = ['))).not.toContain('rascunhos');
+    // O retrato leva a "Sua conta" e abre o cartão Você, onde "Seus rascunhos e dados" leva a ela (MEM-50)
+    expect(topo).toMatch(/<a class="topo__voce" href="\/conta"/);
+    expect(topo).not.toContain("href=\"/rascunhos\"");
     // A administração e a lixeira saem do rodapé: passam a morar na conta
     expect(topo.slice(topo.indexOf('<footer'))).not.toMatch(/lixeira|admin\/tipos|api\/copia/);
   });
@@ -234,7 +245,7 @@ describe('conceito', () => {
     expect(painel).not.toContain('listarMemorias(');
     // contar-no-banco compara a regra; mem7-inicio desenha a página com o banco e exige cada cartão no HTML.
     expect(painel).toContain('const naMesa = inicio.naMesa;');
-    expect(painel).toMatch(/<Visual titulo="Início" secao="painel" familia=\{corDoPainel\} intimo>/);
+    expect(painel).toMatch(/<Visual titulo="Início" secao="painel" familia=\{corDoPainel\} intimo rascunho=\{rascunhoDoRodape\}>/);
     // O dia trocado pelo endereço só vale fora da produção (o simulador de data, src/lib/servidor/dia-do-pedido.ts)
     expect(painel).toMatch(/const hoje = diaSimuladoDoPedido\(Astro\.url\) \?\? hojeNoBrasil\(agora\);/);
     // A carta no alto e a de /carta são a mesma peça, com o texto do banco
@@ -250,7 +261,7 @@ describe('conceito', () => {
     expect(conta).toMatch(/\{admin && \(\s*<span class="conta__administra">\s*<a class="acao" href=\{ENDERECO_DA_ADMINISTRACAO\}>/);
     expect(conta).not.toContain('conta__admin"');
     expect(conta).not.toMatch(/usuario\.admin/);
-    expect(conta).toMatch(/<Visual titulo="Sua conta" secao="conta" familia=\{cor\} intimo>/);
+    expect(conta).toMatch(/<Visual titulo="Sua conta" secao="conta" familia=\{cor\} intimo rascunho=\{rascunhoDoRodape\}>/);
   });
 
   it('a página da pessoa só mostra retrato de quem a pessoa vê', () => {
@@ -259,16 +270,16 @@ describe('conceito', () => {
     expect(pessoa).toContain('listarMemorias(usuario, { integrante: pessoa.id, comRascunhos: true })');
   });
 
-  it('o menu declara "Início", no computador e no celular', () => {
-    // Pedido do Gui, 16/11/2026: "Memórias" leva ao início, mas quem tem menos familiaridade não precisa adivinhar
+  it('a navegação declara "Início", no computador e no celular', () => {
+    // Pedido do Gui, 16/11/2026: quem tem menos familiaridade não precisa adivinhar. Desde a MEM-50, "Memórias"
+    // leva ao Explorar, e nem a barra nem o topo apontam para o conceito
     const topo = Object.values(import.meta.glob<string>('../src/layouts/Visual.astro', { query: '?raw', import: 'default', eager: true }))[0]!;
-    const menu = topo.slice(topo.indexOf('const menu = ['), topo.indexOf('const telas = ['));
-    expect(menu).toMatch(/\{ href: '\/', texto: 'Início'/);
-    // "Tudo" virou "Explorar" (decisão do Gui, 16/11/2026), e o menu já não aponta para o conceito
-    expect(menu).toMatch(/\{ href: '\/explorar', texto: 'Explorar'/);
-    expect(menu).not.toContain('/conceito');
-    // As três navegações, a do topo, a da sanfona do celular e a do rodapé (resposta do Gui à P3 do QA de design, 17/11/2026), saem da mesma lista
-    expect(topo.match(/menu\.map\(/g)).toHaveLength(3);
+    const barra = readFileSync('src/components/navegacao/BarraDeNavegacao.astro', 'utf-8');
+    expect(topo).toMatch(/<a class="topo__item" href="\/" aria-current=\{marca\('\/'\)\}>/);
+    expect(barra).toMatch(/<ItemDaBarra href="\/" simbolo="inicio" palavra="Início"/);
+    expect(topo).toMatch(/<a class="topo__item" href="\/explorar"/);
+    expect(barra).toMatch(/<ItemDaBarra href="\/explorar" simbolo="memorias" palavra="Memórias"/);
+    expect(topo + barra).not.toContain('/conceito');
   });
 
   it('a aba da época e o chão não deixam vão: a linha da aba não tem margem', () => {
@@ -579,15 +590,16 @@ describe('grupo familia', () => {
   });
   const fonte = (fim: string) => Object.entries(fontes).find(([caminho]) => caminho.endsWith(fim))![1];
 
-  it('cada tela acende a sua seção no menu', () => {
+  it('cada tela acende a sua seção na navegação', () => {
     expect(fonte('capitulos/index.astro')).toContain('secao="capitulos"');
     expect(fonte('capitulos/[id]/index.astro')).toContain('secao="capitulos"');
     expect(fonte('temas/[id].astro')).toContain('secao="capitulos"');
     expect(fonte('pessoas/index.astro')).toContain('secao="pessoas"');
     expect(fonte('arvore.astro')).toContain('secao="arvore"');
     const topo = fonte('Visual.astro');
-    expect(topo).toMatch(/href: '\/capitulos', texto: 'Capítulos', atual: secao === 'capitulos'/);
-    expect(topo).toMatch(/href: '\/arvore', texto: 'Árvore', atual: secao === 'arvore'/);
+    // Os capítulos acendem "Memórias", e a árvore e Pessoas acendem "Família" (MEM-50, src/lib/navegacao.ts)
+    expect(topo).toMatch(/marca\('\/explorar', SECOES_DE_MEMORIAS\)/);
+    expect(topo).toMatch(/marca\('\/familia', SECOES_DA_FAMILIA\)/);
   });
 
   it('o capítulo: marcos numerados na ordem de toda linha do tempo, e a capa só fica parada com mouse', () => {

@@ -1,0 +1,27 @@
+---
+// A barra (MEM-50, docs/visual.md, "A barra"): o papel que flutua embaixo, sem encostar nas bordas da tela.
+// Uma peça só para a navegação do celular e para as ações dos formulários. Na navegação é um <nav> com
+// nome; nas ações, um grupo. Os itens vêm de quem usa: ItemDaBarra.astro, ou os botões do formulário.
+interface Props {
+  tipo: 'navegacao' | 'acoes';
+  /** O nome para o leitor de tela: "Navegação principal" */
+  rotulo?: string;
+  /** Presa embaixo da janela (o padrão). Sem ela, a barra fica no lugar dela na página (a página do sistema). */
+  flutuante?: boolean;
+  class?: string;
+}
+
+const { tipo, rotulo, flutuante = true, class: classe } = Astro.props;
+---
+
+{
+  tipo === 'navegacao' ? (
+    <nav class:list={['barra', 'barra--navegacao', { 'barra--flutuante': flutuante }, classe]} aria-label={rotulo}>
+      <slot />
+    </nav>
+  ) : (
+    <div class:list={['barra', 'barra--acoes', { 'barra--flutuante': flutuante }, classe]} role="group" aria-label={rotulo}>
+      <slot />
+    </div>
+  )
+}

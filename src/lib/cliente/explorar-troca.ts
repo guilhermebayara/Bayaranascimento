@@ -417,6 +417,76 @@ function verOResultado(botao: HTMLElement) {
   (primeira ?? painel?.querySelector<HTMLElement>('summary'))?.focus({ preventScroll: true });
 }
 
+/**
+ * "Como ver e filtrar", no celular (MEM-50, conceito B4 do Gui, 3/12). O cartão mora fora da região e recebe, a
+ * cada troca, o conteúdo do <template data-como-ver> dela, montado com os controles (controlesHtml). Uma escolha
+ * no cartão fecha o cartão e troca a região no lugar, com o mesmo movimento dos controles: a entrada do histórico
+ * que o cartão somou vira a da escolha nova, e o voltar do aparelho volta à escolha de antes num toque só.
+ * "Filtrar por pessoa, tipo ou lugar" fecha o cartão e abre os filtros de sempre, no alto da página.
+ */
+function ligarComoVer(trocarAqui: (endereco: URL) => void, daRegiao: (endereco: URL) => boolean) {
+  const cartao = document.querySelector<HTMLDialogElement>('dialog[data-cartao="como-ver"]');
+  const corpo = cartao?.querySelector<HTMLElement>('[data-como-ver-corpo]');
+  if (!cartao || !corpo) return;
+  const copiar = () => {
+    const modelo = document.querySelector<HTMLTemplateElement>(`${REGIAO} template[data-como-ver]`);
+    if (modelo) corpo.replaceChildren(modelo.content.cloneNode(true));
+  };
+  copiar();
+  document.addEventListener('explorar:trocou', copiar);
+
+  const abrirOsFiltros = (porToque: boolean) => {
+    const filtros = document.querySelector<HTMLDetailsElement>(`${REGIAO} .controles details.filtros`);
+    if (!filtros) return;
+    filtros.open = true;
+    filtros.scrollIntoView({ block: 'start', behavior: calmo() ? 'instant' : 'smooth' });
+    filtros.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true, focusVisible: !porToque } as FocusOptions);
+  };
+
+  // Na captura: o cartão tem o comportamento próprio para os links dele (src/lib/cliente/cartoes.ts)
+  document.addEventListener(
+    'click',
+    (evento) => {
+      if (!cartao.open || !(evento.target instanceof Element) || !cartao.contains(evento.target)) return;
+      if (evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
+      if (evento.target.closest('[data-abrir-filtros]')) {
+        evento.preventDefault();
+        evento.stopPropagation();
+        // O cartão tira a entrada dele do histórico; os filtros abrem quando o voltar terminar, para a rolagem
+        // que o navegador devolve não passar por cima
+        let feito = false;
+        const abrir = () => {
+          if (feito) return;
+          feito = true;
+          abrirOsFiltros(evento.detail > 0);
+        };
+        addEventListener('popstate', abrir, { once: true });
+        setTimeout(abrir, 400);
+        cartao.close();
+        return;
+      }
+      const link = evento.target.closest<HTMLAnchorElement>('a[data-opcao][href]');
+      if (!link) return;
+      const endereco = new URL(link.href);
+      endereco.searchParams.delete('tamanho');
+      endereco.hash = '';
+      if (!daRegiao(endereco)) return;
+      evento.preventDefault();
+      evento.stopPropagation();
+      // A entrada do cartão (cartoes.ts, history.state com a marca dele) passa a ser a da escolha nova
+      const comEntrada = (history.state as Record<string, unknown> | null)?.['cartao-da-navegacao'] === true;
+      if (comEntrada) history.replaceState({ explorar: true }, '', endereco);
+      cartao.close();
+      if (comEntrada) trocarAqui(endereco);
+      else {
+        history.pushState({ explorar: true }, '', endereco);
+        trocarAqui(endereco);
+      }
+    },
+    { capture: true },
+  );
+}
+
 /** Liga a troca sem recarregar: os links dos controles, o formulário dos filtros e o histórico. */
 export function ligarTroca() {
   // Na lista do computador, a foto de cada linha só é baixada quando o mouse ou o foco chega a ela
@@ -524,6 +594,8 @@ export function ligarTroca() {
     const campo = document.activeElement instanceof HTMLInputElement && formulario.contains(document.activeElement) ? document.activeElement : null;
     trocar(endereco, { empurrar: true, foco: campo ? `[data-filtros] [name="${CSS.escape(campo.name)}"]` : '.filtros > summary' });
   });
+
+  ligarComoVer((endereco) => trocar(endereco, { empurrar: false, foco: '.como-ver' }), daRegiao);
 
   // O voltar e o avançar do aparelho desfazem e refazem a troca, com o mesmo movimento
   let ondeEstava = location.pathname + location.search;

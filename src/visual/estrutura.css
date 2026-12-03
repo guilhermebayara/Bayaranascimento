@@ -94,278 +94,255 @@
   translate: 0 0;
 }
 
+/* --- O topo (MEM-50, conceito B3 escolhido pelo Gui em 3/12) -----------------------------------------
+   No celular: o monograma e o nome à esquerda; à direita, o sino dos avisos e o retrato. A navegação mora
+   na barra que flutua embaixo. No computador e na TV: Início, Memórias e Família, a pílula "Procurar", o
+   botão "Contar uma memória", o sino e o retrato. Nada de menu escondido. */
 .topo {
   --topo-h: 3.75rem;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-height: var(--topo-h);
   padding-inline: var(--margem);
 }
 .topo__marca {
-  grid-area: 1 / 1;
-  justify-self: start;
-  z-index: 1;
   display: inline-flex;
   align-items: center;
+  gap: var(--e-2);
   min-width: var(--toque);
-  height: var(--topo-h);
+  min-height: var(--toque);
+  margin-right: auto;
   font-family: var(--serifa);
   font-variation-settings: var(--serifa-ajustes);
   text-decoration: none;
 }
-/* No celular, o monograma no lugar da assinatura: o M desenhado, na altura da letra */
+/* O monograma, o M desenhado, na altura da letra */
 .topo__monograma {
   display: flex;
   font-size: 1.5rem;
 }
+/* No celular, o monograma basta (Gui, 3/12); o nome por extenso volta no computador. Para o leitor de tela,
+   o link continua com o nome inteiro no aria-label */
 .topo__nome {
   display: none;
-  font-size: calc(1.25rem * var(--escala-serifa));
+  font-size: calc(1.125rem * var(--escala-serifa));
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.topo__nav {
+.topo__nav,
+.topo__contar {
   display: none;
 }
 
-/* Quem está logado: o retrato abre o menu da conta. No celular, só o retrato, ao lado do "Menu". */
-.topo__conta {
-  grid-area: 1 / 1;
-  justify-self: end;
-  z-index: 3;
+/* O sino: o lugar dos avisos, com o número no canto (src/lib/avisos.ts, numeroDoSino) */
+.topo__sino {
   position: relative;
-  min-width: var(--toque);
-  height: var(--topo-h);
-  margin-right: 5.25rem;
-  font-size: var(--t-menu);
-  font-weight: 500;
-}
-.conta-menu summary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.6rem;
-  min-width: var(--toque);
-  height: var(--topo-h);
-  list-style: none;
-  cursor: pointer;
-}
-.conta-menu summary::-webkit-details-marker {
-  display: none;
-}
-/* A lista abre embaixo do retrato, por cima da página, alinhada à direita */
-.conta-menu__lista {
-  position: absolute;
-  top: calc(100% - var(--e-2));
-  right: 0;
-  display: grid;
-  min-width: 13rem;
-  padding: var(--e-2) var(--e-4);
-  border: 1px solid var(--fio);
-  border-radius: var(--raio-moldura);
-  background: var(--papel);
-  box-shadow: var(--sombra-bilhete);
-}
-.conta-menu__lista a {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--e-3);
-  min-height: var(--toque);
-  padding-block: var(--e-3);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.conta-menu__lista a + a {
-  border-top: 1px solid var(--fio);
-}
-@media (hover: hover) {
-  .conta-menu__lista a:hover {
-    text-decoration: underline;
-    text-decoration-thickness: var(--traco);
-    text-underline-offset: 0.2em;
-  }
-}
-.conta-menu__lista a[aria-current] {
-  font-weight: 600;
-}
-.conta-menu__avisos {
-  font-family: var(--mono);
-  font-size: var(--t-micro);
-  color: var(--tinta-suave);
-}
-.topo__conta .retrato {
-  width: 2.25rem;
-  font-size: 0.5rem;
-  transition: scale var(--tempo-curto) var(--curva);
-}
-.conta-menu summary:hover .retrato,
-.conta-menu[open] .retrato {
-  scale: 1.06;
-}
-.topo__conta-nome {
-  display: none;
-}
-/* O número de avisos (src/lib/avisos.ts): discreto, no canto do retrato, em qualquer tela */
-.topo__retrato {
-  position: relative;
-  display: inline-flex;
-}
-.topo__avisos {
-  position: absolute;
-  top: -0.3rem;
-  right: -0.45rem;
   display: inline-grid;
   place-items: center;
-  min-width: 1.15rem;
-  height: 1.15rem;
-  padding: 0 0.25rem;
+  width: var(--toque);
+  height: var(--toque);
+  border-radius: var(--raio-pilula);
+  color: var(--tinta);
+  font-size: 1.5rem;
+  text-decoration: none;
+}
+.topo__sino .simbolo {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+.topo__numero {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.05rem;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
   border: 2px solid var(--papel);
   border-radius: var(--raio-pilula);
   background: var(--tinta);
   color: var(--papel);
   font-size: var(--t-micro);
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-.topo__conta[data-atual] .retrato {
-  outline: 2px solid var(--vivo);
+.topo__sino[aria-current] {
+  box-shadow: inset 0 0 0 2px var(--tinta);
+}
+
+/* O retrato de quem está logado abre o cartão Você */
+.topo__voce {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e-2);
+  min-width: var(--toque);
+  min-height: var(--toque);
+  border-radius: var(--raio-pilula);
+  font-size: var(--t-menu);
+  font-weight: 500;
+  text-decoration: none;
+}
+.topo__voce .retrato {
+  width: 2.25rem;
+  font-size: 0.5rem;
+  transition: scale var(--tempo-curto) var(--curva);
+}
+@media (hover: hover) {
+  .topo__voce:hover .retrato {
+    scale: 1.06;
+  }
+}
+.topo__voce[data-atual] .retrato {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}
+.topo__voce-nome {
+  display: none;
+}
+.topo__sino:focus-visible,
+.topo__voce:focus-visible,
+.topo__marca:focus-visible {
+  outline: 3px solid var(--tinta);
   outline-offset: 2px;
 }
 
-/* No celular, "Nova memória" fica à vista na barra, entre a marca e o retrato (resposta do Gui à P2
-   do QA de design, 17/11/2026). A margem da direita deixa o lugar do "Menu" e do retrato. */
-.topo__nova {
-  grid-area: 1 / 1;
-  justify-self: end;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  height: var(--topo-h);
-  margin-right: calc(5.25rem + var(--toque) + var(--e-3));
-  font-size: var(--t-menu);
-  font-weight: 550;
-  white-space: nowrap;
-  text-decoration-line: underline;
-  text-decoration-thickness: var(--traco);
-  text-underline-offset: 0.32em;
+/* A barra de navegação do celular: flutua embaixo, sem encostar nas bordas da tela (docs/visual.md,
+   "A barra"). Ela é a única exceção à regra de nada preso no toque: o Safari do iPhone desenha a banda
+   sólida atrás das barras dele quando um elemento preso encosta na borda, e a barra fica longe dela. */
+.barra--flutuante {
+  position: fixed;
+  left: var(--barra-lado);
+  right: var(--barra-lado);
+  bottom: calc(var(--barra-pe) + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  max-width: 32rem;
+  margin-inline: auto;
+}
+@media (max-width: 61.99rem) {
+  /* O campo com foco e o fim da página nunca ficam atrás da barra */
+  html:has(.barra--flutuante) {
+    scroll-padding-bottom: var(--barra-reserva);
+  }
+  html:has(.barra--navegacao.barra--flutuante) .rodape {
+    padding-bottom: var(--barra-reserva);
+  }
 }
 
-/* O menu do celular é uma sanfona: abre empurrando a página, sem tela por cima e sem script */
-.menu {
-  grid-area: 1 / 1;
+/* Os cartões da navegação: no celular, o Família nasce da barra, embaixo, e a barra fica na base dele;
+   o sino e o Você descem do alto, do lado do retrato. Todos com as margens da barra. */
+.cartao-nav {
+  inset: auto var(--barra-lado) calc(var(--barra-pe) + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - var(--barra-pe) - var(--e-7));
 }
-.menu summary {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  /* Só a palavra "Menu" é botão: o resto da barra não abre o menu (QA de design, 17/11/2026) */
-  width: max-content;
-  margin-left: auto;
-  height: var(--topo-h);
-  list-style: none;
-  cursor: pointer;
-  font-size: var(--t-menu);
-  font-weight: 500;
+/* Aberto com o toque, o foco fica no próprio cartão (cartoes.ts), sem marca */
+.cartao-nav:focus {
+  outline: none;
 }
-.menu summary::-webkit-details-marker {
-  display: none;
+/* O alto do cartão vem de quem abriu (cartoes.ts põe --cartao-topo logo abaixo do retrato ou do sino) */
+.cartao-nav--alto {
+  --cartao-origem: top right;
+  inset: var(--cartao-topo, calc(3.75rem + env(safe-area-inset-top, 0px))) var(--barra-lado) auto;
+  max-height: calc(100dvh - var(--cartao-topo, 3.75rem) - var(--e-6));
 }
-.menu summary span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6em;
-  min-height: var(--toque);
-}
-/* O sinal de mais vira xis quando o menu abre */
-.menu summary span::after {
-  content: '';
-  width: 0.7em;
-  height: 0.7em;
-  background:
-    linear-gradient(currentColor, currentColor) center / 100% var(--traco) no-repeat,
-    linear-gradient(currentColor, currentColor) center / var(--traco) 100% no-repeat;
-  transition: rotate var(--tempo-medio) var(--curva);
-}
-.menu[open] summary span::after {
-  rotate: 45deg;
-}
-.menu__lista {
-  display: grid;
-  padding: var(--e-4) 0 var(--e-7);
-  border-bottom: 1px solid var(--fio);
-}
-.menu__lista a {
-  display: flex;
-  align-items: center;
-  min-height: 3.5rem;
-  font-family: var(--serifa);
-  font-variation-settings: var(--serifa-ajustes);
-  font-size: var(--t-titulo-2);
-  letter-spacing: var(--aperto-titulo);
-  line-height: 1.05;
-  text-decoration: none;
-}
-.menu__lista a[aria-current]::before,
-.topo__nova[aria-current]::before,
-.topo__nav a[aria-current]::before {
-  content: '';
-  flex: none;
-  width: 0.4rem;
-  height: 0.4rem;
-  margin-right: 0.5rem;
-  border-radius: 50%;
-  background: var(--vivo);
+/* A página embaixo do cartão (e da folha da busca) não rola */
+html:has(dialog[open]) {
+  overflow: hidden;
 }
 
 @media (min-width: 62rem) {
   .topo {
     --topo-h: 4.75rem;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    column-gap: clamp(1.25rem, 2.2vw, 2.75rem);
-    align-items: center;
+    gap: clamp(0.75rem, 1.4vw, 2rem);
   }
-  .topo__conta {
-    grid-area: 1 / 3;
+  .topo__marca {
     margin-right: 0;
   }
-  .topo__conta-nome {
-    display: block;
-  }
-  .topo__monograma,
-  .topo__nova,
-  .menu {
-    display: none;
-  }
   .topo__nome {
-    display: block;
+    display: inline;
+    font-size: calc(1.25rem * var(--escala-serifa));
   }
   .topo__nav {
-    grid-area: 1 / 2;
     display: flex;
     align-items: center;
-    gap: clamp(1.25rem, 2.2vw, 2.75rem);
-    font-size: var(--t-menu);
+    gap: var(--e-1);
+    margin-inline: clamp(0.5rem, 2vw, 2.5rem) auto;
   }
-  .topo__nav a {
+  .topo__item {
     display: inline-flex;
     align-items: center;
+    gap: var(--e-2);
     min-height: var(--toque);
+    padding-inline: var(--e-3) var(--e-4);
+    border-radius: var(--raio-pilula);
     color: var(--tinta-suave);
+    font-size: var(--t-menu);
+    font-weight: 500;
     text-decoration: none;
-    transition: color var(--tempo-curto);
+    white-space: nowrap;
   }
-  .topo__nav a:hover,
-  .topo__nav a[aria-current] {
-    color: var(--tinta);
+  .topo__item .simbolo {
+    width: 1.35em;
+    height: 1.35em;
   }
-  .topo__nav .topo__acao {
+  .topo__item[aria-current] {
+    background: var(--pastel);
+    box-shadow: inset 0 0 0 2px var(--tinta);
     color: var(--tinta);
-    font-weight: 550;
-    text-decoration: underline;
-    text-decoration-thickness: var(--traco);
-    text-underline-offset: 0.32em;
+    font-weight: 700;
+  }
+  .topo__item:focus-visible {
+    outline: 3px solid var(--tinta);
+    outline-offset: 2px;
+  }
+  .topo__contar {
+    display: inline-flex;
+    min-height: var(--toque);
+    padding-inline: var(--e-5);
+    font-size: var(--t-menu);
+    white-space: nowrap;
+  }
+  .topo__contar::after {
+    content: none;
+  }
+  .barra--navegacao.barra--flutuante {
+    display: none;
+  }
+  /* No computador, o Família desce do item do topo; o sino e o Você descem do canto deles */
+  .cartao-nav {
+    --cartao-origem: top left;
+    inset: var(--cartao-topo, 5rem) auto auto var(--cartao-esquerda, var(--margem));
+    width: 24rem;
+    max-height: calc(100dvh - var(--cartao-topo, 5rem) - var(--e-6));
+  }
+  .cartao-nav--alto {
+    --cartao-origem: top right;
+    inset: var(--cartao-topo, 5rem) var(--cartao-direita, var(--margem)) auto auto;
+    width: 26rem;
+  }
+  .cartao-nav--sino {
+    width: 30rem;
+  }
+  .cartao-nav .barra {
+    display: none;
+  }
+}
+@media (hover: hover) {
+  .topo__item:not([aria-current]):hover {
+    color: var(--tinta);
+    background: var(--branco);
+  }
+}
+@media (min-width: 100rem) {
+  .topo__voce-nome {
+    display: block;
+  }
+  .topo__item {
+    font-size: var(--t-pequeno);
   }
 }
 
@@ -416,6 +393,12 @@ main {
   display: grid;
   min-height: 24rem;
 }
+@media (max-width: 61.99rem) {
+  /* A barra flutua sobre o fim da janela: o mapa termina acima dela, para não cobrir o painel e os controles */
+  [data-tela-de-mapa] main {
+    margin-bottom: var(--barra-reserva);
+  }
+}
 
 .recado {
   margin: var(--e-4) var(--margem) 0;
@@ -430,44 +413,149 @@ main {
 
 .rodape {
   margin-top: var(--e-9);
-  padding: var(--e-5) var(--margem) var(--e-6);
+  padding: var(--e-6) var(--margem) var(--e-6);
   border-top: 1px solid var(--fio);
 }
-/* O menu de novo, no fim da página, como ações quietas */
-.rodape__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--e-5);
-  font-size: var(--t-pequeno);
-}
-.rodape__linha {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0 var(--e-6);
+/* "Para você continuar" (MEM-50): o mini painel com o que é da pessoa agora. O rascunho aberto e os avisos,
+   quando há, e os dois caminhos de sempre: a página dela e contar uma memória. */
+.continuar {
+  display: grid;
+  gap: var(--e-3);
+  max-width: 44rem;
   margin-bottom: var(--e-8);
+}
+.continuar__titulo {
+  margin: 0;
+}
+.continuar__lista {
+  display: grid;
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.continuar__item {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  min-height: 4rem;
+  padding: var(--e-2) var(--e-4) var(--e-2) var(--e-3);
+  border-radius: var(--raio-bloco);
+  background: var(--branco);
+  box-shadow: var(--sombra-bilhete);
+  color: var(--tinta);
+  text-decoration: none;
+}
+.continuar__icone {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--toque);
+  height: var(--toque);
+  border-radius: var(--raio-pilula);
+  background: var(--pastel);
+  font-size: 1.375rem;
+}
+.continuar__icone .simbolo,
+.continuar__seta .simbolo {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+.continuar__texto {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.1rem;
+}
+.continuar__nome {
+  font-weight: 650;
+  line-height: 1.25;
+}
+.continuar__detalhe {
+  overflow: hidden;
+  color: var(--tinta-suave);
   font-size: var(--t-pequeno);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.continuar__seta {
+  flex: none;
   color: var(--tinta-suave);
 }
-.rodape__linha > p {
+@media (hover: hover) {
+  .continuar__item:hover .continuar__nome {
+    text-decoration: underline;
+    text-decoration-thickness: var(--traco);
+    text-underline-offset: 0.25em;
+  }
+}
+.continuar__item:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 2px;
+}
+.continuar__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-3) var(--e-5);
+  margin: var(--e-2) 0 0;
+}
+.rodape__linha {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--e-3);
   min-height: var(--toque);
+  margin: 0 0 var(--e-6);
+  font-size: var(--t-pequeno);
+  color: var(--tinta-suave);
 }
 /* A assinatura pela metade da largura nos formulários e nas telas utilitárias (resposta do Gui à P7
    do QA de design, 17/11/2026). O tamanho da letra acompanha a largura sozinho. */
 .rodape[data-assinatura='metade'] .assinatura {
   width: 50%;
 }
-.rodape[data-assinatura='metade'] .rodape__linha {
-  margin-bottom: var(--e-6);
+@media (min-width: 62rem) {
+  .continuar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--e-3) var(--e-7);
+    max-width: none;
+  }
+  .continuar__titulo,
+  .continuar__lista {
+    grid-column: 1;
+  }
+  .continuar__lista {
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: var(--e-3);
+  }
+  .continuar__acoes {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: end;
+    margin: 0;
+  }
+}
+
+/* --- A página curta: o que um cartão da navegação mostra, sem script (/familia, /avisos; MEM-50) --------- */
+.pagina-curta {
+  display: grid;
+  gap: var(--e-7);
+  max-width: 44rem;
+  padding-top: var(--e-6);
+}
+.pagina-curta__abre {
+  display: grid;
+  gap: var(--e-2);
+}
+.pagina-curta__abre > * {
+  margin: 0;
 }
 @media (min-width: 62rem) {
-  /* No computador o alto está perto: "Voltar ao alto" é só do celular */
-  .rodape__alto {
-    display: none;
+  .pagina-curta {
+    margin-inline: auto;
+    padding-inline: 0;
   }
 }

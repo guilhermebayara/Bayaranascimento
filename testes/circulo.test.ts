@@ -205,10 +205,11 @@ describe('a tela do círculo', () => {
     expect(pagina.indexOf('<aside class="pm"')).toBeLessThan(pagina.indexOf('data-camada'));
   });
 
-  it('mora no menu da conta, sem seletor segmentado, com um link discreto em Pessoas e na Árvore', () => {
-    // Decisão do Gui, 17/11/2026: "O círculo sai de Pessoas"
-    const topo = ler('src/layouts/Visual.astro');
-    expect(topo).toMatch(/\{temPagina && <a href="\/circulo" aria-current=\{secao === 'circulo' \? 'page' : undefined\}>Seu círculo<\/a>\}/);
+  it('mora no cartão Família, como "Seu círculo social", sem seletor segmentado, com um link discreto em Pessoas e na Árvore', () => {
+    // Decisão do Gui, 17/11/2026: "O círculo sai de Pessoas". Na MEM-50 (Gui, 3/12), saiu do menu da conta e
+    // foi para o cartão Família, só para quem tem página no acervo
+    const navegacao = ler('src/lib/navegacao.ts');
+    expect(navegacao).toMatch(/\.\.\.\(temPagina \? \[\{ href: '\/circulo', simbolo: 'circulo', nome: 'Seu círculo social'/);
     const pessoas = ler('src/pages/pessoas/index.astro');
     for (const arquivo of [pagina, pessoas]) expect(arquivo).not.toMatch(/Segmentado|Por família/);
     expect(pessoas).toMatch(/\{temPagina && <a class="acao acao--quieta" href="\/circulo">Ver seu círculo<\/a>\}/);

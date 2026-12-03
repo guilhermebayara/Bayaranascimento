@@ -24,7 +24,7 @@ import {
   idDoGrupo,
   resumoDoGrupo,
 } from '../src/lib/conta';
-import { numeroDoRetrato, rotuloDoRetrato, somaDoRetrato } from '../src/lib/avisos';
+import { numeroDoSino, rotuloDoSino, somaDoSino } from '../src/lib/avisos';
 
 const memoria = (id: string, criadaPor: string, fotos: [number, string][] = [], situacao: 'rascunho' | 'publicada' = 'publicada') => ({
   id,
@@ -223,14 +223,14 @@ describe('administração: situação e pendências', () => {
     ]);
   });
 
-  it('o número do retrato soma os avisos e as pendências da administração', () => {
-    expect(somaDoRetrato(2, 3)).toBe(5);
-    expect(somaDoRetrato(0)).toBe(0);
-    expect(numeroDoRetrato(somaDoRetrato(0, 1))).toBe('1');
-    expect(numeroDoRetrato(somaDoRetrato(8, 3))).toBe('9+');
-    expect(rotuloDoRetrato('Gui', 2, 1)).toBe('Sua conta, Gui, 2 avisos, 1 pendência da administração');
-    expect(rotuloDoRetrato('Gui', 0, 2)).toBe('Sua conta, Gui, 2 pendências da administração');
-    expect(rotuloDoRetrato('Elizete', 1)).toBe('Sua conta, Elizete, 1 aviso');
+  it('o número do sino soma os avisos e as pendências da administração (o número saiu do retrato na MEM-50)', () => {
+    expect(somaDoSino(2, 3)).toBe(5);
+    expect(somaDoSino(0)).toBe(0);
+    expect(numeroDoSino(somaDoSino(0, 1))).toBe('1');
+    expect(numeroDoSino(somaDoSino(8, 3))).toBe('9+');
+    expect(rotuloDoSino(2, 1)).toBe('Avisos, 2 novos, 1 pendência da administração');
+    expect(rotuloDoSino(0, 2)).toBe('Avisos, 2 pendências da administração');
+    expect(rotuloDoSino(1)).toBe('Avisos, 1 novo');
   });
 });
 
@@ -306,10 +306,10 @@ describe('administração em seções que abrem e fecham', () => {
     expect(pagina).toContain('ligarMenus();');
     expect(pagina).toContain('em {grupoDaPendencia(p)}');
   });
-  it('no computador o cartão fica à direita do título, e na conta os avisos não ocupam a largura toda', () => {
+  it('no computador o cartão fica à direita do título, e na conta os rascunhos não ocupam a largura toda', () => {
     expect(css).toMatch(/\.admin__abre \{\s*grid-column: 1 \/ span 5;/);
     expect(css).toMatch(/\.admin__cartao \{\s*grid-column: 6 \/ -1;/);
-    expect(css).toMatch(/\.conta__grade > \.regiao > \.avisos--conta \{\s*grid-column: 1 \/ span 7;/);
+    expect(css).toMatch(/\.conta__rascunhos \{\s*grid-column: 1 \/ span 7;/);
     expect(css).toMatch(/\.conta__lacos \{\s*grid-column: 8 \/ -1;\s*grid-row: span 2;/);
   });
 });
@@ -381,8 +381,8 @@ describe('a Administração em página própria', () => {
       expect(fonte).toContain('<a class="acao" href="/admin">Voltar para a Administração</a>');
     }
   });
-  it('o menu do retrato leva à página nova, e nada mais aponta para a seção antiga', () => {
-    expect(esqueleto).toContain('<a href={ENDERECO_DA_ADMINISTRACAO}');
+  it('o cartão Você e o do sino levam à página nova, e nada mais aponta para a seção antiga', () => {
+    expect(esqueleto.match(/<ItemDoCartao href=\{ENDERECO_DA_ADMINISTRACAO\} simbolo="acervo" nome="Cuidar do acervo"/g)).toHaveLength(2);
     expect(esqueleto).not.toContain('/conta#administracao');
   });
   it('quem chega pelo endereço de um grupo o encontra aberto', () => {

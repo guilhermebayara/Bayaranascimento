@@ -1,4 +1,5 @@
 ---
+import BarraDeAcoes from '../../components/formularios/BarraDeAcoes.astro';
 // A carta de Natal, escrita pelos administradores no próprio site (docs/regras/inicio.md, "Início (painel pessoal)").
 // Fica no banco, nunca no repositório. Cada versão salva é uma linha nova, e vale a mais recente.
 import Pagina from '../../components/formularios/Pagina.astro';
@@ -40,13 +41,14 @@ const quem = carta ? integrantes.find((i) => i.id === carta.escritaPor) : undefi
       <input type="text" name="assinatura" maxlength="200" required value={carta?.assinatura ?? 'Gui, Giovanna e Magno'} />
     </label>
     {carta && <p class="dica">Última versão salva por {quem ? (quem.apelido ?? quem.nome) : carta.escritaPor} em {carta.escritaEm.slice(0, 10).split('-').reverse().join('/')}.</p>}
-    <div class="acoes">
-      <button type="submit" class="botao">Salvar carta</button>
+    <BarraDeAcoes>
+      <a class="botao botao--leve acoes__saida" href="/admin">Voltar</a>
       {carta && (
         <a class="botao botao--leve" href="/carta">
           Ver a carta salva
         </a>
       )}
-    </div>
+      <button type="submit" class="botao">Salvar carta</button>
+    </BarraDeAcoes>
   </form>
 </Pagina>

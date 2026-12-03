@@ -14,7 +14,6 @@
 // o aviso "Só você vê esta página". As regras ficam em src/lib/painel.ts.
 import '../visual/telas/painel.css';
 import Visual from '../layouts/Visual.astro';
-import Avisos from '../components/Avisos.astro';
 import Carta from '../components/Carta.astro';
 import Contar from '../components/painel/Contar.astro';
 import Fila from '../components/painel/Fila.astro';
@@ -53,7 +52,6 @@ import {
   familiasDe,
   listarCasais,
   listarFiliacoes,
-  listarAvisos,
   listarIntegrantes,
   titulosDasMemorias,
   listarNucleos,
@@ -74,7 +72,7 @@ const { usuario } = Astro.locals;
 const agora = new Date();
 // O que o painel lê vai junto, sem fila (causa 1b da medição M1, docs/desempenho/): as pessoas, as famílias
 // e os laços já vêm guardados do começo do pedido.
-const [carta, visitas, integrantes, nucleos, nomesNaLixeira, naoVe, filiacoes, casais, exesQueSaem, relatosQueRegistrei, avisosDaLista] = await Promise.all([
+const [carta, visitas, integrantes, nucleos, nomesNaLixeira, naoVe, filiacoes, casais, exesQueSaem, relatosQueRegistrei] = await Promise.all([
   obterCarta(),
   obterVisitas(usuario.pessoa),
   listarIntegrantes(),
@@ -87,7 +85,6 @@ const [carta, visitas, integrantes, nucleos, nomesNaLixeira, naoVe, filiacoes, c
   // Ex discreto ou fora sai dos aniversários de quem escolheu (resposta do Gui à sessão F, 18/11/2026)
   comoOsExesAparecem(usuario),
   listarRascunhosDeRelato(usuario),
-  listarAvisos(usuario),
 ]);
 const chegada = chegarAoPainel(visitas, agora, Boolean(carta));
 // A visita de agora é gravada junto com os relatos que entraram desde a anterior: nenhuma leitura daqui depende dela
@@ -187,7 +184,7 @@ const ultimoAno = inicio.ate;
 const decadas = inicio.decadas;
 
 // --- Os rascunhos da pessoa -------------------------------------------------------------------
-// Uma linha na abertura, para continuar o que ficou pela metade (P6). A lista mora em "Sua conta".
+// Desde a MEM-50 (Gui, 3/12), o rascunho mora no rodapé, em "Para você continuar". A lista mora em "Sua conta".
 const rascunhos = {
   memorias: Array(inicio.rascunhos.total),
   relatos: relatosQueRegistrei.filter((r) => r.situacao === 'rascunho' && !inicio.rascunhos.ids.includes(r.memoriaId)),
@@ -212,13 +209,20 @@ const cartaNoAlto = chegada.cartaNoAlto && carta && eu;
 // a carta ganha "Ver na TV" o ano todo. As duas seguem a regra da sala (enderecosDaSala).
 const sala = await enderecosDaSala();
 const diaDaSala = ehDiaDaSala(hoje);
-// Os avisos ficam no alto, junto das novidades (docs/regras/conta.md, "Avisos")
-const avisos = cartaNoAlto ? [] : avisosDaLista;
+// O rascunho no rodapé, em "Para você continuar" (Visual.astro): o Início já leu os rascunhos
+const rascunhoDoRodape =
+  quantosRascunhos > 0
+    ? {
+        href: quantosRascunhos === 1 && oRascunho ? oRascunho : '/conta#rascunhos',
+        nome: quantosRascunhos === 1 ? 'Terminar o rascunho' : 'Ver seus rascunhos',
+        detalhe: fraseDoRascunho(rascunhos, usuario.pessoa, nomeVisto),
+      }
+    : undefined;
 const ok = Astro.url.searchParams.get('ok');
 const erro = Astro.url.searchParams.get('erro');
 ---
 
-<Visual titulo="Início" secao="painel" familia={corDoPainel} intimo>
+<Visual titulo="Início" secao="painel" familia={corDoPainel} intimo rascunho={rascunhoDoRodape}>
   {/* A faixa de recados (data-recados): vazia e escondida sem recado, para o formulário no lugar achá-la */}
   {
     ok || erro ? (
@@ -261,15 +265,6 @@ const erro = Astro.url.searchParams.get('erro');
                 ? 'Nada de novo desde a sua última visita.'
                 : 'Que bom que você chegou.'}
           </p>
-          <Avisos avisos={avisos} onde="inicio" />
-          {quantosRascunhos > 0 && (
-            <p class="novo__rascunho">
-              <span>{fraseDoRascunho(rascunhos, usuario.pessoa, nomeVisto)}</span>
-              <a class="acao" href={quantosRascunhos === 1 && oRascunho ? oRascunho : '/conta#rascunhos'}>
-                {quantosRascunhos === 1 ? 'Continuar o rascunho' : 'Ver seus rascunhos'}
-              </a>
-            </p>
-          )}
           <p class="novo__carta">
             {ultimaVisita && <span class="suave">{`Sua última visita foi em ${diaMesCurto(ultimaVisita)}${anoDaUltimaVisita(ultimaVisita, hoje)}.`}</span>}
             {carta && (

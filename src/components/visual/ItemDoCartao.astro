@@ -1,0 +1,28 @@
+---
+// Um item do cartão da navegação (CartaoDaNavegacao.astro) ou da página que faz as vezes dele sem script:
+// o símbolo, o nome e, em uma linha, o que há dentro. Vai dentro de um <li> da .cartao-nav__lista.
+import Simbolo from './Simbolo.astro';
+import type { IdDoSimbolo } from '../../visual/simbolos';
+
+interface Props {
+  href: string;
+  simbolo: IdDoSimbolo;
+  nome: string;
+  descricao: string;
+  /** Ao lado, em mono: as pendências, por exemplo */
+  extra?: string;
+  atual?: boolean;
+}
+
+const { href, simbolo, nome, descricao, extra, atual = false } = Astro.props;
+---
+
+<a class="cartao-nav__item" href={href} aria-current={atual ? 'page' : undefined}>
+  <span class="cartao-nav__icone"><Simbolo id={simbolo} /></span>
+  <span class="cartao-nav__texto">
+    <span class="cartao-nav__nome">{nome}</span>
+    <span class="cartao-nav__descricao">{descricao}</span>
+  </span>
+  {extra && <span class="cartao-nav__extra">{extra}</span>}
+  <span class="cartao-nav__seta"><Simbolo id="seguir" /></span>
+</a>

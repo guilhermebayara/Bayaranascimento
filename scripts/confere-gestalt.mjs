@@ -93,13 +93,30 @@ const TELAS = [
   { nome: 'explorar', url: '/explorar', como: 'giovanna' },
   { nome: 'explorar-mural', url: '/explorar?ver=mural', como: 'giovanna' },
   { nome: 'explorar-lista', url: '/explorar?ver=lista', como: 'giovanna' },
-  { nome: 'explorar-filtros', url: '/explorar', como: 'giovanna', antes: (p) => p.locator('.filtros > summary').click() },
+  { nome: 'explorar-filtros', url: '/explorar', como: 'giovanna', antes: async (p) => {
+    // No celular (B4), os filtros abrem pela linha "Filtrar por pessoa, tipo ou lugar" do cartão "Como ver e filtrar"
+    const resumo = p.locator('.filtros > summary').filter({ visible: true });
+    if (await resumo.count()) return resumo.first().click();
+    await p.locator('.como-ver').filter({ visible: true }).first().evaluate((a) => a.click());
+    await p.waitForTimeout(400);
+    await p.locator('[data-abrir-filtros]').filter({ visible: true }).first().evaluate((a) => a.click());
+    await p.waitForTimeout(400);
+  } },
   { nome: 'explorar-sem-resultado', url: '/explorar?tipo=viagem&decada=1950', como: 'giovanna' },
   // A busca (aplicação da E2): a página /busca, a folha aberta pela lupa e o Explorar procurado
   { nome: 'busca', url: '/busca', como: 'elizete' },
   { nome: 'busca-minha-mae', url: '/busca?q=minha+m%C3%A3e', como: 'elizete' },
   { nome: 'busca-sem-resultado', url: '/busca?q=bicicleta+vermelha', como: 'elizete' },
-  { nome: 'busca-na-folha', url: '/', como: 'elizete', antes: async (p) => { await p.locator('[data-abrir-busca]').click(); await p.locator('#busca-na-folha').fill('natal'); await p.waitForTimeout(1200); } },
+  { nome: 'busca-na-folha', url: '/', como: 'elizete', antes: async (p) => { await p.locator('[data-abrir-busca]').filter({ visible: true }).first().evaluate((a) => a.click()); await p.locator('#busca-na-folha').fill('natal'); await p.waitForTimeout(1200); } },
+  // A navegação (MEM-50): as páginas de quem está sem script e os três cartões abertos. O toque na barra vai
+  // por script (a.click()): no servidor local, a barra de ferramentas do Astro fica por cima dela
+  { nome: 'familia', url: '/familia', como: 'giovanna' },
+  { nome: 'avisos', url: '/avisos', como: 'giovanna' },
+  { nome: 'cartao-familia', url: '/', como: 'giovanna', antes: async (p) => { await p.locator('[data-abrir-cartao="familia"]').filter({ visible: true }).first().evaluate((a) => a.click()); await p.waitForTimeout(400); } },
+  // “Como ver e filtrar” só existe no celular; no computador, a tela é o Explorar com os controles à vista
+  { nome: 'cartao-como-ver', url: '/explorar', como: 'giovanna', antes: async (p) => { const b = p.locator('.como-ver').filter({ visible: true }); if (await b.count()) { await b.first().evaluate((a) => a.click()); await p.waitForTimeout(400); } } },
+  { nome: 'cartao-voce', url: '/', como: 'giovanna', antes: async (p) => { await p.locator('.topo__voce').click(); await p.waitForTimeout(400); } },
+  { nome: 'cartao-sino', url: '/', como: 'giovanna', antes: async (p) => { await p.locator('.topo__sino').click(); await p.waitForTimeout(400); } },
   { nome: 'explorar-procurado', url: '/explorar?ver=lista&q=natal', como: 'elizete' },
   { nome: 'explorar-procurado-sem-resultado', url: '/explorar?q=bicicleta+vermelha', como: 'elizete' },
   // O modo TV: a barra a partir de 62rem e o de antes no celular. "Ajustes" aberto fica de fora: no

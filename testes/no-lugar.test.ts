@@ -13,7 +13,7 @@ const fontes = arquivos('src').map((caminho) => ({ caminho, texto: readFileSync(
 const cliente = readFileSync('src/lib/cliente/no-lugar.ts', 'utf-8');
 
 describe('formulários no lugar', () => {
-  // As regiões com nome fixo; os nomes montados com o id (liberar-12, avisos-conta) são conferidos à parte
+  // As regiões com nome fixo; os nomes montados com o id (liberar-12, avisos-sino) são conferidos à parte
   const pedidas = fontes.flatMap(({ caminho, texto }) =>
     [...texto.matchAll(/data-no-lugar="([^"]+)"/g)].flatMap((m) => m[1]!.split(/\s+/).map((regiao) => ({ caminho, regiao }))),
   );
@@ -29,8 +29,10 @@ describe('formulários no lugar', () => {
     expect(pedidas.length).toBeGreaterThan(2);
     for (const { caminho, regiao } of pedidas) expect(existentes.has(regiao), `${caminho}: ${regiao}`).toBe(true);
   });
-  it('o número do retrato acompanha: o summary do menu da conta é uma região', () => {
-    expect(readFileSync('src/layouts/Visual.astro', 'utf-8')).toContain('data-regiao="retrato"');
+  it('o número do sino acompanha: o sino é uma região, e o rodapé também (MEM-50)', () => {
+    const esqueleto = readFileSync('src/layouts/Visual.astro', 'utf-8');
+    expect(esqueleto).toContain('data-regiao="sino"');
+    expect(esqueleto).toContain('data-regiao="continuar"');
   });
   it('o esqueleto liga os formulários no lugar em toda página', () => {
     expect(readFileSync('src/layouts/Visual.astro', 'utf-8')).toContain('ligarNoLugar();');
@@ -45,7 +47,7 @@ describe('formulários no lugar', () => {
   it('o recado de erro fica à vista também quando a troca leva o formulário embora (W3, revisão Y2 do PR #160)', () => {
     // A resposta recusada ao pedido para liberar volta com o pedido de agora: o recado vai para o mesmo formulário na página nova
     expect(cliente).toContain('form[data-chave="${CSS.escape(chave)}"]');
-    expect(readFileSync('src/components/Avisos.astro', 'utf-8')).toContain('data-chave={`aviso-${a.id}`}');
+    expect(readFileSync('src/components/Avisos.astro', 'utf-8')).toContain('data-chave={`aviso-${onde}-${a.id}`}');
     // A linha de liberar mora em cima da caixa da conversa desde a MEM-36
     expect(readFileSync('src/components/memoria/ConversaEmGrupo.astro', 'utf-8')).toContain('data-chave={`liberar-${relatoId}`}');
   });

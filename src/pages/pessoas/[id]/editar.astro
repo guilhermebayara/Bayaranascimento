@@ -15,6 +15,7 @@ import ComoSeReferir from '../../../components/ComoSeReferir.astro';
 import CampoData from '../../../components/CampoData.astro';
 import Retrato from '../../../components/visual/Retrato.astro';
 import LinhaDeEstado from '../../../components/visual/LinhaDeEstado.astro';
+import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
 import { formatarData, jaFaleceu, vidaSemRotulo } from '../../../lib/datas';
 import { enderecoDoRetrato } from '../../../lib/retratos';
 import { coresDasPessoas } from '../../../lib/familias';
@@ -414,18 +415,19 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
           {/* Uma ação principal por tela: antes de adicionar alguém, é "Adicionar"; depois, "Continuar".
               Seguir fica na mesma linha da ação principal, à vista, e não no pé, longe da pergunta
               (observação do Gui, 18/11/2026) */}
-          <div class="acoes acoes--pergunta">
+          <BarraDeAcoes class="acoes--pergunta">
+            {passoAnterior(passo) && <a class="botao botao--leve acoes__saida" href={enderecoDoPasso(passoAnterior(passo)!)}>Voltar</a>}
             <button class={jaNoPasso(passo).length > 0 ? 'botao botao--leve' : 'botao'} type="submit">Adicionar</button>
             <a class={jaNoPasso(passo).length > 0 ? 'botao' : 'botao botao--leve'} href={enderecoDoPasso(proximoPasso(passo))} data-seguir>Continuar</a>
-          </div>
+          </BarraDeAcoes>
         </form>
         )}
-        {(passoAnterior(passo) || (passo === 'parentes' && !deFora)) && (
-          <p class="acoes acoes--guia">
-            {passoAnterior(passo) && <a class="botao botao--leve" href={enderecoDoPasso(passoAnterior(passo)!)}>Voltar</a>}
-            {/* Sem formulário nesta pergunta (parentes de quem já é das famílias), seguir é a ação principal */}
-            {passo === 'parentes' && !deFora && <a class="botao" href={enderecoDoPasso(proximoPasso(passo))} data-seguir>Continuar</a>}
-          </p>
+        {/* Sem formulário nesta pergunta (parentes de quem já é das famílias), seguir é a ação principal */}
+        {passo === 'parentes' && !deFora && (
+          <BarraDeAcoes class="acoes--guia">
+            {passoAnterior(passo) && <a class="botao botao--leve acoes__saida" href={enderecoDoPasso(passoAnterior(passo)!)}>Voltar</a>}
+            <a class="botao" href={enderecoDoPasso(proximoPasso(passo))} data-seguir>Continuar</a>
+          </BarraDeAcoes>
         )}
         <p class="guia__completo"><a href={`/pessoas/${pessoa.id}/editar?novo=1&passo=outro`}>Ver todos os tipos de laço</a></p>
       </section>

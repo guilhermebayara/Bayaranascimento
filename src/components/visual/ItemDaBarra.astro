@@ -1,0 +1,25 @@
+---
+// Um item da barra (Barra.astro): o símbolo numa pílula e a palavra embaixo, sempre juntos (Gui, 3/12:
+// nada precisa ser aprendido). O ativo tem a pílula cheia com o contorno de tinta e a palavra mais forte;
+// o destaque ("Contar") tem a pílula escura.
+import Simbolo from './Simbolo.astro';
+import type { IdDoSimbolo } from '../../visual/simbolos';
+
+interface Props {
+  href: string;
+  simbolo: IdDoSimbolo;
+  palavra: string;
+  /** 'page' quando o item é a página aberta; 'true' quando é a seção dela */
+  atual?: 'page' | 'true';
+  destaque?: boolean;
+  [atributo: `data-${string}`]: string | boolean | undefined;
+  'aria-haspopup'?: 'dialog';
+}
+
+const { href, simbolo, palavra, atual, destaque = false, ...resto } = Astro.props;
+---
+
+<a class:list={['barra__item', { 'barra__item--destaque': destaque }]} href={href} aria-current={atual} {...resto}>
+  <span class="barra__icone"><Simbolo id={simbolo} /></span>
+  <span class="barra__palavra">{palavra}</span>
+</a>

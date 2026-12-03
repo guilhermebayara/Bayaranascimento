@@ -1,21 +1,31 @@
 ---
-// O esqueleto do visual novo (docs/visual.md, "Fundações que não mudam" e "Sistema"). Na fase 3, as telas
-// do site passam para ele grupo a grupo: o menu já aponta para os endereços de verdade.
-// Não importa nada de src/styles/global.css: o estilo inteiro vem de src/visual/sistema.ts.
+// O esqueleto do visual novo (docs/visual.md, "Fundações que não mudam" e "Sistema"). Não importa nada de
+// src/styles/global.css: o estilo inteiro vem de src/visual/sistema.ts.
+//
+// A navegação (MEM-50, conceito B3 escolhido pelo Gui em 3/12; docs/regras/site.md, "A navegação"): no
+// celular, a barra que flutua embaixo (Início, Memórias, Contar, Procurar, Família) e, no alto, o monograma,
+// o sino e o retrato; no computador e na TV, tudo no topo. Família, o sino e o retrato abrem cartões por cima
+// da página (src/lib/cliente/cartoes.ts); sem script, levam às páginas /familia, /avisos e /conta.
 import '../visual/sistema';
 import { fontesParaPedirAntes } from '../visual/fontes-da-primeira-tela';
 import Assinatura from '../components/visual/Assinatura.astro';
 import Monograma from '../components/visual/Monograma.astro';
 import Retrato from '../components/visual/Retrato.astro';
+import CartaoDaNavegacao from '../components/visual/CartaoDaNavegacao.astro';
+import ItemDoCartao from '../components/visual/ItemDoCartao.astro';
+import BarraDeNavegacao from '../components/navegacao/BarraDeNavegacao.astro';
+import Avisos from '../components/Avisos.astro';
 import { PESSOAS_DE_TESTE, enderecoDeSaida, semLogin, temLogin } from '../lib/servidor/acesso';
 import { ehHomologacao } from '../lib/servidor/ambiente';
 import { enderecoDoRetrato } from '../lib/retratos';
-import { numeroDoRetrato, rotuloDoRetrato, somaDoRetrato } from '../lib/avisos';
+import { contaDosAvisos, fraseDoAvisoDaLista, numeroDoSino, rotuloDoSino, somaDoSino } from '../lib/avisos';
 import { ENDERECO_DA_ADMINISTRACAO, contaDePendencias } from '../lib/conta';
 import { contarPendenciasDaAdministracao } from '../lib/servidor/conta';
-import { contarAvisosPendentes, listarIntegrantes, listarNucleos } from '../lib/servidor/repositorio';
+import { listarAvisos, listarIntegrantes, listarNucleos } from '../lib/servidor/repositorio';
 import { FONTES_DO_SITE, assinaturaDaTela, atributosDasFontes } from '../lib/visual';
+import { SECOES_DA_FAMILIA, SECOES_DE_MEMORIAS, itensDaFamilia, marcaDoItem, type Secao } from '../lib/navegacao';
 import '../visual/telas/busca.css';
+import '../visual/telas/avisos.css';
 import Simbolo from '../components/visual/Simbolo.astro';
 import CaixaDeBusca from '../components/busca/CaixaDeBusca.astro';
 import ResultadoDaBusca from '../components/busca/ResultadoDaBusca.astro';
@@ -30,11 +40,11 @@ interface Props {
   nucleos?: string[];
   /** A cor da tela, quando não é a dos núcleos: 'tudo' ou a posição do núcleo ('0', '1', '2', '3') */
   familia?: string;
-  /** Qual item do menu está aberto */
-  secao?: 'painel' | 'explorar' | 'capitulos' | 'arvore' | 'conceito' | 'conta' | 'administracao' | 'circulo' | 'pessoas' | 'nova';
+  /** Qual item da navegação fica marcado (src/lib/navegacao.ts) */
+  secao?: Secao;
   /** A página que só a pessoa vê: tingida na cor da família dela */
   intimo?: boolean;
-  /** O modo TV: a tela inteira é da memória, sem o topo, o menu e o rodapé */
+  /** O modo TV: a tela inteira é da memória, sem o topo, a barra e o rodapé */
   palco?: boolean;
   /**
    * A assinatura do rodapé (resposta do Gui à P7 do QA de design, 17/11/2026): inteira nas telas de
@@ -44,23 +54,36 @@ interface Props {
   rodape?: 'inteiro' | 'metade';
   /**
    * As telas de mapa, a árvore e o círculo (decisão do Gui, 17/11/2026): o mapa ocupa a janela
-   * inteira abaixo do menu, e o rodapé não aparece. Nas outras telas, o rodapé fica.
+   * inteira abaixo do topo, e o rodapé não aparece. Nas outras telas, o rodapé fica.
    */
   mapa?: boolean;
+  /**
+   * A barra de navegação do celular. Nas telas de formulário (Pagina.astro) ela some: no lugar dela fica a
+   * barra de ações do formulário, a mesma peça (Gui, 3/12).
+   */
+  barra?: boolean;
+  /**
+   * O rascunho em "Para você continuar", no rodapé: só onde a página já leu os rascunhos (o Início e Sua
+   * conta). Ler em toda página custaria uma passada pela tabela das memórias a cada página aberta.
+   */
+  rascunho?: { href: string; nome: string; detalhe: string };
 }
 
-const { titulo, nucleos = [], secao, intimo = false, palco = false, mapa = false } = Astro.props;
+const { titulo, nucleos = [], secao, intimo = false, palco = false, mapa = false, barra = true, rascunho } = Astro.props;
 const rodape = Astro.props.rodape ?? (secao === 'conta' || secao === 'administracao' ? 'metade' : 'inteiro');
 const { usuario } = Astro.locals;
 const tituloPagina = titulo ? `${titulo} | Memórias Bayara e Bracarense` : 'Memórias Bayara e Bracarense';
 // O que o esqueleto lê vai junto, sem fila (causa 1b da medição M1). As pessoas e as famílias já vêm do
-// começo do pedido, guardadas (aquecerOPedido); os avisos e as pendências, numa ida só.
-const [todosOsNucleos, integrantes, avisosPendentes, pendenciasDaAdministracao] = await Promise.all([
+// começo do pedido, guardadas (aquecerOPedido); os avisos e as pendências, numa ida só. Os avisos são a
+// mesma leitura que já se fazia para contar (contarAvisosPendentes lia a lista inteira): agora a lista
+// serve ao número do sino, ao cartão do sino e ao rodapé, sem leitura a mais.
+const [todosOsNucleos, integrantes, avisos, pendenciasDaAdministracao] = await Promise.all([
   listarNucleos(),
   listarIntegrantes(),
-  palco ? 0 : contarAvisosPendentes(usuario),
+  palco ? [] : listarAvisos(usuario),
   palco ? 0 : contarPendenciasDaAdministracao(usuario),
 ]);
+const avisosPendentes = avisos.length;
 const assinatura = assinaturaDaTela(nucleos, todosOsNucleos);
 const familia = Astro.props.familia ?? assinatura.familia;
 // As fontes do site (FONTES_DO_SITE)
@@ -72,29 +95,29 @@ const homologa = ehHomologacao();
 // "Sair" só aparece onde há o login do Cloudflare Access (P4 do QA de design, 17/11/2026)
 const saida = temLogin() ? enderecoDeSaida() : undefined;
 const pessoasDeTeste = teste ? integrantes.filter((i) => PESSOAS_DE_TESTE.includes(i.id)) : [];
-// "Sua conta" (docs/regras/conta.md): abre pelo retrato ou nome de quem está logado, no topo.
 const meuRetrato = integrantes.find((i) => i.id === usuario.pessoa)?.retrato;
-// O número discreto de avisos no retrato, em qualquer tela (docs/regras/conta.md, "Avisos")
-// Para quem administra, somam as pendências da administração (a marca delas fica em "Sua conta")
-const numeroDeAvisos = numeroDoRetrato(somaDoRetrato(avisosPendentes, pendenciasDaAdministracao));
-// "Sua página" e "Seu círculo" só para quem tem página de pessoa no acervo
+// O número discreto do sino, em qualquer tela (docs/regras/conta.md, "Avisos"). Para quem administra,
+// somam as pendências da administração.
+const numeroDoSinoAgora = numeroDoSino(somaDoSino(avisosPendentes, pendenciasDaAdministracao));
+// "Sua página" e "Seu círculo social" só para quem tem página de pessoa no acervo
 const temPagina = integrantes.some((i) => i.id === usuario.pessoa);
 const aqui = Astro.url.pathname + Astro.url.search;
 const volta = encodeURIComponent(aqui);
 const caminho = Astro.url.pathname.replace(/\/$/, '');
-// A busca (docs/regras/explorar.md, "A busca"): a lupa no topo de toda tela abre a busca por cima da página. Sem
-// script, leva à página /busca. O modo TV (o palco) não tem topo, e por isso não tem lupa nem folha.
+// A busca (docs/regras/explorar.md, "A busca"): "Procurar", na barra do celular e no topo do computador, abre a
+// busca por cima da página. Sem script, leva à página /busca. O modo TV (o palco) não tem topo, e por isso não
+// tem lupa nem folha.
 const comBusca = !palco;
-
-// "Memórias", no alto, leva ao início, mas o menu também diz "Início": quem tem menos familiaridade
-// com sites não precisa adivinhar (pedido do Gui, 16/11/2026)
-const menu = [
-  { href: '/', texto: 'Início', atual: secao === 'painel' },
-  { href: '/explorar', texto: 'Explorar', atual: secao === 'explorar' },
-  { href: '/capitulos', texto: 'Capítulos', atual: secao === 'capitulos' },
-  { href: '/arvore', texto: 'Árvore', atual: secao === 'arvore' },
-  { href: '/pessoas', texto: 'Pessoas', atual: secao === 'pessoas' },
-];
+// A barra do celular: fora do modo TV e das telas de formulário
+const comBarra = !palco && barra;
+// Na página dos avisos, o sino só marca o lugar: o cartão repetiria a lista que está na página
+const comCartaoDoSino = caminho !== '/avisos';
+const nomeDe = (id: string) => {
+  const i = integrantes.find((x) => x.id === id);
+  return i?.apelido ?? i?.nome ?? id;
+};
+const itensFamilia = itensDaFamilia(temPagina);
+const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href, caminho, secao, secoes);
 ---
 
 <!doctype html>
@@ -161,92 +184,128 @@ const menu = [
     }
     {
       !palco && (
-    <header class="topo">
-      <a class="topo__marca" href="/" aria-label="Memórias Bayara e Bracarense, página inicial">
-        <span class="topo__monograma" aria-hidden="true">
-          <Monograma />
-        </span>
-        <span class="topo__nome" aria-hidden="true">Memórias</span>
-      </a>
-      <nav class="topo__nav" aria-label="Seções">
-        {
-          menu.map((item) => (
-            <a href={item.href} aria-current={item.atual ? 'page' : undefined}>
-              {item.texto}
-            </a>
-          ))
-        }
-        <a class="topo__acao" href="/nova" aria-current={secao === 'nova' ? 'page' : undefined}>
-          Nova memória
-        </a>
-      </nav>
-      {/* A lupa: no celular, só o desenho, ao lado do monograma; no computador, a pílula com a palavra, antes do retrato */}
-      {
-        comBusca && (
-          <a class="topo__procurar" href={`/busca?volta=${volta}`} data-abrir-busca aria-current={caminho === '/busca' ? 'page' : undefined}>
-            <Simbolo id="procurar" />
-            <span class="topo__procurar-nome">Procurar</span>
-          </a>
-        )
-      }
-      {/* No celular, "Nova memória" fica à vista na barra, entre a marca e o retrato, e não no fim do menu (P2 do QA de design, 17/11/2026) */}
-      <a class="topo__nova" href="/nova" aria-current={secao === 'nova' ? 'page' : undefined}>
-        Nova memória
-      </a>
-      {/* O menu da conta (decisão do Gui, 17/11/2026, "Revisão de estrutura das telas"): o retrato e o
-          nome abrem Sua página, Seu círculo, Sua conta, Administração (só admins) e Sair. O número de
-          avisos fica no retrato. Sem script, abre e fecha pelo próprio retrato. Seu círculo mora aqui
-          desde que saiu de Pessoas (decisão do Gui, 17/11/2026). */}
-      <div class="topo__conta" data-atual={secao === 'conta' || secao === 'circulo' ? '' : undefined}>
-        <details class="conta-menu">
-          <summary aria-label={rotuloDoRetrato(usuario.nome, avisosPendentes, pendenciasDaAdministracao)} data-regiao="retrato">
-            <span class="topo__retrato">
-              <Retrato nome={usuario.nome} foto={meuRetrato ? enderecoDoRetrato(meuRetrato) : null} redondo cedo />
-              {numeroDeAvisos && (
-                <span class="topo__avisos" aria-hidden="true">
-                  {numeroDeAvisos}
-                </span>
-              )}
+        <header class="topo">
+          <a class="topo__marca" href="/" aria-label="Memórias Bayara e Bracarense, página inicial">
+            <span class="topo__monograma" aria-hidden="true">
+              <Monograma />
             </span>
-            <span class="topo__conta-nome" aria-hidden="true">{usuario.nome}</span>
-          </summary>
-          <nav class="conta-menu__lista" aria-label="Sua conta">
-            {temPagina && <a href={`/pessoas/${usuario.pessoa}`}>Sua página</a>}
-            {temPagina && <a href="/circulo" aria-current={secao === 'circulo' ? 'page' : undefined}>Seu círculo</a>}
-            <a href="/conta" aria-current={secao === 'conta' ? 'page' : undefined}>
-              Sua conta
-              {avisosPendentes > 0 && <span class="conta-menu__avisos">{avisosPendentes === 1 ? '1 aviso' : `${avisosPendentes} avisos`}</span>}
+            <span class="topo__nome" aria-hidden="true">Memórias</span>
+          </a>
+          {/* No computador, a navegação mora aqui; no celular, na barra de baixo. Só uma das duas aparece. */}
+          <nav class="topo__nav" aria-label="Navegação principal">
+            <a class="topo__item" href="/" aria-current={marca('/')}>
+              <Simbolo id="inicio" />
+              Início
             </a>
-            {/* A Administração tem página própria (decisão do Gui, 18/11/2026), com as pendências dela ao lado, como os avisos */}
-            {usuario.admin && (
-              <a href={ENDERECO_DA_ADMINISTRACAO} aria-current={secao === 'administracao' ? 'page' : undefined}>
-                Administração
-                {pendenciasDaAdministracao > 0 && <span class="conta-menu__avisos">{contaDePendencias(pendenciasDaAdministracao)}</span>}
-              </a>
-            )}
-            {saida && <a href={saida}>Sair</a>}
+            <a class="topo__item" href="/explorar" aria-current={marca('/explorar', SECOES_DE_MEMORIAS)}>
+              <Simbolo id="memorias" />
+              Memórias
+            </a>
+            <a class="topo__item" href="/familia" aria-current={marca('/familia', SECOES_DA_FAMILIA)} data-abrir-cartao="familia">
+              <Simbolo id="familia" />
+              Família
+            </a>
           </nav>
-        </details>
-      </div>
-      <details class="menu">
-        <summary><span>Menu</span></summary>
-        <nav class="menu__lista" aria-label="Seções">
           {
-            menu.map((item) => (
-              <a href={item.href} aria-current={item.atual ? 'page' : undefined}>
-                {item.texto}
+            comBusca && (
+              <a class="topo__procurar" href={`/busca?volta=${volta}`} data-abrir-busca aria-current={caminho === '/busca' ? 'page' : undefined}>
+                <Simbolo id="procurar" />
+                <span class="topo__procurar-nome">Procurar</span>
               </a>
-            ))
+            )
           }
-          <a href="/conta" aria-current={secao === 'conta' ? 'page' : undefined}>Sua conta</a>
-        </nav>
-      </details>
-    </header>
+          <a class="topo__contar botao" href="/nova" aria-current={secao === 'nova' ? 'page' : undefined}>
+            Contar uma memória
+          </a>
+          {/* O sino: o único lugar dos avisos e, para quem administra, das pendências (Gui, 3/12). O número
+              troca no lugar quando a pessoa responde a um aviso (data-regiao). */}
+          <a
+            class="topo__sino"
+            href="/avisos"
+            aria-label={rotuloDoSino(avisosPendentes, pendenciasDaAdministracao)}
+            aria-current={caminho === '/avisos' ? 'page' : undefined}
+            data-abrir-cartao={comCartaoDoSino ? 'sino' : undefined}
+            data-regiao="sino"
+          >
+            <Simbolo id="sino" />
+            {numeroDoSinoAgora && (
+              <span class="topo__numero" aria-hidden="true">
+                {numeroDoSinoAgora}
+              </span>
+            )}
+          </a>
+          {/* O retrato abre o cartão Você: Sua página, Seus rascunhos e dados, Cuidar do acervo e Sair */}
+          <a class="topo__voce" href="/conta" aria-label={`Sua página e sua conta, ${usuario.nome}`} data-abrir-cartao="voce" data-atual={secao === 'conta' || secao === 'administracao' ? '' : undefined}>
+            <Retrato nome={usuario.nome} foto={meuRetrato ? enderecoDoRetrato(meuRetrato) : null} redondo cedo />
+            <span class="topo__voce-nome" aria-hidden="true">{usuario.nome}</span>
+          </a>
+        </header>
       )
     }
     <main id="conteudo">
       <slot />
     </main>
+    {comBarra && <BarraDeNavegacao secao={secao} caminho={caminho} volta={volta} />}
+    {
+      !palco && (
+        <CartaoDaNavegacao id="familia" titulo="Família" subtitulo="Pessoas e a árvore">
+          <ul class="cartao-nav__lista">
+            {itensFamilia.map((item) => (
+              <li>
+                <ItemDoCartao href={item.href} simbolo={item.simbolo} nome={item.nome} descricao={item.descricao} atual={caminho === item.href} />
+              </li>
+            ))}
+          </ul>
+          {comBarra && <BarraDeNavegacao slot="base" secao={secao} caminho={caminho} volta={volta} noCartao="familia" />}
+        </CartaoDaNavegacao>
+      )
+    }
+    {
+      !palco && (
+        <CartaoDaNavegacao id="voce" titulo={usuario.nome} subtitulo="Sua página e sua conta" nasce="alto">
+          <ul class="cartao-nav__lista">
+            {temPagina && (
+              <li>
+                <ItemDoCartao href={`/pessoas/${usuario.pessoa}`} simbolo="pessoa" nome="Sua página" descricao="O que a família vê sobre você, com as suas memórias." atual={caminho === `/pessoas/${usuario.pessoa}`} />
+              </li>
+            )}
+            <li>
+              <ItemDoCartao href="/conta" simbolo="rascunho" nome="Seus rascunhos e dados" descricao="Os seus rascunhos e o que você já criou." atual={caminho === '/conta'} />
+            </li>
+            {/* A Administração tem página própria (decisão do Gui, 18/11/2026), com as pendências dela ao lado */}
+            {usuario.admin && (
+              <li>
+                <ItemDoCartao href={ENDERECO_DA_ADMINISTRACAO} simbolo="acervo" nome="Cuidar do acervo" descricao="O que espera por quem administra o acervo." extra={pendenciasDaAdministracao > 0 ? contaDePendencias(pendenciasDaAdministracao) : undefined} atual={secao === 'administracao'} />
+              </li>
+            )}
+            {saida && (
+              <li>
+                <ItemDoCartao href={saida} simbolo="sair" nome="Sair" descricao="Fechar o acervo neste aparelho." />
+              </li>
+            )}
+          </ul>
+        </CartaoDaNavegacao>
+      )
+    }
+    {
+      !palco && comCartaoDoSino && (
+        <CartaoDaNavegacao id="sino" titulo="Avisos" subtitulo={contaDosAvisos(avisosPendentes)} nasce="alto">
+          <Avisos avisos={avisos} onde="sino" rotuladoPor="cartao-sino-titulo" />
+          <p class="cartao-nav__mais">
+            <a class="acao acao--quieta" href="/avisos">
+              Ver os avisos que já saíram da lista
+            </a>
+          </p>
+          {usuario.admin && (
+            <ul class="cartao-nav__lista cartao-nav__lista--admin">
+              <li>
+                <ItemDoCartao href={ENDERECO_DA_ADMINISTRACAO} simbolo="acervo" nome="Cuidar do acervo" descricao={pendenciasDaAdministracao > 0 ? 'O que espera por quem administra.' : 'Nada esperando por você agora.'} extra={pendenciasDaAdministracao > 0 ? contaDePendencias(pendenciasDaAdministracao) : undefined} />
+              </li>
+            </ul>
+          )}
+        </CartaoDaNavegacao>
+      )
+    }
     {
       comBusca && caminho !== '/busca' && (
         <dialog class="folha-busca" aria-label="Procurar nas memórias">
@@ -266,28 +325,65 @@ const menu = [
     }
     {
       !palco && !mapa && (
-    <footer class="rodape" data-assinatura={rodape === 'metade' ? 'metade' : undefined}>
-      {/* O topo não acompanha a rolagem: no fim da página, o menu de novo e a volta ao alto (P3 do QA de design, 17/11/2026) */}
-      <nav class="rodape__links" aria-label="Seções, no fim da página">
-        {
-          menu.map((item) => (
-            <a class="acao acao--quieta" href={item.href} aria-current={item.atual ? 'page' : undefined}>
-              {item.texto}
-            </a>
-          ))
-        }
-      </nav>
-      <div class="rodape__linha">
-        <p>
-          {/* "Sair" mora só no menu da conta, no retrato (resposta do Gui aos PRs #56 a #60, 17/11/2026) */}
-          <span>Acervo privado da família. Você entrou como {usuario.nome}.</span>
-        </p>
-        <a class="rodape__alto acao acao--quieta" href="#alto">
-          Voltar ao alto
-        </a>
-      </div>
-      <Assinatura sobrenomes={assinatura.sobrenomes} />
-    </footer>
+        <footer class="rodape" data-assinatura={rodape === 'metade' ? 'metade' : undefined}>
+          {/* "Para você continuar" (MEM-50): o que é da pessoa agora. A lista de seções e o "Voltar ao alto"
+              saíram: a barra resolve. O rascunho só aparece onde a página já leu os rascunhos. */}
+          <section class="continuar" aria-labelledby="continuar-titulo">
+            <h2 class="continuar__titulo rotulo" id="continuar-titulo">
+              Para você continuar
+            </h2>
+            <div class="regiao" data-regiao="continuar">
+              {(rascunho || avisosPendentes > 0) && (
+                <ul class="continuar__lista">
+                  {rascunho && (
+                    <li>
+                      <a class="continuar__item" href={rascunho.href}>
+                        <span class="continuar__icone">
+                          <Simbolo id="rascunho" />
+                        </span>
+                        <span class="continuar__texto">
+                          <span class="continuar__nome">{rascunho.nome}</span>
+                          <span class="continuar__detalhe">{rascunho.detalhe}</span>
+                        </span>
+                        <span class="continuar__seta">
+                          <Simbolo id="seguir" />
+                        </span>
+                      </a>
+                    </li>
+                  )}
+                  {avisosPendentes > 0 && (
+                    <li>
+                      <a class="continuar__item" href="/avisos" data-abrir-cartao={comCartaoDoSino ? 'sino' : undefined}>
+                        <span class="continuar__icone">
+                          <Simbolo id="sino" />
+                        </span>
+                        <span class="continuar__texto">
+                          <span class="continuar__nome">{avisosPendentes === 1 ? 'Um aviso para ver' : `${avisosPendentes} avisos para ver`}</span>
+                          <span class="continuar__detalhe">{fraseDoAvisoDaLista(avisos[0]!, usuario.pessoa, nomeDe)}</span>
+                        </span>
+                        <span class="continuar__seta">
+                          <Simbolo id="seguir" />
+                        </span>
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </div>
+            <p class="continuar__acoes">
+              {temPagina && (
+                <a class="acao" href={`/pessoas/${usuario.pessoa}`}>
+                  Sua página
+                </a>
+              )}
+              <a class="botao" href="/nova">
+                Contar uma memória
+              </a>
+            </p>
+          </section>
+          <p class="rodape__linha">Acervo privado da família. Você entrou como {usuario.nome}.</p>
+          <Assinatura sobrenomes={assinatura.sobrenomes} />
+        </footer>
       )
     }
     {
@@ -295,28 +391,14 @@ const menu = [
         <script>
           import { ligarNoLugar } from '../lib/cliente/no-lugar';
           import { ligarFolhaDeBusca } from '../lib/cliente/busca';
+          import { ligarCartoes } from '../lib/cliente/cartoes';
           // Os formulários do dia a dia que mudam a tela no lugar, sem recarregar (data-no-lugar)
           ligarNoLugar();
-          // A lupa do topo abre a busca por cima da página
+          // Os cartões Família, Você e o sino abrem por cima da página. Vêm antes da busca: "Procurar", dentro
+          // do cartão Família, troca o cartão pela folha da busca.
+          ligarCartoes();
+          // "Procurar" abre a busca por cima da página
           ligarFolhaDeBusca();
-          // O menu do celular fecha com Esc e com o toque fora dele (P9 do QA de design, 17/11/2026).
-          // Sem script, continua fechando só pelo "Menu".
-          // O menu da conta, no retrato, segue o mesmo jeito; abrir um fecha o outro.
-          const menus = [...document.querySelectorAll<HTMLDetailsElement>('details.menu, details.conta-menu')];
-          for (const menu of menus) {
-            addEventListener('keydown', (evento) => {
-              if (evento.key !== 'Escape' || !menu.open) return;
-              const focoDentro = menu.contains(document.activeElement);
-              menu.open = false;
-              if (focoDentro) menu.querySelector('summary')?.focus();
-            });
-            addEventListener('click', (evento) => {
-              if (menu.open && evento.target instanceof Node && !menu.contains(evento.target)) menu.open = false;
-            });
-            menu.addEventListener('toggle', () => {
-              if (menu.open) for (const outro of menus) if (outro !== menu) outro.open = false;
-            });
-          }
         </script>
       )
     }

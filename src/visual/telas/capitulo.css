@@ -10,7 +10,19 @@
 
 .sumario {
   row-gap: var(--e-7);
-  padding-block: var(--e-7) var(--e-9);
+  padding-block: var(--e-5) var(--e-9);
+}
+/* A fila das formas de ver, no alto (MEM-50): o fio embaixo, como no Explorar. No celular, a fila rola para
+   o lado quando não cabe, sem a barra de rolagem à vista. */
+.sumario__formas {
+  border-bottom: var(--traco) solid var(--tinta);
+}
+.sumario__formas .abas {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sumario__formas .abas::-webkit-scrollbar {
+  display: none;
 }
 .sumario__abre h1 {
   margin-top: var(--e-2);

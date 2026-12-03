@@ -3,7 +3,7 @@
 // banco SQLite em memória com o acervo de exemplo (testes/apoio/d1.ts). O que importa aqui é que nenhum
 // aviso conte a alguém o que ela não vê: nem a memória, nem o relato, nem quem fez.
 import { describe, expect, it, vi } from 'vitest';
-import { fraseDoAviso, numeroDoRetrato, quemRecebeQuemEstava, quemRecebeRelatoNovo, rotuloDoRetrato, saiAoAbrir } from '../src/lib/avisos';
+import { contaDosAvisos, fraseDoAviso, numeroDoSino, quemRecebeQuemEstava, quemRecebeRelatoNovo, rotuloDoSino, saiAoAbrir } from '../src/lib/avisos';
 import { temSqlite, type D1DeTeste } from './apoio/d1';
 
 const comSqlite = await temSqlite();
@@ -42,12 +42,15 @@ describe('regras dos avisos', () => {
     expect(fraseDoAviso({ tipo: 'relato-novo', de: 'gui', titulo: 'Natal', relato: { por: 'vo-bela', registradoPor: 'gui' }, para: 'giovanna' }, nome)).toBe('Gui registrou o relato de Vó Bela em “Natal”.');
   });
 
-  it('o número do retrato é discreto e para em 9+', () => {
-    expect(numeroDoRetrato(0)).toBeNull();
-    expect(numeroDoRetrato(3)).toBe('3');
-    expect(numeroDoRetrato(12)).toBe('9+');
-    expect(rotuloDoRetrato('Gui', 0)).toBe('Sua conta, Gui');
-    expect(rotuloDoRetrato('Gui', 1)).toBe('Sua conta, Gui, 1 aviso');
+  it('o número do sino é discreto e para em 9+, e o nome do sino diz quantos há (MEM-50)', () => {
+    expect(numeroDoSino(0)).toBeNull();
+    expect(numeroDoSino(3)).toBe('3');
+    expect(numeroDoSino(12)).toBe('9+');
+    expect(rotuloDoSino(0)).toBe('Avisos, nenhum novo');
+    expect(rotuloDoSino(1)).toBe('Avisos, 1 novo');
+    expect(contaDosAvisos(0)).toBe('Nenhum aviso agora');
+    expect(contaDosAvisos(1)).toBe('Um aviso para você');
+    expect(contaDosAvisos(3)).toBe('3 avisos para você');
   });
 });
 

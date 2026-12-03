@@ -3,8 +3,8 @@
 // lugar de chegar e ver o que é novo; a conta, o de cuidar das próprias coisas. Composição da
 // proposta A do conceito da sessão E (escolha do Gui, 17/11/2026; docs/visual.md, "Sua conta"): no
 // desktop, para quem administra, o cartão da administração ao lado do nome, com a carta de Natal no
-// pé da coluna do nome; "O que você criou" numa faixa de largura toda logo abaixo; depois os avisos,
-// e rascunhos e laços lado a lado. No celular: quem é, o que criou, avisos, rascunhos, laços, carta
+// pé da coluna do nome; "O que você criou" numa faixa de largura toda logo abaixo; depois rascunhos e
+// laços lado a lado. No celular: quem é, o que criou, rascunhos, laços, carta
 // e, no fim, a administração. A marcação segue a ordem do celular (é também a do teclado e do leitor
 // de tela); no desktop, a grade põe a administração e a carta no alto.
 // As listas vêm de montarConta (src/lib/servidor/conta.ts), com as regras em src/lib/conta.ts.
@@ -12,18 +12,18 @@ import '../visual/telas/painel.css';
 import { fontesDaFoto } from '../lib/copias-das-fotos';
 import '../visual/telas/conta.css';
 import Visual from '../layouts/Visual.astro';
-import Avisos from '../components/Avisos.astro';
 import Carimbo from '../components/visual/Carimbo.astro';
 import Gente from '../components/visual/Gente.astro';
 import Recado from '../components/visual/Recado.astro';
 import Retrato from '../components/visual/Retrato.astro';
-import { ENDERECO_DA_ADMINISTRACAO, contaDePendencias, enderecoDoRascunhoDeRelato, oComeco } from '../lib/conta';
+import { ENDERECO_DA_ADMINISTRACAO, contaDePendencias, enderecoDoRascunhoDeRelato, fraseDoRascunho, oComeco } from '../lib/conta';
+import { enderecoDeSaida, temLogin } from '../lib/servidor/acesso';
 import { formatarData, jaFaleceu } from '../lib/datas';
 import { coresDasPessoas, familiaMaisRecente } from '../lib/familias';
 import { PROXIMIDADES, lacoParaODono } from '../lib/parentesco';
 import { enderecoDoRetrato } from '../lib/retratos';
 import { montarConta } from '../lib/servidor/conta';
-import { familiasDe, listarAvisos, listarCasais, listarFiliacoes, listarNucleos, obterCarta, nomesDasPessoasExcluidas } from '../lib/servidor/repositorio';
+import { familiasDe, listarCasais, listarFiliacoes, listarNucleos, obterCarta, nomesDasPessoasExcluidas } from '../lib/servidor/repositorio';
 import { carimboDaData, corDoNucleo } from '../lib/visual';
 
 // Os textos novos desta tela foram aprovados pelo Gui em 17/11/2026 (pergunta 7 do PR do grupo "pessoal").
@@ -70,15 +70,27 @@ const dados = [nascimento, chamado, conta.email && `e-mail de acesso: ${conta.em
 // A Administração tem página própria (decisão do Gui, 18/11/2026). Aqui, para quem administra, só o
 // atalho para ela, ao lado das ações do alto, com as pendências que ela tem
 const admin = conta.administra;
-// Os avisos: a lista e o histórico (docs/regras/conta.md, "Avisos")
-const todosOsAvisos = await listarAvisos(usuario, { historico: true });
-const avisosPendentes = todosOsAvisos.filter((a) => !a.resolvidoEm);
-const avisosVistos = todosOsAvisos.filter((a) => a.resolvidoEm).slice(0, 20);
+// Os avisos moram no sino e na página /avisos desde a MEM-50 (Gui, 3/12). "Sair" sobe para o alto, onde há
+// login: sem script, o retrato do topo leva para cá, e esta página faz as vezes do cartão Você.
+const saida = temLogin() ? enderecoDeSaida() : undefined;
+// O rascunho em "Para você continuar", no rodapé: esta página já leu os rascunhos
+const [primeiraMemoria] = rascunhos.memorias;
+const [primeiroRelato] = rascunhos.relatos;
+const rascunhoDoRodape =
+  quantosRascunhos === 0
+    ? undefined
+    : quantosRascunhos === 1
+      ? {
+          href: primeiraMemoria ? `/nova?id=${primeiraMemoria.id}` : enderecoDoRascunhoDeRelato(primeiroRelato!, usuario.pessoa),
+          nome: 'Terminar o rascunho',
+          detalhe: primeiraMemoria ? `“${primeiraMemoria.titulo}”` : fraseDoRascunho(rascunhos, usuario.pessoa, nome),
+        }
+      : { href: '/conta#rascunhos', nome: 'Ver seus rascunhos', detalhe: fraseDoRascunho(rascunhos, usuario.pessoa, nome) };
 const ok = Astro.url.searchParams.get('ok');
 const erro = Astro.url.searchParams.get('erro');
 ---
 
-<Visual titulo="Sua conta" secao="conta" familia={cor} intimo>
+<Visual titulo="Sua conta" secao="conta" familia={cor} intimo rascunho={rascunhoDoRodape}>
   <div class="conta miolo" data-administra={admin ? '' : undefined}>
     {/* A faixa de recados (data-recados): vazia e escondida sem recado, para o formulário no lugar achá-la */}
     {ok || erro ? <Recado erro={Boolean(erro)} data-recados>{erro ?? ok}</Recado> : <p data-recados hidden />}
@@ -111,6 +123,11 @@ const erro = Astro.url.searchParams.get('erro');
                 </a>
                 {conta.pendenciasDaAdministracao > 0 && <span class="ficha conta__pendente">{contaDePendencias(conta.pendenciasDaAdministracao)}</span>}
               </span>
+            )}
+            {saida && (
+              <a class="acao acao--quieta" href={saida}>
+                Sair
+              </a>
             )}
           </p>
         </div>
@@ -201,7 +218,6 @@ const erro = Astro.url.searchParams.get('erro');
           })}
         </div>
       </section>
-      <Avisos avisos={avisosPendentes} historico={avisosVistos} onde="conta" />
       <section class="cartao conta__rascunhos" aria-labelledby="rascunhos">
         <h2 class="cartao__titulo rotulo" id="rascunhos">
           Rascunhos e lixeira

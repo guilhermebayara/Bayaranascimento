@@ -11,6 +11,7 @@ import CampoData from '../../../components/CampoData.astro';
 import QuemEstava from '../../../components/QuemEstava.astro';
 import Segmentado from '../../../components/visual/Segmentado.astro';
 import LinhaDeEstado from '../../../components/visual/LinhaDeEstado.astro';
+import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
 import ZonaDePerigo from '../../../components/visual/ZonaDePerigo.astro';
 import SemScript from '../../../components/formularios/SemScript.astro';
 import { fontesDaFoto } from '../../../lib/copias-das-fotos';
@@ -273,15 +274,15 @@ const naoMexeNasFotos = e.soDados;
         </div>
       </div>
 
-      {/* Um caminho só de gravação: sem script, no lugar da barra do "Salvar", o recado de sempre. Com o mouse,
-          a barra fica presa embaixo da tela; no toque, ela fica no fim da página (docs/visual.md) */}
+      {/* Um caminho só de gravação: sem script, no lugar da barra do "Salvar", o recado de sempre. Com ele, a barra
+          de ações fica presa embaixo da janela, em todo aparelho (MEM-50, parte 2) */}
       <SemScript />
-      <div class="editar__barra" hidden data-espera-o-script data-barra-do-salvar>
-        <LinhaDeEstado lugar="acoes" escondida />
-        <div class="acoes">
-          <a class="botao botao--leve acoes__saida" href={`/memorias/${m.id}`}>Voltar para a memória</a>
+      <div class="editar__barra" hidden data-espera-o-script>
+        <BarraDeAcoes>
+          <LinhaDeEstado slot="estado" lugar="acoes" escondida />
+          <a class="botao botao--leve acoes__saida" href={`/memorias/${m.id}`}>Voltar</a>
           <button type="submit" class="botao" data-salvar>Salvar</button>
-        </div>
+        </BarraDeAcoes>
       </div>
     </form>
 
@@ -328,13 +329,6 @@ const naoMexeNasFotos = e.soDados;
     };
     form.addEventListener('input', mudou);
     form.addEventListener('change', (ev) => ev.isTrusted && mudou());
-
-    // Com o mouse, "Salvar" fica preso embaixo da tela. A rolagem do foco desconta a altura da barra
-    // (scroll-padding, em editar-memoria.css): o campo com foco nunca fica escondido atrás dela
-    const barra = form.querySelector<HTMLElement>('[data-barra-do-salvar]');
-    if (barra && 'ResizeObserver' in window) {
-      new ResizeObserver(() => document.documentElement.style.setProperty('--barra-do-salvar', `${barra.offsetHeight}px`)).observe(barra);
-    }
 
     ligarCamposDeAno(form);
     ligarDatas(form, [{ ano: 'ano', mes: 'mes', dia: 'dia' }]);

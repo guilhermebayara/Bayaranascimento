@@ -1,0 +1,89 @@
+/*
+ * Os avisos (src/components/Avisos.astro): no cartão do sino, em toda tela, e na página /avisos, com o
+ * histórico (MEM-50, Gui, 3/12). Cada um é uma linha que leva à memória; o pedido para liberar um relato
+ * traz a resposta embaixo. O esqueleto (Visual.astro) carrega este arquivo, porque o sino está em toda tela.
+ */
+
+.avisos__nada {
+  margin: var(--e-2) 0 var(--e-3);
+  color: var(--tinta-suave);
+  font-size: var(--t-titulo-3);
+  line-height: 1.2;
+}
+.avisos__lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.avisos__lista li + li {
+  border-top: 1px solid var(--fio);
+}
+.aviso__link {
+  display: grid;
+  gap: var(--e-1);
+  min-height: var(--toque);
+  padding-block: var(--e-3);
+  text-decoration: none;
+}
+.aviso__frase {
+  font-weight: 550;
+  line-height: 1.3;
+}
+.aviso--visto .aviso__frase {
+  font-weight: 450;
+  color: var(--tinta-suave);
+}
+@media (hover: hover) {
+  .aviso__link:hover .aviso__frase {
+    text-decoration: underline;
+    text-decoration-thickness: var(--traco);
+    text-underline-offset: 0.2em;
+  }
+}
+/* O pedido para liberar, com o relato à vista (crítica C2): o começo do relato, quem passa a ler, as duas
+   respostas com o mesmo peso e a frase de que liberar não tem volta, colados na frase do aviso */
+.aviso__pedido {
+  display: grid;
+  gap: var(--e-2);
+  margin-top: calc(var(--e-2) * -1);
+  padding-bottom: var(--e-3);
+}
+.aviso__relato {
+  display: grid;
+  gap: var(--e-1);
+  margin: 0;
+  padding: var(--e-3) var(--e-4);
+  border-left: var(--traco) solid var(--fio);
+  background: var(--branco);
+  line-height: 1.4;
+}
+.aviso__relato .mao {
+  font-size: 1.15em;
+}
+.aviso__leitores {
+  margin: 0;
+  line-height: 1.4;
+}
+.aviso__resposta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--e-5);
+}
+.aviso__sem-volta {
+  margin: 0;
+}
+.avisos__historico {
+  margin-top: var(--e-3);
+}
+
+.avisos--pagina {
+  max-width: 40rem;
+}
+/* No cartão do sino, o que leva à página dos avisos e o atalho de quem administra ficam embaixo da lista */
+.cartao-nav__mais {
+  margin: var(--e-2) 0 0;
+}
+.cartao-nav__lista--admin {
+  margin-top: var(--e-4);
+  border-top: 1px solid var(--fio);
+}

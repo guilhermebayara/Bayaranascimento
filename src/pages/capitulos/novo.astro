@@ -1,4 +1,5 @@
 ---
+import BarraDeAcoes from '../../components/formularios/BarraDeAcoes.astro';
 // O capítulo novo numa tela (resposta 8A do Gui à crítica dos formulários, 30/11/2026; MEM-23): o título,
 // "Como as memórias entram?" e o recolhido com o valor de sempre. Uma ação cheia, "Criar capítulo", sem seta,
 // e "Voltar" em texto, do lado de sempre. Sem trilha e sem linha de estado: capítulo não tem rascunho, e o
@@ -12,9 +13,9 @@ import FichaDoCapitulo from '../../components/FichaDoCapitulo.astro';
   <form class="formulario formulario--numa-tela" method="post" action="/api/capitulos">
     <input type="hidden" name="acao" value="salvar" />
     <FichaDoCapitulo />
-    <div class="acoes acoes--etapas">
+    <BarraDeAcoes class="acoes--etapas">
       <a class="botao botao--leve acoes__saida" href="/capitulos">Voltar</a>
       <button type="submit" class="botao">Criar capítulo</button>
-    </div>
+    </BarraDeAcoes>
   </form>
 </Pagina>

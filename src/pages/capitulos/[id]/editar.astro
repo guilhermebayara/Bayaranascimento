@@ -1,4 +1,5 @@
 ---
+import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
 // A edição do capítulo numa página e um "Salvar" (resposta 3 do Gui no conceito dos formulários, proposta A,
 // 30/11/2026; MEM-23). As memórias vêm antes de "Sobre o capítulo", que fica recolhido numa linha com o valor
 // ("Natais · reunido · Mudar"), e as duas partes vão num pedido só, gravado num lote só
@@ -111,13 +112,13 @@ const temOQueSalvar = minhas.length > 0 || podeFicha.ok;
     {/* Um "Salvar" para a página inteira: as memórias e "Sobre o capítulo", num pedido só */}
     {
       temOQueSalvar && (
-        <div class="acoes acoes--etapas">
-          <a class="botao botao--leve acoes__saida" href={`/capitulos/${capitulo.id}`}>Voltar para o capítulo</a>
+        <BarraDeAcoes class="acoes--etapas">
+          <LinhaDeEstado slot="estado" lugar="acoes" escondida />
+          <a class="botao botao--leve acoes__saida" href={`/capitulos/${capitulo.id}`}>Voltar</a>
           <button class="botao" type="submit">Salvar</button>
-        </div>
+        </BarraDeAcoes>
       )
     }
-    {temOQueSalvar && <LinhaDeEstado lugar="acoes" escondida />}
   </form>
 
   {/* A zona de perigo (pedido do Gui, 17/11/2026): o que apaga fica junto, no fim, longe do salvar.

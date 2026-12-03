@@ -1,0 +1,34 @@
+---
+// O cartão da navegação (MEM-50): Família, Você e o sino. É o <dialog> do navegador, como a folha da busca
+// (src/lib/cliente/cartoes.ts liga o abrir, o fechar, o Esc, o voltar do aparelho e o foco). Sem script,
+// quem abre é um link para a página com o mesmo conteúdo, e este cartão nem chega a abrir.
+import Simbolo from './Simbolo.astro';
+
+interface Props {
+  /** O nome curto: 'familia', 'voce', 'sino' */
+  id: string;
+  titulo: string;
+  subtitulo?: string;
+  /** De onde nasce: da barra, embaixo (o padrão), ou do alto, do lado do retrato */
+  nasce?: 'barra' | 'alto';
+}
+
+const { id, titulo, subtitulo, nasce = 'barra' } = Astro.props;
+---
+
+<dialog class:list={['cartao-nav', `cartao-nav--${id}`, { 'cartao-nav--alto': nasce === 'alto' }]} id={`cartao-${id}`} aria-labelledby={`cartao-${id}-titulo`} data-cartao={id}>
+  <div class="cartao-nav__corpo">
+    <div class="cartao-nav__alto">
+      <div>
+        <h2 class="cartao-nav__titulo" id={`cartao-${id}-titulo`}>{titulo}</h2>
+        {subtitulo && <p class="cartao-nav__sub">{subtitulo}</p>}
+      </div>
+      <button class="cartao-nav__fechar" type="button" data-fechar-cartao>
+        <Simbolo id="fechar" />
+        Fechar
+      </button>
+    </div>
+    <slot />
+  </div>
+  <slot name="base" />
+</dialog>

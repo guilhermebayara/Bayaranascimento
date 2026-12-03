@@ -1,4 +1,5 @@
 ---
+import BarraDeAcoes from '../../components/formularios/BarraDeAcoes.astro';
 // Os sobrenomes de cada família, para a assinatura do nome (docs/visual.md, "Assinatura do nome").
 // Aparência mínima, no visual provisório: a tela final entra na fase 3 da revisão visual, dentro de "Sua conta".
 import Pagina from '../../components/formularios/Pagina.astro';
@@ -36,9 +37,10 @@ const outros = outrosAdmins(usuario.pessoa, await listarIntegrantes());
           <input type="text" name={`sobrenomes-${n.id}`} value={n.sobrenomes.join(', ')} maxlength="200" required />
         </label>
       ))}
-      <div class="acoes">
+      <BarraDeAcoes>
+        <a class="botao botao--leve acoes__saida" href="/admin">Voltar</a>
         <button class="botao" type="submit">Salvar famílias</button>
-      </div>
+      </BarraDeAcoes>
     </form>
   </section>
 </Pagina>

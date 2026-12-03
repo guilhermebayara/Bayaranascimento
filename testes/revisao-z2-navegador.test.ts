@@ -158,10 +158,11 @@ describe.skipIf(!B)('Z2 no navegador', () => {
 
   // -------------------------------------------------------------------------------------------------
   describe('ponto 1: o recado vai para o alto quando o formulário some, e fica com o formulário quando ele continua', () => {
-    it('o pedido em "Sua conta": respondido, sai da lista, e o recado aparece na faixa do alto, sem recarregar', async () => {
+    it('o pedido na página dos avisos: respondido, sai da lista, e o recado aparece na faixa do alto, sem recarregar', async () => {
       const [gio, eli] = [await como('giovanna'), await como('elizete')];
       const { id } = await pedidoParaLiberar(gio, eli);
-      const pagina = await eli.abrir('/conta');
+      // Os avisos saíram de "Sua conta" e moram no sino e na página /avisos desde a MEM-50
+      const pagina = await eli.abrir('/avisos');
       const chave = await pedidoDa(pagina, id);
       const r = await tocar(pagina, `form[data-chave="${chave}"] button[value="manter"]`);
       expect(r.recarregou).toBe(false);
@@ -173,15 +174,16 @@ describe.skipIf(!B)('Z2 no navegador', () => {
       expect(r.noFormulario).toEqual([]);
       ditoUmaVez(r, r.faixa!.texto);
       expect(r.foco.noCorpo).toBe(false);
-      expect(r.foco.regiao).toBe('avisos-conta');
+      expect(r.foco.regiao).toBe('avisos-pagina');
     }, 60_000);
 
-    it('o pedido no Início: "Liberar" tira o pedido da lista e o recado vai para o alto, no mesmo lugar e com o mesmo texto da página recarregada', async () => {
+    it('o pedido no cartão do sino, no Início: "Liberar" tira o pedido da lista e o recado vai para o alto, com o mesmo texto da página recarregada', async () => {
       const [gio, eli] = [await como('giovanna'), await como('elizete')];
       const { id } = await pedidoParaLiberar(gio, eli);
-      // Na primeira visita o Início mostra só a carta: os avisos aparecem a partir da segunda
       await (await eli.abrir('/')).close();
       const pagina = await eli.abrir('/');
+      // Desde a MEM-50 os avisos moram no sino: o cartão abre por cima da página
+      await pagina.locator('.topo [data-abrir-cartao="sino"]').click();
       const chave = await pedidoDa(pagina, id);
       const r = await tocar(pagina, `form[data-chave="${chave}"] button[value="liberar"]`);
       expect(r.recarregou).toBe(false);
@@ -190,7 +192,8 @@ describe.skipIf(!B)('Z2 no navegador', () => {
       // A mesma resposta, sem script, em outro pedido: a página recarrega com o recado no alto
       const outro = await pedidoParaLiberar(gio, eli);
       const semScript = await como('elizete', { script: false });
-      const comum = await semScript.abrir('/');
+      // Sem script, o sino leva à página dos avisos
+      const comum = await semScript.abrir('/avisos');
       await comum.locator(`form[data-chave="${await pedidoDa(comum, outro.id)}"] button[value="liberar"]`).click();
       await comum.waitForLoadState('load');
       const recarregada = await comum.evaluate(() => {
@@ -201,13 +204,12 @@ describe.skipIf(!B)('Z2 no navegador', () => {
       expect(recarregada.papel).toBe('status');
       expect(r.faixa!.texto).toBe(recarregada.texto);
       expect(r.faixa!.classe).toBe(recarregada.classe);
-      expect(r.faixa!.topo).toBe(recarregada.topo);
     }, 90_000);
 
     it('o pedido que mudou enquanto a pessoa lia: o recado de erro vai para o mesmo pedido na página nova, e a faixa do alto fica como estava', async () => {
       const [gio, eli] = [await como('giovanna'), await como('elizete')];
       const { id, mudarDeNovo } = await pedidoParaLiberar(gio, eli);
-      const pagina = await eli.abrir('/conta');
+      const pagina = await eli.abrir('/avisos');
       const chave = await pedidoDa(pagina, id);
       expect((await mudarDeNovo()).status).toBe(200);
       const r = await tocar(pagina, `form[data-chave="${chave}"] button[value="liberar"]`);
@@ -485,7 +487,7 @@ describe.skipIf(!B)('Z2 no navegador', () => {
   // estado. Os casos de antes acionavam "Salvar rascunho" e o formulário comum sem script; agora conferem o
   // "Continuar" que guarda, a linha, o código da intenção e a tela de quando o script não carrega.
   const linhaDoAlto = (pagina: Pagina) =>
-    pagina.locator('[data-linha-de-estado="alto"]').evaluate((e: HTMLElement) => ({
+    pagina.locator('[data-linha-de-estado="acoes"]').evaluate((e: HTMLElement) => ({
       estado: e.dataset.estado,
       visivel: !e.hidden && e.getBoundingClientRect().height > 0,
       texto: e.querySelector('[data-estado-texto]')!.textContent!.trim(),
@@ -523,7 +525,7 @@ describe.skipIf(!B)('Z2 no navegador', () => {
       expect(await pagina.locator('[data-salvar="rascunho"]').count()).toBe(0);
       // A pessoa tenta de novo, e agora o servidor responde: a página não recarrega, só ganha o endereço do rascunho
       await pagina.unroute('**/api/memorias');
-      await pagina.locator('[data-linha-de-estado="alto"] [data-estado-tentar]').click();
+      await pagina.locator('[data-linha-de-estado="acoes"] [data-estado-tentar]').click();
       await pagina.waitForURL(/\/nova\?id=/, { timeout: 15_000 });
       await expect.poll(async () => (await linhaDoAlto(pagina)).estado).toMatch(/^(feito|guardado)$/);
       expect(await pagina.locator('input[name="titulo"]').inputValue()).toBe(titulo);

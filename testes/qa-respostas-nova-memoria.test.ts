@@ -77,12 +77,13 @@ describe('Nova memória: as etapas', () => {
   it('P135 revista pela 6A (Gui, 30/11) e pela MEM-43 (Gui, 2/12): em "Editar memória", "Salvar" é o cheio, sem "Continuar", com "Voltar para a memória" em texto', () => {
     const editar = ler('src/pages/memorias/[id]/editar.astro');
     const barra = editar.slice(editar.indexOf('<div class="editar__barra"'), editar.indexOf('</form>'));
-    expect(barra).toContain('<a class="botao botao--leve acoes__saida" href={`/memorias/${m.id}`}>Voltar para a memória</a>');
+    // MEM-50, parte 2: a barra de ações, com o mesmo "Voltar" de todo formulário
+    expect(barra).toContain('<a class="botao botao--leve acoes__saida" href={`/memorias/${m.id}`}>Voltar</a>');
     expect(barra).toContain('<button type="submit" class="botao" data-salvar>Salvar</button>');
     expect(barra).not.toContain('data-etapa-continuar');
     expect(barra).not.toContain('data-etapa-voltar');
     // No caminho (memória nova ou rascunho), "Voltar", "Continuar" e, só no fim, "Publicar memória"
-    const caminho = nova.slice(nova.indexOf('<div class="acoes acoes--etapas">'), nova.indexOf('</form>'));
+    const caminho = nova.slice(nova.indexOf('<BarraDeAcoes class="acoes--etapas">'), nova.indexOf('</form>'));
     expect(caminho.indexOf('data-etapa-voltar')).toBeLessThan(caminho.indexOf('data-etapa-continuar'));
     expect(caminho.indexOf('Publicar memória')).toBeGreaterThan(caminho.indexOf('data-etapa-continuar'));
     expect(caminho).not.toContain('Salvar rascunho');

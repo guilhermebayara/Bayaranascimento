@@ -149,7 +149,6 @@ export function montarTelaDoExplorar({ pacote, tipos, parametros, busca, primeir
   const limpar = temFiltro(filtros) ? enderecoDoExplorar({ ...SEM_FILTRO, ordem: filtros.ordem }, forma) : undefined;
 
   // As opções dos filtros: só o que existe no que a pessoa vê
-  const decadaDe = (ano: number) => Math.floor(ano / 10) * 10;
   const tiposPresentes = tipos.filter((t) => todas.some((m) => m.tipo === t.id)).map((t) => ({ id: t.id, nome: t.rotulo }));
   const presentes = new Set(todas.flatMap((m) => m.integrantes));
   const pessoas = integrantes
@@ -190,10 +189,10 @@ export function montarTelaDoExplorar({ pacote, tipos, parametros, busca, primeir
     temas,
     quantas: memorias.length,
     ligados,
-    comDecadas: forma === 'linha' && resultado.trilhos && new Set(memorias.map((m) => decadaDe(m.ano))).size > 1,
     ...(forma === 'mural' ? { tamanho, fotos: fotosDoMural } : {}),
   });
-  const capa = `<header class="linha__capa linha__capa--explorar linha__capa--compacta miolo">${assinaturaHtml(sobrenomes, true)}<p class="linha__conta rotulo" aria-live="polite">${conta}</p>${controles}</header>`;
+  // No celular, o alto é só "Memórias" e a conta, colada (MEM-50, B4): a assinatura continua para o leitor de tela
+  const capa = `<header class="linha__capa linha__capa--explorar linha__capa--compacta miolo"><p class="linha__nome-celular" aria-hidden="true">Memórias</p>${assinaturaHtml(sobrenomes, true)}<p class="linha__conta rotulo" aria-live="polite">${conta}</p>${controles}</header>`;
   const ids = memorias.map((m) => m.id);
   const anos = memorias.map((m) => m.ano);
   const parte = { ate: typeof primeira === 'function' ? primeira(ids, anos) : primeira };

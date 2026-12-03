@@ -1563,3 +1563,307 @@ textarea.campo__entrada {
   align-self: center;
   rotate: 8deg;
 }
+
+/* --- Barra: o papel que flutua embaixo, com a navegação ou com as ações do formulário (MEM-50) ---------
+   Uma peça só para as duas barras (Barra.astro, docs/visual.md, "A barra"): o branco, o fio e a sombra do
+   bilhete, os cantos bem redondos e nada encostado nas bordas dela. Todo item tem o símbolo e a palavra
+   juntos (Gui, 3/12: nada precisa ser aprendido). O item ativo tem a pílula cheia, com o contorno de tinta,
+   e a palavra mais forte: não depende só da cor. */
+.barra {
+  display: flex;
+  align-items: stretch;
+  gap: var(--e-1);
+  min-height: var(--barra-altura);
+  padding: var(--e-1) var(--e-2);
+  border: 1px solid var(--fio);
+  border-radius: var(--raio-barra);
+  background: var(--branco);
+  box-shadow: var(--sombra-bilhete);
+  color: var(--tinta);
+}
+.barra__item {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-height: var(--toque);
+  padding: var(--e-1) 0;
+  border: 0;
+  border-radius: var(--raio-bloco);
+  background: none;
+  color: var(--tinta-suave);
+  font: 500 0.8125rem / 1.15 var(--grotesca);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.barra__icone {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 2rem;
+  border-radius: var(--raio-pilula);
+  font-size: 1.375rem;
+  transition:
+    background var(--tempo-curto),
+    box-shadow var(--tempo-curto);
+}
+.barra__icone .simbolo {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+.barra__palavra {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.barra__item[aria-current] {
+  color: var(--tinta);
+  font-weight: 700;
+}
+.barra__item[aria-current] .barra__icone {
+  background: var(--pastel);
+  box-shadow: inset 0 0 0 2px var(--tinta);
+}
+/* "Contar" é o destaque da barra: a pílula escura, sempre */
+.barra__item--destaque {
+  color: var(--tinta);
+  font-weight: 600;
+}
+.barra__item--destaque .barra__icone,
+.barra__item--destaque[aria-current] .barra__icone {
+  background: var(--tinta);
+  color: var(--papel);
+}
+.barra__item--destaque[aria-current] .barra__icone {
+  box-shadow:
+    0 0 0 2px var(--branco),
+    0 0 0 4px var(--tinta);
+}
+@media (hover: hover) {
+  .barra__item:not([aria-current], .barra__item--destaque):hover .barra__icone {
+    background: var(--papel);
+  }
+}
+.barra__item:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: -3px;
+}
+.barra__item:active .barra__icone {
+  scale: 0.96;
+}
+
+/* --- Cartão da navegação: Família, Você e o sino (CartaoDaNavegacao.astro) ------------------------------
+   O <dialog> do navegador, como a folha da busca: abre por cima da página, que não rola embaixo dele, com o
+   "Fechar" à vista, o Esc e o voltar do aparelho. Nada fica preso na borda: o cartão flutua com as margens
+   da barra. Cresce a partir de onde nasceu; com movimento reduzido, aparece pronto. Cada item diz em uma
+   linha o que há dentro. */
+.cartao-nav {
+  --cartao-origem: bottom center;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--fio);
+  border-radius: var(--raio-barra);
+  background: var(--branco);
+  color: var(--tinta);
+  box-shadow: var(--sombra-bilhete);
+  overflow: auto;
+  overscroll-behavior: contain;
+  transform-origin: var(--cartao-origem);
+  transition:
+    opacity var(--tempo-curto) var(--curva),
+    scale var(--tempo-medio) var(--curva),
+    display var(--tempo-curto) allow-discrete,
+    overlay var(--tempo-curto) allow-discrete;
+}
+.cartao-nav[open] {
+  display: flex;
+  flex-direction: column;
+}
+@starting-style {
+  .cartao-nav[open] {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+.cartao-nav:not([open]) {
+  opacity: 0;
+  scale: 0.96;
+}
+.cartao-nav::backdrop {
+  background: color-mix(in srgb, var(--tinta) 30%, transparent);
+}
+.cartao-nav__corpo {
+  padding: var(--e-4) var(--e-4) var(--e-3);
+}
+.cartao-nav__alto {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--e-3);
+  margin-bottom: var(--e-2);
+}
+.cartao-nav__titulo {
+  margin: 0;
+  font-family: var(--serifa);
+  font-variation-settings: var(--serifa-ajustes);
+  font-weight: var(--serifa-peso);
+  font-size: var(--t-titulo-3);
+  letter-spacing: var(--aperto-titulo);
+  line-height: 1.1;
+}
+.cartao-nav__sub {
+  margin: var(--e-1) 0 0;
+  color: var(--tinta-suave);
+  font-size: var(--t-pequeno);
+}
+.cartao-nav__fechar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-height: var(--toque);
+  padding-inline: var(--e-3);
+  border: 1px solid var(--fio);
+  border-radius: var(--raio-pilula);
+  background: var(--branco);
+  color: var(--tinta);
+  font: 500 var(--t-pequeno) / 1 var(--grotesca);
+  cursor: pointer;
+}
+.cartao-nav__fechar .simbolo {
+  width: 1.1em;
+  height: 1.1em;
+}
+.cartao-nav__fechar:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 2px;
+}
+.cartao-nav__lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cartao-nav__lista > li + li {
+  border-top: 1px solid var(--fio);
+}
+.cartao-nav__item {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  min-height: 4rem;
+  padding-block: var(--e-2);
+  color: var(--tinta);
+  text-decoration: none;
+}
+.cartao-nav__icone {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--toque);
+  height: var(--toque);
+  border-radius: var(--raio-bloco);
+  background: var(--pastel);
+  font-size: 1.375rem;
+}
+.cartao-nav__icone .simbolo,
+.cartao-nav__seta .simbolo {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+.cartao-nav__texto {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.1rem;
+}
+.cartao-nav__nome {
+  font-weight: 650;
+  font-size: var(--t-corpo);
+  line-height: 1.25;
+}
+.cartao-nav__descricao {
+  color: var(--tinta-suave);
+  font-size: var(--t-pequeno);
+  line-height: 1.35;
+}
+.cartao-nav__extra {
+  flex: none;
+  font-family: var(--mono);
+  font-size: var(--t-micro);
+  color: var(--tinta-suave);
+}
+.cartao-nav__seta {
+  flex: none;
+  color: var(--tinta-suave);
+  font-size: 1.125rem;
+}
+.cartao-nav__item[aria-current] .cartao-nav__nome {
+  text-decoration: underline;
+  text-decoration-thickness: var(--traco);
+  text-underline-offset: 0.25em;
+}
+@media (hover: hover) {
+  .cartao-nav__item:hover .cartao-nav__nome {
+    text-decoration: underline;
+    text-decoration-thickness: var(--traco);
+    text-underline-offset: 0.25em;
+  }
+}
+.cartao-nav__item:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 2px;
+  border-radius: var(--raio-moldura);
+}
+/* A barra que fica na base do cartão Família: a mesma peça, sem o papel dela, porque o papel é o do cartão */
+.cartao-nav .barra {
+  flex: none;
+  border: 0;
+  border-top: 1px solid var(--fio);
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+
+/* --- Abas: as formas de ver as memórias, do Explorar e do alto de /capitulos ---------------------------
+   A palavra e o traço grosso embaixo da escolhida. Saíram de telas/explorar.css na MEM-50, quando
+   "Capítulos" virou a quarta aba da mesma fila e a página dos capítulos passou a mostrar a fila também. */
+.abas {
+  display: flex;
+  gap: var(--e-5);
+}
+.abas a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  color: var(--tinta-suave);
+  font-size: var(--t-corpo);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--tempo-curto) var(--curva);
+}
+.abas a[aria-current] {
+  box-shadow: inset 0 -4px 0 var(--tinta);
+  color: var(--tinta);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .abas a:hover {
+    color: var(--tinta);
+  }
+}
+.abas a:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: -3px;
+}

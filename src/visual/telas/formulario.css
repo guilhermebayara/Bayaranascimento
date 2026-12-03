@@ -1024,7 +1024,8 @@
   width: 100%;
 }
 
-/* --- Fotos: cada uma como foto revelada, com a legenda ao lado ----------------------------------- */
+/* --- Fotos: cada uma como foto revelada. A fila (a foto, a legenda e as ações) é a peça de "Editar
+   memória", .foto-em-fila, em editar-memoria.css (MEM-50, parte 2) --------------------------------- */
 
 .pagina-de-formulario .fotos-enviadas {
   display: grid;
@@ -1035,12 +1036,6 @@
 }
 .pagina-de-formulario .fotos-enviadas:empty {
   display: none;
-}
-.pagina-de-formulario .foto-enviada {
-  display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
-  align-items: start;
-  gap: var(--e-5);
 }
 .pagina-de-formulario .foto__papel {
   padding: 0.3rem 0.3rem 1.1rem;
@@ -1065,14 +1060,6 @@
   font-family: var(--mono);
   font-size: var(--t-micro);
   text-align: center;
-}
-.pagina-de-formulario .foto-enviada__campos {
-  display: grid;
-  gap: var(--e-2);
-  justify-items: start;
-}
-.pagina-de-formulario .foto-enviada__campos .campo {
-  width: 100%;
 }
 
 /* --- "Quem pode ver?": o seletor segmentado com a explicação colada nele, e as famílias à parte ---
@@ -1232,9 +1219,6 @@
 @media (min-width: 40rem) {
   .pagina-de-formulario .abas {
     grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  }
-  .pagina-de-formulario .foto-enviada {
-    grid-template-columns: 9rem minmax(0, 1fr);
   }
   .pagina-de-formulario .passo-ano select {
     flex: 1 1 10rem;
@@ -2922,5 +2906,69 @@
 }
 .pagina-de-formulario .acoes + [data-linha-de-estado='acoes'] {
   margin-top: calc(-1 * var(--e-2));
+}
+
+
+/* --- A barra de ações (MEM-50, parte 2; BarraDeAcoes.astro) ------------------------------------------------
+   A mesma peça da barra de navegação (.barra, em pecas.css), presa embaixo da janela pela mesma regra
+   (.barra--flutuante, em estrutura.css), em todo aparelho. "Voltar" à esquerda, a ação principal à direita e a linha de estado colada em cima, no
+   mesmo papel. Sem script, o <noscript> de Pagina.astro a devolve ao fim do formulário. */
+.pagina-de-formulario .barra-de-acoes {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--e-1);
+  min-height: 0;
+  padding: var(--e-2) var(--e-2) var(--e-2) var(--e-4);
+}
+.pagina-de-formulario .barra-de-acoes > .estado {
+  padding: var(--e-1) 0 var(--e-1);
+  border-bottom: 1px solid var(--fio);
+}
+.pagina-de-formulario .barra-de-acoes__botoes {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--e-2) var(--e-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pagina-de-formulario .barra-de-acoes__botoes > :is(.acoes__saida, [data-etapa-voltar]) {
+  margin-right: auto;
+}
+.pagina-de-formulario .barra-de-acoes__botoes > .botao:not(.botao--leve) {
+  white-space: nowrap;
+}
+/* O campo com foco e o fim da página nunca ficam atrás da barra: --barra-de-acoes é a altura dela, que o
+   script de Pagina.astro mede (antes dele, a de uma barra de uma linha) */
+html:has(.pagina-de-formulario .barra-de-acoes) {
+  --barra-de-acoes: 4.5rem;
+  scroll-padding-bottom: calc(var(--barra-de-acoes) + var(--barra-pe) + env(safe-area-inset-bottom, 0px) + var(--e-5));
+}
+html:has(.pagina-de-formulario .barra-de-acoes) .rodape {
+  padding-bottom: calc(var(--barra-de-acoes) + var(--barra-pe) + env(safe-area-inset-bottom, 0px) + var(--e-4));
+}
+
+/* --- O bloco na cor do tipo de momento (MEM-43, e desde a MEM-50 também na memória nova e no rascunho) ----
+   O título e o tipo num bloco na cor do tipo, como a abertura da memória */
+.pagina-de-formulario .editar__abertura {
+  padding: var(--e-5);
+  border-radius: var(--raio-bloco);
+  /* Antes de escolher o tipo (a memória nova), o papel um tom abaixo */
+  background: var(--tipo-pastel, var(--papel-recuo));
+}
+/* A pergunta fica dentro do bloco, e não montada na borda dele, como a legenda faria */
+.pagina-de-formulario .editar__abertura > legend {
+  float: left;
+  width: 100%;
+}
+.pagina-de-formulario .editar__campo-do-titulo input {
+  font-family: var(--serifa);
+  font-variation-settings: var(--serifa-ajustes);
+  font-weight: var(--serifa-peso);
+  font-size: var(--t-titulo-3);
+  letter-spacing: var(--aperto-titulo);
+  line-height: 1.15;
 }
 

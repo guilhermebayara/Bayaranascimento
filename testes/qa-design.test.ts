@@ -37,15 +37,13 @@ describe('página não encontrada', () => {
 
 describe('o topo no celular', () => {
   const css = ler('src/visual/estrutura.css');
-  it('a marca e o retrato têm a largura mínima de toque', () => {
+  it('a marca, o sino e o retrato têm a medida mínima de toque', () => {
     expect(regra(css, '.topo__marca')).toMatch(/min-width: var\(--toque\)/);
-    expect(regra(css, '.topo__conta')).toMatch(/min-width: var\(--toque\)/);
+    expect(regra(css, '.topo__sino')).toMatch(/width: var\(--toque\)/);
+    expect(regra(css, '.topo__voce')).toMatch(/min-width: var\(--toque\)/);
   });
-  it('só a palavra "Menu" abre o menu, e não a barra inteira', () => {
-    expect(regra(css, '.menu summary')).toMatch(/width: max-content/);
-  });
-  it('"Nova memória" continua sublinhada, agora na barra (resposta do Gui à P2: saiu do fim do menu)', () => {
-    expect(regra(css, '.topo__nova')).toMatch(/text-decoration-line: underline/);
+  it('sem "Menu" nem "Nova memória" no alto: a barra de baixo leva a tudo (MEM-50)', () => {
+    expect(css).not.toMatch(/\.menu summary|\.topo__nova/);
   });
 });
 
@@ -93,12 +91,13 @@ describe('formulários em etapas', () => {
     expect(relato).toMatch(/<button type="button" class="botao" data-publicar hidden>\s*Publicar relato/);
     expect(relato).not.toContain('[data-publicar][hidden] { display: inline-flex !important; }');
   });
-  it('o rascunho guardado se diz no alto, na linha de estado junto da frase (resposta 2 do Gui no conceito, 30/11/2026)', () => {
-    // Antes, depois de "Salvar rascunho" a página recarregava e o recado ia para o alto da coluna. Agora
-    // "Continuar" guarda sem recarregar, e a linha de estado mora no cartão da frase, no alto
+  it('o rascunho guardado se diz na linha de estado, colada na barra de ações (MEM-50, parte 2, Gui, 3/12)', () => {
+    // Antes, depois de "Salvar rascunho" a página recarregava e o recado ia para o alto da coluna. "Continuar"
+    // guarda sem recarregar; a linha morou no cartão da frase (30/11) e agora fica colada na barra de ações,
+    // no mesmo lugar em todo formulário
     const nova = ler('src/pages/nova.astro');
-    const alto = nova.slice(nova.indexOf('<header class="em-frase__alto" data-alto>'), nova.indexOf('</header>'));
-    expect(alto).toContain('<LinhaDeEstado lugar="alto" escondida />');
+    const barra = nova.slice(nova.indexOf('<BarraDeAcoes class="acoes--etapas">'), nova.indexOf('</BarraDeAcoes>'));
+    expect(barra).toContain('<LinhaDeEstado slot="estado" lugar="acoes" escondida />');
     expect(nova).toContain("linha.repouso('guardado', LINHA.rascunho, { dizer: !primeiraGravacao });");
     expect(nova).toContain('if (primeiraGravacao) linha.mostrar(\'feito\', LINHA.primeiraVez);');
     expect(nova).not.toContain('form.prepend(recado);');
