@@ -210,20 +210,65 @@ describe.skipIf(!comSqlite)('a lista leve do Explorar', async () => {
     expect(linha.anos[linha.desenhadas]).not.toBe(anoDaUltima);
   });
 
+  it.each(LEITORES)('%s: o mural inteiro e o sorteio preservam as fotos autorizadas de cada memória', async quem => {
+    const { banco, repo, leve, montarTelaDoExplorar } = await bancoDe(quem);
+    const { SEM_FILTRO } = await import('../src/lib/explorar');
+    const u = usuarioDe(banco, quem);
+    const tipos = await repo.listarTipos();
+    const d = banco.sqlite;
+    d.exec(`
+      INSERT INTO memorias (id,titulo,ano,tipo,visibilidade,situacao,criada_por) VALUES
+        ('mural-legado','Foto de rascunho',2000,'outro','todos','publicada','gui'),
+        ('mural-espera','Relato em espera',2000,'outro','todos','publicada','gui'),
+        ('mural-fotos','Álbum do mural',2000,'outro','todos','publicada','gui');
+      INSERT INTO relatos (memoria_id,por,registrado_por,texto,situacao,so_para_nucleos) VALUES
+        ('mural-legado','elizete','elizete','Rascunho','rascunho',NULL),
+        ('mural-espera','giovanna','gui','Espera','publicada','[]');
+      INSERT INTO fotos (memoria_id,relato_id,chave,enviada_por)
+        SELECT memoria_id,id,memoria_id||'.jpg',registrado_por FROM relatos WHERE memoria_id IN ('mural-legado','mural-espera');
+    `);
+    for (let i = 1; i <= 5; i++) {
+      d.prepare("INSERT INTO fotos (memoria_id,chave,ordem,enviada_por) VALUES ('mural-fotos',?,?,'gui')").run(`album-${i}.jpg`, i);
+    }
+
+    // Regra anterior do mural e do sorteio com o filtro "com foto", sem outros filtros.
+    const leituraAnterior = async () => (await repo.listarMemorias(u)).map(m => ({
+      id: m.id, fotos: m.fotos.map(({ chave, legenda, copias }) => ({ chave, legenda, copias })),
+    }));
+    const antes = await leituraAnterior();
+    const esperadas = antes.map(m => m.id === 'mural-legado' ? { ...m, fotos: [] } : m);
+    await comCacheFalso(async guardados => {
+      const leveAntes = await leve.pacoteDoExplorar(u, ORIGEM);
+      const mural = await leve.pacoteDoExplorar(u, ORIGEM, true);
+      expect(guardados.size).toBe(2);
+      expect(mural.memorias.filter(m => m.situacao === 'publicada').map(({id, fotos}) => ({id, fotos}))).toEqual(esperadas);
+      expect(mural.memorias.find(m => m.id === 'mural-espera')!.quantasFotos).toBe(quem === 'gui' ? 1 : 0);
+      expect(mural.memorias.find(m => m.id === 'mural-fotos')!.fotos).toHaveLength(5);
+      expect(leve.textoParaOCelular({ pacote: mural, tipos })).toBe(leve.textoParaOCelular({ pacote: leveAntes, tipos }));
+      const parametros = new URLSearchParams('ver=mural&fotos=todas');
+      const html = montarTelaDoExplorar({ pacote: mural, tipos, parametros, todasAsFotos: true })!.html;
+      expect(html).not.toContain('mural-legado.jpg');
+      expect(html).toContain('album-5.jpg');
+      const sorteio = await repo.escolherMemoriaAoAcaso(u, { ...SEM_FILTRO, comFoto: true }, [], { id: null, outra: false, anterior: null });
+      expect(sorteio.candidatas.sort()).toEqual(esperadas.filter(m => m.fotos.length).map(m => m.id).sort());
+
+      d.exec("UPDATE fotos SET legenda='Quinta foto' WHERE chave='album-5.jpg'");
+      const atualizado = await leve.pacoteDoExplorar(u, ORIGEM, true);
+      expect(atualizado.memorias.find(m => m.id === 'mural-fotos')!.fotos[4]!.legenda).toBe('Quinta foto');
+    });
+  });
+
   // Revisão MEM-47, "Fora da lista": abrir ou recarregar o mural com todas as fotos, com o script ligado
   it('com o cookie, o mural com todas as fotos vem inteiro do servidor, igual à troca', async () => {
     const { banco, repo, leve, montarTelaDoExplorar } = await bancoDe('gui');
     const { regiaoEmPartes, PRIMEIRA_PARTE } = await import('../src/lib/explorar-tela');
     const usuario = usuarioDe(banco, 'gui');
     const tipos = await repo.listarTipos();
-    const pacote = await leve.montarPacote(usuario);
-    // O que explorar.astro faz: o pacote com as fotos todas de cada memória
-    const todas = await leve.fotosDeCadaMemoria(usuario);
-    const daTela = { ...pacote, memorias: pacote.memorias.map((m) => ({ ...m, fotos: todas.get(m.id) ?? m.fotos })) };
+    const pacote = await leve.montarPacote(usuario, true);
     const parametros = new URLSearchParams('ver=mural&fotos=todas');
     const desenhar = (troca: boolean) => {
       const emPartes = regiaoEmPartes({ cookie: '1', troca, todasAsFotos: true });
-      return montarTelaDoExplorar({ pacote: daTela, tipos, parametros, primeira: emPartes ? PRIMEIRA_PARTE : undefined, todasAsFotos: true })!;
+      return montarTelaDoExplorar({ pacote, tipos, parametros, primeira: emPartes ? PRIMEIRA_PARTE : undefined, todasAsFotos: true })!;
     };
     const aoAbrir = desenhar(false);
     const naTroca = desenhar(true);
@@ -238,7 +283,7 @@ describe.skipIf(!comSqlite)('a lista leve do Explorar', async () => {
     expect(regiaoEmPartes({ cookie: undefined, troca: false, todasAsFotos: false })).toBe(false);
     // E a página decide por regiaoEmPartes, com as fotos todas
     const pagina = Object.values(import.meta.glob<string>('../src/pages/explorar.astro', { query: '?raw', import: 'default', eager: true }))[0]!;
-    expect(pagina).toMatch(/const emPartes = regiaoEmPartes\(\{[^}]*todasAsFotos: Boolean\(todasAsFotos\) \}\);/);
+    expect(pagina).toMatch(/const emPartes = regiaoEmPartes\(\{[^}]*todasAsFotos \}\);/);
   });
 
   it('a linha sem nenhuma memória nos filtros mostra o vazio, com “Limpar filtros”, em cada forma de ver', async () => {

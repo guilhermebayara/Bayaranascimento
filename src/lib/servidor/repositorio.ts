@@ -1123,17 +1123,22 @@ export async function titulosDasMemorias(usuario: Usuario, ids: readonly string[
   return new Map(results.map((r) => [r.id, r.titulo]));
 }
 
+/** No sorteio, uma foto de relato só conta quando esse relato entra na projeção do leitor. */
+const TEM_FOTO_VISIVEL = `EXISTS (SELECT 1 FROM fotos f WHERE f.memoria_id = m.id AND f.removida_em IS NULL
+  AND (f.relato_id IS NULL OR EXISTS (SELECT 1 FROM relatos r JOIN memorias mr ON mr.id = r.memoria_id
+    WHERE r.id = f.relato_id AND r.situacao = 'publicada' AND ${sqlVeORelato()} AND ${sqlVeMemoria({ m: 'mr' })})))`;
+
 /** A existência de foto como completar a devolveria, inclusive a foto de relato que espera o sim.
  * completar só tira fotos dos relatos PUBLICADOS que o leitor não vê; conservar essa exceção é necessário.
  */
-const TEM_FOTO_VISIVEL = `EXISTS (SELECT 1 FROM fotos f WHERE f.memoria_id = m.id AND f.removida_em IS NULL
+const TEM_FOTO_DO_INICIO = `EXISTS (SELECT 1 FROM fotos f WHERE f.memoria_id = m.id AND f.removida_em IS NULL
   AND NOT EXISTS (SELECT 1 FROM relatos r WHERE r.id = f.relato_id AND r.situacao = 'publicada' AND NOT ${sqlVeORelato()}))`;
 
 export async function fotosDaCarta(usuario: Usuario): Promise<Memoria[]> {
   const { naoVe, excluidas } = naoVeParaSql(await pessoasQueONaoVe(usuario));
   const { results } = await db().prepare(`SELECT m.* FROM memorias m WHERE ${FILTRO_PUBLICADA}
     AND EXISTS (SELECT 1 FROM memoria_integrantes mi WHERE mi.memoria_id = m.id AND mi.integrante_id = ?1)
-    AND ${TEM_FOTO_VISIVEL} ORDER BY ${ORDEM_INVERSA} LIMIT 3`).bind(usuario.pessoa, naoVe, excluidas).all<Record<string, unknown>>();
+    AND ${TEM_FOTO_DO_INICIO} ORDER BY ${ORDEM_INVERSA} LIMIT 3`).bind(usuario.pessoa, naoVe, excluidas).all<Record<string, unknown>>();
   return completar(results.map(lerMemoria), usuario);
 }
 
@@ -1161,12 +1166,12 @@ export async function memoriasDoInicio(usuario: Usuario, desde: string | null, h
       MIN(CASE WHEN minha THEN ano END) AS minhaDe, MAX(CASE WHEN minha THEN ano END) AS minhaAte,
       COUNT(CASE WHEN nova THEN 1 END) AS novas, json_group_array(id) FILTER (WHERE nova) AS novasIds FROM vistas`),
     preparar(`SELECT CAST(m.ano / 10 AS INTEGER) * 10 AS decada FROM memorias m WHERE ${FILTRO_PUBLICADA} GROUP BY decada ORDER BY decada DESC`),
-    preparar(`SELECT m.* FROM memorias m WHERE ${FILTRO_PUBLICADA} AND ${minha} AND ${TEM_FOTO_VISIVEL} ORDER BY ${ORDEM_INVERSA} LIMIT 4`),
+    preparar(`SELECT m.* FROM memorias m WHERE ${FILTRO_PUBLICADA} AND ${minha} AND ${TEM_FOTO_DO_INICIO} ORDER BY ${ORDEM_INVERSA} LIMIT 4`),
     preparar(`SELECT m.* FROM memorias m WHERE ${FILTRO_PUBLICADA} AND ${nova}
       ORDER BY COALESCE(m.publicada_em, m.criada_em, '') DESC, ${ORDEM_DA_LINHA} LIMIT 2`),
     preparar(`SELECT m.* FROM memorias m WHERE ${FILTRO_PUBLICADA} AND ${minha} AND NOT (${nova})
       AND NOT EXISTS (SELECT 1 FROM relatos r WHERE r.memoria_id = m.id AND r.por = ?1 AND (r.situacao <> 'publicada' OR ${sqlRelatoComConteudo()}))
-      ORDER BY ${TEM_FOTO_VISIVEL} DESC, ${ORDEM_INVERSA} LIMIT 1`),
+      ORDER BY ${TEM_FOTO_DO_INICIO} DESC, ${ORDEM_INVERSA} LIMIT 1`),
     preparar(`WITH candidatas AS (SELECT m.*, CASE
         WHEN ?6 = 12 AND ?7 BETWEEN 24 AND 26 AND m.mes = 12 AND m.dia IN (24, 25) THEN 0
         WHEN m.mes = ?6 AND m.dia = ?7 THEN 1

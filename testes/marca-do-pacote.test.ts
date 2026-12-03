@@ -22,7 +22,8 @@ describe.skipIf(!(await temSqlite()))('a marca da lista leve acompanha as grava�
     const u = await usuarioDaPessoa(id);
     if (!u) return null;
     guardarApelidosDoPedido(await repo.listarMeusApelidos(id));
-    return JSON.stringify(await montarPacote(u));
+    // A versão do mural também cobre legendas e cópias depois da terceira foto.
+    return JSON.stringify(await montarPacote(u, true));
   })));
   async function conferir(nome: string, gravar: () => unknown) {
     const antes = await pacotes();

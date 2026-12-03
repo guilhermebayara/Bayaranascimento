@@ -19,8 +19,8 @@ import type { Tipo } from '../tipos';
 import { buscarNoAcervo } from './busca';
 import { parentescosDeQuemOlha } from './parentesco-de-quem-olha';
 import type { Usuario } from './permissoes';
-import { paraOLeitor, type MemoriaParaOLeitor } from './quem-ve';
-import { lerParaAListaLeve, listarCapitulos, listarIntegrantesQueVe, listarMemorias, listarNucleos, listarTemasVisiveis, pessoasQueONaoVe } from './repositorio';
+import { FOTOS_NA_LISTA_LEVE, paraOLeitor, type MemoriaParaOLeitor } from './quem-ve';
+import { lerParaAListaLeve, listarCapitulos, listarIntegrantesQueVe, listarNucleos, listarTemasVisiveis, pessoasQueONaoVe } from './repositorio';
 import { guardadoPorMarca } from './guardado-por-marca';
 import type { BuscaDoPacote, PacoteDoExplorar } from '../explorar-pacote';
 
@@ -28,7 +28,7 @@ import type { BuscaDoPacote, PacoteDoExplorar } from '../explorar-pacote';
 export const VALIDADE_DO_PACOTE = 6 * 60 * 60;
 
 /** Monta o pacote do Explorar para quem olha, direto do banco. */
-export async function montarPacote(usuario: Usuario): Promise<PacoteDoExplorar> {
+export async function montarPacote(usuario: Usuario, todasAsFotos = false): Promise<PacoteDoExplorar> {
   const [{ memorias, relatos }, capitulos, temas, integrantes, nucleos, naoVe] = await Promise.all([
     lerParaAListaLeve(usuario),
     listarCapitulos(usuario),
@@ -46,7 +46,7 @@ export async function montarPacote(usuario: Usuario): Promise<PacoteDoExplorar> 
     comAudio: new Set(relatos.filter((r) => r.comAudio).map((r) => r.memoria)),
     contei: new Set(relatos.filter((r) => r.por === usuario.pessoa).map((r) => r.memoria)),
   };
-  const lista: MemoriaParaOLeitor[] = memorias.map((m) => paraOLeitor(m, visto));
+  const lista: MemoriaParaOLeitor[] = memorias.map((m) => paraOLeitor(m, visto, todasAsFotos && m.situacao === 'publicada'));
   // As pessoas do filtro "Quem estava junto" são as que estão em alguma memória que a pessoa vê, cada uma com o
   // que é para quem olha ("sua mãe"), pela regra de Pessoas
   const presentes = new Set(lista.flatMap((m) => m.integrantes));
@@ -68,8 +68,8 @@ export async function montarPacote(usuario: Usuario): Promise<PacoteDoExplorar> 
  * senão do banco (e guardado), por guardadoPorMarca (src/lib/servidor/guardado-por-marca.ts): o pacote guardado
  * nunca é mais velho que a marca da chave dele.
  */
-export function pacoteDoExplorar(usuario: Usuario, origem: string): Promise<PacoteDoExplorar> {
-  return guardadoPorMarca({ nome: 'lista-leve', tipoDeMarca: 'pacote', usuario, origem, validade: VALIDADE_DO_PACOTE, montar: () => montarPacote(usuario) });
+export function pacoteDoExplorar(usuario: Usuario, origem: string, todasAsFotos = false): Promise<PacoteDoExplorar> {
+  return guardadoPorMarca({ nome: todasAsFotos ? 'mural-todas-as-fotos' : 'lista-leve', tipoDeMarca: 'pacote', usuario, origem, validade: VALIDADE_DO_PACOTE, montar: () => montarPacote(usuario, todasAsFotos) });
 }
 
 /**
@@ -82,17 +82,13 @@ export async function buscaDoPacote(usuario: Usuario, tipos: readonly Tipo[], q:
   return { q, achados: achados.filter((a) => noPacote.has(a.id)).map((a) => ({ id: a.id, motivos: a.motivos })) };
 }
 
-/** As fotos todas de cada memória publicada que a pessoa vê, para o mural com todas as fotos (só no servidor). */
-export async function fotosDeCadaMemoria(usuario: Usuario) {
-  const memorias = await listarMemorias(usuario);
-  return new Map(memorias.map((m) => [m.id, m.fotos.map((f) => ({ chave: f.chave, legenda: f.legenda, copias: f.copias }))]));
-}
-
 /**
  * O texto que vai na página para o celular: o pacote, os tipos de momento do site (o nome, a cor e o rabisco
  * escolhidos) e a busca. Os tipos saem campo a campo, sem nada além do que a tela desenha.
  */
 export function textoParaOCelular({ pacote, tipos, busca }: { pacote: PacoteDoExplorar; tipos: readonly Tipo[]; busca?: BuscaDoPacote }): string {
   const dosTipos = tipos.map((t) => ({ id: t.id, rotulo: t.rotulo, cor: t.cor, corDaPaleta: t.corDaPaleta ?? null, icone: t.icone ?? null }));
-  return JSON.stringify({ pacote, tipos: dosTipos, busca }).replace(/</g, '\\u003c');
+  // A versão integral serve ao HTML do mural. O contrato do JSON é sempre o da lista leve.
+  const memorias = pacote.memorias.map(m => m.fotos.length > FOTOS_NA_LISTA_LEVE ? { ...m, fotos: m.fotos.slice(0, FOTOS_NA_LISTA_LEVE) } : m);
+  return JSON.stringify({ pacote: { ...pacote, memorias }, tipos: dosTipos, busca }).replace(/</g, '\\u003c');
 }
