@@ -9,7 +9,10 @@ import { contraste, neutroDosTokens } from '../src/lib/contraste';
 import { degrauDoTitulo, degrauDoTrecho } from '../src/lib/explorar';
 
 const ler = (caminho: string) => readFileSync(caminho, 'utf8');
-const controles = ler('src/components/explorar/Controles.astro');
+// Os controles moram em controlesHtml (src/lib/explorar-html.ts), o desenho que o servidor e o celular usam
+// (sessão D2): o teste olha só o trecho dessa função
+const html = ler('src/lib/explorar-html.ts');
+const controles = html.slice(html.indexOf('export function controlesHtml('));
 const css = ler('src/visual/telas/explorar.css');
 const troca = ler('src/lib/cliente/explorar-troca.ts');
 
@@ -34,9 +37,10 @@ describe('cada coisa no seu lugar', () => {
   });
 
   it('"Filtros" fechado diz quantos estão ligados, e cada ligado vira uma ficha que se desliga', () => {
-    expect(controles).toMatch(/<b class="filtros__quantos"[^>]*>\{ligados\.length\}<\/b>/);
-    expect(controles).toMatch(/<a class="ficha-ligada" href=\{para\(l\.sem\)\} aria-label=\{`Tirar o filtro “\$\{l\.texto\}”`\}>/);
-    expect(ler('src/pages/explorar.astro')).toContain('const ligados = filtrosLigados(filtros, {');
+    expect(controles).toMatch(/<b class="filtros__quantos"[^>]*>\$\{ligados\.length\}<\/b>/);
+    expect(controles).toMatch(/<a class="ficha-ligada"\$\{at\('href', para\(l\.sem\)\)\}\$\{at\('aria-label', `Tirar o filtro “\$\{l\.texto\}”`\)\}>/);
+    // A conta dos filtros ligados saiu da página para a montagem da tela (src/lib/explorar-tela.ts)
+    expect(ler('src/lib/explorar-tela.ts')).toContain('const ligados = filtrosLigados(filtros, {');
   });
 
   it('aberto, é um cartão com os grupos em linhas que abrem no lugar', () => {
@@ -50,7 +54,7 @@ describe('cada coisa no seu lugar', () => {
     expect(controles).toMatch(/<details class="ordenar" data-menu>/);
     expect(controles).toMatch(/<nav class="ordenar__menu" aria-labelledby="controle-ordem">/);
     // O filtro não desfaz a ordem: ela vai junto no formulário
-    expect(controles).toContain('{filtros.ordem !== ORDEM_PADRAO && <input type="hidden" name="ordem" value={filtros.ordem} />}');
+    expect(controles).toContain("filtros.ordem !== ORDEM_PADRAO && `<input type=\"hidden\" name=\"ordem\"${at('value', filtros.ordem)}>`");
     // Com script, a escolha fecha o seletor, o Esc fecha e devolve o foco, e o toque fora fecha
     expect(troca).toMatch(/if \(menu\) \{\s*menu\.open = false;/);
     expect(troca).toMatch(/aberto\.open = false;\s*aberto\.querySelector<HTMLElement>\('summary'\)\?\.focus\(\);/);

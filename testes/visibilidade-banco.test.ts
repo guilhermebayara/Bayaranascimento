@@ -247,7 +247,14 @@ describe('C1: quem só existe num laço privado de outra pessoa some em todo lug
   ];
   // A página da pessoa monta os dados em src/lib/servidor/pagina-da-pessoa.ts (sessão L)
   const servidorDaPessoa = readFileSync('src/lib/servidor/pagina-da-pessoa.ts', 'utf-8');
-  const comServidor = (lugar: string) => (lugar === 'src/pages/pessoas/[id]/index.astro' ? fonte(lugar) + servidorDaPessoa : fonte(lugar));
+  // O Explorar monta as pessoas na lista leve (sessão D2, 03/12/2026), e a página usa pacoteDoExplorar
+  const servidorDoExplorar = readFileSync('src/lib/servidor/lista-leve.ts', 'utf-8');
+  const comServidor = (lugar: string) =>
+    lugar === 'src/pages/pessoas/[id]/index.astro'
+      ? fonte(lugar) + servidorDaPessoa
+      : lugar === 'src/pages/explorar.astro' && fonte(lugar).includes('pacoteDoExplorar(')
+        ? fonte(lugar) + servidorDoExplorar
+        : fonte(lugar);
   for (const lugar of LUGARES) {
     it(lugar, () => {
       expect(comServidor(lugar), lugar).toContain('listarIntegrantesQueVe(');

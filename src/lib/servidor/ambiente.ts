@@ -150,6 +150,18 @@ export function esquecerAsLeiturasDoPedido(): void {
   doPedido.getStore()?.guardadas.clear();
 }
 
+/**
+ * A primeira linha de uma leitura feita agora no banco, sem passar pela guarda por pedido e sem ficar guardada:
+ * o valor de agora, mesmo que o pedido já tenha lido a mesma coisa antes (a marca do acervo, em
+ * guardado-por-marca.ts). Conta no Server-Timing como qualquer ida ao banco.
+ */
+export async function lerAgora<T>(sql: string): Promise<T | null> {
+  const real = bancoDoAmbiente();
+  const pedido = doPedido.getStore();
+  const fazer = () => real.prepare(sql).first<T>();
+  return pedido ? ida(pedido, 1, fazer, (r) => (r === null ? 0 : 1)) : fazer();
+}
+
 export function banco(): Banco {
   const real = bancoDoAmbiente();
   const pedido = doPedido.getStore();

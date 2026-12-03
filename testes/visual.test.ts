@@ -152,12 +152,23 @@ describe('CSS do visual novo', () => {
 
 describe('conceito', () => {
   // As telas que já passaram para o visual novo (fase 3), com os componentes de cada uma
-  const telas = import.meta.glob<string>(['../src/pages/explorar.astro', '../src/pages/memorias/[[]id].astro', '../src/pages/index.astro', '../src/pages/carta.astro', '../src/pages/conta.astro', '../src/pages/pessoas/[[]id]/index.astro', '../src/pages/capitulos/index.astro', '../src/pages/capitulos/[[]id]/index.astro', '../src/pages/temas/[[]id].astro', '../src/pages/pessoas/index.astro', '../src/pages/arvore.astro', '../src/pages/nova.astro', '../src/pages/memorias/[[]id]/relato.astro', '../src/pages/capitulos/novo.astro', '../src/pages/capitulos/[[]id]/editar.astro', '../src/pages/pessoas/nova.astro', '../src/pages/pessoas/[[]id]/editar.astro', '../src/pages/memorias/[[]id]/historico.astro', '../src/pages/memorias/[[]id]/excluir.astro', '../src/pages/capitulos/[[]id]/excluir.astro', '../src/pages/lixeira.astro', '../src/pages/admin/*.astro', '../src/components/FichaDoIntegrante.astro', '../src/components/CampoRetrato.astro', '../src/components/ConfirmarRemocao.astro', '../src/components/ComoSeReferir.astro', '../src/components/formularios/*.astro', '../src/components/FichaDoCapitulo.astro', '../src/components/capitulos/*.astro', '../src/components/Carta.astro', '../src/components/explorar/*.astro'], {
+  const telas = import.meta.glob<string>(['../src/pages/explorar.astro', '../src/pages/memorias/[[]id].astro', '../src/pages/index.astro', '../src/pages/carta.astro', '../src/pages/conta.astro', '../src/pages/pessoas/[[]id]/index.astro', '../src/pages/capitulos/index.astro', '../src/pages/capitulos/[[]id]/index.astro', '../src/pages/temas/[[]id].astro', '../src/pages/pessoas/index.astro', '../src/pages/arvore.astro', '../src/pages/nova.astro', '../src/pages/memorias/[[]id]/relato.astro', '../src/pages/capitulos/novo.astro', '../src/pages/capitulos/[[]id]/editar.astro', '../src/pages/pessoas/nova.astro', '../src/pages/pessoas/[[]id]/editar.astro', '../src/pages/memorias/[[]id]/historico.astro', '../src/pages/memorias/[[]id]/excluir.astro', '../src/pages/capitulos/[[]id]/excluir.astro', '../src/pages/lixeira.astro', '../src/pages/admin/*.astro', '../src/components/FichaDoIntegrante.astro', '../src/components/CampoRetrato.astro', '../src/components/ConfirmarRemocao.astro', '../src/components/ComoSeReferir.astro', '../src/components/formularios/*.astro', '../src/components/FichaDoCapitulo.astro', '../src/components/capitulos/*.astro', '../src/components/Carta.astro', '../src/components/explorar/*.astro', '../src/lib/explorar-html.ts', '../src/lib/explorar-tela.ts', '../src/lib/cliente/linha-do-tempo.ts', '../src/lib/cliente/mural.ts'], {
     query: '?raw',
     import: 'default',
     eager: true,
   });
   const tela = (fim: string) => Object.entries(telas).find(([caminho]) => caminho.endsWith(fim))![1];
+  // O desenho do Explorar mora em src/lib/explorar-html.ts (sessão D2): a linha do tempo, o mural, a lista e
+  // os controles, cada um num trecho do arquivo. A montagem da tela (o que antes ficava no alto de
+  // src/pages/explorar.astro) mora em src/lib/explorar-tela.ts, e os scripts da linha e do mural, em src/lib/cliente
+  const desenho = tela('lib/explorar-html.ts');
+  const trechoDoDesenho = (de: string, ate?: string) => desenho.slice(desenho.indexOf(de), ate ? desenho.indexOf(ate) : undefined);
+  const desenhoDaLinha = trechoDoDesenho('// --- A linha do tempo', '// --- O mural');
+  const desenhoDoMural = trechoDoDesenho('// --- O mural', '// --- A lista');
+  const desenhoDosControles = trechoDoDesenho('export function controlesHtml(');
+  const montagemDoExplorar = tela('lib/explorar-tela.ts');
+  const scriptDaLinha = tela('lib/cliente/linha-do-tempo.ts');
+  const fonteDe = (caminho: string) => readFileSync(new URL(`../src/${caminho}`, import.meta.url), 'utf8');
 
   it('a rota do conceito saiu junto com as fontes A e B (sessão AC1, 26/11/2026)', () => {
     expect(existsSync(new URL('../src/pages/conceito', import.meta.url))).toBe(false);
@@ -168,15 +179,27 @@ describe('conceito', () => {
     // Decisão do Gui, 16/11/2026. Tudo sai de listarMemorias, que só devolve o que a pessoa pode ver:
     // a página não busca memória por outro caminho nem confere a família de quem olha.
     const pagina = tela('pages/explorar.astro');
-    // O rascunho de quem escreveu entra na linha do tempo e na lista (QA de 18/11/2026)
-    expect(pagina).toContain('listarMemorias(usuario, { comRascunhos: true })');
+    // Desde a sessão D2, as memórias chegam pela lista leve (src/lib/servidor/lista-leve.ts), e a conta
+    // do resultado é a de src/lib/explorar-tela.ts
+    const listaLeve = fonteDe('lib/servidor/lista-leve.ts');
+    const pacote = fonteDe('lib/explorar-pacote.ts');
+    expect(pagina).toContain('await pacoteDoExplorar(usuario, Astro.url.origin)');
+    expect(listaLeve).toContain('lerParaAListaLeve(usuario),');
+    // O rascunho de quem escreveu entra na linha do tempo e na lista (QA de 18/11/2026): a lista leve lê o
+    // banco com o mesmo filtro de listarMemorias(usuario, { comRascunhos: true })
+    const repositorio = fonteDe('lib/servidor/repositorio.ts');
+    expect(repositorio).toMatch(/export async function lerParaAListaLeve\(usuario: Usuario\)[^\n]*\{\s*const \{ results \} = await db\(\)\s*\.prepare\(`SELECT m\.\* FROM memorias m WHERE \$\{FILTRO_VISIVEL\} AND m\.situacao IN \('publicada', 'rascunho'\)/);
+    expect(repositorio).toContain("filtro.comRascunhos ? [FILTRO_VISIVEL, `m.situacao IN ('publicada', 'rascunho')`]");
     // O modo TV tem a ordem dele (ordemDoModoTv, em src/lib/servidor/tv.ts), com a mesma regra
-    // Com a busca (`q`), o contexto leva junto as memórias que ela achou, procuradas só entre as que a pessoa vê (todas)
-    expect(pagina).toMatch(/await Promise\.all\(\[contextoDoExplorar\(usuario, todas\), filtros\.busca \? buscarNoAcervo\(usuario, tipos, filtros\.busca, todas\)/);
-    expect(pagina).toMatch(/const contexto = \{ \.\.\.contextoSemBusca, busca: [^\n]+\};\s*const motivos = [^\n]+\s*const resultado = explorar\(todas, filtros, contexto\);/);
-    expect(pagina).not.toMatch(/usuario\.nucleos\.includes|obterMemoria/);
+    // Com a busca (`q`), o contexto leva junto as memórias que ela achou, procuradas só entre as que a pessoa vê (as do pacote)
+    expect(pagina).toMatch(/q \? buscaDoPacote\(usuario, tipos, q, pacote\)/);
+    expect(listaLeve).toMatch(/const noPacote = new Set\(pacote\.memorias\.map\(\(m\) => m\.id\)\);\s*const \{ achados \} = await buscarNoAcervo\(usuario, tipos, q\);\s*return \{ q, achados: achados\.filter\(\(a\) => noPacote\.has\(a\.id\)\)/);
+    expect(pacote).toContain('busca: busca && new Set(busca.achados.map((a) => a.id)),');
+    expect(montagemDoExplorar).toMatch(/const contexto = contextoDoPacote\(pacote, achados\);\s*const motivos = [^\n]+\s*const todas = pacote\.memorias;\s*const resultado = explorar\(todas, filtros, contexto\);/);
+    for (const [caminho, fonte] of [['pages/explorar.astro', pagina], ['lib/explorar-tela.ts', montagemDoExplorar], ['lib/servidor/lista-leve.ts', listaLeve], ['lib/explorar-pacote.ts', pacote]])
+      expect(fonte, caminho).not.toMatch(/usuario\.nucleos\.includes|obterMemoria/);
     // O mural, o modo TV e o sorteio usam o mesmo resultado, sem os rascunhos
-    expect(pagina).toMatch(/const publicadas = resultado\.memorias\.filter/);
+    expect(montagemDoExplorar).toMatch(/const publicadas = resultado\.memorias\.filter/);
     expect(pagina).toContain('await palcoAoAcaso(usuario, parametros, tipos)');
   });
 
@@ -186,7 +209,10 @@ describe('conceito', () => {
     const foto = Object.values(componentes)[0]!;
     expect(foto).toContain('polaroid--sem-foto');
     expect(foto).toContain('<IconeDoTipo tipo={tipo} rabisco={rabisco} />');
-    for (const forma of ['explorar/Linha.astro', 'explorar/Mural.astro']) expect(tela(forma)).toMatch(/<Polaroid id=\{m\.id\}[^>]*tipo=\{m\.tipo\}/);
+    // A linha do tempo e o mural desenham a foto por polaroidHtml (src/lib/explorar-html.ts), com o mesmo cartão
+    expect(desenho).toMatch(/if \(!principal\) \{\s*return `<div class="monte">\$\{formaHtml\}<figure class="polaroid polaroid--sem-foto"[^\n]*\$\{iconeHtml\(tipo, p\.rabisco\)\}/);
+    for (const [forma, trecho] of [['linha', desenhoDaLinha], ['mural', desenhoDoMural]]) expect(trecho, forma).toMatch(/polaroidHtml\(\{ id: m\.id,[^}]*tipo: m\.tipo/);
+    expect(desenhoDaLinha).not.toContain('entrada--so-texto');
     expect(tela('explorar/Linha.astro')).not.toContain('entrada--so-texto');
     expect(tela('pages/index.astro')).toMatch(/outro-ano__foto">\s*<Polaroid[^>]*tipo=\{m\.tipo\}/);
   });
@@ -261,31 +287,31 @@ describe('conceito', () => {
   it('os controles do Explorar têm nome e lugar fixo: forma de ver, família, filtros e década', () => {
     // Achado do Gui, 16/11/2026: a década passava batida, o filtro mudava de lugar ao abrir e as
     // famílias quebravam a linha
-    const controles = tela('explorar/Controles.astro');
+    const controles = desenhoDosControles;
     const css = ler('telas/linha.css');
     for (const nome of ['Forma de ver', 'Famílias']) expect(controles).toMatch(new RegExp(`class="so-leitor"[^>]*>\\s*${nome}\\s*<`));
     expect(controles).toMatch(/<span>Filtros<\/span>/);
     expect(controles).toMatch(/<span class="rotulo suave" id="controle-ordem">Ordem<\/span>/);
-    expect(tela('explorar/Linha.astro')).toMatch(/rotulo[^>]*>\s*Ir para a década\s*</);
+    expect(desenhoDaLinha).toMatch(/rotulo[^>]*>\s*Ir para a década\s*</);
     // "Tudo" passou a se chamar "Família completa" (do Gui, 16/11/2026)
     // O texto fica dentro da peça que reserva a largura do negrito (P37, resposta do Gui de 17/11/2026)
-    expect(controles).toMatch(/aria-current=\{filtros\.familias\.length === 0 \? 'page' : undefined\}>\s*<span[^>]*>Família completa<\/span>\s*</);
+    expect(controles).toMatch(/\$\{at\('aria-current', filtros\.familias\.length === 0 \? 'page' : undefined\)\}>\s*<span[^>]*>Família completa<\/span>\s*</);
     // A faixa de décadas leva a cor da família, diluída no papel: o pastel cheio pesou
     expect(css).toMatch(/\.decadas\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--pastel\) \d+%, var\(--papel\)\)/);
     // Os filtros são um formulário comum e as outras escolhas, a ordem inclusive, são links: tudo
     // funciona sem script e fica no endereço
     expect(controles).toMatch(/<form class="filtros__cartao" method="get" action="\/explorar"/);
-    expect(controles).toMatch(/<a href=\{para\(\{ \.\.\.filtros, ordem: o \}\)\}/);
+    expect(controles).toMatch(/<a\$\{at\('href', para\(\{ \.\.\.filtros, ordem: o \}\)\)\}/);
     expect(controles).not.toMatch(/<select/);
     expect(controles).not.toMatch(/<button type="button"/);
   });
 
   it('os trilhos, as épocas e a faixa de décadas só aparecem quando a regra do Explorar deixa', () => {
     // docs/regras/explorar.md, "Explorar": fora disso, o capítulo vem escrito em cada memória
-    const linha = tela('explorar/Linha.astro');
-    expect(linha).toMatch(/data-filtrando=\{trilhos \? undefined : ''\}/);
-    expect(linha).toMatch(/trilhos && decadas\.length > 1 &&/);
-    expect(tela('pages/explorar.astro')).toMatch(/trilhos=\{resultado\.trilhos\}/);
+    const linha = desenhoDaLinha;
+    expect(linha).toMatch(/at\('data-filtrando', p\.trilhos \? undefined : ''\)/);
+    expect(linha).toMatch(/p\.trilhos && decadas\.length > 1\s*\?/);
+    expect(montagemDoExplorar).toMatch(/\n {6}trilhos: resultado\.trilhos,\n/);
     // Em "Mais antigas primeiro", o trilho acaba, embaixo, no fim do capítulo, e não no começo
     expect(linha).toMatch(/pontaDeBaixo = paraOPresente \? 'Fim' : 'Começo'/);
   });
@@ -293,16 +319,16 @@ describe('conceito', () => {
   it('o mural é uma superfície só: a década é um cartão entre as fotos e o ano, uma aba na primeira foto', () => {
     // Decisões do Gui, 17/11/2026 (segunda rodada): com o ano como cabeçalho, o mural tinha virado
     // uma segunda linha do tempo. Fora da ordem do tempo, saem os cartões e as abas.
-    const mural = tela('explorar/Mural.astro');
+    const mural = desenhoDoMural;
     expect(mural).toMatch(/const peloTempo = ordem === 'recentes' \|\| ordem === 'antigas';/);
     expect(mural.match(/<ul class="mural miolo"/g)).toHaveLength(1);
     expect(mural).not.toMatch(/<h2|<section|<header/);
-    expect(mural).toMatch(/abreAno: peloTempo && anterior\?\.ano !== m\.ano/);
-    expect(mural).toMatch(/abreDecada: peloTempo && /);
-    expect(mural).toMatch(/\{abreDecada !== null && \(\s*<li class="mural__decada"/);
-    expect(mural).toMatch(/\{abreAno && \(\s*<span class="mural__aba"/);
+    expect(mural).toMatch(/const abreAno = n === 0 && peloTempo && anterior\?\.ano !== m\.ano;/);
+    expect(mural).toMatch(/const abreDecada = n === 0 && peloTempo && /);
+    expect(mural).toMatch(/abreDecada !== null\s*\?\s*`<li class="mural__decada"/);
+    expect(mural).toMatch(/\$\{abreAno \? `<span class="mural__aba"/);
     // Na margem, só o título da memória, à mão
-    expect(mural).toMatch(/<Polaroid id=\{m\.id\}[^>]*legenda=\{m\.titulo\}/);
+    expect(mural).toMatch(/polaroidHtml\(\{ id: m\.id,[^}]*legenda: m\.titulo/);
     const css = ler('telas/explorar.css');
     expect(css).toMatch(/\.mural \.polaroid \.polaroid__legenda\s*\{[^}]*font-family:\s*var\(--mao\)[^}]*text-transform:\s*none/);
     // Nada preso novo
@@ -312,7 +338,7 @@ describe('conceito', () => {
   it('no mural, o verso abre em leque por trás da foto, só com o mouse ou com o foco, e a foto não vira', () => {
     // Decisões do Gui, 17/11/2026: como duas fotos seguradas pelo canto de baixo, sem carimbo. É um
     // agrado: no canto que aparece vai só a data
-    const mural = tela('explorar/Mural.astro');
+    const mural = desenhoDoMural;
     expect(mural).toContain('<span class="mural__verso">');
     expect(mural).not.toContain('Carimbo');
     const css = ler('telas/explorar.css');
@@ -328,16 +354,18 @@ describe('conceito', () => {
     // docs/visual.md, "Movimento que mostra o que mudou" (decisão do Gui, 16/11/2026): um esmaecer
     // da tela inteira não serve, e a rolagem fica presa ao que a pessoa estava olhando
     const pagina = tela('pages/explorar.astro');
-    expect(pagina).toMatch(/<div data-explorar>/);
-    expect(pagina).toMatch(/import \{ ligarTroca \} from '\.\.\/lib\/cliente\/explorar-troca';\s*ligarTroca\(\);/);
+    // A região que troca é montada em explorar-tela.ts (em partes, quando o celular desenha o resto) e a página a põe inteira
+    expect(montagemDoExplorar).toMatch(/html: `<div data-explorar\$\{fim \? '' : ' data-em-partes'\}>/);
+    expect(pagina).toContain('<Fragment set:html={leve.tela.html} />');
+    expect(pagina).toMatch(/import \{ ligarTroca \} from '\.\.\/lib\/cliente\/explorar-troca';[\s\S]*?\n {2}ligarTroca\(\);/);
     const troca = Object.values(import.meta.glob<string>('../src/lib/cliente/explorar-troca.ts', { query: '?raw', import: 'default', eager: true }))[0]!;
     // Cada item tem identidade própria, no mural e na linha do tempo. No mural, a capa é a memória
     // (`m:`) e as outras fotos de "todas as fotos" têm a delas (`f:`)
-    expect(tela('explorar/Mural.astro')).toMatch(/class="mural__foto"[^>]*data-chave=\{n === 0 \? `m:\$\{m\.id\}` : `f:\$\{m\.id\}:\$\{n\}`\} data-ano=\{m\.ano\}/);
-    expect(tela('explorar/Mural.astro')).toMatch(/class="mural__decada"[^>]*data-chave=\{`d:\$\{abreDecada\}`\}/);
-    const linha = tela('explorar/Linha.astro');
-    expect(linha).toMatch(/data-chave=\{`m:\$\{m\.id\}`\}\s*data-ano=\{m\.ano\}/);
-    expect(linha).toMatch(/class="ano__cabeca" data-chave=\{`a:\$\{ano\}`\}/);
+    expect(desenhoDoMural).toMatch(/class="mural__foto"\$\{at\('style', [^}]*\)\}\$\{at\('data-chave', n === 0 \? `m:\$\{m\.id\}` : `f:\$\{m\.id\}:\$\{n\}`\)\}\$\{at\('data-ano', m\.ano\)\}/);
+    expect(desenhoDoMural).toMatch(/class="mural__decada"\$\{at\('id', `decada-\$\{abreDecada\}`\)\}\$\{at\('data-chave', `d:\$\{abreDecada\}`\)\}/);
+    const linha = desenhoDaLinha;
+    expect(linha).toMatch(/at\('data-chave', `m:\$\{m\.id\}`\)\}\$\{at\('data-ano', m\.ano\)\}/);
+    expect(linha).toMatch(/class="ano__cabeca"\$\{at\('data-chave', `a:\$\{ano\}`\)\}/);
     // Sem esmaecer a tela inteira: quem move é a animação de cada item
     expect(troca).not.toContain('startViewTransition');
     expect(troca).toMatch(/no\.animate\(/);
@@ -355,27 +383,30 @@ describe('conceito', () => {
     expect(troca).toMatch(/scrollBy\(\{ top: controleNovo\.getBoundingClientRect\(\)\.top - controleEm, behavior: 'instant' \}\)/);
     expect(troca).toMatch(/if \(abertos\[i\] !== undefined\) d\.open = abertos\[i\]!;/);
     expect(troca).toMatch(/document\.addEventListener\('change', /);
-    // A linha do tempo começa de novo a cada troca, desligando o que escutava a janela
-    expect(linha).toMatch(/document\.addEventListener\('explorar:trocou', iniciar\)/);
-    expect(linha).toMatch(/desligar\.abort\(\);/);
-    expect(linha).not.toMatch(/\{ passive: true \}/);
-    expect(linha.match(/\{ passive: true, signal \}/g)?.length).toBe(3);
+    // A linha do tempo começa de novo a cada troca, desligando o que escutava a janela (o script mora em
+    // src/lib/cliente/linha-do-tempo.ts, importado pelo componente e pela página do Explorar)
+    expect(scriptDaLinha).toMatch(/document\.addEventListener\('explorar:trocou', iniciar\)/);
+    expect(scriptDaLinha).toMatch(/desligar\.abort\(\);/);
+    expect(scriptDaLinha).not.toMatch(/\{ passive: true \}/);
+    expect(scriptDaLinha.match(/\{ passive: true, signal \}/g)?.length).toBe(3);
+    expect(tela('explorar/Linha.astro')).toContain("import '../../lib/cliente/linha-do-tempo';");
+    expect(pagina).toContain("import '../lib/cliente/linha-do-tempo';");
     // Sem script: links e formulário comuns
-    expect(tela('explorar/Controles.astro')).not.toContain('<script');
+    expect(desenhoDosControles).not.toContain('<script');
   });
 
   it('o filtro de família aceita mais de uma: cada toque liga ou desliga só aquela', () => {
     // Decisão do Gui, 16/11/2026. A regra está em src/lib/explorar.ts (alternarFamilia e passa)
-    const controles = tela('explorar/Controles.astro');
+    const controles = desenhoDosControles;
     expect(controles).toMatch(/familias: alternarFamilia\(filtros\.familias, n\.id, ordemDasFamilias\)/);
-    expect(controles).toMatch(/aria-current=\{filtros\.familias\.includes\(n\.id\) \? 'true' : undefined\}/);
+    expect(controles).toMatch(/at\('aria-current', filtros\.familias\.includes\(n\.id\) \? 'true' : undefined\)/);
     // Cada família é uma etiqueta que acende na cor dela (decisão do Gui, 17/11/2026)
     expect(controles).toMatch(/class="linha__opcoes linha__opcoes--etiquetas"/);
-    expect(controles).toMatch(/data-familia=\{corDoNucleo\(n\.id, ordemDasFamilias\)\}/);
+    expect(controles).toMatch(/at\('data-familia', corDoNucleo\(n\.id, ordemDasFamilias\)\)/);
     expect(ler('telas/linha.css')).toMatch(/\.linha__opcoes--etiquetas a\[aria-current\]\s*\{[^}]*background:\s*var\(--pastel\)/);
     // A assinatura do topo e a cor saem das famílias marcadas
     const pagina = tela('pages/explorar.astro');
-    expect(pagina).toMatch(/assinaturaDaTela\(filtros\.familias, nucleos\)/);
+    expect(montagemDoExplorar).toMatch(/assinaturaDaTela\(filtros\.familias, nucleos\)/);
     expect(pagina).toMatch(/<Visual[^>]*nucleos=\{filtros\.familias\}/);
   });
 
@@ -448,8 +479,8 @@ describe('conceito', () => {
 
   it('no mural, quem está vendo escolhe o tamanho das fotos, e a escolha fica no endereço', () => {
     // Decisão do Gui, 17/11/2026
-    const controles = tela('explorar/Controles.astro');
-    expect(controles).toMatch(/forma === 'mural' && \(\s*<div class="controles__tamanho">\s*<div class="controle controle--tamanho">\s*<p class="rotulo suave" id="controle-tamanho">\s*Fotos\s*</);
+    const controles = desenhoDosControles;
+    expect(controles).toMatch(/forma === 'mural'\s*\?\s*`<div class="controles__tamanho"><div class="controle controle--tamanho"><p class="rotulo suave" id="controle-tamanho">Fotos</);
     // o tamanho leva junto a escolha de quais fotos, para o link sem script não a perder
     expect(controles).toMatch(/enderecoDoExplorar\(filtros, forma, \{ \.\.\.tamanhoNoEndereco\(t\), \.\.\.fotosDoMuralNoEndereco\(fotos\) \}\)/);
     // O tamanho acompanha a troca de família e o formulário dos filtros
@@ -458,8 +489,8 @@ describe('conceito', () => {
     const troca = Object.values(import.meta.glob<string>('../src/lib/cliente/explorar-troca.ts', { query: '?raw', import: 'default', eager: true }))[0]!;
     expect(troca).toMatch(/localStorage\.setItem\(GUARDA_DO_TAMANHO, tamanho\)/);
     expect(troca).toMatch(/endereco\.searchParams\.delete\('tamanho'\);/);
-    expect(tela('explorar/Mural.astro')).toMatch(/localStorage\.getItem\('mural-tamanho'\)/);
-    expect(tela('explorar/Mural.astro')).toMatch(/data-tamanho=\{tamanho\}/);
+    expect(desenhoDoMural).toMatch(/localStorage\.getItem\('mural-tamanho'\)/);
+    expect(desenhoDoMural).toMatch(/at\('data-tamanho', p\.tamanho\)/);
     const css = ler('telas/explorar.css');
     for (const t of ['pequenas', 'grandes']) expect(css).toContain(`.mural[data-tamanho='${t}']`);
   });
@@ -503,7 +534,7 @@ describe('conceito', () => {
     expect(ler('base.css')).toMatch(/:not\(\[data-preso\]\)[\s\S]*animation: none !important/);
     // Só uma peça anda com a rolagem: a que leva a faixa de décadas e a gaveta do ano. Uma animação
     // por ano fazia a faixa e o ano darem um pulinho na troca de ano, no iPhone.
-    const pagina = tela('explorar/Linha.astro');
+    const pagina = desenhoDaLinha;
     expect(pagina.match(/ data-preso/g)?.length).toBe(1);
     expect(pagina).toMatch(/<div class="parada" data-barra data-preso>/);
     expect(css.match(/animation:\s*[a-z-]+ linear both/g)?.length).toBe(2);
@@ -698,6 +729,11 @@ describe('grupo formularios', () => {
 // Ajustes depois da fase 3 (pedidos do Gui, 17/11/2026)
 describe('ajustes: lista, formas de ver da pessoa, quem aparece e o link do título', () => {
   const fonte = (caminho: string) => readFileSync(new URL(`../src/${caminho}`, import.meta.url), 'utf8');
+  // O trecho da lista em src/lib/explorar-html.ts: de "A lista" até "Os controles"
+  const desenhoDaLista = () => {
+    const desenho = fonte('lib/explorar-html.ts');
+    return desenho.slice(desenho.indexOf('// --- A lista'), desenho.indexOf('// --- Os controles'));
+  };
 
   it('o link do título de cada memória tem 44 px de toque e o contorno do foco nele mesmo', () => {
     // Defeito apontado pelo Gui: o link media 30 px quando o título cabia numa linha, e o contorno
@@ -710,10 +746,11 @@ describe('ajustes: lista, formas de ver da pessoa, quem aparece e o link do tít
 
   it('na lista, a linha inteira é o link, com 44 px de toque e foco visível', () => {
     const css = ler('telas/lista.css');
-    const lista = fonte('components/explorar/Lista.astro');
-    expect(lista).toMatch(/<li class="lista__item" data-chave=\{`m:\$\{m\.id\}`\} data-ano=\{m\.ano\}/);
-    expect(lista).toMatch(/<header class="lista__cabeca" data-chave=\{`a:\$\{ano\}`\} data-ano=\{ano\}>/);
-    expect(lista).toMatch(/<a class="lista__linha" href=/);
+    // O desenho da lista mora em listaHtml (src/lib/explorar-html.ts), desde a sessão D2
+    const lista = desenhoDaLista();
+    expect(lista).toMatch(/<li class="lista__item"\$\{at\('data-chave', `m:\$\{m\.id\}`\)\}\$\{at\('data-ano', m\.ano\)\}/);
+    expect(lista).toMatch(/<header class="lista__cabeca"\$\{at\('data-chave', `a:\$\{ano\}`\)\}\$\{at\('data-ano', ano\)\}>/);
+    expect(lista).toMatch(/<a class="lista__linha"\$\{at\('href', /);
     expect(css).toMatch(/\.lista__linha\s*\{[^}]*min-height:\s*var\(--toque\);/);
     expect(css).toMatch(/\.lista__linha:focus-visible\s*\{\s*outline:\s*2px solid var\(--tinta\);/);
   });
@@ -732,10 +769,12 @@ describe('ajustes: lista, formas de ver da pessoa, quem aparece e o link do tít
     expect(comMouse).toMatch(/\.lista__foto\s*\{[^}]*display:\s*block;/);
     expect(comMouse).toMatch(/\.lista__linha:hover \.lista__foto,\s*\.lista__linha:focus-visible \.lista__foto\s*\{/);
     // O arquivo da foto só é pedido onde a mesma regra vale: no celular o navegador nem o baixa
-    const lista = fonte('components/explorar/Lista.astro');
+    const lista = desenhoDaLista();
     expect(lista).toContain("const COM_MOUSE = '(min-width: 62rem) and (hover: hover) and (pointer: fine)';");
-    expect(lista).toMatch(/<Polaroid [^>]*soOnde=\{COM_MOUSE\}[^>]*\/>/);
-    // E só quando a linha é apontada (sessão D1b): as fontes ficam em data-* até o mouse ou o foco chegar
+    expect(lista).toMatch(/polaroidHtml\(\{[^}]*soOnde: COM_MOUSE[^}]*\}\)/);
+    // E só quando a linha é apontada (sessão D1b): as fontes ficam em data-* até o mouse ou o foco chegar,
+    // em polaroidHtml (que a lista usa) e no componente
+    expect(fonte('lib/explorar-html.ts')).toMatch(/<img\$\{at\('src', VAZIA\)\}\$\{at\('data-so-onde', soOnde\)\}\$\{at\('data-src', /);
     expect(fonte('components/visual/Polaroid.astro')).toMatch(/<img src=\{VAZIA\} data-so-onde=\{soOnde\} data-src=/);
     expect(fonte('lib/cliente/foto-ao-passar.ts')).toContain('if (!matchMedia(img.dataset.soOnde!).matches) continue;');
     // Só essa regra a mostra, e nada na lista fica preso à tela

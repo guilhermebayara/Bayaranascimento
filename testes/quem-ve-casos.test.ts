@@ -36,13 +36,20 @@ describe('paraOLeitor: a memória como pode sair do servidor (para a D2)', () =>
       { id: 2, chave: '2026/da-memoria.jpg', legenda: 'A mesa', principal: false, enviadaPor: 'gui', relatoId: null, copias: null },
     ],
     relatos: 2,
-    relatosQueEsperam: [{ id: 7, texto: 'Texto do relato que espera', soParaNucleos: ['bracarense-restrita'] }],
+    exemplo: false,
+    criadaEm: '2026-11-20 10:00:00',
+    relatosQueEsperam: [{ id: 7, texto: 'Texto do relato que espera', soParaNucleos: ['nucleo-so-do-relato'] }],
   };
   const visto = { naoVe: new Set(['nome-privado', 'na-lixeira']), capitulosQueVe: new Set(['natais']), temasQueVe: new Set(['ceia']) };
 
-  it('sai só a lista de campos, sem núcleos, sem relatos e sem quem criou', () => {
+  it('sai só a lista de campos, sem quem criou, sem o texto dos relatos e sem as fotos de relato que ele não vê', () => {
     const saida = paraOLeitor(entrada, visto);
-    expect(Object.keys(saida).sort()).toEqual(['ano', 'aproximada', 'capitulos', 'dia', 'fotoChave', 'id', 'integrantes', 'lugar', 'mes', 'temas', 'tipo', 'tipoOutro', 'titulo'].sort());
+    // A D2 (03/12/2026) acrescentou o que os filtros e as formas de ver do Explorar usam (docs/regras/explorar.md,
+    // "A lista leve"): as famílias da memória (o filtro de família, e a tela já escrevia "só Bayara e Nascimento"
+    // na restrita), quantos relatos o leitor vê, as fotos que ele vê e o que cada filtro pergunta
+    expect(Object.keys(saida).sort()).toEqual(
+      ['ano', 'aproximada', 'capitulos', 'capitulosDaLinha', 'capitulosDoFiltro', 'comAudio', 'contei', 'criadaEm', 'dia', 'exemplo', 'fotoChave', 'fotos', 'id', 'integrantes', 'lugar', 'mes', 'nucleos', 'quantasFotos', 'relatos', 'restrita', 'situacao', 'temas', 'tipo', 'tipoOutro', 'titulo'].sort(),
+    );
     expect(saida).toEqual({
       id: 'm-restrita',
       titulo: 'Festa da família',
@@ -57,14 +64,54 @@ describe('paraOLeitor: a memória como pode sair do servidor (para a D2)', () =>
       integrantes: ['gui', 'giovanna'],
       capitulos: ['natais'],
       temas: ['ceia'],
+      situacao: 'publicada',
+      nucleos: ['bracarense-restrita'],
+      restrita: true,
+      exemplo: false,
+      criadaEm: '2026-11-20 10:00:00',
+      relatos: 2,
+      // A foto que veio com o relato que espera fica de fora: o leitor não vê o relato
+      fotos: [{ chave: '2026/da-memoria.jpg', legenda: 'A mesa', copias: null }],
+      quantasFotos: 1,
+      comAudio: false,
+      contei: false,
+      capitulosDaLinha: [],
+      capitulosDoFiltro: [],
     });
   });
 
-  it('nada do relato que espera, do nome privado nem dos núcleos restritos chega à saída', () => {
+  it('nada do relato que espera, do nome privado, de quem criou nem dos capítulos e temas restritos chega à saída', () => {
     const texto = JSON.stringify(paraOLeitor(entrada, visto));
-    for (const escondido of ['Texto do relato que espera', 'do-relato-que-espera', 'nome-privado', 'na-lixeira', 'bracarense-restrita', 'criadora-escondida', 'capitulo-restrito', 'tema-restrito', 'nucleos', 'relatos']) {
+    for (const escondido of ['Texto do relato que espera', 'do-relato-que-espera', 'nucleo-so-do-relato', 'nome-privado', 'na-lixeira', 'criadora-escondida', 'capitulo-restrito', 'tema-restrito', 'criadaPor', 'relatosQueEsperam', 'soParaNucleos', 'enviadaPor', 'relatoId', 'principal', 'visibilidade']) {
       expect(texto, escondido).not.toContain(escondido);
     }
+  });
+
+  it('a foto de um relato sai só quando o leitor vê o relato, e as fotos param nas três primeiras', () => {
+    const comORelato = paraOLeitor(entrada, { ...visto, relatosVistos: new Set([7]) });
+    expect(comORelato.fotos.map((f) => f.chave)).toEqual(['2026/do-relato-que-espera.jpg', '2026/da-memoria.jpg']);
+    expect(comORelato.quantasFotos).toBe(2);
+    // A foto-chave continua a da memória
+    expect(comORelato.fotoChave?.chave).toBe('2026/da-memoria.jpg');
+    const muitas = Array.from({ length: 6 }, (_, n) => ({ id: 20 + n, chave: `2026/f${n}.jpg`, legenda: null, principal: n === 0, enviadaPor: 'gui', relatoId: null, copias: null }));
+    const comMuitas = paraOLeitor({ ...entrada, fotos: muitas }, visto);
+    expect(comMuitas.fotos.map((f) => f.chave)).toEqual(['2026/f0.jpg', '2026/f1.jpg', '2026/f2.jpg']);
+    expect(comMuitas.quantasFotos).toBe(6);
+  });
+
+  it('o áudio, o "você já contou" e os capítulos vêm do que o leitor vê', () => {
+    const capitulos = [
+      { id: 'natais', modo: 'reunido' as const, inicio: null, fim: null, dentroDe: null, pessoas: [], familias: [] },
+      { id: 'anos-90', modo: 'epoca' as const, inicio: { ano: 1990, mes: null, dia: null }, fim: { ano: 1999, mes: null, dia: null }, dentroDe: null, pessoas: [], familias: [] },
+      { id: 'dentro-dos-natais', modo: 'reunido' as const, inicio: null, fim: null, dentroDe: 'natais', pessoas: [], familias: [] },
+    ];
+    const saida = paraOLeitor({ ...entrada, capitulos: ['dentro-dos-natais', 'capitulo-restrito'] }, { ...visto, capitulos, comAudio: new Set(['m-restrita']), contei: new Set(['outra']) });
+    expect(saida.comAudio).toBe(true);
+    expect(saida.contei).toBe(false);
+    // Na linha, a época e o capítulo de dentro; no filtro, o de fora também conta (a memória do de dentro é dele)
+    expect(saida.capitulosDaLinha).toEqual(['anos-90', 'dentro-dos-natais']);
+    expect(saida.capitulosDoFiltro).toEqual(['natais', 'anos-90', 'dentro-dos-natais']);
+    expect(JSON.stringify(saida)).not.toContain('capitulo-restrito');
   });
 
   it('a foto-chave é a principal da memória; sem foto da memória, nenhuma', () => {

@@ -105,7 +105,13 @@ export const CABEM = { celular: 2, computador: 4, telaGrande: 6 } as const;
 /** Um capítulo aparece como trilho enquanto houver lugar; depois, só pelo sinal na memória. */
 export const comoAparece = (trilho: number, cabem: number): 'trilho' | 'etiqueta' => (trilho < cabem ? 'trilho' : 'etiqueta');
 
-export function montarTrilhos(memorias: MemoriaDaLinha[], todos: CapituloDaLinha[]): Trilhos {
+export function montarTrilhos(
+  memorias: MemoriaDaLinha[],
+  todos: CapituloDaLinha[],
+  // De que capítulo cada memória é: a regra da página do capítulo, ou o que já veio calculado na lista leve
+  // (capitulosDaLinha, em src/lib/servidor/quem-ve.ts, pela mesma regra)
+  dela: (m: MemoriaDaLinha, c: CapituloDaLinha) => boolean = (m, c) => memoriaDoCapitulo(m, c),
+): Trilhos {
   const noPeriodo = (c: CapituloDaLinha) => memorias.flatMap((m, i) => (c.inicio && dentroDoPeriodo(m, c.inicio, c.fim) ? [i] : []));
 
   // As épocas de todos não entram na conta dos trilhos: viram marca no começo e no fim
@@ -123,7 +129,7 @@ export function montarTrilhos(memorias: MemoriaDaLinha[], todos: CapituloDaLinha
   for (const c of capitulos) {
     const dele = new Set<number>();
     // A mesma regra da página do capítulo (memoriaDoCapitulo, em capitulos.ts)
-    memorias.forEach((m, i) => memoriaDoCapitulo(m, c) && dele.add(i));
+    memorias.forEach((m, i) => dela(m, c) && dele.add(i));
     proprias.set(c.id, dele);
   }
   const membros = new Map<string, Set<number>>();

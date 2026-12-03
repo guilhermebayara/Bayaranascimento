@@ -15,4 +15,9 @@ export default defineConfig({
   }),
   // Não usamos sessões do Astro: quem cuida do login é o Cloudflare Access
   session: false,
+  vite: {
+    // A versão do código, para a lista leve guardada no cache de uma versão nunca servir a outra
+    // (src/lib/servidor/lista-leve.ts). Cada build tem a sua.
+    define: { __VERSAO_DO_SITE__: JSON.stringify(String(Date.now())) },
+  },
 });

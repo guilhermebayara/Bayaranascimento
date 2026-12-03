@@ -851,28 +851,46 @@ function lerMemoria(linha: Record<string, unknown>): Memoria {
   };
 }
 
-async function completar(memorias: Memoria[], usuario: Usuario): Promise<Memoria[]> {
+/** Um relato publicado que o leitor vê, como a lista leve do Explorar precisa dele (completar, com `vistos`). */
+export interface RelatoVistoNaLista {
+  id: number;
+  memoria: string;
+  por: string;
+  comAudio: boolean;
+}
+
+/**
+ * Completa as memórias com o que mora nas tabelas ao lado. `inteiras` (a lista leve, que leva todas as memórias
+ * que a pessoa vê): as tabelas ao lado são lidas inteiras, sem a lista de ids, e o que for de memória que não
+ * está na lista fica de fora aqui mesmo (porId). Com o acervo cheio, a lista de ids custava mais linhas lidas do
+ * que a tabela inteira: cada consulta lia a lista toda de novo (sessão D2, 3/12/2026).
+ */
+async function completar(memorias: Memoria[], usuario: Usuario, vistos?: RelatoVistoNaLista[], inteiras = false): Promise<Memoria[]> {
   if (memorias.length === 0) return memorias;
   // A contagem de relatos deixa de fora o de quem a pessoa não vê (ver veORelato)
   const naoVe = await pessoasQueONaoVe(usuario);
   const ids = JSON.stringify(memorias.map((m) => m.id));
-  const dentro = `IN (SELECT value FROM json_each(?))`;
+  const dentro = (coluna: string) => (inteiras ? '1' : `${coluna} IN (SELECT value FROM json_each(?))`);
+  const comIds = (consulta: D1PreparedStatement) => (inteiras ? consulta : consulta.bind(ids));
+  // Lidas inteiras, as linhas vêm na ordem da tabela: a ordem por memória é a mesma da leitura pela lista
+  const ordem = (colunas: string) => (inteiras ? ` ORDER BY ${colunas}` : '');
   const [nucleos, integrantes, fotos, relatos, capitulos, temas] = await db().batch<Record<string, unknown>>([
-    db().prepare(`SELECT memoria_id, nucleo_id FROM memoria_nucleos WHERE memoria_id ${dentro}`).bind(ids),
-    db().prepare(`SELECT memoria_id, integrante_id FROM memoria_integrantes WHERE memoria_id ${dentro}`).bind(ids),
-    db()
-      .prepare(`SELECT * FROM fotos WHERE removida_em IS NULL AND memoria_id ${dentro} ORDER BY principal DESC, ordem, id`)
-      .bind(ids),
-    db()
-      .prepare(`SELECT id, memoria_id, por, registrado_por, so_para_nucleos FROM relatos r WHERE situacao = 'publicada' AND ${sqlRelatoComConteudo()} AND memoria_id ${dentro}`)
-      .bind(ids),
-    db()
-      .prepare(
+    comIds(db().prepare(`SELECT memoria_id, nucleo_id FROM memoria_nucleos WHERE ${dentro('memoria_id')}${ordem('memoria_id, nucleo_id')}`)),
+    comIds(db().prepare(`SELECT memoria_id, integrante_id FROM memoria_integrantes WHERE ${dentro('memoria_id')}${ordem('memoria_id, integrante_id')}`)),
+    comIds(db().prepare(`SELECT * FROM fotos WHERE removida_em IS NULL AND ${dentro('memoria_id')} ORDER BY principal DESC, ordem, id`)),
+    comIds(
+      db().prepare(
+        `SELECT id, memoria_id, por, registrado_por, so_para_nucleos${vistos ? `, EXISTS (SELECT 1 FROM audios a WHERE a.relato_id = r.id AND a.removido_em IS NULL) AS com_audio` : ''}
+         FROM relatos r WHERE situacao = 'publicada' AND ${sqlRelatoComConteudo()} AND ${dentro('memoria_id')}`,
+      ),
+    ),
+    comIds(
+      db().prepare(
         `SELECT cm.memoria_id, cm.capitulo_id FROM capitulo_memorias cm JOIN capitulos c ON c.id = cm.capitulo_id
-         WHERE c.excluido_em IS NULL AND cm.memoria_id ${dentro}`,
-      )
-      .bind(ids),
-    db().prepare(`SELECT memoria_id, tema_id FROM tema_memorias WHERE memoria_id ${dentro}`).bind(ids),
+         WHERE c.excluido_em IS NULL AND ${dentro('cm.memoria_id')}${ordem('cm.memoria_id, cm.rowid')}`,
+      ),
+    ),
+    comIds(db().prepare(`SELECT memoria_id, tema_id FROM tema_memorias WHERE ${dentro('memoria_id')}${ordem('memoria_id, rowid')}`)),
   ]);
   const porId = new Map(memorias.map((m) => [m.id, m]));
   // As fotos que vieram com um relato que a pessoa não vê também ficam de fora: ele foi escrito, com elas,
@@ -898,9 +916,29 @@ async function completar(memorias: Memoria[], usuario: Usuario): Promise<Memoria
   for (const t of temas.results) porId.get(t.memoria_id as string)?.temas.push(t.tema_id as string);
   for (const r of relatos.results) {
     const memoria = porId.get(r.memoria_id as string);
-    if (memoria && !relatosQueNaoVe.has(Number(r.id))) memoria.relatos += 1;
+    if (memoria && !relatosQueNaoVe.has(Number(r.id))) {
+      memoria.relatos += 1;
+      vistos?.push({ id: Number(r.id), memoria: r.memoria_id as string, por: r.por as string, comAudio: Boolean(r.com_audio) });
+    }
   }
   return memorias;
+}
+
+/**
+ * O que a lista leve do Explorar lê do banco (sessão D2, 03/12/2026): as memórias que a pessoa vê, com os
+ * rascunhos dela, completas como listarMemorias as devolve, e os relatos publicados que ela vê, de onde saem a
+ * conta, o áudio e o "contei" numa leitura só. Antes eram três: completar, memoriasComAudio e
+ * quemContouEmCadaMemoria, as duas últimas sobre todos os relatos do acervo. Os relatos são os mesmos das três:
+ * publicados, com conteúdo (o relato com áudio sempre tem) e que a pessoa vê (veORelato).
+ */
+export async function lerParaAListaLeve(usuario: Usuario): Promise<{ memorias: Memoria[]; relatos: RelatoVistoNaLista[] }> {
+  const { results } = await db()
+    .prepare(`SELECT m.* FROM memorias m WHERE ${FILTRO_VISIVEL} AND m.situacao IN ('publicada', 'rascunho') ORDER BY ${ORDEM_DA_LINHA}`)
+    .bind(usuario.pessoa)
+    .all<Record<string, unknown>>();
+  const relatos: RelatoVistoNaLista[] = [];
+  const memorias = await completar(results.map(lerMemoria), usuario, relatos, true);
+  return { memorias, relatos };
 }
 
 // --- Explorar ---
@@ -1060,14 +1098,16 @@ export async function consultaDasCandidatasAoAcaso(usuario: Usuario, f: Filtros,
 /** RANDOM() recebe uma linha por memória, como sortear em TS. A guarda por pedido nunca guarda RANDOM(). */
 export async function escolherMemoriaAoAcaso(usuario: Usuario, f: Filtros, capitulos: Capitulo[], pedido: { id: string | null; outra: boolean; anterior: string | null; busca?: readonly string[] }) {
   const { sql, valores } = await consultaDasCandidatasAoAcaso(usuario, f, capitulos, pedido.busca);
-  const conta = await db().prepare(`SELECT COUNT(*) AS total, MAX(CASE WHEN m.id = ?${valores.length + 1} THEN m.id END) AS pedida ${sql}`)
-    .bind(...valores, pedido.id).first<{ total: number; pedida: string | null }>();
-  if (!conta?.total) return { total: 0, id: undefined, redirecionar: false };
-  if (conta.pedida && !pedido.outra) return { total: conta.total, id: conta.pedida, redirecionar: false };
+  // Na mesma leitura, os ids das candidatas: o celular sorteia a próxima entre eles, sem pedir o sorteio aqui (D2)
+  const conta = await db().prepare(`SELECT COUNT(*) AS total, MAX(CASE WHEN m.id = ?${valores.length + 1} THEN m.id END) AS pedida, json_group_array(m.id) AS ids ${sql}`)
+    .bind(...valores, pedido.id).first<{ total: number; pedida: string | null; ids: string }>();
+  if (!conta?.total) return { total: 0, id: undefined, redirecionar: false, candidatas: [] as string[] };
+  const candidatas = JSON.parse(conta.ids) as string[];
+  if (conta.pedida && !pedido.outra) return { total: conta.total, id: conta.pedida, redirecionar: false, candidatas };
   const excluir = conta.total > 1 && pedido.anterior;
   const escolhida = await db().prepare(`SELECT m.id ${sql}${excluir ? ` AND m.id <> ?${valores.length + 1}` : ''} ORDER BY RANDOM() LIMIT 1`)
     .bind(...valores, ...(excluir ? [pedido.anterior] : [])).first<{ id: string }>();
-  return { total: conta.total, id: escolhida?.id, redirecionar: true };
+  return { total: conta.total, id: escolhida?.id, redirecionar: true, candidatas };
 }
 
 /** Só títulos, para o relato da conta e o bilhete do Início. Nenhum anexo é necessário. */

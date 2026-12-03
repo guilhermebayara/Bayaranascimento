@@ -485,10 +485,15 @@ describe('filtros do endereço que não existem ou a pessoa não vê', () => {
   });
 
   it('o Explorar confere os filtros antes de usar', () => {
-    const pagina = Object.values(import.meta.glob<string>('../src/pages/explorar.astro', { query: '?raw', import: 'default', eager: true }))[0]!;
-    expect(pagina).toMatch(/const filtros = acaso\?\.filtros \?\? soFiltrosConhecidos\(lerFiltros\(parametros\)/);
-    // A lista já vem sem quem só existe num laço privado de outra pessoa (C1)
-    expect(pagina).toMatch(/listarIntegrantesQueVe\(usuario\)/);
-    expect(pagina).toMatch(/pessoas: new Set\(integrantes\.map\(\(i\) => i\.id\)\)/);
+    const fontes = import.meta.glob<string>(['../src/pages/explorar.astro', '../src/lib/explorar-tela.ts', '../src/lib/servidor/lista-leve.ts'], { query: '?raw', import: 'default', eager: true });
+    const fonte = (fim: string) => Object.entries(fontes).find(([caminho]) => caminho.endsWith(fim))![1];
+    // A página usa os filtros da tela montada (no servidor e no celular, src/lib/explorar-tela.ts) ou os do sorteio
+    expect(fonte('pages/explorar.astro')).toMatch(/const filtros = leve\?\.tela\.filtros \?\? acaso\?\.filtros \?\? SEM_FILTRO;/);
+    const tela = fonte('lib/explorar-tela.ts');
+    expect(tela).toMatch(/const filtros = soFiltrosConhecidos\(lerFiltros\(parametros\)/);
+    // As pessoas da tela são as do pacote, que já vem sem quem só existe num laço privado de outra pessoa (C1)
+    expect(tela).toMatch(/const integrantes = pacote\.pessoas;/);
+    expect(tela).toMatch(/pessoas: new Set\(integrantes\.map\(\(i\) => i\.id\)\)/);
+    expect(fonte('lib/servidor/lista-leve.ts')).toMatch(/listarIntegrantesQueVe\(usuario\)/);
   });
 });

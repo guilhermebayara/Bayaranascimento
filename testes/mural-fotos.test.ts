@@ -1,5 +1,6 @@
 // Mural de fotos: só as capas ou todas as fotos (pedido do Gui, 18/11/2026, docs/regras/explorar.md, "Explorar").
-// A regra está em src/lib/explorar.ts; o desenho, em src/components/explorar/Mural.astro.
+// A regra está em src/lib/explorar.ts; o desenho, em muralHtml (src/lib/explorar-html.ts), que o componente
+// src/components/explorar/Mural.astro e a tela do Explorar (src/lib/explorar-tela.ts) usam.
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { enderecoDoExplorar, FOTOS_DO_MURAL, fotosDoMuralNoEndereco, itensDoMural, lerFotosDoMural, SEM_FILTRO, tamanhoNoEndereco } from '../src/lib/explorar';
@@ -66,11 +67,26 @@ describe('quais fotos o mural mostra', () => {
 describe('todo mural do site tem a escolha', () => {
   const ler = (caminho: string) => readFileSync(caminho, 'utf8');
   const paginas = ['src/pages/explorar.astro', 'src/pages/pessoas/[id]/index.astro', 'src/pages/capitulos/[id]/index.astro', 'src/pages/temas/[id].astro'];
+  const desenho = ler('src/lib/explorar-html.ts');
+  const desenhoDoMural = desenho.slice(desenho.indexOf('// --- O mural'), desenho.indexOf('// --- A lista'));
+  const telaDoExplorar = ler('src/lib/explorar-tela.ts');
 
-  it.each(paginas)('%s passa a escolha ao mural', (pagina) => {
+  it.each(paginas.slice(1))('%s passa a escolha ao mural', (pagina) => {
     const fonte = ler(pagina);
     expect(fonte).toMatch(/<Mural [^>]*fotos=\{fotosDoMural\}/);
     expect(fonte).toContain('lerFotosDoMural');
+  });
+
+  it('src/pages/explorar.astro passa a escolha ao mural', () => {
+    // Desde a sessão D2, a página passa o endereço a montarTelaDoExplorar (src/lib/explorar-tela.ts), que lê a
+    // escolha e a entrega ao mural; com todas as fotos, a página busca as fotos de cada memória
+    const pagina = ler(paginas[0]!);
+    expect(pagina).toMatch(/montarTelaDoExplorar\(\{[^}]*\bparametros\b/);
+    expect(pagina).toMatch(/forma === 'mural' && lerFotosDoMural\(parametros\) === 'todas' \? fotosDeCadaMemoria\(usuario\)/);
+    expect(telaDoExplorar).toContain('const fotosDoMural = lerFotosDoMural(parametros);');
+    expect(telaDoExplorar).toMatch(/const props: PropsDoMural = \{[^}]*fotos: fotosDoMural \};\s*const mural = [^\n]*muralHtml\(props, parte\)/);
+    // O mural com todas as fotos nunca sai da lista leve, que leva só as três primeiras de cada memória
+    expect(telaDoExplorar).toContain("if (forma === 'mural' && fotosDoMural === 'todas' && !todasAsFotos) return null;");
   });
 
   it.each(paginas.slice(1))('%s mostra o seletor das fotos só no mural', (pagina) => {
@@ -78,22 +94,39 @@ describe('todo mural do site tem a escolha', () => {
   });
 
   it('no Explorar, o seletor fica nos controles do mural, e os filtros levam a escolha junto', () => {
-    const controles = ler('src/components/explorar/Controles.astro');
-    expect(controles).toContain('<QuaisFotos');
+    // Os controles moram em controlesHtml (src/lib/explorar-html.ts), e o seletor, em quaisFotosHtml, o mesmo
+    // desenho do componente QuaisFotos.astro
+    const controles = desenho.slice(desenho.indexOf('export function controlesHtml('));
+    expect(controles).toContain('quaisFotosHtml(fotos, ');
     expect(controles).toContain('name="fotos"');
+    expect(telaDoExplorar).toContain("...(forma === 'mural' ? { tamanho, fotos: fotosDoMural } : {}),");
+    expect(ler('src/components/explorar/QuaisFotos.astro')).toContain('quaisFotosHtml(atual, endereco)');
   });
 
   it('uma página nova com mural não passa sem a escolha', () => {
     // Qualquer arquivo que desenha o <Mural> precisa passar `fotos`, para o seletor valer lá também
     const arquivos = globSync('src/**/*.astro').filter((a: string) => /<Mural\s/.test(ler(a)));
-    expect(arquivos.length).toBeGreaterThanOrEqual(4);
     for (const a of arquivos) expect(ler(a), a).toMatch(/<Mural [^>]*fotos=/);
+    // E quem chama muralHtml direto (o componente e a tela do Explorar) também passa `fotos`: no objeto da
+    // chamada ou nas props do mural montadas antes dela
+    const chamam = globSync('src/**/*.{astro,ts}').filter((a: string) => /(?<!function )muralHtml\(/.test(ler(a)));
+    expect(chamam.map((a: string) => a.replace(/\\/g, '/'))).toEqual(expect.arrayContaining(['src/components/explorar/Mural.astro', 'src/lib/explorar-tela.ts']));
+    for (const a of chamam) expect(ler(a), a).toMatch(/muralHtml\(\{[^}]*\bfotos\b[^}]*\}|: PropsDoMural = \{[^}]*\bfotos: /);
+    // As três páginas com <Mural>; o Explorar entra pela lista de quem chama muralHtml
+    expect(arquivos.length).toBeGreaterThanOrEqual(3);
   });
 
   it('as fotos a mais ficam fora da âncora da troca e sem aba de ano', () => {
-    const mural = ler('src/components/explorar/Mural.astro');
+    const mural = desenhoDoMural;
     expect(mural).toContain("`f:${m.id}:${n}`");
-    expect(mural).toMatch(/abreAno: n === 0/);
-    expect(mural).toMatch(/abreDecada: n === 0/);
+    expect(mural).toMatch(/const abreAno = n === 0 &&/);
+    expect(mural).toMatch(/const abreDecada = n === 0 &&/);
+  });
+
+  it('as fotos que a lista leve desenha ao rolar recebem o tamanho guardado no aparelho', () => {
+    // O script do tamanho, dentro do mural, não roda no HTML que o celular põe na página
+    const troca = ler('src/lib/cliente/explorar-troca.ts');
+    expect(troca).toMatch(/addEventListener\('explorar:cresceu', \(\) => aplicarTamanho\(\)\)/);
+    expect(ler('src/lib/cliente/explorar-leve.ts')).toContain("new CustomEvent('explorar:cresceu')");
   });
 });
