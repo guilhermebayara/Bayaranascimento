@@ -99,7 +99,14 @@ const TELAS = [
   { nome: 'busca', url: '/busca', como: 'elizete' },
   { nome: 'busca-minha-mae', url: '/busca?q=minha+m%C3%A3e', como: 'elizete' },
   { nome: 'busca-sem-resultado', url: '/busca?q=bicicleta+vermelha', como: 'elizete' },
-  { nome: 'busca-na-folha', url: '/', como: 'elizete', antes: async (p) => { await p.locator('[data-abrir-busca]').click(); await p.locator('#busca-na-folha').fill('natal'); await p.waitForTimeout(1200); } },
+  { nome: 'busca-na-folha', url: '/', como: 'elizete', antes: async (p) => { await p.locator('[data-abrir-busca]').filter({ visible: true }).first().evaluate((a) => a.click()); await p.locator('#busca-na-folha').fill('natal'); await p.waitForTimeout(1200); } },
+  // A navegação (MEM-50): as páginas de quem está sem script e os três cartões abertos. O toque na barra vai
+  // por script (a.click()): no servidor local, a barra de ferramentas do Astro fica por cima dela
+  { nome: 'familia', url: '/familia', como: 'giovanna' },
+  { nome: 'avisos', url: '/avisos', como: 'giovanna' },
+  { nome: 'cartao-familia', url: '/', como: 'giovanna', antes: async (p) => { await p.locator('[data-abrir-cartao="familia"]').filter({ visible: true }).first().evaluate((a) => a.click()); await p.waitForTimeout(400); } },
+  { nome: 'cartao-voce', url: '/', como: 'giovanna', antes: async (p) => { await p.locator('.topo__voce').click(); await p.waitForTimeout(400); } },
+  { nome: 'cartao-sino', url: '/', como: 'giovanna', antes: async (p) => { await p.locator('.topo__sino').click(); await p.waitForTimeout(400); } },
   { nome: 'explorar-procurado', url: '/explorar?ver=lista&q=natal', como: 'elizete' },
   { nome: 'explorar-procurado-sem-resultado', url: '/explorar?q=bicicleta+vermelha', como: 'elizete' },
   // O modo TV: a barra a partir de 62rem e o de antes no celular. "Ajustes" aberto fica de fora: no

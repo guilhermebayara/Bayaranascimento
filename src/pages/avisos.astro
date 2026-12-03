@@ -1,0 +1,42 @@
+---
+// A página dos avisos (MEM-50): o que o cartão do sino mostra, com o histórico. Sem script, o sino leva para
+// cá; com script, ele abre o cartão por cima da página. Os avisos saíram de Sua conta e do alto do Início
+// (Gui, 3/12). Esta página lê também o histórico, como Sua conta lia antes.
+import Visual from '../layouts/Visual.astro';
+import Avisos from '../components/Avisos.astro';
+import ItemDoCartao from '../components/visual/ItemDoCartao.astro';
+import Recado from '../components/visual/Recado.astro';
+import { contaDosAvisos } from '../lib/avisos';
+import { ENDERECO_DA_ADMINISTRACAO, contaDePendencias } from '../lib/conta';
+import { contarPendenciasDaAdministracao } from '../lib/servidor/conta';
+import { listarAvisos } from '../lib/servidor/repositorio';
+
+const { usuario } = Astro.locals;
+const [todos, pendencias] = await Promise.all([listarAvisos(usuario, { historico: true }), contarPendenciasDaAdministracao(usuario)]);
+const pendentes = todos.filter((a) => !a.resolvidoEm);
+const vistos = todos.filter((a) => a.resolvidoEm).slice(0, 20);
+const ok = Astro.url.searchParams.get('ok');
+const erro = Astro.url.searchParams.get('erro');
+---
+
+<Visual titulo="Avisos" secao="avisos" intimo>
+  <div class="pagina-curta miolo">
+    {/* A faixa de recados (data-recados): vazia e escondida sem recado, para o formulário no lugar achá-la */}
+    {ok || erro ? <Recado erro={Boolean(erro)} data-recados>{erro ?? ok}</Recado> : <p data-recados hidden />}
+    <header class="pagina-curta__abre">
+      <p class="rotulo suave">Só você vê esta página</p>
+      <h1 class="serifa t-1" id="avisos-titulo">Avisos</h1>
+      <p class="serifa t-abertura">{contaDosAvisos(pendentes.length)}.</p>
+    </header>
+    <Avisos avisos={pendentes} historico={vistos} onde="pagina" rotuladoPor="avisos-titulo" />
+    {
+      usuario.admin && (
+        <ul class="cartao-nav__lista pagina-curta__lista">
+          <li>
+            <ItemDoCartao href={ENDERECO_DA_ADMINISTRACAO} simbolo="acervo" nome="Cuidar do acervo" descricao={pendencias > 0 ? 'O que espera por quem administra.' : 'Nada esperando por você agora.'} extra={pendencias > 0 ? contaDePendencias(pendencias) : undefined} />
+          </li>
+        </ul>
+      )
+    }
+  </div>
+</Visual>

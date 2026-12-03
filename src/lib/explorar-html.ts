@@ -266,6 +266,9 @@ export function assinaturaHtml(sobrenomes = SOBRENOMES_DE_REFERENCIA, titulo = f
   return `<${marca} class="assinatura"${at('aria-label', porExtensoDaAssinatura(sobrenomes))}${at('style', estilo || undefined)}><span class="assinatura__memorias" aria-hidden="true">MEMÓRIAS</span><span class="assinatura__sobrenomes" aria-hidden="true">${texto(sobrenomes)}</span></${marca}>`;
 }
 
+/** A aba "Capítulos", na fila das formas de ver do Explorar e no alto de /capitulos (MEM-50) */
+export const ABA_DOS_CAPITULOS = '<a href="/capitulos" class="abas__capitulos"><span class="opcao__texto" data-texto="Capítulos">Capítulos</span></a>';
+
 // --- As memórias como as formas de ver desenham ---------------------------------------------------------
 
 /** A memória que a linha do tempo, o mural e a lista desenham: a da lista leve serve, e a completa também. */
@@ -767,10 +770,12 @@ export function controlesHtml(p: PropsDosControles): string {
           .join('')}</nav></div></div>`
       : '';
 
+  // Capítulos mora dentro de Memórias (MEM-50, Gui, 3/12): a quarta aba da mesma fila, que leva à página dos
+  // capítulos. As três primeiras trocam no lugar (data-opcao); esta é navegação comum.
   const formas = `<div class="controles__formas"><p class="so-leitor" id="controle-forma">Forma de ver</p><div class="controle__linha"><nav class="abas" aria-labelledby="controle-forma">${FORMAS_NO_LUGAR.map(
     (f) =>
       `<a${at('href', enderecoDoExplorar(filtros, f, f === 'mural' ? { ...tamanhoNoEndereco(tamanho), ...fotosDoMuralNoEndereco(fotos) } : {}))}${at('data-opcao', f)}${at('aria-current', f === forma ? 'page' : undefined)}><span class="opcao__texto"${at('data-texto', NOMES_DAS_FORMAS[f])}>${texto(NOMES_DAS_FORMAS[f])}</span></a>`,
-  ).join('')}</nav><p class="controle__saidas">${FORMAS_QUE_SAEM.map((f) => `<a class="acao acao--quieta saida"${at('href', enderecoDoExplorar(filtros, f))}>${texto(NOMES_DAS_FORMAS[f])}</a>`).join('')}</p></div></div>`;
+  ).join('')}${ABA_DOS_CAPITULOS}</nav><p class="controle__saidas">${FORMAS_QUE_SAEM.map((f) => `<a class="acao acao--quieta saida"${at('href', enderecoDoExplorar(filtros, f))}>${texto(NOMES_DAS_FORMAS[f])}</a>`).join('')}</p></div></div>`;
 
   const ocultos = juntos([
     forma !== 'linha' && `<input type="hidden" name="ver"${at('value', forma)}>`,

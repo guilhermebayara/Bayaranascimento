@@ -27,6 +27,10 @@ import PilulaDeFamilia from '../components/visual/PilulaDeFamilia.astro';
 import Polaroid from '../components/visual/Polaroid.astro';
 import Rabisco from '../components/visual/Rabisco.astro';
 import Simbolo from '../components/visual/Simbolo.astro';
+import Barra from '../components/visual/Barra.astro';
+import ItemDaBarra from '../components/visual/ItemDaBarra.astro';
+import CartaoDaNavegacao from '../components/visual/CartaoDaNavegacao.astro';
+import ItemDoCartao from '../components/visual/ItemDoCartao.astro';
 import BotaoDeSimbolo from '../components/visual/BotaoDeSimbolo.astro';
 import Recado from '../components/visual/Recado.astro';
 import LinhaDeEstado from '../components/visual/LinhaDeEstado.astro';
@@ -622,7 +626,42 @@ const razao = (a: string, b: string) => contraste(a, b).toFixed(1).replace('.', 
           </p>
           <CaixaDeBusca id="busca-do-sistema" onde="pagina" valor="natal casa vó" />
           <p class="ficha suave">
-            A lupa fica no topo de toda tela, menos no modo TV: no celular, só o desenho, ao lado do monograma; no computador, a pílula branca com a palavra, antes do retrato. Ela abre a busca por cima da página (a folha), com a caixa que todo mundo conhece, no cartão branco e na serifa das perguntas. Sem script, a lupa leva à página /busca. O xis da caixa limpa a busca; “Fechar” fecha a folha, com o Esc, o toque fora e o voltar do aparelho.
+            “Procurar” está em toda tela, menos no modo TV: no celular, na barra de baixo; no computador, a pílula branca com a lupa e a palavra, no topo. Ela abre a busca por cima da página (a folha), com a caixa que todo mundo conhece, no cartão branco e na serifa das perguntas. Sem script, a lupa leva à página /busca. O xis da caixa limpa a busca; “Fechar” fecha a folha, com o Esc, o toque fora e o voltar do aparelho.
+          </p>
+        </article>
+
+        <article class="sis__peca sis__peca--larga">
+          <h3 class="rotulo">A barra · nova</h3>
+          <Barra tipo="navegacao" rotulo="Exemplo da barra de navegação" flutuante={false}>
+            <ItemDaBarra href="/" simbolo="inicio" palavra="Início" atual="page" />
+            <ItemDaBarra href="/explorar" simbolo="memorias" palavra="Memórias" />
+            <ItemDaBarra href="/nova" simbolo="contar" palavra="Contar" destaque />
+            <ItemDaBarra href="/busca" simbolo="procurar" palavra="Procurar" />
+            <ItemDaBarra href="/familia" simbolo="familia" palavra="Família" data-abrir-cartao="sistema" />
+          </Barra>
+          <p class="ficha suave">
+            O papel que flutua embaixo, sem encostar nas bordas da tela: o branco, o fio e a sombra do bilhete. Uma peça só para a navegação do celular e para as ações dos formulários. Todo item tem o símbolo e a palavra juntos. O item da página aberta tem a pílula cheia, com o contorno de tinta, e a palavra mais forte; “Contar” tem a pílula escura. Na tela, ela fica presa embaixo da janela; aqui, no lugar dela. Toque em “Família” para abrir o cartão.
+          </p>
+          <CartaoDaNavegacao id="sistema" titulo="Família" subtitulo="Pessoas e a árvore">
+            <ul class="cartao-nav__lista">
+              <li>
+                <ItemDoCartao href="/arvore" simbolo="arvore" nome="Árvore da família" descricao="Quem é filho, neto e primo de quem." />
+              </li>
+              <li>
+                <ItemDoCartao href="/pessoas" simbolo="pessoa" nome="Pessoas" descricao="Cada pessoa com a página e as memórias dela." extra="12" />
+              </li>
+            </ul>
+          </CartaoDaNavegacao>
+          <ul class="cartao-nav__lista sis__cartao-aberto">
+            <li>
+              <ItemDoCartao href="/arvore" simbolo="arvore" nome="Árvore da família" descricao="Quem é filho, neto e primo de quem." />
+            </li>
+            <li>
+              <ItemDoCartao href="/admin" simbolo="acervo" nome="Cuidar do acervo" descricao="O que espera por quem administra o acervo." extra="2 pendências" />
+            </li>
+          </ul>
+          <p class="ficha suave">
+            O cartão da navegação: Família, Você e o sino. É o diálogo do navegador, como a folha da busca, com o “Fechar”, o Esc e o voltar do aparelho; a página embaixo não rola. Cresce de onde nasceu e, com movimento reduzido, aparece pronto. Cada item diz em uma linha o que há dentro. Sem script, quem abre o cartão leva a uma página com os mesmos itens.
           </p>
         </article>
 

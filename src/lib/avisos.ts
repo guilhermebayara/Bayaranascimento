@@ -1,7 +1,7 @@
 // Avisos dentro do site (docs/regras/conta.md, "Avisos"; decisões do Gui de 17/11/2026). Sem e-mail e sem
-// notificação no celular: ficam no alto do Início, num número discreto no retrato do topo e, com o
-// histórico, em "Sua conta". As regras ficam aqui, sem tela e sem banco; as consultas, em
-// src/lib/servidor/repositorio.ts ("Avisos").
+// notificação no celular: desde a MEM-50 (Gui, 3/12) moram no sino do topo, com o número discreto dele, e
+// na página /avisos, com o histórico; o rodapé lembra quantos há. As regras ficam aqui, sem tela e sem
+// banco; as consultas, em src/lib/servidor/repositorio.ts ("Avisos").
 //
 // - Tipos: o pedido para liberar um relato (quando quem criou a memória amplia quem vê), relato novo
 //   numa memória que a pessoa criou ou em que aparece, a pessoa marcada em "Quem estava", a sugestão de
@@ -90,21 +90,34 @@ export function fraseDoAviso(a: AvisoParaTexto, nome: (id: string) => string): s
   return `${nome(a.de)} abriu ${titulo}${para}. Por enquanto, ${dequem} continua só para quem via antes.`;
 }
 
-/** O número do retrato: discreto, e "9+" a partir de dez, para não crescer no topo. */
-export const numeroDoRetrato = (pendentes: number): string | null => (pendentes <= 0 ? null : pendentes > 9 ? '9+' : String(pendentes));
+/** O número do sino (MEM-50; antes ficava no retrato): discreto, e "9+" a partir de dez, para não crescer no topo. */
+export const numeroDoSino = (pendentes: number): string | null => (pendentes <= 0 ? null : pendentes > 9 ? '9+' : String(pendentes));
 
 /**
- * O número do retrato soma os avisos e, para quem administra, as pendências da administração
+ * O número do sino soma os avisos e, para quem administra, as pendências da administração
  * (escolha do Gui no conceito da sessão E, 17/11/2026; src/lib/conta.ts, pendenciasDaAdministracao).
  */
-export const somaDoRetrato = (avisos: number, pendencias = 0): number => Math.max(0, avisos) + Math.max(0, pendencias);
+export const somaDoSino = (avisos: number, pendencias = 0): number => Math.max(0, avisos) + Math.max(0, pendencias);
 
-/** O nome acessível do retrato, com os avisos e as pendências: "Sua conta, Gui, 2 avisos, 1 pendência da administração". */
-export function rotuloDoRetrato(nome: string, pendentes: number, pendenciasDaAdministracao = 0): string {
-  const partes = [`Sua conta, ${nome}`];
-  if (pendentes > 0) partes.push(pendentes === 1 ? '1 aviso' : `${pendentes} avisos`);
+/** O nome acessível do sino, com os avisos e as pendências: "Avisos, 2 novos, 1 pendência da administração". */
+export function rotuloDoSino(pendentes: number, pendenciasDaAdministracao = 0): string {
+  const partes = ['Avisos'];
+  if (pendentes > 0) partes.push(pendentes === 1 ? '1 novo' : `${pendentes} novos`);
   if (pendenciasDaAdministracao > 0) partes.push(pendenciasDaAdministracao === 1 ? '1 pendência da administração' : `${pendenciasDaAdministracao} pendências da administração`);
+  if (partes.length === 1) partes.push('nenhum novo');
   return partes.join(', ');
+}
+
+/** A linha que diz quantos avisos há, no cartão do sino e no rodapé: "Um aviso para você", "3 avisos para você". */
+export const contaDosAvisos = (n: number): string => (n === 0 ? 'Nenhum aviso agora' : n === 1 ? 'Um aviso para você' : `${n} avisos para você`);
+
+/** A frase de um aviso da lista, com os nomes de quem a pessoa conhece (Avisos.astro e o rodapé). */
+export function fraseDoAvisoDaLista(
+  a: { tipo: TipoDeAviso; de: string; titulo: string; relato: { por: string; registradoPor: string } | null; dados: Record<string, unknown> },
+  para: string,
+  nome: (id: string) => string,
+): string {
+  return fraseDoAviso({ tipo: a.tipo, de: a.de, titulo: a.titulo, relato: a.relato, paraQuem: (a.dados.paraQuem as string | undefined) ?? null, para, dados: a.dados }, nome);
 }
 
 /**

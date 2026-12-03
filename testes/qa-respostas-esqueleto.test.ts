@@ -18,28 +18,30 @@ const css = ler('src/visual/estrutura.css');
 const topo = esqueleto.slice(esqueleto.indexOf('<header class="topo">'), esqueleto.indexOf('</header>'));
 const rodape = esqueleto.slice(esqueleto.indexOf('<footer'), esqueleto.indexOf('</footer>'));
 
-describe('"Nova memória" à vista na barra do celular (P2)', () => {
-  it('está na barra, sublinhada, e saiu do fim do menu', () => {
-    expect(topo).toMatch(/<a class="topo__nova" href="\/nova"/);
-    expect(regra(css, '.topo__nova')).toMatch(/text-decoration-line: underline/);
-    const menu = topo.slice(topo.indexOf('<details class="menu">'));
-    expect(menu).not.toContain('/nova');
+describe('"Contar" à vista na barra do celular (P2, refeito na MEM-50)', () => {
+  const barra = ler('src/components/navegacao/BarraDeNavegacao.astro');
+  it('está na barra, em destaque escuro, e o topo do celular não traz mais "Nova memória"', () => {
+    expect(barra).toMatch(/<ItemDaBarra href="\/nova" simbolo="contar" palavra="Contar"[^>]*destaque \/>/);
+    expect(topo).not.toContain('topo__nova');
+    expect(topo).not.toContain('<details class="menu">');
   });
-  it('some no computador, onde o menu do topo já traz a ação', () => {
+  it('no computador, o topo traz "Contar uma memória", e a barra some', () => {
+    expect(topo).toMatch(/<a class="topo__contar botao" href="\/nova"/);
     const computador = css.slice(css.indexOf('@media (min-width: 62rem)'));
-    expect(computador).toMatch(/\.topo__nova,\s*\.menu \{\s*display: none;/);
+    expect(computador).toMatch(/\.barra--navegacao\.barra--flutuante \{\s*display: none;/);
   });
 });
 
-describe('o rodapé repete o menu e volta ao alto (P3)', () => {
-  it('traz os itens do menu como ações quietas', () => {
-    expect(rodape).toMatch(/<nav class="rodape__links"[^>]*>\s*\{\s*menu\.map\(/);
-    expect(rodape).toMatch(/class="acao acao--quieta" href=\{item\.href\}/);
+describe('o rodapé traz "Para você continuar" (P3, refeito na MEM-50)', () => {
+  it('sem a lista de seções nem o "Voltar ao alto": a barra resolve', () => {
+    expect(rodape).not.toContain('rodape__links');
+    expect(rodape).not.toMatch(/href="#alto"|rodape__alto/);
+    expect(css).not.toContain('.rodape__alto');
   });
-  it('"Voltar ao alto" leva ao começo da página e só aparece no celular', () => {
-    expect(esqueleto).toMatch(/<html lang="pt-BR" id="alto"/);
-    expect(rodape).toMatch(/<a class="rodape__alto[^"]*" href="#alto">\s*Voltar ao alto/);
-    expect(css).toMatch(/@media \(min-width: 62rem\) \{[^}]*\.rodape__alto \{\s*display: none;/);
+  it('com "Sua página" e "Contar uma memória", que funcionam sem script', () => {
+    expect(rodape).toMatch(/Para você continuar/);
+    expect(rodape).toMatch(/<a class="acao" href=\{`\/pessoas\/\$\{usuario\.pessoa\}`\}>\s*Sua página/);
+    expect(rodape).toMatch(/<a class="botao" href="\/nova">\s*Contar uma memória/);
   });
 });
 
@@ -49,15 +51,17 @@ describe('"Sair" só onde há login (P4)', () => {
     expect(acesso).toMatch(/export function temLogin\(\): boolean \{\s*return ambiente\(\) === 'producao' \|\| ambiente\(\) === 'homologa';/);
     expect(acesso).toMatch(/https:\/\/\$\{env\.ACCESS_TEAM_DOMAIN\}\/cdn-cgi\/access\/logout/);
   });
-  it('"Sair" mora só no menu da conta, quando há login (resposta do Gui aos PRs #56 a #60, 17/11/2026)', () => {
+  it('"Sair" mora no cartão Você e em Sua conta, quando há login (MEM-50)', () => {
     expect(esqueleto).toMatch(/const saida = temLogin\(\) \? enderecoDeSaida\(\) : undefined;/);
-    const menu = esqueleto.slice(esqueleto.indexOf('<details class="conta-menu">'), esqueleto.indexOf('</details>', esqueleto.indexOf('<details class="conta-menu">')));
-    expect(menu).toMatch(/\{saida && <a href=\{saida\}>Sair<\/a>\}/);
-    // Uma vez só no esqueleto, e nenhuma no rodapé nem em Sua conta
+    const voce = esqueleto.slice(esqueleto.indexOf('<CartaoDaNavegacao id="voce"'), esqueleto.indexOf('</CartaoDaNavegacao>', esqueleto.indexOf('<CartaoDaNavegacao id="voce"')));
+    expect(voce).toMatch(/\{saida && \(\s*<li>\s*<ItemDoCartao href=\{saida\} simbolo="sair" nome="Sair"/);
+    // Uma vez só no esqueleto, e nenhuma no rodapé
     expect(esqueleto.match(/href=\{saida\}/g)).toHaveLength(1);
     expect(esqueleto.slice(esqueleto.indexOf('<footer'))).not.toMatch(/saida|>\s*Sair\s*</);
+    // Sem script, o retrato leva a Sua conta, que traz o "Sair" também
     const conta = ler('src/pages/conta.astro');
-    expect(conta).not.toMatch(/enderecoDeSaida|conta__sair|>\s*Sair\s*</);
+    expect(conta).toMatch(/const saida = temLogin\(\) \? enderecoDeSaida\(\) : undefined;/);
+    expect(conta.match(/href=\{saida\}/g)).toHaveLength(1);
   });
 });
 
@@ -95,21 +99,28 @@ describe('quem avisar quando o acesso ou o espaço falha (P8)', () => {
   });
 });
 
-describe('o menu do celular fecha com Esc e com o toque fora (P9)', () => {
-  it('o esqueleto traz o script, e o menu continua sendo uma sanfona sem script', () => {
-    expect(esqueleto).toMatch(/evento\.key !== 'Escape'/);
-    expect(esqueleto).toMatch(/!menu\.contains\(evento\.target\)\) menu\.open = false/);
-    expect(topo).toMatch(/<details class="menu">\s*<summary>/);
+describe('os cartões da navegação fecham com Esc e com o toque fora (P9, refeito na MEM-50)', () => {
+  const cartoes = ler('src/lib/cliente/cartoes.ts');
+  it('são <dialog> abertos com showModal, que o Esc fecha sozinho, e o toque no fundo fecha também', () => {
+    expect(ler('src/components/visual/CartaoDaNavegacao.astro')).toMatch(/<dialog/);
+    expect(cartoes).toMatch(/alvo\.showModal\(\)/);
+    expect(cartoes).toMatch(/if \(evento\.target === c\) c\.close\(\);/);
+    expect(esqueleto).toMatch(/ligarCartoes\(\);/);
+  });
+  it('sem script, quem abre cada cartão é um link para a página com o mesmo conteúdo', () => {
+    expect(topo).toMatch(/<a class="topo__item" href="\/familia"[^>]*data-abrir-cartao="familia"/);
+    expect(topo).toMatch(/<a class="topo__voce" href="\/conta"[^>]*data-abrir-cartao="voce"/);
+    expect(topo).toMatch(/class="topo__sino"\s+href="\/avisos"/);
   });
 });
 
-describe('o item aceso em "Nova memória" e no relato (P10)', () => {
-  it('"Nova memória" acende em /nova, no topo do computador e na barra do celular', () => {
-    expect(topo.match(/href="\/nova" aria-current=\{secao === 'nova' \? 'page' : undefined\}/g)).toHaveLength(2);
+describe('o item aceso em "Contar" e no relato (P10)', () => {
+  it('"Contar" acende em /nova, no topo do computador e na barra do celular', () => {
+    expect(topo).toMatch(/<a class="topo__contar botao" href="\/nova" aria-current=\{secao === 'nova' \? 'page' : undefined\}>/);
+    expect(ler('src/components/navegacao/BarraDeNavegacao.astro')).toMatch(/palavra="Contar" atual=\{!noCartao && secao === 'nova' \? 'page' : undefined\}/);
     expect(ler('src/pages/nova.astro')).toMatch(/<Pagina [^>]*secao="nova"/);
-    expect(css).toMatch(/\.topo__nova\[aria-current\]::before,/);
   });
-  it('o relato acende "Explorar", como a memória, e a carta segue em "Início"', () => {
+  it('o relato acende "Memórias", como a memória, e a carta segue em "Início"', () => {
     expect(ler('src/pages/memorias/[id]/relato.astro')).toMatch(/<Pagina [^>]*secao="explorar"/);
     expect(ler('src/pages/carta.astro')).toMatch(/<Visual [^>]*secao="painel"/);
   });
@@ -122,11 +133,10 @@ describe('/temas leva aos capítulos (P11)', () => {
   });
 });
 
-describe('"Sua conta" na barra e no menu do celular (P12)', () => {
-  it('os dois continuam', () => {
-    // Desde o menu da conta (decisão do Gui, 17/11/2026), o retrato abre um menu que leva a "Sua conta"
-    expect(topo.slice(topo.indexOf('<details class="conta-menu">'))).toMatch(/<a href="\/conta"[^>]*>\s*Sua conta/);
-    expect(topo.slice(topo.indexOf('<details class="menu">'))).toMatch(/<a href="\/conta"[^>]*>Sua conta<\/a>/);
+describe('"Sua conta" pelo retrato (P12, refeito na MEM-50)', () => {
+  it('o retrato leva a Sua conta, e o cartão Você traz "Seus rascunhos e dados"', () => {
+    expect(topo).toMatch(/<a class="topo__voce" href="\/conta"/);
+    expect(esqueleto).toMatch(/<ItemDoCartao href="\/conta" simbolo="rascunho" nome="Seus rascunhos e dados"/);
   });
 });
 
@@ -134,7 +144,7 @@ describe('"Sua conta" na barra e no menu do celular (P12)', () => {
 describe('o rodapé some nas telas de mapa', () => {
   it('o esqueleto só deixa de desenhar o rodapé quando a tela pede, e o padrão é desenhar', () => {
     expect(esqueleto).toMatch(/mapa\?: boolean;/);
-    expect(esqueleto).toMatch(/palco = false, mapa = false \} = Astro\.props;/);
+    expect(esqueleto).toMatch(/palco = false, mapa = false, barra = true, rascunho \} = Astro\.props;/);
     expect(esqueleto).toMatch(/!palco && !mapa && \(\s*<footer class="rodape"/);
     expect(esqueleto).toMatch(/data-tela-de-mapa=\{mapa \? '' : undefined\}/);
   });

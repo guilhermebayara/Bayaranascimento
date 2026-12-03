@@ -1,0 +1,30 @@
+---
+// A página Família (MEM-50): o que o cartão Família mostra, para quem chega sem script ou pelo endereço. Com
+// script, "Família" abre o cartão por cima da página, e esta página quase não aparece. Não lê nada além do
+// que o esqueleto já lê (as pessoas vêm guardadas do começo do pedido).
+import Visual from '../layouts/Visual.astro';
+import ItemDoCartao from '../components/visual/ItemDoCartao.astro';
+import { itensDaFamilia } from '../lib/navegacao';
+import { listarIntegrantes } from '../lib/servidor/repositorio';
+
+const { usuario } = Astro.locals;
+const temPagina = (await listarIntegrantes()).some((i) => i.id === usuario.pessoa);
+---
+
+<Visual titulo="Família" secao="familia">
+  <div class="pagina-curta miolo">
+    <header class="pagina-curta__abre">
+      <h1 class="serifa t-1" id="familia-titulo">Família</h1>
+      <p class="serifa t-abertura">Pessoas e a árvore.</p>
+    </header>
+    <ul class="cartao-nav__lista pagina-curta__lista" aria-labelledby="familia-titulo">
+      {
+        itensDaFamilia(temPagina).map((item) => (
+          <li>
+            <ItemDoCartao href={item.href} simbolo={item.simbolo} nome={item.nome} descricao={item.descricao} />
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</Visual>

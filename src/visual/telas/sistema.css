@@ -409,3 +409,16 @@
 .sis__discreto {
   max-width: 9rem;
 }
+
+/* O cartão da navegação, aberto no lugar, para ver os itens sem abrir o diálogo */
+.sis__cartao-aberto {
+  max-width: 26rem;
+  padding: var(--e-2) var(--e-4);
+  border: 1px solid var(--fio);
+  border-radius: var(--raio-barra);
+  background: var(--branco);
+  box-shadow: var(--sombra-bilhete);
+}
+.sis__peca > .barra {
+  max-width: 32rem;
+}

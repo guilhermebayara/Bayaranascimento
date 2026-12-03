@@ -38,8 +38,9 @@ describe.skipIf(!(await temSqlite()))('MEM-7: os cartões chegam ao HTML do Iní
       if(cartao==='outros-anos-sem-novo') expect(html).toContain('id="da-caixa"');
     }else{
       expect(dados.rascunhos.total).toBeGreaterThan(0);
-      expect(html).toContain('class="novo__rascunho"');
-      expect(html).toMatch(/Continuar o rascunho|Ver seus rascunhos/);
+      // Desde a MEM-50 o rascunho mora no rodapé, em "Para você continuar"
+      expect(html).toContain('class="continuar__item"');
+      expect(html).toMatch(/Terminar o rascunho|Ver seus rascunhos/);
     }
   });
   it('ver=acaso valida os filtros na entrada real, descartando os inexistentes e os escondidos',async()=>{

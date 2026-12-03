@@ -114,9 +114,10 @@ describe('os textos do Início (P1, P6, P20, P23 a P28)', () => {
     expect(inicio).toMatch(/nomeDaDecada\(d\)\.rotulo/);
   });
 
-  it('a abertura avisa do rascunho e não mostra a data de hoje', () => {
+  it('o rodapé avisa do rascunho (MEM-50) e a abertura não mostra a data de hoje', () => {
     expect(inicio).toContain('fraseDoRascunho(rascunhos, usuario.pessoa, nomeVisto)');
-    expect(inicio).toContain('Continuar o rascunho');
+    expect(inicio).toContain("nome: quantosRascunhos === 1 ? 'Terminar o rascunho' : 'Ver seus rascunhos',");
+    expect(inicio).toContain('rascunho={rascunhoDoRodape}');
     expect(inicio).toContain('Array(inicio.rascunhos.total)');
     expect(inicio).not.toMatch(/diaMesCurto\(hoje\)/);
   });

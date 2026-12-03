@@ -1,8 +1,8 @@
 ---
-// Os avisos de quem está logado (docs/regras/conta.md, "Avisos"; regras em src/lib/avisos.ts). No alto do
-// Início, os que estão na lista; em "Sua conta", a lista e o histórico. Cada aviso leva à memória, e
-// abri-la tira o aviso da lista. O pedido para liberar um relato só sai com a resposta, ali mesmo.
-import { fraseDoAviso } from '../lib/avisos';
+// Os avisos de quem está logado (docs/regras/conta.md, "Avisos"; regras em src/lib/avisos.ts). Desde a MEM-50
+// (Gui, 3/12) moram no cartão do sino, em toda tela, e na página /avisos, com o histórico. Cada aviso leva à
+// memória, e abri-la tira o aviso da lista. O pedido para liberar um relato só sai com a resposta, ali mesmo.
+import { fraseDoAvisoDaLista } from '../lib/avisos';
 import type { Aviso } from '../lib/servidor/repositorio';
 import { listarIntegrantes } from '../lib/servidor/repositorio';
 import { diaMesCurto } from '../lib/visual';
@@ -11,21 +11,22 @@ import { pedidosDosRelatos } from '../lib/servidor/pedido-do-relato';
 
 interface Props {
   avisos: Aviso[];
-  /** no Início, só a lista; na conta, com o título da seção e o histórico */
-  onde: 'inicio' | 'conta';
-  /** em "Sua conta": os que já saíram da lista */
+  /** no cartão do sino, só a lista; na página /avisos, a lista e o histórico */
+  onde: 'sino' | 'pagina';
+  /** o id do título que nomeia a lista: o do cartão ou o da página */
+  rotuladoPor: string;
+  /** na página /avisos: os que já saíram da lista */
   historico?: Aviso[];
 }
 
-const { avisos, onde, historico = [] } = Astro.props;
+const { avisos, onde, rotuladoPor, historico = [] } = Astro.props;
 const { usuario } = Astro.locals;
 const integrantes = avisos.length + historico.length > 0 ? await listarIntegrantes() : [];
 const nome = (id: string) => {
   const i = integrantes.find((x) => x.id === id);
   return i?.apelido ?? i?.nome ?? id;
 };
-const frase = (a: Aviso) =>
-  fraseDoAviso({ tipo: a.tipo, de: a.de, titulo: a.titulo, relato: a.relato, paraQuem: (a.dados.paraQuem as string | undefined) ?? null, para: usuario.pessoa, dados: a.dados }, nome);
+const frase = (a: Aviso) => fraseDoAvisoDaLista(a, usuario.pessoa, nome);
 const quando = (a: Aviso) => {
   const [ano, mes, dia] = a.criadoEm.slice(0, 10).split('-').map(Number);
   return `${diaMesCurto({ dia, mes })} ${ano}`;
@@ -37,19 +38,17 @@ const pedidos = await pedidosDosRelatos(
   avisos.filter((a) => a.tipo === 'liberar-relato' && a.relato).map((a) => ({ relatoId: a.relato!.id, publico: a.publico })),
 );
 const RESPOSTAS: Record<string, string> = { liberar: 'Você liberou.', manter: 'Você manteve como estava.', aceita: 'Você aceitou.', recusada: 'Você recusou.', respondida: 'Você respondeu.' };
-const volta = Astro.url.pathname + (onde === 'conta' ? '#avisos' : '');
+// A resposta volta para a página em que a pessoa está: o cartão do sino responde em qualquer tela
+const volta = onde === 'pagina' ? '/avisos' : Astro.url.pathname + Astro.url.search;
 ---
 
-{/* A região dos avisos fica sempre na página, para a resposta trocar a lista no lugar, sem recarregar */}
+{/* A região dos avisos fica sempre na página, para a resposta trocar a lista no lugar, sem recarregar. O
+    número do sino e o rodapé mudam junto. */}
 <div class="regiao" data-regiao={`avisos-${onde}`}>
-{
-  (avisos.length > 0 || onde === 'conta') && (
-    <section class:list={['avisos', `avisos--${onde}`, onde === 'conta' && 'cartao']} aria-labelledby={`avisos-${onde}`} id={onde === 'conta' ? 'avisos' : undefined}>
-      <h2 class:list={[onde === 'conta' ? 'cartao__titulo' : '', 'rotulo']} id={`avisos-${onde}`}>
-        {onde === 'conta' ? 'Avisos' : avisos.length === 1 ? 'Um aviso para você' : `${avisos.length} avisos para você`}
-      </h2>
-      {avisos.length === 0 ? (
-        <p class="conta__nada serifa">Nenhum aviso agora.</p>
+  <section class:list={['avisos', `avisos--${onde}`]} aria-labelledby={rotuladoPor}>
+    {
+      avisos.length === 0 ? (
+        <p class="avisos__nada serifa">Nenhum aviso agora.</p>
       ) : (
         <ul class="avisos__lista">
           {avisos.map((a) => (
@@ -73,7 +72,7 @@ const volta = Astro.url.pathname + (onde === 'conta' ? '#avisos' : '');
                       Se liberar, passam a ler: <strong>{pedidos.get(a.relato.id)?.leitores}</strong>.
                     </p>
                   )}
-                  <form class="aviso__resposta" method="post" action="/api/avisos" data-no-lugar={`avisos-${onde} retrato`} data-chave={`aviso-${a.id}`}>
+                  <form class="aviso__resposta" method="post" action="/api/avisos" data-no-lugar={`avisos-${onde} sino continuar`} data-chave={`aviso-${onde}-${a.id}`}>
                     <input type="hidden" name="aviso" value={a.id} />
                     {/* O público que a pessoa leu no pedido: se a memória mudar antes da resposta, a rota não faz nada e mostra o pedido de agora */}
                     <input type="hidden" name="publico" value={chaveDoPublico(a.publico)} />
@@ -92,8 +91,10 @@ const volta = Astro.url.pathname + (onde === 'conta' ? '#avisos' : '');
             </li>
           ))}
         </ul>
-      )}
-      {historico.length > 0 && (
+      )
+    }
+    {
+      historico.length > 0 && (
         <details class="avisos__historico">
           <summary class="acao acao--quieta">Avisos que já saíram da lista</summary>
           <ul class="avisos__lista">
@@ -110,8 +111,7 @@ const volta = Astro.url.pathname + (onde === 'conta' ? '#avisos' : '');
             ))}
           </ul>
         </details>
-      )}
-    </section>
-  )
-}
+      )
+    }
+  </section>
 </div>

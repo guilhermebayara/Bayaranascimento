@@ -1,0 +1,36 @@
+---
+// A barra de navegação do celular (MEM-50): Início · Memórias · Contar · Procurar · Família, nesta ordem.
+// "Procurar" abre a folha da busca e "Família" abre o cartão Família (src/lib/cliente/cartoes.ts); sem
+// script, os dois levam às páginas /busca e /familia. Dentro do cartão Família, a mesma barra fica na base
+// dele, com Família marcada, e Família fecha o cartão.
+import Barra from '../visual/Barra.astro';
+import ItemDaBarra from '../visual/ItemDaBarra.astro';
+import { SECOES_DA_FAMILIA, SECOES_DE_MEMORIAS, marcaDoItem, type Secao } from '../../lib/navegacao';
+
+interface Props {
+  secao?: Secao;
+  caminho: string;
+  /** A página de agora, para a busca saber para onde voltar */
+  volta: string;
+  /** A barra que fica na base do cartão Família */
+  noCartao?: boolean;
+}
+
+const { secao, caminho, volta, noCartao = false } = Astro.props;
+// No cartão Família, só Família fica marcada: a barra mostra de onde o cartão nasceu
+const marca = (href: string, secoes: readonly Secao[] = []) => (noCartao ? undefined : marcaDoItem(href, caminho, secao, secoes));
+---
+
+<Barra tipo="navegacao" rotulo={noCartao ? 'Navegação principal, no cartão Família' : 'Navegação principal'} flutuante={!noCartao}>
+  <ItemDaBarra href="/" simbolo="inicio" palavra="Início" atual={marca('/')} />
+  <ItemDaBarra href="/explorar" simbolo="memorias" palavra="Memórias" atual={marca('/explorar', SECOES_DE_MEMORIAS)} />
+  <ItemDaBarra href="/nova" simbolo="contar" palavra="Contar" atual={!noCartao && secao === 'nova' ? 'page' : undefined} destaque />
+  <ItemDaBarra href={`/busca?volta=${volta}`} simbolo="procurar" palavra="Procurar" atual={!noCartao && caminho === '/busca' ? 'page' : undefined} data-abrir-busca />
+  {
+    noCartao ? (
+      <ItemDaBarra href="/familia" simbolo="familia" palavra="Família" atual="true" data-fechar-cartao />
+    ) : (
+      <ItemDaBarra href="/familia" simbolo="familia" palavra="Família" atual={marca('/familia', SECOES_DA_FAMILIA)} data-abrir-cartao="familia" />
+    )
+  }
+</Barra>

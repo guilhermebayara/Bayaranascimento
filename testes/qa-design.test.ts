@@ -37,15 +37,13 @@ describe('página não encontrada', () => {
 
 describe('o topo no celular', () => {
   const css = ler('src/visual/estrutura.css');
-  it('a marca e o retrato têm a largura mínima de toque', () => {
+  it('a marca, o sino e o retrato têm a medida mínima de toque', () => {
     expect(regra(css, '.topo__marca')).toMatch(/min-width: var\(--toque\)/);
-    expect(regra(css, '.topo__conta')).toMatch(/min-width: var\(--toque\)/);
+    expect(regra(css, '.topo__sino')).toMatch(/width: var\(--toque\)/);
+    expect(regra(css, '.topo__voce')).toMatch(/min-width: var\(--toque\)/);
   });
-  it('só a palavra "Menu" abre o menu, e não a barra inteira', () => {
-    expect(regra(css, '.menu summary')).toMatch(/width: max-content/);
-  });
-  it('"Nova memória" continua sublinhada, agora na barra (resposta do Gui à P2: saiu do fim do menu)', () => {
-    expect(regra(css, '.topo__nova')).toMatch(/text-decoration-line: underline/);
+  it('sem "Menu" nem "Nova memória" no alto: a barra de baixo leva a tudo (MEM-50)', () => {
+    expect(css).not.toMatch(/\.menu summary|\.topo__nova/);
   });
 });
 
