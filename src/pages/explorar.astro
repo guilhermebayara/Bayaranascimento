@@ -16,7 +16,7 @@ import PalcoDaTv from '../components/explorar/PalcoDaTv.astro';
 import { SEM_FILTRO, ancoraDaMemoria, enderecoDoExplorar, lerFiltros, lerForma, lerPassar, lerFotosDoMural, temFiltro } from '../lib/explorar';
 import { COOKIE_DA_LISTA_LEVE, PRIMEIRA_PARTE, montarTelaDoExplorar, regiaoEmPartes } from '../lib/explorar-tela';
 import { palcoAoAcaso } from '../lib/servidor/ao-acaso';
-import { buscaDoPacote, fotosDeCadaMemoria, pacoteDoExplorar, textoParaOCelular } from '../lib/servidor/lista-leve';
+import { buscaDoPacote, pacoteDoExplorar, textoParaOCelular } from '../lib/servidor/lista-leve';
 import { listarRelatos } from '../lib/servidor/repositorio';
 import { trechoDoRelato } from '../lib/visual';
 import { ordemDoModoTv, palcoDaTv, saidasDoModoTv } from '../lib/servidor/tv';
@@ -56,17 +56,13 @@ if (acaso?.redirecionar && acaso.id) return Astro.redirect(enderecoDoExplorar(ac
 // põe), o servidor desenha só a primeira parte, e o celular desenha o resto enquanto a pessoa rola; sem ele,
 // tudo de uma vez, como sempre.
 const leve = forma === 'linha' || forma === 'mural' || forma === 'lista' ? await (async () => {
-  const pacote = await pacoteDoExplorar(usuario, Astro.url.origin);
+  const todasAsFotos = forma === 'mural' && lerFotosDoMural(parametros) === 'todas';
+  const pacote = await pacoteDoExplorar(usuario, Astro.url.origin, todasAsFotos);
   const q = lerFiltros(parametros).busca;
-  const [busca, todasAsFotos] = await Promise.all([
-    q ? buscaDoPacote(usuario, tipos, q, pacote) : Promise.resolve(undefined),
-    // O mural com todas as fotos precisa das fotos todas: a lista leve leva só as três primeiras de cada memória
-    forma === 'mural' && lerFotosDoMural(parametros) === 'todas' ? fotosDeCadaMemoria(usuario) : Promise.resolve(undefined),
-  ]);
-  const daTela = todasAsFotos ? { ...pacote, memorias: pacote.memorias.map((m) => ({ ...m, fotos: todasAsFotos.get(m.id) ?? m.fotos })) } : pacote;
+  const busca = q ? await buscaDoPacote(usuario, tipos, q, pacote) : undefined;
   // A troca que busca a página (src/lib/cliente/explorar-troca.ts) e o mural com todas as fotos recebem a região inteira
-  const emPartes = regiaoEmPartes({ cookie: Astro.cookies.get(COOKIE_DA_LISTA_LEVE)?.value, troca: Astro.request.headers.has('X-Explorar-Troca'), todasAsFotos: Boolean(todasAsFotos) });
-  const tela = montarTelaDoExplorar({ pacote: daTela, tipos, parametros, busca, primeira: emPartes ? PRIMEIRA_PARTE : undefined, todasAsFotos: Boolean(todasAsFotos) })!;
+  const emPartes = regiaoEmPartes({ cookie: Astro.cookies.get(COOKIE_DA_LISTA_LEVE)?.value, troca: Astro.request.headers.has('X-Explorar-Troca'), todasAsFotos });
+  const tela = montarTelaDoExplorar({ pacote, tipos, parametros, busca, primeira: emPartes ? PRIMEIRA_PARTE : undefined, todasAsFotos })!;
   return { tela, celular: textoParaOCelular({ pacote, tipos, busca }) };
 })() : undefined;
 

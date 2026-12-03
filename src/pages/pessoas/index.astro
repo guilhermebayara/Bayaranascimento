@@ -50,8 +50,6 @@ const naOrdem = (membros: Integrante[]) => ordenarPessoas(membros, geracoes, ord
 const nucleos = await listarNucleos();
 const ordemDosNucleos = nucleos.map((n) => n.id);
 const corDe = coresDasPessoas(integrantes, casais, ordemDosNucleos);
-const contagens = await contarMemoriasPorPessoa(usuario);
-const contar = (id: string) => contagens.get(id) ?? 0;
 const todosOsGrupos = [
   // Membros e parentes de cada família juntos, sem diferença na tela
   ...nucleos.map((n) => ({ id: n.id, nome: n.nome, cor: corDoNucleo(n.id, ordemDosNucleos), membros: naOrdem(integrantes.filter((i) => familiasDe(i).includes(n.id))) })),
@@ -60,6 +58,9 @@ const todosOsGrupos = [
 // A pílula marcada mostra só aquela família; "Todas" mostra todas. Família que não está na lista vale "Todas".
 const familiaEmUso = familiaPedida(Astro.url.searchParams.get('familia'), todosOsGrupos.map((g) => g.id));
 const grupos = gruposDaFamilia(todosOsGrupos, familiaEmUso);
+const naPagina = new Set(grupos.flatMap(g => g.membros.map(i => i.id)));
+const contagens = await contarMemoriasPorPessoa(usuario, [...naPagina]);
+const contar = (id: string) => contagens.get(id) ?? 0;
 
 // O que cada pessoa é para quem olha: "sua avó", "seu primo". Sem laço calculado, a linha fica sem.
 // Aprovado pelo Gui em 17/11/2026 (pergunta 3 do PR do grupo "familia"): o parentesco de quem olha na lista de pessoas

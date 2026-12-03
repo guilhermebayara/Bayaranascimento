@@ -263,13 +263,13 @@ const FILTRO_PUBLICADA = sqlVeMemoria({ so: 'publicada' });
 // Cada leitura tem o SQL num lugar só, para o começo do pedido (aquecerOPedido) ler tudo num lote e as
 // funções abaixo acharem a leitura já guardada: o mesmo SQL com os mesmos valores, para a mesma pessoa.
 const SQL = {
-  integrantes: 'SELECT id, nome, apelido, tipo, especie, tratamento, nascimento_ano, nascimento_mes, nascimento_dia, falecimento_ano, falecimento_mes, falecimento_dia, retrato, admin, criado_por, falecido FROM integrantes WHERE excluida_em IS NULL ORDER BY ordem, nome',
+  integrantes: 'SELECT id, nome, apelido, tipo, especie, tratamento, nascimento_ano, nascimento_mes, nascimento_dia, falecimento_ano, falecimento_mes, falecimento_dia, retrato, admin, criado_por, falecido FROM integrantes WHERE excluida_em IS NULL',
   membros: 'SELECT nucleo_id, integrante_id, papel FROM nucleo_membros',
   nucleos: 'SELECT id, nome, sobrenomes FROM nucleos ORDER BY ordem, nome',
   tipos: 'SELECT id, rotulo, cor, cor_da_paleta AS corDaPaleta, icone FROM tipos ORDER BY ordem, rotulo',
   apelidos: 'SELECT pessoa_id, apelido FROM apelidos_meus WHERE dono_id = ?',
   pessoasExcluidas: 'SELECT id, nome, tipo, excluida_em, excluida_por FROM integrantes WHERE excluida_em IS NOT NULL ORDER BY excluida_em DESC, nome',
-  emPrivadosDeOutros: 'SELECT DISTINCT pessoa_id FROM lacos_coracao WHERE privado = 1 AND dono_id <> ?',
+  emPrivadosDeOutros: 'SELECT DISTINCT pessoa_id FROM lacos_coracao WHERE privado = 1 AND dono_id <> ?1',
   casais: 'SELECT * FROM casais ORDER BY id',
   fases: 'SELECT * FROM casal_fases ORDER BY casal_id, ordem, id',
   familiasDosCasais: 'SELECT casal_id, nucleo_id FROM casal_nucleos ORDER BY nucleo_id',
@@ -288,10 +288,10 @@ const SQL = {
  */
 const ativa = (coluna: string) => `${coluna} NOT IN (SELECT id FROM integrantes WHERE excluida_em IS NOT NULL)`;
 
-export async function listarIntegrantes(): Promise<Integrante[]> {
+export async function listarIntegrantes(soEsta?: string): Promise<Integrante[]> {
   const [integrantes, membros] = await db().batch<Record<string, unknown>>([
-    db().prepare(SQL.integrantes),
-    db().prepare(SQL.membros),
+    soEsta === undefined ? db().prepare(SQL.integrantes + ' ORDER BY ordem, nome') : db().prepare(SQL.integrantes + ' AND id = ?').bind(soEsta),
+    soEsta === undefined ? db().prepare(SQL.membros) : db().prepare(SQL.membros + ' WHERE integrante_id = ?').bind(soEsta),
   ]);
   const linhas = membros.results as Record<string, unknown>[];
   const daPessoa = (id: string, papel: 'membro' | 'parente') =>
@@ -1025,7 +1025,7 @@ export async function listarMemorias(usuario: Usuario, filtro: FiltroDeMemorias 
   const valores: unknown[] = [usuario.pessoa];
   if (filtro.integrante) {
     valores.push(filtro.integrante);
-    condicoes.push(`EXISTS (SELECT 1 FROM memoria_integrantes mi WHERE mi.memoria_id = m.id AND mi.integrante_id = ?${valores.length})`);
+    condicoes.push(`m.id IN (SELECT mi.memoria_id FROM memoria_integrantes mi WHERE mi.integrante_id = ?${valores.length})`);
   }
   if (filtro.nucleo) {
     valores.push(filtro.nucleo);
@@ -1056,9 +1056,14 @@ const ORDEM_DA_LINHA = 'm.ano, COALESCE(m.mes, 0), COALESCE(m.dia, 0), m.criada_
 const ORDEM_INVERSA = 'm.ano DESC, COALESCE(m.mes, 0) DESC, COALESCE(m.dia, 0) DESC, m.criada_em DESC, m.rowid DESC';
 
 /** Contar sem materializar as memórias nem os anexos. Mesma regra de listarMemorias, só publicadas. */
-export async function contarMemoriasPorPessoa(usuario: Usuario): Promise<Map<string, number>> {
-  const { results } = await db().prepare(`SELECT mi.integrante_id AS id, COUNT(*) AS n
-    FROM memoria_integrantes mi JOIN memorias m ON m.id = mi.memoria_id WHERE ${FILTRO_PUBLICADA} GROUP BY mi.integrante_id`).bind(usuario.pessoa).all<{ id: string; n: number }>();
+export async function contarMemoriasPorPessoa(usuario: Usuario, pessoas?: readonly string[]): Promise<Map<string, number>> {
+  const filtro = pessoas ? 'AND mi.integrante_id IN (SELECT value FROM json_each(?2))' : '';
+  // Começa pelos vínculos das pessoas mostradas e confere o conjunto de memórias visíveis uma vez.
+  const consulta = db().prepare(`SELECT mi.integrante_id AS id, COUNT(*) AS n FROM memoria_integrantes mi
+    WHERE mi.memoria_id IN (SELECT m.id FROM memorias m WHERE ${FILTRO_PUBLICADA})
+      ${filtro} GROUP BY mi.integrante_id`);
+  const valores = pessoas ? [usuario.pessoa, JSON.stringify(pessoas)] : [usuario.pessoa];
+  const { results } = await consulta.bind(...valores).all<{ id: string; n: number }>();
   return new Map(results.map((r) => [r.id, r.n]));
 }
 
@@ -1118,17 +1123,22 @@ export async function titulosDasMemorias(usuario: Usuario, ids: readonly string[
   return new Map(results.map((r) => [r.id, r.titulo]));
 }
 
+/** No sorteio, uma foto de relato só conta quando esse relato entra na projeção do leitor. */
+const TEM_FOTO_VISIVEL = `EXISTS (SELECT 1 FROM fotos f WHERE f.memoria_id = m.id AND f.removida_em IS NULL
+  AND (f.relato_id IS NULL OR EXISTS (SELECT 1 FROM relatos r JOIN memorias mr ON mr.id = r.memoria_id
+    WHERE r.id = f.relato_id AND r.situacao = 'publicada' AND ${sqlVeORelato()} AND ${sqlVeMemoria({ m: 'mr' })})))`;
+
 /** A existência de foto como completar a devolveria, inclusive a foto de relato que espera o sim.
  * completar só tira fotos dos relatos PUBLICADOS que o leitor não vê; conservar essa exceção é necessário.
  */
-const TEM_FOTO_VISIVEL = `EXISTS (SELECT 1 FROM fotos f WHERE f.memoria_id = m.id AND f.removida_em IS NULL
+const TEM_FOTO_DO_INICIO = `EXISTS (SELECT 1 FROM fotos f WHERE f.memoria_id = m.id AND f.removida_em IS NULL
   AND NOT EXISTS (SELECT 1 FROM relatos r WHERE r.id = f.relato_id AND r.situacao = 'publicada' AND NOT ${sqlVeORelato()}))`;
 
 export async function fotosDaCarta(usuario: Usuario): Promise<Memoria[]> {
   const { naoVe, excluidas } = naoVeParaSql(await pessoasQueONaoVe(usuario));
   const { results } = await db().prepare(`SELECT m.* FROM memorias m WHERE ${FILTRO_PUBLICADA}
     AND EXISTS (SELECT 1 FROM memoria_integrantes mi WHERE mi.memoria_id = m.id AND mi.integrante_id = ?1)
-    AND ${TEM_FOTO_VISIVEL} ORDER BY ${ORDEM_INVERSA} LIMIT 3`).bind(usuario.pessoa, naoVe, excluidas).all<Record<string, unknown>>();
+    AND ${TEM_FOTO_DO_INICIO} ORDER BY ${ORDEM_INVERSA} LIMIT 3`).bind(usuario.pessoa, naoVe, excluidas).all<Record<string, unknown>>();
   return completar(results.map(lerMemoria), usuario);
 }
 
@@ -1156,12 +1166,12 @@ export async function memoriasDoInicio(usuario: Usuario, desde: string | null, h
       MIN(CASE WHEN minha THEN ano END) AS minhaDe, MAX(CASE WHEN minha THEN ano END) AS minhaAte,
       COUNT(CASE WHEN nova THEN 1 END) AS novas, json_group_array(id) FILTER (WHERE nova) AS novasIds FROM vistas`),
     preparar(`SELECT CAST(m.ano / 10 AS INTEGER) * 10 AS decada FROM memorias m WHERE ${FILTRO_PUBLICADA} GROUP BY decada ORDER BY decada DESC`),
-    preparar(`SELECT m.* FROM memorias m WHERE ${FILTRO_PUBLICADA} AND ${minha} AND ${TEM_FOTO_VISIVEL} ORDER BY ${ORDEM_INVERSA} LIMIT 4`),
+    preparar(`SELECT m.* FROM memorias m WHERE ${FILTRO_PUBLICADA} AND ${minha} AND ${TEM_FOTO_DO_INICIO} ORDER BY ${ORDEM_INVERSA} LIMIT 4`),
     preparar(`SELECT m.* FROM memorias m WHERE ${FILTRO_PUBLICADA} AND ${nova}
       ORDER BY COALESCE(m.publicada_em, m.criada_em, '') DESC, ${ORDEM_DA_LINHA} LIMIT 2`),
     preparar(`SELECT m.* FROM memorias m WHERE ${FILTRO_PUBLICADA} AND ${minha} AND NOT (${nova})
       AND NOT EXISTS (SELECT 1 FROM relatos r WHERE r.memoria_id = m.id AND r.por = ?1 AND (r.situacao <> 'publicada' OR ${sqlRelatoComConteudo()}))
-      ORDER BY ${TEM_FOTO_VISIVEL} DESC, ${ORDEM_INVERSA} LIMIT 1`),
+      ORDER BY ${TEM_FOTO_DO_INICIO} DESC, ${ORDEM_INVERSA} LIMIT 1`),
     preparar(`WITH candidatas AS (SELECT m.*, CASE
         WHEN ?6 = 12 AND ?7 BETWEEN 24 AND 26 AND m.mes = 12 AND m.dia IN (24, 25) THEN 0
         WHEN m.mes = ?6 AND m.dia = ?7 THEN 1
@@ -2086,23 +2096,32 @@ export interface AcessoAFoto {
  * exatamente a mesma conferência: a rota da cópia chama esta função com a chave da original.
  */
 export async function acessoAFoto(usuario: Usuario, chave: string): Promise<AcessoAFoto | null> {
-  const { results } = await db()
-    .prepare(sqlDoAcessoAFoto())
-    .bind(usuario.pessoa, chave, usuario.admin ? 1 : 0)
-    .all<{ por: string | null; registrado_por: string | null; so_para_nucleos: string | null; copias: string | null; guardar: number }>();
-  type Linha = { por: string | null; registrado_por: string | null; so_para_nucleos: string | null; copias: string | null; guardar: number };
-  let linhas = results as Linha[];
-  if (linhas.length === 0) return null;
-  // A foto sem relato não depende de quem contou. A de relato fica só se a pessoa vê o relato: com a mesma
-  // chave em mais de uma linha (as fotos de exemplo, nas prévias e na homologação), o guardar e as cópias
-  // valem só pelas linhas que ela vê de fato (item 15 da revisão R-D1, sessão D1d)
-  if (linhas.some((r) => r.por !== null)) {
-    const naoVe = await pessoasQueONaoVe(usuario);
-    linhas = linhas.filter((r) => r.por === null || veORelato({ por: r.por, registradoPor: r.registrado_por!, soParaNucleos: lerNucleosDoRelato(r.so_para_nucleos) }, usuario, naoVe));
-    if (linhas.length === 0) return null;
+  // Uma foto publicada fora de relato basta para guardar. As cópias só podem vir
+  // desta linha se nenhuma anterior tiver metadados, inclusive quando a chave se repete.
+  const simples = await db().prepare(`SELECT f.copias,
+      (SELECT c.id FROM fotos c WHERE c.chave = ?2 AND c.copias IS NOT NULL ORDER BY c.id LIMIT 1) AS primeira,
+      f.id FROM fotos f JOIN memorias m ON m.id = f.memoria_id
+      WHERE f.chave = ?2 AND f.removida_em IS NULL AND f.relato_id IS NULL AND ${FILTRO_PUBLICADA}
+      ORDER BY f.id LIMIT 1`).bind(usuario.pessoa, chave).first<{ id: number; copias: string | null; primeira: number | null }>();
+  if (simples) {
+    const copias = lerCopias(simples.copias);
+    if (simples.primeira === null || (simples.primeira === simples.id && copias)) return { guardar: true, copias };
   }
-  // Uma foto de exemplo é dividida por várias memórias: basta uma publicada que a pessoa vê para guardar
-  return { guardar: linhas.some((r) => Boolean(r.guardar)), copias: linhas.map((r) => lerCopias(r.copias)).find(Boolean) ?? null };
+
+  const { naoVe, excluidas } = naoVeParaSql(await pessoasQueONaoVe(usuario));
+  const vistas = `WITH vistas AS NOT MATERIALIZED (
+    SELECT * FROM (${sqlDoAcessoAFoto()}) r WHERE r.por IS NULL OR ${sqlVeORelato('r', '?1', '?4', '?5', '?6')}
+  )`;
+  const valores = [usuario.pessoa, chave, Number(usuario.admin), naoVe, excluidas, JSON.stringify(usuario.nucleos)];
+  // Cada busca para assim que encontra uma ocorrência que decide o prazo. Só as linhas
+  // com metadados precisam voltar ao Worker, para lerCopias descartar formatos antigos inválidos.
+  const [acesso, metadados] = await db().batch<{ guardar?: number | null; copias?: string | null }>([
+    db().prepare(`${vistas} SELECT COALESCE((SELECT 1 FROM vistas WHERE guardar LIMIT 1),
+      (SELECT 0 FROM vistas LIMIT 1)) AS guardar`).bind(...valores),
+    db().prepare(`${vistas} SELECT copias FROM vistas WHERE copias IS NOT NULL ORDER BY foto`).bind(...valores),
+  ]);
+  const guardar = acesso.results[0].guardar;
+  return guardar == null ? null : { guardar: Boolean(guardar), copias: metadados.results.map(r => lerCopias(r.copias)).find(Boolean) ?? null };
 }
 
 /**
@@ -2841,38 +2860,29 @@ export async function podeOuvirAudio(usuario: Usuario, chave: string): Promise<b
  * não foi tirado do relato. Solto, de rascunho ou removido: o navegador confere a cada uso, como antes.
  */
 export async function acessoAoAudio(usuario: Usuario, chave: string): Promise<{ guardar: boolean } | null> {
-  // O áudio do relato de quem a pessoa não vê também fica de fora (ver veORelato)
-  const { results } = await db()
-    .prepare(
-      `SELECT r.por, r.registrado_por, r.so_para_nucleos,
-         (a.removido_em IS NULL AND EXISTS (
-           SELECT 1 FROM relatos r3 JOIN memorias m3 ON m3.id = r3.memoria_id
-           WHERE r3.id = a.relato_id AND r3.situacao = 'publicada' AND m3.situacao = 'publicada' AND m3.excluida_em IS NULL
-         )) AS guardar
-       FROM audios a LEFT JOIN relatos r ON r.id = a.relato_id WHERE a.chave = ?2 AND (
-         (a.relato_id IS NULL AND a.enviado_por = ?1)
-         OR (
-           (a.removido_em IS NULL OR a.enviado_por = ?1)
-           AND EXISTS (
-             SELECT 1 FROM relatos r2 JOIN memorias m ON m.id = r2.memoria_id
-             WHERE r2.id = a.relato_id AND ${sqlRelatoAberto('r2', '?1', { descartadoTambem: true })} AND ${FILTRO_VISIVEL}
-           )
-         )
-       )`,
-    )
-    .bind(usuario.pessoa, chave)
-    .all<{ por: string | null; registrado_por: string | null; so_para_nucleos: string | null; guardar: number }>();
-  type Linha = { por: string | null; registrado_por: string | null; so_para_nucleos: string | null; guardar: number };
-  let linhas = results as Linha[];
-  if (linhas.length === 0) return null;
-  // O áudio solto não tem relato
-  if (!linhas.some((r) => r.por === null)) {
-    const naoVe = await pessoasQueONaoVe(usuario);
-    linhas = linhas.filter((r) => veORelato({ por: r.por!, registradoPor: r.registrado_por!, soParaNucleos: lerNucleosDoRelato(r.so_para_nucleos) }, usuario, naoVe));
-    if (linhas.length === 0) return null;
-  }
-  // Um áudio de exemplo é dividido por vários relatos: basta um publicado que a pessoa ouve para guardar
-  return { guardar: linhas.some((r) => Boolean(r.guardar)) };
+  // As vozes de exemplo repetem a chave. Uma ocorrência publicada que o leitor ouve
+  // basta para o prazo. Só um autor em laço privado pode exigir montar os demais laços.
+  const publicada = await db().prepare(`SELECT 1 FROM audios a
+    JOIN relatos r ON r.id = a.relato_id JOIN memorias m ON m.id = r.memoria_id
+    WHERE a.chave = ?2 AND a.removido_em IS NULL AND r.situacao = 'publicada' AND ${FILTRO_PUBLICADA}
+      AND ${sqlEstaNoPublicoDoRelato('r', '?1', '?3')} AND (r.registrado_por = ?1 OR r.por NOT IN (${SQL.emPrivadosDeOutros}))
+    LIMIT 1`).bind(usuario.pessoa, chave, JSON.stringify(usuario.nucleos)).first();
+  if (publicada) return { guardar: true };
+
+  const { naoVe, excluidas } = naoVeParaSql(await pessoasQueONaoVe(usuario));
+  // A linha solta de quem enviou já autorizava uma chave compartilhada na leitura anterior.
+  const resposta = await db().prepare(`WITH candidatas AS NOT MATERIALIZED (
+    SELECT r.por, r.registrado_por, r.so_para_nucleos,
+      (a.removido_em IS NULL AND r.situacao = 'publicada' AND m.situacao = 'publicada' AND m.excluida_em IS NULL) AS guardar
+    FROM audios a LEFT JOIN relatos r ON r.id = a.relato_id LEFT JOIN memorias m ON m.id = r.memoria_id
+    WHERE a.chave = ?2 AND ((a.relato_id IS NULL AND a.enviado_por = ?1)
+      OR ((a.removido_em IS NULL OR a.enviado_por = ?1) AND ${sqlRelatoAberto('r', '?1', { descartadoTambem: true })} AND ${FILTRO_VISIVEL}))
+  ), vistas AS NOT MATERIALIZED (
+    SELECT * FROM candidatas r WHERE EXISTS (SELECT 1 FROM candidatas WHERE por IS NULL)
+      OR ${sqlVeORelato('r', '?1', '?3', '?4', '?5')}
+  ) SELECT COALESCE((SELECT 1 FROM vistas WHERE guardar LIMIT 1), (SELECT 0 FROM vistas LIMIT 1)) AS guardar`)
+    .bind(usuario.pessoa, chave, naoVe, excluidas, JSON.stringify(usuario.nucleos)).first<{ guardar: number | null }>();
+  return resposta?.guardar == null ? null : { guardar: Boolean(resposta.guardar) };
 }
 
 /** Os áudios em que uma pessoa fala (os dos relatos dela), entre as memórias que quem pede vê. */
@@ -4117,9 +4127,8 @@ export async function espacoDosArquivosGuardado(agora = Date.now()): Promise<{ b
 
 /**
  * Que leituras o começo do pedido faz num lote só:
- * - 'arquivo': as rotas de fotos, áudios e retratos. Só as pessoas e os núcleos de cada uma, para saber
- *   quem pede: a conferência de quem vê lê o resto só quando precisa (a foto que veio com um relato, o
- *   retrato), para cada foto ler o mínimo.
+ * - 'arquivo': o middleware identifica só quem pediu, sem adiantar leituras. A rota lê os vínculos
+ *   de visibilidade quando precisa deles para o arquivo ou o relato.
  * - 'rota': as rotas de /api, que gravam. Mais quem está na lixeira, quem só existe num laço privado de
  *   outra pessoa e os tipos.
  * - 'pagina': as páginas. Mais o que o esqueleto (src/layouts/Visual.astro) e quase toda página leem: as
@@ -4129,7 +4138,7 @@ export async function espacoDosArquivosGuardado(agora = Date.now()): Promise<{ b
 export type ComecoDoPedido = 'arquivo' | 'rota' | 'pagina';
 
 function leiturasDoComeco(pessoa: string, comeco: ComecoDoPedido, { admin, apelidos }: { admin: boolean; apelidos: boolean }): Comando[] {
-  const lista = [db().prepare(SQL.integrantes), db().prepare(SQL.membros)];
+  const lista = [db().prepare(SQL.integrantes + ' ORDER BY ordem, nome'), db().prepare(SQL.membros)];
   if (comeco === 'arquivo') return lista;
   lista.push(db().prepare(SQL.pessoasExcluidas), db().prepare(SQL.emPrivadosDeOutros).bind(pessoa), db().prepare(SQL.tipos));
   if (comeco === 'rota') return lista;
@@ -4167,6 +4176,7 @@ function leiturasDoComeco(pessoa: string, comeco: ComecoDoPedido, { admin, apeli
  */
 export async function aquecerOPedido(pessoa: string, comeco: ComecoDoPedido, { apelidos }: { apelidos: boolean }): Promise<void> {
   // Saber se a pessoa administra pede as pessoas: vêm no mesmo lote, e as pendências, num segundo, só para ela
+  if (comeco === 'arquivo') return;
   const primeiro = leiturasDoComeco(pessoa, comeco, { admin: false, apelidos });
   await db().batch(primeiro);
   if (comeco !== 'pagina') return;

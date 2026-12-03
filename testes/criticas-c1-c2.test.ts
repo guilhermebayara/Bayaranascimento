@@ -46,7 +46,7 @@ describe('críticas C1 e C2: os pontos pequenos', () => {
     expect(listaLeve).toMatch(/parentesco: parentescos\.get\(i\.id\)!/);
     expect(tela('lib/explorar-tela.ts')).toMatch(/\.map\(\(i\) => \(\{ id: i\.id, nome: i\.apelido \?\? i\.nome, parentesco: i\.parentesco \}\)\)/);
     // O modo TV não mostra os filtros: ali, nada é lido (a lista leve só é montada na linha do tempo, no mural e na lista)
-    expect(pagina).toMatch(/const leve = forma === 'linha' \|\| forma === 'mural' \|\| forma === 'lista' \? await \(async \(\) => \{\s*const pacote = await pacoteDoExplorar\(/);
+    expect(pagina).toMatch(/const leve = forma === 'linha' \|\| forma === 'mural' \|\| forma === 'lista' \? await \(async \(\) => \{\s*const todasAsFotos = [^;]+;\s*const pacote = await pacoteDoExplorar\(/);
     expect(controlesDoExplorar()).toMatch(/<small class="escolha__parentesco suave">\$\{texto\(o\.parentesco\)\}<\/small>/);
   });
 

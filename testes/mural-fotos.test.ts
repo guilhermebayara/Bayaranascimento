@@ -82,7 +82,8 @@ describe('todo mural do site tem a escolha', () => {
     // escolha e a entrega ao mural; com todas as fotos, a página busca as fotos de cada memória
     const pagina = ler(paginas[0]!);
     expect(pagina).toMatch(/montarTelaDoExplorar\(\{[^}]*\bparametros\b/);
-    expect(pagina).toMatch(/forma === 'mural' && lerFotosDoMural\(parametros\) === 'todas' \? fotosDeCadaMemoria\(usuario\)/);
+    expect(pagina).toMatch(/forma === 'mural' && lerFotosDoMural\(parametros\) === 'todas'/);
+    expect(pagina).toContain('pacoteDoExplorar(usuario, Astro.url.origin, todasAsFotos)');
     expect(telaDoExplorar).toContain('const fotosDoMural = lerFotosDoMural(parametros);');
     expect(telaDoExplorar).toMatch(/const props: PropsDoMural = \{[^}]*fotos: fotosDoMural \};\s*const mural = [^\n]*muralHtml\(props, parte\)/);
     // O mural com todas as fotos nunca sai da lista leve, que leva só as três primeiras de cada memória

@@ -183,7 +183,7 @@ describe('conceito', () => {
     // do resultado é a de src/lib/explorar-tela.ts
     const listaLeve = fonteDe('lib/servidor/lista-leve.ts');
     const pacote = fonteDe('lib/explorar-pacote.ts');
-    expect(pagina).toContain('await pacoteDoExplorar(usuario, Astro.url.origin)');
+    expect(pagina).toContain('await pacoteDoExplorar(usuario, Astro.url.origin, todasAsFotos)');
     expect(listaLeve).toContain('lerParaAListaLeve(usuario),');
     // O rascunho de quem escreveu entra na linha do tempo e na lista (QA de 18/11/2026): a lista leve lê o
     // banco com o mesmo filtro de listarMemorias(usuario, { comRascunhos: true })
@@ -192,7 +192,7 @@ describe('conceito', () => {
     expect(repositorio).toContain("filtro.comRascunhos ? [FILTRO_VISIVEL, `m.situacao IN ('publicada', 'rascunho')`]");
     // O modo TV tem a ordem dele (ordemDoModoTv, em src/lib/servidor/tv.ts), com a mesma regra
     // Com a busca (`q`), o contexto leva junto as memórias que ela achou, procuradas só entre as que a pessoa vê (as do pacote)
-    expect(pagina).toMatch(/q \? buscaDoPacote\(usuario, tipos, q, pacote\)/);
+    expect(pagina).toMatch(/q \? await buscaDoPacote\(usuario, tipos, q, pacote\)/);
     expect(listaLeve).toMatch(/const noPacote = new Set\(pacote\.memorias\.map\(\(m\) => m\.id\)\);\s*const \{ achados \} = await buscarNoAcervo\(usuario, tipos, q\);\s*return \{ q, achados: achados\.filter\(\(a\) => noPacote\.has\(a\.id\)\)/);
     expect(pacote).toContain('busca: busca && new Set(busca.achados.map((a) => a.id)),');
     expect(montagemDoExplorar).toMatch(/const contexto = contextoDoPacote\(pacote, achados\);\s*const motivos = [^\n]+\s*const todas = pacote\.memorias;\s*const resultado = explorar\(todas, filtros, contexto\);/);
@@ -230,7 +230,7 @@ describe('conceito', () => {
   it('o painel é só de quem olha: lê as regras de src/lib/painel.ts e só memória publicada', () => {
     // docs/regras/inicio.md, "Início (painel pessoal)". A tela não refaz as regras.
     const painel = tela('pages/index.astro');
-    for (const regra of ['chegarAoPainel', 'aniversarios', 'memoriasDoInicio']) expect(painel).toContain(`${regra}(`);
+    for (const regra of ['chegarAoPainel', 'aniversarios', 'cartoesDoInicio']) expect(painel).toContain(`${regra}(`);
     expect(painel).not.toContain('listarMemorias(');
     // contar-no-banco compara a regra; mem7-inicio desenha a página com o banco e exige cada cartão no HTML.
     expect(painel).toContain('const naMesa = inicio.naMesa;');

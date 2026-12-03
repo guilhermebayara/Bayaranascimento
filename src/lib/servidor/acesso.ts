@@ -164,8 +164,8 @@ export async function pessoaQuePede(request: Request): Promise<string | undefine
 }
 
 /** O usuário desta pessoa, como o banco diz, ou undefined se ela não existe (ou está na lixeira). */
-export async function usuarioDaPessoa(pessoaId: string): Promise<Usuario | undefined> {
-  const integrante = (await listarIntegrantes()).find((i) => i.id === pessoaId);
+export async function usuarioDaPessoa(pessoaId: string, soEsta = false): Promise<Usuario | undefined> {
+  const integrante = (await listarIntegrantes(soEsta ? pessoaId : undefined)).find((i) => i.id === pessoaId);
   if (!integrante) return undefined;
   return {
     pessoa: integrante.id,

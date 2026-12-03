@@ -48,3 +48,9 @@ Ficam fora do build, porque o build do Cloudflare não tem servidor nem navegado
 - No GitHub, `.github/workflows/confere.yml` roda só a gestalt, e só no PR para a `main` e por disparo manual (aba Actions, "Run workflow"). Ele sobe o servidor local com o acervo de exemplo e abre o navegador, o que o build do Cloudflare não faz. A guarda e os testes não rodam no GitHub: ficam no build do Cloudflare, que já roda em todo push e trava a publicação. Nos PRs para a `homologa`, o GitHub não roda nada, e a gestalt da máquina da sessão, antes de cada push, é a única conferência dela nesse caminho. PR só de documento não dispara. Um push novo no PR, ou um novo disparo manual na mesma branch, cancela a rodada anterior. Falha vira marca vermelha no PR. O motivo (Gui, 20/11) está em ["Infraestrutura"](infraestrutura.md#infraestrutura), "GitHub Actions enxuto".
 
 Origem: o `CLAUDE.md`, "Conferências", até 26/11/2026; o processo está no [histórico depois de 17/11](../historico/decisoes-depois-de-2026-11-17.md#claudemd).
+
+Em `testes/pessoas-dia25.test.ts`, cada página de pessoa e as contagens dos grupos de Pessoas são comparadas com as memórias visíveis antes do filtro por integrante, para os quatro leitores da medição, com laço privado e relato em espera.
+
+`testes/marca-do-pacote.test.ts` refaz o pacote dos quatro leitores a cada tipo de operação nas tabelas da cópia e compara marca e conteúdo. Também confere os gatilhos instalados e o esquema das tabelas cujas atualizações têm exceções. `estimar-natal.mjs --entre-aberturas=coracao` mede o cenário em que apenas um coração separa duas aberturas do Explorar. A execução padrão continua medindo a perda do cache do pacote em toda abertura.
+
+Na estimativa da MEM-48, `--inicio-frio` intercala uma gravação antes de cada abertura do Início para medir os cartões quando a visita perde o cache. Pode ser combinado com `--entre-aberturas=coracao`.

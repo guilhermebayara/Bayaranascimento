@@ -16,8 +16,8 @@
 // - O Explorar com a lista leve (sessão D2, 3/12/2026; docs/regras/explorar.md, "A lista leve"): só abrir o
 //   Explorar pede a página. Trocar para o mural, para a lista ou de família é um toque no celular, que desenha
 //   a tela a partir da lista que já chegou, sem pedido (TOQUE: 0 linhas). A abertura é medida sem o cache do
-//   pacote (SEM_CACHE: a marca do acervo sobe antes de cada pedido), o pior caso do dia 25, em que a família
-//   reage e conversa o dia todo e cada gravação troca a marca. O mesmo vale para o Explorar com a busca.
+//   pacote por padrão, inclusive na busca. Com --entre-aberturas=coracao, a família reage entre os pedidos.
+//   O Início usa o cache da visita. Com --inicio-frio, uma gravação também ocorre antes de cada abertura dele.
 // - Cada pessoa vê 150 fotos e 20 retratos diferentes no dia, cada um uma vez: as fotos ficam guardadas
 //   no aparelho por 7 dias (decisão do Gui de 23/11, da sessão D1b). Sem essa guarda, cada foto vista de
 //   novo voltaria ao servidor.
@@ -56,7 +56,7 @@ const PESSOAS = [
   { como: 'elizete', quantas: 4, quem: 'quem não administra (como a Elizete)' },
 ];
 const PAGINAS_POR_PESSOA = [
-  ['Início', '/', 3],
+  ['Início', '/', 3, process.argv.includes('--inicio-frio') ? 'sem cache' : undefined],
   ['Explorar, linha do tempo', '/explorar', 3, 'sem cache'],
   ['Explorar, mural', '/explorar?ver=mural', 2, 'toque'],
   ['Explorar, lista', '/explorar?ver=lista', 1, 'toque'],
@@ -133,9 +133,19 @@ async function noBanco(sql, params = []) {
 
 // A estimativa lê o banco pela Local Explorer para escolher as memórias da conversa e grava mensagens e
 // reações pelo site: só num banco com o acervo de exemplo, que é o do computador (guarda, regra 12)
-/** Sobe a marca do acervo antes do pedido, como faria uma gravação qualquer: o pacote guardado deixa de valer. */
-async function semCache() {
-  await noBanco('UPDATE marca_da_copia SET valor = valor + 1 WHERE id = 1');
+// Por padrão, perde o cache antes de toda abertura. Com --entre-aberturas=coracao,
+// intercala o gesto real da família: a marca geral sobe e a do pacote pode continuar.
+const entreCoracoes = process.argv.includes('--entre-aberturas=coracao');
+async function entreAberturas() {
+  if (entreCoracoes) {
+    const memoria = '1992-chegada-do-gui';
+    const body = new URLSearchParams({ memoria, acao: 'reagir', simbolo: 'coracao', alvo: 'memoria', volta: `/memorias/${memoria}` });
+    const r = await fetch(`${BASE}/api/reacoes`, { method: 'POST', headers: { Origin: BASE, Accept: 'application/json', Cookie: 'como=gui' }, body });
+    if (!r.ok) throw new Error(`Coração entre aberturas: ${r.status}`);
+    await r.arrayBuffer();
+  } else {
+    await noBanco('UPDATE marca_da_copia SET valor = valor + 1 WHERE id = 1');
+  }
   return {};
 }
 
@@ -232,9 +242,9 @@ for (const { como, quantas, quem } of PESSOAS) {
       console.log(`  ${como.padEnd(8)} ${nome.padEnd(30)} ${'0'.padStart(8)} linhas × ${vezes}   (toque no celular, sem pedido)`);
       continue;
     }
-    const linhas = await linhasDe(caminho, como, vezes * quantas, modo === 'sem cache' ? semCache : undefined);
+    const linhas = await linhasDe(caminho, como, vezes * quantas, modo === 'sem cache' ? entreAberturas : undefined);
     paginas += linhas * vezes;
-    console.log(`  ${como.padEnd(8)} ${nome.padEnd(30)} ${formatar(linhas).padStart(8)} linhas × ${vezes}${modo === 'sem cache' ? '   (sem o cache do pacote)' : ''}`);
+    console.log(`  ${como.padEnd(8)} ${nome.padEnd(30)} ${formatar(linhas).padStart(8)} linhas × ${vezes}${modo === 'sem cache' ? (entreCoracoes ? '   (após um coração)' : '   (sem o cache)') : ''}`);
   }
   const { foto, retrato } = await arquivos(como);
   const porFoto = foto ? await linhasDe(foto, como, FOTOS_POR_PESSOA * quantas) : 0;
@@ -247,7 +257,7 @@ for (const { como, quantas, quem } of PESSOAS) {
   let porExplorar = 0;
   for (const b of BUSCAS) {
     porResultado += (await linhasDe(`/busca/resultado?q=${encodeURIComponent(b)}`, como, BUSCAS_POR_PESSOA * quantas / BUSCAS.length * PEDIDOS_POR_BUSCA)) / BUSCAS.length;
-    porExplorar += (await linhasDe(`/explorar?q=${encodeURIComponent(b)}`, como, BUSCAS_POR_PESSOA * quantas / BUSCAS.length, semCache)) / BUSCAS.length;
+    porExplorar += (await linhasDe(`/explorar?q=${encodeURIComponent(b)}`, como, BUSCAS_POR_PESSOA * quantas / BUSCAS.length, entreAberturas)) / BUSCAS.length;
   }
   console.log(`  ${como.padEnd(8)} ${'busca, o resultado'.padEnd(30)} ${formatar(porResultado).padStart(8)} linhas × ${BUSCAS_POR_PESSOA * PEDIDOS_POR_BUSCA}`);
   console.log(`  ${como.padEnd(8)} ${'busca, "Ver no Explorar"'.padEnd(30)} ${formatar(porExplorar).padStart(8)} linhas × ${BUSCAS_POR_PESSOA}`);

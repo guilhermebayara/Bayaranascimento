@@ -141,9 +141,9 @@ export function estaNoPublicoDoRelato(relato: { registradoPor: string; soParaNuc
 }
 
 /** estaNoPublicoDoRelato, em SQL. O CASE garante que a lista só é lida quando o relato espera. */
-export const sqlEstaNoPublicoDoRelato = (r = 'r', pessoa = '?1'): string =>
+export const sqlEstaNoPublicoDoRelato = (r = 'r', pessoa = '?1', nucleosDoLeitor?: string): string =>
   `(CASE WHEN ${sqlRelatoEspera(r)} THEN (${coluna(r, 'registrado_por')} = ${pessoa} OR EXISTS (
-    SELECT 1 FROM json_each(${coluna(r, 'so_para_nucleos')}) j WHERE ${sqlEhMembro('j.value', pessoa)}
+    SELECT 1 FROM json_each(${coluna(r, 'so_para_nucleos')}) j WHERE ${nucleosDoLeitor ? `j.value IN (SELECT value FROM json_each(${nucleosDoLeitor}))` : sqlEhMembro('j.value', pessoa)}
   )) ELSE 1 END)`;
 
 // --- Quem quem olha não vê ---------------------------------------------------------------------------
@@ -204,10 +204,10 @@ export function veORelato(relato: { por: string; registradoPor: string; soParaNu
 }
 
 /** veORelato, em SQL. `naoVe` e `excluidas` são os parâmetros com as listas de naoVeParaSql. */
-export const sqlVeORelato = (r = 'r', pessoa = '?1', naoVe = '?2', excluidas = '?3'): string =>
+export const sqlVeORelato = (r = 'r', pessoa = '?1', naoVe = '?2', excluidas = '?3', nucleosDoLeitor?: string): string =>
   `(${coluna(r, 'registrado_por')} = ${pessoa} OR (
     (${coluna(r, 'por')} IN (SELECT value FROM json_each(${excluidas})) OR ${coluna(r, 'por')} NOT IN (SELECT value FROM json_each(${naoVe})))
-    AND ${sqlEstaNoPublicoDoRelato(r, pessoa)}
+    AND ${sqlEstaNoPublicoDoRelato(r, pessoa, nucleosDoLeitor)}
   ))`;
 
 /**
@@ -289,7 +289,7 @@ export const FOTOS_NA_LISTA_LEVE = 3;
 
 /**
  * O que pode sair do servidor para quem olha, numa lista leve: só os campos desta lista. Sem quem criou, sem
- * o texto dos relatos e sem as fotos além das três primeiras. A D2 (03/12/2026) acrescentou o que os filtros
+ * o texto dos relatos. Só o mural no servidor recebe fotos além das três primeiras. A D2 (03/12/2026) acrescentou o que os filtros
  * e as formas de ver do Explorar usam, cada campo já do jeito que a tela mostra hoje.
  */
 export interface MemoriaParaOLeitor {
@@ -380,7 +380,7 @@ function projetarCopias(copias: Copias | null): Copias | null {
  * ele não vê e sem as fotos que vieram com um relato. Hoje as telas tiram cada coisa por conta própria; a
  * lista leve da D2 nasce daqui, para não levar ao celular o que as telas escondem.
  */
-export function paraOLeitor(m: MemoriaDeEntrada, visto: VistoPeloLeitor): MemoriaParaOLeitor {
+export function paraOLeitor(m: MemoriaDeEntrada, visto: VistoPeloLeitor, todasAsFotos = false): MemoriaParaOLeitor {
   const daMemoria = m.fotos.filter((f) => f.relatoId === null);
   const chave = daMemoria.find((f) => f.principal) ?? daMemoria[0];
   const foto = (f: FotoDeEntrada): FotoParaOLeitor => ({ chave: f.chave, legenda: f.legenda, copias: projetarCopias(f.copias) });
@@ -409,7 +409,7 @@ export function paraOLeitor(m: MemoriaDeEntrada, visto: VistoPeloLeitor): Memori
     exemplo: Boolean(m.exemplo),
     criadaEm: m.criadaEm,
     relatos: m.relatos,
-    fotos: vistas.slice(0, FOTOS_NA_LISTA_LEVE).map(foto),
+    fotos: (todasAsFotos ? vistas : vistas.slice(0, FOTOS_NA_LISTA_LEVE)).map(foto),
     quantasFotos: vistas.length,
     comAudio: Boolean(visto.comAudio?.has(m.id)),
     contei: Boolean(visto.contei?.has(m.id)),
