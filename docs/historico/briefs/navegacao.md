@@ -69,6 +69,10 @@ Nada de script grande para a barra, nem leitura a mais no banco por página. O n
 
 10. **Uma peça só para as duas barras.** A barra de navegação e a barra de ações dos formulários (parte 2) são a mesma peça, `.barra` (`src/components/visual/Barra.astro`), com o mesmo papel, as mesmas margens e a mesma sombra.
 
+## Acréscimo: Memórias no celular (Gui, 3/12, 19h20)
+
+O conceito B4 do Gui (quadros "B4 · Memórias no celular" e "B4 · Como ver e filtrar"): no celular, o alto do Explorar é só “Memórias” com a conta colada, e os controles viram um botão só, “Como ver e filtrar”, que abre um cartão nascido da barra. A regra ficou em `docs/regras/explorar.md`; o Gui liberou rever o visual de um elemento do conceito quando preciso (o botão e o cartão falam a língua da barra). No fim, o levantamento do celular e do computador, com as capturas em `docs/visual/levantamento-celular/`.
+
 ## Parte 2: formulários iguais (Gui, 3/12)
 
 O "Editar memória" (MEM-43) é a referência. O mesmo campo fica igual em todo lugar, com a mesma peça, o mesmo nome, o mesmo lugar e o mesmo comportamento. Os formulários com etapas continuam com etapas. Vale para memória nova e rascunho, editar memória, relato, capítulo (novo e editar), pessoa nova, ficha, editar página e laços, e os da Administração no que couber.

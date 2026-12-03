@@ -93,7 +93,15 @@ const TELAS = [
   { nome: 'explorar', url: '/explorar', como: 'giovanna' },
   { nome: 'explorar-mural', url: '/explorar?ver=mural', como: 'giovanna' },
   { nome: 'explorar-lista', url: '/explorar?ver=lista', como: 'giovanna' },
-  { nome: 'explorar-filtros', url: '/explorar', como: 'giovanna', antes: (p) => p.locator('.filtros > summary').click() },
+  { nome: 'explorar-filtros', url: '/explorar', como: 'giovanna', antes: async (p) => {
+    // No celular (B4), os filtros abrem pela linha "Filtrar por pessoa, tipo ou lugar" do cartão "Como ver e filtrar"
+    const resumo = p.locator('.filtros > summary').filter({ visible: true });
+    if (await resumo.count()) return resumo.first().click();
+    await p.locator('.como-ver').filter({ visible: true }).first().evaluate((a) => a.click());
+    await p.waitForTimeout(400);
+    await p.locator('[data-abrir-filtros]').filter({ visible: true }).first().evaluate((a) => a.click());
+    await p.waitForTimeout(400);
+  } },
   { nome: 'explorar-sem-resultado', url: '/explorar?tipo=viagem&decada=1950', como: 'giovanna' },
   // A busca (aplicação da E2): a página /busca, a folha aberta pela lupa e o Explorar procurado
   { nome: 'busca', url: '/busca', como: 'elizete' },
