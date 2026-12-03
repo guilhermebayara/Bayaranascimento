@@ -456,7 +456,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
   import { ligarConversa, type MensagemGravada } from '../lib/cliente/conversa';
   import { Falha, FRASES, linhaFixa, paraFalha } from '../lib/cliente/estado';
   import { scriptCarregou } from '../lib/cliente/sem-script';
-  import { associarIds, type NomeEnviado, type PessoaResolvida } from '../lib/cliente/pessoas-novas';
+  import { associarIds, ligarPessoasNovas, type NomeEnviado, type PessoaResolvida } from '../lib/cliente/pessoas-novas';
   import { FilaDeGravacao } from '../lib/cliente/fila-de-gravacao';
   import { textoDasMensagens } from '../lib/conversa';
   import { LINHA } from '../lib/linha-de-estado';
@@ -854,43 +854,12 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       });
     };
 
-    let contadorDeNovas = 0;
-    form.querySelector('[data-adicionar-pessoa]')!.addEventListener('click', () => {
-      const linha = document.createElement('div');
-      linha.className = 'nova-pessoa';
-      linha.dataset.novaPessoa = '';
-      // "Como se referir" junto do nome: o site escreve "sua tia" ou "seu tio" (pedido do Gui, 16/11/2026)
-      const grupo = `tratamento-nova-${++contadorDeNovas}`;
-      linha.innerHTML = `
-        <label class="campo"><span>Nome</span><input type="text" data-nome maxlength="80" placeholder="Ex.: Tia Lúcia" /></label>
-        <div class="campo">
-          <span id="${grupo}">Como se referir</span>
-          <div class="opcoes" role="radiogroup" aria-labelledby="${grupo}">
-            <label class="opcao"><input type="radio" name="${grupo}" value="ela" data-tratamento-novo /><span>Ela</span></label>
-            <label class="opcao"><input type="radio" name="${grupo}" value="ele" data-tratamento-novo /><span>Ele</span></label>
-            <label class="opcao"><input type="radio" name="${grupo}" value="" data-tratamento-novo checked /><span>Não informar</span></label>
-          </div>
-        </div>
-        <button type="button" class="botao botao--leve" data-remover-pessoa>Remover</button>`;
-      linha.querySelector('[data-remover-pessoa]')!.addEventListener('click', () => {
-        linha.remove();
-        form.dispatchEvent(new Event('change'));
-        atualizarQuemConta();
-      });
-      linha.querySelector('[data-nome]')!.addEventListener('input', atualizarQuemConta);
-      novasPessoas.append(linha);
-      form.dispatchEvent(new Event('change'));
-      linha.querySelector<HTMLInputElement>('[data-nome]')!.focus();
-    });
+    // A linha de quem não está no acervo: a mesma peça de "Editar memória" (src/lib/cliente/pessoas-novas.ts)
+    const pessoasNovas = ligarPessoasNovas(form, atualizarQuemConta);
     // "Quem estava?": sugestões pelos laços, busca e "Cadastrar" para quem não está no acervo
     const quemEstava = form.querySelector<HTMLElement>('[data-quem-estava]');
     if (quemEstava) {
-      ligarQuemEstava(quemEstava, (nome) => {
-        form.querySelector<HTMLButtonElement>('[data-adicionar-pessoa]')!.click();
-        const campoNome = [...novasPessoas.querySelectorAll<HTMLInputElement>('[data-nome]')].pop()!;
-        campoNome.value = nome;
-        campoNome.dispatchEvent(new Event('input', { bubbles: true }));
-      });
+      ligarQuemEstava(quemEstava, (nome) => pessoasNovas.adicionar(nome));
     }
 
     // As fotos que a página mostrava ao abrir: o servidor só tira da memória a que está aqui e saiu da lista,

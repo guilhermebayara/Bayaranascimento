@@ -1,6 +1,7 @@
 // Excluir e recuperar: memórias na lixeira, versões anteriores e fotos removidas.
 import type { APIRoute } from 'astro';
 import { apagada, mensagensDerivadas, textoDasMensagens, type Mensagem } from '../../lib/conversa';
+import { mensagemDaPessoaPrivada } from '../../lib/memoria';
 import { campo, conflitoNoFormulario, mesmaOrigem, voltar } from '../../lib/servidor/http';
 import { avisarQuemEstava, comoPublicoAntigo, paraQuemPassouAVer } from '../../lib/servidor/avisos';
 import { alcanceDaCorrecao, podeApagarDeVez, podeEditarMemoria, podeExcluirMemoria, podeVerVersao } from '../../lib/servidor/permissoes';
@@ -15,6 +16,7 @@ import {
   idsDasPessoasExcluidas,
   listarExcluidas,
   listarIntegrantes,
+  listarIntegrantesQueVe,
   listarNucleos,
   listarVersoes,
   descartarRascunhoDeRelato,
@@ -23,6 +25,7 @@ import {
   obterRascunhoQueFicou,
   obterRascunhoDeAntes,
   obterRelato,
+  pessoasQueSoVoceVe,
   restaurarExcluida,
   restaurarFoto,
   restaurarRascunhoDeRelato,
@@ -163,6 +166,18 @@ export const POST: APIRoute = async ({ request, locals, rewrite }) => {
         integrantes: (antiga.integrantes ?? []).filter((i) => existentes.has(i)),
         fotos: agora.fotos.map((f) => ({ id: f.id, legenda: f.legenda ?? undefined, principal: f.principal })),
       };
+      // A mesma conferência de "Editar memória" para quem só existe num laço "só eu vejo" (revisão MEM-44, ponto 8): a
+      // versão de um rascunho pode citar alguém que a memória publicada nunca mostrou. Com essa citação, nada é
+      // gravado, e o recado é o da edição. A escolha ("abrir para todos" ou "sem citar") fica na tela de editar
+      if (agora.situacao === 'publicada') {
+        const soMinhas = await pessoasQueSoVoceVe(usuario);
+        const privadas = restaurada.integrantes.filter((i) => soMinhas.has(i));
+        if (privadas.length > 0) {
+          const visiveis = await listarIntegrantesQueVe(usuario);
+          const nomes = privadas.map((p) => visiveis.find((i) => i.id === p)?.nome ?? p);
+          return voltar(request, historico, { erro: mensagemDaPessoaPrivada(nomes, true) });
+        }
+      }
       antes = agora;
       await atualizarMemoria(agora, restaurada, usuario, [], { conferir: true });
       return undefined;

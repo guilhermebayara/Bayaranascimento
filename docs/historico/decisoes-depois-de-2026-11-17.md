@@ -609,3 +609,12 @@ O que mudou na construção (parte 2):
 - A soma das famílias da MEM-41 saiu de `nova.astro` para `src/lib/cliente/familias-da-memoria.ts`, usada pelas duas páginas.
 
 Fica de fora: mover uma foto para outra memória, que continua no QA de UX.
+
+### A revisão MEM-44 (2/12)
+
+A revisão de QA da MEM-43 ([relatório](qa/2026-12-02-revisao-mem43.md), PR 209) foi triada no chat pela regra do uso de 28/11: só o que aparece no uso real virou correção.
+
+- Ponto 4: aceitar uma sugestão, entrar em "Quem estava?" pela reação, "Acrescentar fotos" e restaurar uma foto pela lixeira passaram a subir a versão da memória no mesmo lote. A aba de "Editar memória" aberta antes recebe 409. A conversa continua lendo a versão do banco a cada pedido e tentando de novo.
+- Ponto 8: `restaurar-versao` passa pela conferência de quem só você vê, como a edição, e recusa com o recado da edição sem script. A escolha entre as três saídas dentro do histórico não existe: ficou para o Gui decidir se vale desenhar.
+- Fora da lista: "Adicionar alguém que não está no acervo" na tela de editar não fazia nada (a peça de `/nova` passou para `ligarPessoasNovas`, usada pelas duas), e a lista travada do administrador aceitava arrastar pelo mouse.
+- Os pontos 2, 3 e 5, a página antiga sem versão do ponto 4 e o resto do ponto 9 foram para "Em aberto".

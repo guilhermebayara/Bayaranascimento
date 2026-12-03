@@ -309,7 +309,7 @@ const naoMexeNasFotos = e.soDados;
   import { scriptCarregou } from '../../../lib/cliente/sem-script';
   import { ligarOrdemDasFotos } from '../../../lib/cliente/ordem-das-fotos';
   import { enviarFoto } from '../../../lib/cliente/fotos';
-  import { associarIds, type NomeEnviado, type PessoaResolvida } from '../../../lib/cliente/pessoas-novas';
+  import { associarIds, ligarPessoasNovas, type NomeEnviado, type PessoaResolvida } from '../../../lib/cliente/pessoas-novas';
   import { LINHA } from '../../../lib/linha-de-estado';
 
   const form = document.querySelector<HTMLFormElement>('[data-formulario-edicao]');
@@ -338,8 +338,10 @@ const naoMexeNasFotos = e.soDados;
 
     ligarCamposDeAno(form);
     ligarDatas(form, [{ ano: 'ano', mes: 'mes', dia: 'dia' }]);
+    // "Adicionar alguém que não está no acervo" e o "Cadastrar" da busca: a mesma peça da nova memória (revisão MEM-44)
+    const pessoasNovas = ligarPessoasNovas(form);
     const quemEstava = form.querySelector<HTMLElement>('[data-quem-estava]');
-    if (quemEstava) ligarQuemEstava(quemEstava);
+    if (quemEstava) ligarQuemEstava(quemEstava, (nome) => pessoasNovas.adicionar(nome));
     const pessoasMarcadas = () => [...form.querySelectorAll<HTMLInputElement>('input[name="pessoas"]:checked')].map((c) => c.value);
     ligarFamiliasDaMemoria(form, pessoasMarcadas());
 

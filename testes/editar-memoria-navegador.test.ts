@@ -1,5 +1,6 @@
 // "Editar memória" no navegador (MEM-43, Gui, 2/12/2026): a ordem das fotos mudada só pelo teclado e salva num pedido
-// só, e, com o mouse, o "Salvar" preso embaixo da tela sem cobrir o campo com foco nem o fim da página.
+// só, e, com o mouse, o "Salvar" preso embaixo da tela sem cobrir o campo com foco nem o fim da página. Da revisão
+// MEM-44: o cadastro de pessoa nova pela tela de editar e a lista travada, que não se arrasta.
 //
 // Precisa do servidor local no ar e do Playwright instalado na máquina:
 //   npm run dev -- --port 4400
@@ -137,5 +138,55 @@ describe.skipIf(!B)('"Editar memória" no navegador (MEM-43)', () => {
       return { ultimoBaixo: ultimo.bottom, topoDaBarra: document.querySelector<HTMLElement>('[data-barra-do-salvar]')!.getBoundingClientRect().top };
     });
     expect(fim.ultimoBaixo).toBeLessThanOrEqual(fim.topoDaBarra + 1);
+  }, 120_000);
+
+  // Revisão MEM-44: o botão aparecia e não fazia nada. Agora é a mesma peça da nova memória
+  it('"Adicionar alguém que não está no acervo" cadastra a pessoa nova pela tela de editar', async () => {
+    const ctx = await comoNoComputador('gui');
+    const { id } = await memoriaComTresFotos(ctx, `Editar navegador: pessoa nova ${serie}`);
+    const p = await ctx.newPage();
+    await p.goto(`${B}/memorias/${id}/editar`);
+    await p.locator('[data-barra-do-salvar]:not([hidden])').waitFor();
+    await p.locator('[data-adicionar-pessoa]').click();
+    const linha = p.locator('[data-nova-pessoa]');
+    expect(await linha.count()).toBe(1);
+    // A linha nasce com o foco no nome, como na nova memória
+    expect(await p.evaluate(() => document.activeElement?.matches('[data-nova-pessoa] [data-nome]'))).toBe(true);
+    const nome = `Tia Editada ${serie}`;
+    await p.keyboard.type(nome);
+    await linha.locator('[data-tratamento-novo][value="ela"]').check({ force: true });
+
+    const pedidos: any[] = [];
+    p.on('request', (r: any) => new URL(r.url()).pathname === '/api/memorias' && pedidos.push(r.postDataJSON()));
+    await Promise.all([p.waitForURL(new RegExp(`/memorias/${id}\\?ok=`)), p.locator('[data-salvar]').click()]);
+    expect(pedidos[0].novasPessoas).toEqual([{ nome, tratamento: 'ela' }]);
+
+    // Reaberta, a pessoa nova está no acervo e marcada em "Quem estava?"
+    const reaberta = await ctx.newPage();
+    await reaberta.goto(`${B}/memorias/${id}/editar`);
+    const marcada = reaberta.locator('[data-quem-estava] input[type="checkbox"]:checked');
+    const nomes = await marcada.evaluateAll((cs: HTMLInputElement[]) => cs.map((c) => c.closest('label')?.textContent?.trim() ?? ''));
+    expect(nomes.some((n: string) => n.includes(nome))).toBe(true);
+  }, 120_000);
+
+  // Revisão MEM-44: o administrador que só corrige os dados não muda a ordem, nem arrastando com o mouse
+  it('na lista travada, arrastar com o mouse não muda a ordem das fotos', async () => {
+    const gui = await comoNoComputador('gui');
+    const { id, fotos } = await memoriaComTresFotos(gui, `Editar navegador: travada ${serie}`);
+    const magno = await comoNoComputador('lucas-magno');
+    const p = await magno.newPage();
+    await p.goto(`${B}/memorias/${id}/editar`);
+    await p.locator('[data-barra-do-salvar]:not([hidden])').waitFor();
+    expect(await p.locator('[data-fotos-da-memoria]').getAttribute('data-travadas')).toBe('');
+    // Arrasta a terceira foto para cima da segunda, pelo meio da foto (as duas na tela, para o mouse alcançar)
+    await p.locator(`[data-foto-id="${fotos[1]}"]`).evaluate((li: HTMLElement) => li.scrollIntoView({ block: 'start' }));
+    const de = await p.locator(`[data-foto-id="${fotos[2]}"] .foto-em-fila__foto`).boundingBox();
+    const para = await p.locator(`[data-foto-id="${fotos[1]}"] .foto-em-fila__foto`).boundingBox();
+    await p.mouse.move(de.x + de.width / 2, de.y + de.height / 2);
+    await p.mouse.down();
+    for (let i = 1; i <= 10; i++) await p.mouse.move(de.x + de.width / 2, de.y + de.height / 2 + ((para.y - de.y) * i) / 10);
+    await p.mouse.up();
+    expect(await ordemNaTela(p)).toEqual(fotos);
+    expect(await p.locator('[data-arrastando]').count()).toBe(0);
   }, 120_000);
 });

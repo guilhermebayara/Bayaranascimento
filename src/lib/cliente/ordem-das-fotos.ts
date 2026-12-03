@@ -132,12 +132,15 @@ export function ligarOrdemDasFotos(lista: HTMLElement, aoMudar: () => void = () 
   // Pela alça (data-alca), quando há uma; sem alça, pelo item inteiro, e só com o mouse: no toque, o item inteiro
   // arrastável brigaria com a rolagem da página, e os botões continuam lá.
   // O arrasto só começa depois de o ponteiro andar um pouco: um toque parado continua sendo um toque, e o clique que
-  // vem depois de um arrasto não conta. A principal não se arrasta, e ninguém passa à frente dela
+  // vem depois de um arrasto não conta. A principal não se arrasta, e ninguém passa à frente dela.
+  // Na lista travada (`data-travadas`: o administrador que só corrige os dados), nada se arrasta, como não há "Subir" e
+  // "Descer": o "Salvar" não leva uma ordem que a rota recusaria junto com a correção (revisão MEM-44)
   let arrastando: { item: HTMLElement; id: number; antes: number; x: number; y: number; andou: boolean } | undefined;
   let acabouDeArrastar = false;
   lista.addEventListener('pointerdown', (evento) => {
     const alvo = evento.target as HTMLElement;
     const item = alvo.closest<HTMLElement>('[data-foto]');
+    if (lista.dataset.travadas !== undefined) return;
     if (!item || item.dataset.tirada !== undefined || marcada(item) || evento.button !== 0) return;
     const alca = alvo.closest('[data-alca]');
     const temAlca = item.querySelector('[data-alca]');

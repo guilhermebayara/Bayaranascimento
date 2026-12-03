@@ -31,3 +31,57 @@ export function associarIds<L extends object>(
     if (id && nomeAgora(linha).trim() === nome) resolvidas.set(linha, { id, nome });
   });
 }
+
+// --- A linha de quem não está no acervo (a peça de "Quem estava?") ---------------------------------------------
+
+/** O que a página faz com as linhas de pessoa nova: acrescentar uma, vazia ou já com o nome. */
+export interface PessoasNovas {
+  adicionar(nome?: string): void;
+}
+
+let contadorDeNovas = 0;
+
+/**
+ * Liga "Adicionar alguém que não está no acervo" (`data-adicionar-pessoa`) e as linhas que ele cria em
+ * `data-novas-pessoas`: o nome e, junto, "Como se referir", que o site usa para escrever "sua tia" ou "seu tio"
+ * (pedido do Gui, 16/11/2026). A mesma peça na nova memória e em "Editar memória" (revisão MEM-44). `aoMudar`
+ * roda quando um nome muda ou uma linha sai.
+ */
+export function ligarPessoasNovas(form: HTMLFormElement, aoMudar: () => void = () => {}): PessoasNovas {
+  const lista = form.querySelector<HTMLElement>('[data-novas-pessoas]');
+  const botao = form.querySelector<HTMLButtonElement>('[data-adicionar-pessoa]');
+  const adicionar = (nome?: string) => {
+    if (!lista) return;
+    const linha = document.createElement('div');
+    linha.className = 'nova-pessoa';
+    linha.dataset.novaPessoa = '';
+    const grupo = `tratamento-nova-${++contadorDeNovas}`;
+    linha.innerHTML = `
+        <label class="campo"><span>Nome</span><input type="text" data-nome maxlength="80" placeholder="Ex.: Tia Lúcia" /></label>
+        <div class="campo">
+          <span id="${grupo}">Como se referir</span>
+          <div class="opcoes" role="radiogroup" aria-labelledby="${grupo}">
+            <label class="opcao"><input type="radio" name="${grupo}" value="ela" data-tratamento-novo /><span>Ela</span></label>
+            <label class="opcao"><input type="radio" name="${grupo}" value="ele" data-tratamento-novo /><span>Ele</span></label>
+            <label class="opcao"><input type="radio" name="${grupo}" value="" data-tratamento-novo checked /><span>Não informar</span></label>
+          </div>
+        </div>
+        <button type="button" class="botao botao--leve" data-remover-pessoa>Remover</button>`;
+    linha.querySelector('[data-remover-pessoa]')!.addEventListener('click', () => {
+      linha.remove();
+      form.dispatchEvent(new Event('change'));
+      aoMudar();
+    });
+    const campoNome = linha.querySelector<HTMLInputElement>('[data-nome]')!;
+    campoNome.addEventListener('input', aoMudar);
+    lista.append(linha);
+    form.dispatchEvent(new Event('change'));
+    campoNome.focus();
+    if (nome) {
+      campoNome.value = nome;
+      campoNome.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  };
+  botao?.addEventListener('click', () => adicionar());
+  return { adicionar };
+}
