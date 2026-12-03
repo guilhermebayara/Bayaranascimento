@@ -3,14 +3,14 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { acrescentarEscondido } from './apoio/casos-escondidos';
 import { criarD1, temSqlite } from './apoio/d1';
-import { COLUNAS_CONFERIDAS_DO_PACOTE, precisaDosGatilhos, tabelaDaCopia } from '../src/lib/servidor/marca-da-copia';
+import { COLUNAS_CONFERIDAS_DO_PACOTE, gatilhosDaMarca, garantirGatilhosDaMarca, precisaDosGatilhos, tabelaDaCopia } from '../src/lib/servidor/marca-da-copia';
 
 const env = vi.hoisted(() => ({ AMBIENTE: 'previa', DB: undefined as unknown, FOTOS: { list: async () => ({ objects: [], truncated: false }) } }));
 vi.mock('cloudflare:workers', () => ({ env }));
 describe.skipIf(!(await temSqlite()))('a marca da lista leve acompanha as gravações', async () => {
   const banco = await criarD1();
   env.DB = banco;
-  const { prepararBanco } = await import('../src/lib/servidor/banco');
+  const { prepararBanco, MIGRACOES } = await import('../src/lib/servidor/banco');
   const { montarPacote } = await import('../src/lib/servidor/lista-leve');
   const { usuarioDaPessoa } = await import('../src/lib/servidor/acesso');
   const { guardarApelidosDoPedido, noPedido } = await import('../src/lib/servidor/ambiente');
@@ -76,6 +76,52 @@ describe.skipIf(!(await temSqlite()))('a marca da lista leve acompanha as grava�
       expect(colunas.map(c => c.name).sort()).toEqual([...comparadas.split(' '), ...especiais].sort());
     }
   });
+
+  it.each([
+    ['123-marca-do-pacote', 'e39cda39e5db0356c62b2eb4d5cab0673d13321b841814e1628a95a892583876'],
+    ['124-colunas-novas-do-pacote', 'c8e6586413cb9ad573575ead388baf234b49ae2c3c40e391d5e720196b6c6876'],
+  ])('preserva o SQL de %s mesmo se a lista vigente mudar', async (id, esperada) => {
+    const sql = MIGRACOES.find(m => m.id === id)!.sql;
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(sql)));
+    const assinatura = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+    expect(assinatura, 'Uma mudança de gatilhos pede outra migração').toBe(esperada);
+  });
+
+  it('os gatilhos instalados pelas migrações usam a lista de colunas vigente', async () => {
+    const anterior = await criarD1();
+    const db = anterior.sqlite;
+    for (const migracao of MIGRACOES) {
+      for (const sql of migracao.sql) db.exec(sql);
+      if (migracao.id !== '123-marca-do-pacote') continue;
+      // No banco já em uso, todas as tabelas de acervo tinham os três gatilhos.
+      // Os que a 123 deixou como eram somavam apenas a marca geral da cópia.
+      const tabelas = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[];
+      for (const { name } of tabelas.filter(t => precisaDosGatilhos(t.name))) {
+        for (const op of ['insert', 'update', 'delete']) {
+          db.exec(`CREATE TRIGGER IF NOT EXISTS "marca_da_copia_${name}_${op}" AFTER ${op.toUpperCase()} ON "${name}" BEGIN UPDATE marca_da_copia SET valor = valor + 1 WHERE id = 1; END`);
+        }
+      }
+    }
+    await garantirGatilhosDaMarca(anterior as never);
+    const instalados = db.prepare("SELECT tbl_name, sql FROM sqlite_master WHERE type='trigger' AND name GLOB 'marca_da_copia_*'").all() as { tbl_name: string; sql: string }[];
+    for (const tabela of new Set(instalados.map(r => r.tbl_name))) {
+      const esperado = gatilhosDaMarca(tabela).map(sql => sql.replace(' IF NOT EXISTS', ''));
+      expect(instalados.filter(r => r.tbl_name === tabela).map(r => r.sql).sort(),
+        tabela + ' precisa de uma migração que refaça seus gatilhos').toEqual(esperado.sort());
+    }
+  });
+
+  it.each(['memorias', 'relatos', 'fotos', 'audios', 'reacoes', 'relato_mensagens'])(
+    'o gatilho instalado de %s invalida ao gravar uma coluna nova', tabela => {
+      d.exec('SAVEPOINT coluna_nova');
+      try {
+        d.exec(`ALTER TABLE "${tabela}" ADD COLUMN campo_novo TEXT`);
+        const antes = marca();
+        d.exec(`UPDATE "${tabela}" SET campo_novo='mudou' WHERE rowid=(SELECT MIN(rowid) FROM "${tabela}")`);
+        expect(marca()).toBeGreaterThan(antes);
+      } finally { d.exec('ROLLBACK TO coluna_nova; RELEASE coluna_nova'); }
+    },
+  );
 
   it('apagar e inserir linhas do exemplo, ou alterar os campos que aparecem e os que autorizam', async () => {
     const tabelas = d.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all() as { name: string }[];

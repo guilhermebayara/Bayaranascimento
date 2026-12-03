@@ -5,7 +5,7 @@
 // na tabela _migracoes. Para mudar a estrutura, acrescente um item no fim da
 // lista: nunca edite uma migração que já foi publicada.
 import { AMBIENTES_COM_EXEMPLOS, ambiente, banco, cobrirGatilhosQueGravam, cobrirGravacaoEmTodaTabela } from './ambiente';
-import { atualizarGatilhosDoPacote123, TABELA_DA_MARCA, garantirGatilhosDaMarca } from './marca-da-copia';
+import { COLUNAS_CONFERIDAS_123, substituirGatilhosDoPacote, TABELA_DA_MARCA, garantirGatilhosDaMarca } from './marca-da-copia';
 import { NUCLEO_INICIAL } from '../familias';
 import { semearAcervoDeExemplo, semearAniversariosDeExemplo, semearAvisosDeExemplo, semearPedidoDeExemplo, semearVozesDoNatalDeExemplo, semearConversaDeExemplo, semearRascunhoQueFicouDeExemplo, semearAudiosDeExemplo, semearCartaDeExemplo, semearCasaisDoCoracaoDeExemplo, semearConsideracoesDeExemplo, semearDeQuemDeExemplo, semearDiaDosCapitulosDeExemplo, semearExemplos, semearNascimentoDaElizeteDeExemplo, semearParentesDeExemplo, semearTiposDeExemplo, semearCeiaRestritaDeExemplo } from './semente';
 import { limparBucketDeTeste, semearFotosDeExemplo } from './fotos-de-exemplo';
@@ -1291,8 +1291,12 @@ export const MIGRACOES: Migracao[] = [
     id: '123-marca-do-pacote',
     sql: [
       'ALTER TABLE marca_da_copia ADD COLUMN fora_do_pacote INTEGER NOT NULL DEFAULT 0',
-      ...atualizarGatilhosDoPacote123,
+      ...substituirGatilhosDoPacote(COLUNAS_CONFERIDAS_123, 123),
     ],
+  },
+  {
+    id: '124-colunas-novas-do-pacote',
+    sql: substituirGatilhosDoPacote(COLUNAS_CONFERIDAS_123, 124),
   },
 ];
 

@@ -269,7 +269,7 @@ const SQL = {
   tipos: 'SELECT id, rotulo, cor, cor_da_paleta AS corDaPaleta, icone FROM tipos ORDER BY ordem, rotulo',
   apelidos: 'SELECT pessoa_id, apelido FROM apelidos_meus WHERE dono_id = ?',
   pessoasExcluidas: 'SELECT id, nome, tipo, excluida_em, excluida_por FROM integrantes WHERE excluida_em IS NOT NULL ORDER BY excluida_em DESC, nome',
-  emPrivadosDeOutros: 'SELECT DISTINCT pessoa_id FROM lacos_coracao WHERE privado = 1 AND dono_id <> ?',
+  emPrivadosDeOutros: 'SELECT DISTINCT pessoa_id FROM lacos_coracao WHERE privado = 1 AND dono_id <> ?1',
   casais: 'SELECT * FROM casais ORDER BY id',
   fases: 'SELECT * FROM casal_fases ORDER BY casal_id, ordem, id',
   familiasDosCasais: 'SELECT casal_id, nucleo_id FROM casal_nucleos ORDER BY nucleo_id',
@@ -2866,7 +2866,7 @@ export async function acessoAoAudio(usuario: Usuario, chave: string): Promise<{ 
     JOIN relatos r ON r.id = a.relato_id JOIN memorias m ON m.id = r.memoria_id
     WHERE a.chave = ?2 AND a.removido_em IS NULL AND r.situacao = 'publicada' AND ${FILTRO_PUBLICADA}
       AND ${sqlEstaNoPublicoDoRelato('r', '?1', '?3')} AND (r.registrado_por = ?1 OR r.por NOT IN (${SQL.emPrivadosDeOutros}))
-    LIMIT 1`).bind(usuario.pessoa, chave, JSON.stringify(usuario.nucleos), usuario.pessoa).first();
+    LIMIT 1`).bind(usuario.pessoa, chave, JSON.stringify(usuario.nucleos)).first();
   if (publicada) return { guardar: true };
 
   const { naoVe, excluidas } = naoVeParaSql(await pessoasQueONaoVe(usuario));

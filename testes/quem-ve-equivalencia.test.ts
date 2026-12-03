@@ -15,6 +15,7 @@ const comSqlite = await temSqlite();
 
 const env = vi.hoisted(() => ({ AMBIENTE: 'previa' as string, DB: undefined as unknown, FOTOS: undefined as unknown }));
 vi.mock('cloudflare:workers', () => ({ env }));
+vi.mock('astro:middleware', () => ({ defineMiddleware: <T>(f: T) => f }));
 env.FOTOS = { list: async () => ({ objects: [], truncated: false }), delete: async () => undefined, put: async () => undefined, get: async () => null, head: async () => null };
 
 /**
@@ -124,6 +125,17 @@ describe.skipIf(!comSqlite)('quem vê o quê: o SQL e o TS dizem o mesmo', async
     const inexistente = ultimo();
     audio(inexistente, 'zz-so-inexistente.webm', 'giovanna');
     sql(`INSERT INTO fotos (memoria_id, relato_id, chave, principal, enviada_por) VALUES (?, ?, '2026/zz-so-inexistente.jpg', 0, 'giovanna')`, aberta, inexistente);
+    // A mesma foto começa no relato em espera da Giovanna, depois aparece no
+    // relato público e na memória. Cada ocorrência tem suas próprias cópias.
+    const chaveFoto = '2026/zz-copias-compartilhadas.jpg';
+    const publico = todas<{ id: number }>("SELECT id FROM relatos WHERE por = 'zz-so-nulo'")[0].id;
+    for (const [relato, bytes] of [[inexistente, 100], [publico, 200], [null, 300]] as const) {
+      sql('INSERT INTO fotos (memoria_id, relato_id, chave, enviada_por, copias) VALUES (?, ?, ?, ?, ?)',
+        aberta, relato, chaveFoto, 'giovanna', JSON.stringify({ formato: 'webp', pequena: [480, 480], media: [1200, 1200], bytes }));
+    }
+    const chaveAudio = 'zz-audio-compartilhado.webm';
+    audio(inexistente, chaveAudio, 'giovanna');
+    sql("INSERT INTO audios (chave, tipo, tamanho, enviado_por) VALUES (?, 'audio/webm', 10, 'elizete')", chaveAudio);
     // O casal restrito a famílias não é aberto: X, num laço "só eu vejo" do Gui, tem só esse casal
     pessoa('zz-casal-nucleos');
     sql(`INSERT INTO lacos_coracao (dono_id, pessoa_id, nome, privado) VALUES ('gui', 'zz-casal-nucleos', 'Só eu vejo', 1)`);
@@ -301,6 +313,22 @@ describe.skipIf(!comSqlite)('quem vê o quê: o SQL e o TS dizem o mesmo', async
     }
   });
 
+  it.each(['/fotos/2026/teste.jpg', '/audios/teste.webm', '/retratos/teste.jpg'])(
+    'o middleware recusa a pessoa na lixeira antes da rota %s', async (caminho) => {
+      const { onRequest } = await import('../src/middleware');
+      const request = new Request(new URL(caminho, 'http://localhost'), { headers: { Cookie: 'como=elizete' } });
+      const proximo = vi.fn(async () => new Response(null, { status: 204 }));
+      const pedir = () => onRequest({ request, url: new URL(request.url), locals: {} } as never, proximo);
+      sqlite().exec('SAVEPOINT leitora');
+      try {
+        expect((await pedir())?.status).toBe(204);
+        sql("UPDATE integrantes SET excluida_em = datetime('now') WHERE id = 'elizete'");
+        expect((await pedir())?.status).toBe(401);
+        expect(proximo).toHaveBeenCalledTimes(1);
+      } finally { sqlite().exec('ROLLBACK TO leitora; RELEASE leitora'); }
+    },
+  );
+
   it('cada chave de foto mantém a autorização, o prazo e a primeira cópia visível da leitura anterior', async () => {
     const { lerCopias } = await import('../src/lib/copias-das-fotos');
     const antiga = async (u: Usuario, chave: string) => {
@@ -312,6 +340,19 @@ describe.skipIf(!comSqlite)('quem vê o quê: o SQL e o TS dizem o mesmo', async
     for (const u of [...leitores, { ...leitores[0]!, nucleos: [] }]) for (const { chave } of todas<{ chave: string }>('SELECT DISTINCT chave FROM fotos')) {
       expect(await repo.acessoAFoto(u, chave), u.pessoa + ' ' + chave).toEqual(await antiga(u, chave));
     }
+  });
+
+  it('a primeira cópia visível da chave compartilhada depende do leitor', async () => {
+    const foto = '2026/zz-copias-compartilhadas.jpg';
+    for (const [leitor, bytes] of [['giovanna', 100], ['elizete', 200]] as const) {
+      expect((await repo.acessoAFoto(usuarioDe(leitor), foto))?.copias?.bytes, leitor).toBe(bytes);
+    }
+  });
+
+  it('a linha de áudio solta autoriza quem enviou a guardar a chave compartilhada', async () => {
+    const chave = 'zz-audio-compartilhado.webm';
+    expect(await repo.acessoAoAudio(usuarioDe('elizete'), chave)).toEqual({ guardar: true });
+    expect(await repo.acessoAoAudio(usuarioDe('lucas-magno'), chave)).toBeNull();
   });
 
   async function acessoAntigoAoAudio(u: Usuario, chave: string) {
