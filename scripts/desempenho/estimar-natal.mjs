@@ -26,8 +26,15 @@
 //   (/busca/resultado), e abre uma vez o Explorar com a busca ("Ver no Explorar"). As linhas de cada pedido são
 //   a média de seis buscas (BUSCAS), da palavra solta à frase, com as duas palavras comuns que mais leem ("vó" e
 //   "eu", que acham centenas de relatos: a revisão MEM-3 mediu o pior caso com elas).
-// - O que não entra: o começo de cada processo do servidor (migrações e exemplos, causa 9), gravações (as
-//   linhas lidas por quem grava memória, relato ou reação no dia) e o "Ver como" das prévias.
+// - A conversa (MEM-36, MEM-41 e MEM-43 entraram depois da medição da MEM-6; sessão D2, 3/12/2026): cada
+//   pessoa abre 2 vezes no dia uma memória com conversa longa (a de mais mensagens que todos veem, além das 4
+//   da memória simples acima: no dia 25 a família lê as histórias que outros contaram), manda 2 mensagens
+//   (CONVERSA_POR_PESSOA; cada mensagem é um pedido a /api/relatos com a conversa da pessoa naquela memória),
+//   reage 6 vezes (o gesto mais barato da página, um pedido a /api/reacoes cada) e diz "Eu estava lá" uma
+//   vez, entrando em "Quem estava" (dois pedidos: a reação e a entrada). Quem administra abre uma vez
+//   "Editar memória" (a tela única da MEM-43), sem gravar: corrigir uma memória no dia 25 é raro.
+// - O que não entra: o começo de cada processo do servidor (migrações e exemplos, causa 9), criar memória ou
+//   relato do zero, gravar a edição de uma memória e o "Ver como" das prévias.
 const ENDERECOS_LOCAIS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const endereco = new URL(process.argv.includes('--base') ? process.argv[process.argv.indexOf('--base') + 1] : 'http://127.0.0.1:4321');
 if (endereco.protocol !== 'http:' || !ENDERECOS_LOCAIS.has(endereco.hostname)) {
@@ -63,6 +70,7 @@ const VOZES_POR_PASSAGEM = 1 / 3;
 const BUSCAS_POR_PESSOA = 3;
 const PEDIDOS_POR_BUSCA = 4;
 const BUSCAS = ['natal', 'natal casa vó', 'minha mãe', 'sabará', 'vó', 'eu'];
+const CONVERSA_POR_PESSOA = { abrir: 2, mensagens: 2, reacoes: 6, estava: 1, editar: { gui: 1, elizete: 0 } };
 
 async function consultar(sql, params) {
   const r = await fetch(`${API}/local/observability/query`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sql, params }) });
@@ -70,15 +78,22 @@ async function consultar(sql, params) {
   return d.result.rows.map((linha) => Object.fromEntries(d.result.columns.map((c, i) => [c, linha[i]])));
 }
 
-/** As linhas lidas por um pedido a este endereço, pelo rastro dele (a mediana de 3 pedidos). */
-async function linhasDe(caminho, como, peso = 0) {
+/**
+ * As linhas lidas por um pedido a este endereço, pelo rastro dele (a mediana de 3 pedidos). `pedido`, quando
+ * vem, monta as opções de cada vez (vez -1 é o pedido de aquecer), para as gravações da conversa.
+ */
+async function linhasDe(caminho, como, peso = 0, pedido) {
   const url = `${BASE}${caminho}`;
-  await (await fetch(url, { headers: { cookie: `como=${como}` } })).arrayBuffer();
+  const opcoes = async (vez) => {
+    const extra = pedido ? await pedido(vez) : {};
+    return { ...extra, headers: { cookie: `como=${como}`, ...(extra.headers ?? {}) }, redirect: 'manual' };
+  };
+  await (await fetch(url, await opcoes(-1))).arrayBuffer();
   const medidas = [];
   const escritas = [];
   for (let vez = 0; vez < 3; vez++) {
     const [anterior] = await consultar(`SELECT trace_id FROM spans WHERE parent_id IS NULL AND json_extract(attributes, '$."url.full"') = ? AND duration_ms IS NOT NULL ORDER BY start_ms DESC LIMIT 1`, [url]);
-    await (await fetch(url, { headers: { cookie: `como=${como}` }, redirect: 'manual' })).arrayBuffer();
+    await (await fetch(url, await opcoes(vez))).arrayBuffer();
     let linhas = null;
     for (let tentativa = 0; tentativa < 80 && linhas === null; tentativa++) {
       const [raiz] = await consultar(`SELECT trace_id FROM spans WHERE parent_id IS NULL AND json_extract(attributes, '$."url.full"') = ? AND duration_ms IS NOT NULL ORDER BY start_ms DESC LIMIT 1`, [url]);
@@ -100,6 +115,92 @@ async function arquivos(como) {
   const memoria = await (await fetch(`${BASE}/memorias/1992-chegada-do-gui`, { headers: { cookie: `como=${como}` } })).text();
   const pessoas = await (await fetch(`${BASE}/pessoas`, { headers: { cookie: `como=${como}` } })).text();
   return { foto: /(?:src|srcset)="(\/fotos\/[^"\s]+)"/.exec(memoria)?.[1], retrato: /src="(\/retratos\/[^"\s]+)"/.exec(pessoas)?.[1] };
+}
+
+/** Uma consulta ao banco local, só para escolher as memórias da conversa (a Local Explorer, só no computador) */
+async function noBanco(sql, params = []) {
+  const bancos = await (await fetch(`${API}/d1/database`)).json();
+  const id = bancos.result[0].uuid ?? bancos.result[0].id;
+  const r = await (await fetch(`${API}/d1/database/${id}/raw`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sql, params }) })).json();
+  const { columns, rows } = r.result[0].results;
+  return rows.map((linha) => Object.fromEntries(columns.map((c, i) => [c, linha[i]])));
+}
+
+/**
+ * A conversa no dia 25 (MEM-36): a memória aberta a todos com mais mensagens publicadas que não esperam ninguém,
+ * entre as em que a pessoa ainda não contou (para a primeira mensagem dela nascer ali), e as memórias abertas
+ * a todos em que ela não está, para "Eu estava lá".
+ */
+async function conversa(como) {
+  const [comConversa] = await noBanco(
+    `SELECT m.id, COUNT(*) AS n FROM memorias m JOIN relatos r ON r.memoria_id = m.id JOIN relato_mensagens rm ON rm.relato_id = r.id
+     WHERE m.situacao = 'publicada' AND m.visibilidade = 'todos' AND m.excluida_em IS NULL AND r.situacao = 'publicada' AND r.so_para_nucleos IS NULL
+       AND NOT EXISTS (SELECT 1 FROM relatos x WHERE x.memoria_id = m.id AND x.por = ?1)
+     GROUP BY m.id ORDER BY n DESC, m.id LIMIT 1`,
+    [como],
+  );
+  const semEla = await noBanco(
+    `SELECT m.id FROM memorias m WHERE m.situacao = 'publicada' AND m.visibilidade = 'todos' AND m.excluida_em IS NULL
+       AND NOT EXISTS (SELECT 1 FROM memoria_integrantes mi WHERE mi.memoria_id = m.id AND mi.integrante_id = ?1)
+       AND NOT EXISTS (SELECT 1 FROM reacoes re WHERE re.memoria_id = m.id AND re.pessoa = ?1 AND re.simbolo = 'estava')
+     ORDER BY m.id LIMIT 4`,
+    [como],
+  );
+  return { memoria: comConversa.id, semEla: semEla.map((m) => m.id) };
+}
+
+/** As linhas de cada gesto da conversa, como a página pede (src/lib/cliente/grupo.ts) */
+async function linhasDaConversa(como, quantas) {
+  const { memoria, semEla } = await conversa(como);
+  const pagina = await linhasDe(`/memorias/${memoria}`, como, CONVERSA_POR_PESSOA.abrir * quantas);
+  const origem = { Origin: BASE };
+  // Mandar mensagem: a conversa inteira da pessoa naquela memória, com a marca que a última resposta deu
+  const papo = await (await fetch(`${BASE}/memorias/${memoria}`, { headers: { cookie: `como=${como}` } })).text();
+  const publico = /data-papo[^>]*data-publico="([^"]*)"/.exec(papo)?.[1] || undefined;
+  const ditas = [];
+  let marca = '';
+  const mandar = async (vez) => {
+    ditas.push({ tipo: 'texto', texto: `Mensagem ${vez + 2} do dia 25.` });
+    return {
+      method: 'POST',
+      headers: { ...origem, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ memoria, por: como, publico, situacao: 'publicada', mensagens: ditas, marca, envio: crypto.randomUUID() }),
+    };
+  };
+  // A resposta traz os ids das mensagens e a marca nova: o fetch de linhasDe descarta o corpo, então a conta
+  // é refeita a cada vez pelo banco (as mensagens da pessoa e a marca de agora, que a página mostra)
+  const comIds = async (vez) => {
+    if (vez >= 0) {
+      const minhas = await noBanco(`SELECT rm.id FROM relato_mensagens rm JOIN relatos r ON r.id = rm.relato_id WHERE r.memoria_id = ?1 AND r.por = ?2 ORDER BY rm.ordem`, [memoria, como]);
+      minhas.forEach((m, i) => (ditas[i] = { id: m.id, ...ditas[i] }));
+      const html = await (await fetch(`${BASE}/memorias/${memoria}`, { headers: { cookie: `como=${como}` } })).text();
+      const marcas = JSON.parse((/data-marcas="([^"]*)"/.exec(html)?.[1] ?? '{}').replace(/&quot;/g, '"'));
+      marca = marcas[como] ?? '';
+    }
+    return mandar(vez);
+  };
+  const mensagem = await linhasDe('/api/relatos', como, CONVERSA_POR_PESSOA.mensagens * quantas, comIds);
+  // Reagir à memória (um toque marca, o seguinte desmarca: os dois acontecem)
+  const reagir = (simbolo, alvo) => async () => {
+    const dados = new FormData();
+    for (const [k, v] of Object.entries({ memoria: alvo, acao: 'reagir', simbolo, alvo: 'memoria', volta: `/memorias/${alvo}` })) dados.append(k, v);
+    return { method: 'POST', headers: { ...origem, Accept: 'application/json' }, body: dados };
+  };
+  const reacao = await linhasDe('/api/reacoes', como, CONVERSA_POR_PESSOA.reacoes * quantas, reagir('coracao', memoria));
+  // "Eu estava lá" e entrar em "Quem estava": uma memória diferente a cada vez
+  const estava = async (vez) => {
+    const alvo = semEla[vez + 1];
+    const dados = new FormData();
+    for (const [k, v] of Object.entries({ memoria: alvo, acao: 'reagir', simbolo: 'estava', alvo: 'memoria', volta: `/memorias/${alvo}` })) dados.append(k, v);
+    await fetch(`${BASE}/api/reacoes`, { method: 'POST', headers: { ...origem, Accept: 'application/json', cookie: `como=${como}` }, body: dados });
+    const entrar = new FormData();
+    for (const [k, v] of Object.entries({ memoria: alvo, acao: 'entrar', volta: `/memorias/${alvo}` })) entrar.append(k, v);
+    return { method: 'POST', headers: { ...origem, Accept: 'application/json' }, body: entrar };
+  };
+  // A reação "estava" é um pedido como o de reagir acima; o que se mede à parte é a entrada
+  const entrada = await linhasDe('/api/reacoes', como, CONVERSA_POR_PESSOA.estava * quantas, estava);
+  const editar = CONVERSA_POR_PESSOA.editar[como] ? await linhasDe(`/memorias/${memoria}/editar`, como, CONVERSA_POR_PESSOA.editar[como] * quantas) : 0;
+  return { memoria, pagina, mensagem, reacao, entrada, editar };
 }
 
 const formatar = (n) => Math.round(n).toLocaleString('pt-BR');
@@ -129,6 +230,14 @@ for (const { como, quantas, quem } of PESSOAS) {
   console.log(`  ${como.padEnd(8)} ${'busca, "Ver no Explorar"'.padEnd(30)} ${formatar(porExplorar).padStart(8)} linhas × ${BUSCAS_POR_PESSOA}`);
   partes.push({ parte: `A busca de ${quantas} ${quem}`, linhas: (porResultado * PEDIDOS_POR_BUSCA + porExplorar) * BUSCAS_POR_PESSOA * quantas });
   partes.push({ parte: `Fotos e retratos de ${quantas} ${quem}`, linhas: (porFoto * FOTOS_POR_PESSOA + porRetrato * RETRATOS_POR_PESSOA) * quantas });
+  const c = await linhasDaConversa(como, quantas);
+  const { abrir, mensagens, reacoes, estava, editar } = CONVERSA_POR_PESSOA;
+  console.log(`  ${como.padEnd(8)} ${`memória com conversa`.padEnd(30)} ${formatar(c.pagina).padStart(8)} linhas × ${abrir}   (${c.memoria})`);
+  console.log(`  ${como.padEnd(8)} ${'mandar mensagem'.padEnd(30)} ${formatar(c.mensagem).padStart(8)} linhas × ${mensagens}`);
+  console.log(`  ${como.padEnd(8)} ${'reagir'.padEnd(30)} ${formatar(c.reacao).padStart(8)} linhas × ${reacoes}`);
+  console.log(`  ${como.padEnd(8)} ${'"Eu estava lá" e entrar'.padEnd(30)} ${formatar(c.reacao + c.entrada).padStart(8)} linhas × ${estava}`);
+  if (editar[como]) console.log(`  ${como.padEnd(8)} ${'Editar memória (abrir)'.padEnd(30)} ${formatar(c.editar).padStart(8)} linhas × ${editar[como]}`);
+  partes.push({ parte: `A conversa de ${quantas} ${quem}`, linhas: (c.pagina * abrir + c.mensagem * mensagens + c.reacao * reacoes + (c.reacao + c.entrada) * estava + c.editar * (editar[como] ?? 0)) * quantas });
 }
 // A primeira página do modo TV da sala, com a ordem, e uma passagem do meio da ordem pela rota de uma memória
 const primeira = await linhasDe(MODO_TV, 'gui', 1);
