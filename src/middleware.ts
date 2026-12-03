@@ -4,6 +4,7 @@ import { defineMiddleware } from 'astro:middleware';
 import { ehServicoDeCopia, enderecoDeSaida, pessoaQuePede, semLogin, usuarioDaPessoa } from './lib/servidor/acesso';
 import { ambiente, definirPessoaDoPedido, guardarApelidosDoPedido, guardarTiposDoPedido, guardarVerComoDoPedido, noPedido, servidorTiming, tiposDoPedido, verComoDoPedido } from './lib/servidor/ambiente';
 import { ehNaoEncontradaSemPagina } from './lib/servidor/http';
+import { abrirLeiturasPorMarca } from './lib/servidor/guardado-por-marca';
 import { prepararBanco } from './lib/servidor/banco';
 import { respostaDaConfirmacao, respostaDaCopia } from './lib/servidor/copia';
 import { anotarCopiaMensal, aquecerOPedido, listarMeusApelidos, listarTipos, registrarAcesso } from './lib/servidor/repositorio';
@@ -53,6 +54,7 @@ const tratar: Parameters<typeof defineMiddleware>[0] = async (contexto, proximo)
   const apelidos = usaApelidosDeQuemOlha(caminho);
   const quem = await pessoaQuePede(contexto.request);
   definirPessoaDoPedido(quem);
+  if (quem && (caminho === '/' || caminho === '/explorar')) await abrirLeiturasPorMarca();
   if (quem) await aquecerOPedido(quem, comeco, { apelidos });
   const usuario = quem ? await usuarioDaPessoa(quem, comeco === 'arquivo') : undefined;
   if (!usuario) {

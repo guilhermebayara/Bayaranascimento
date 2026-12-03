@@ -308,6 +308,50 @@ describe.skipIf(!comSqlite)('a lista leve do Explorar', async () => {
   });
 
   // Achado A da revisão MEM-47: o pacote guardado nunca é mais velho que a marca da chave dele
+  it('os cartões do Início guardados equivalem à leitura anterior, por pessoa, visita, dia e carta', async () => {
+    const { banco, repo } = await bancoDe('gui');
+    banco.sqlite.prepare("UPDATE relatos SET so_para_nucleos = '[]' WHERE por = 'zz-pessoa'").run();
+    const { cartoesDoInicio } = await import('../src/lib/servidor/inicio-guardado');
+    await comCacheFalso(async guardados => {
+      for (const quem of LEITORES) {
+        const usuario = usuarioDe(banco, quem);
+        for (const dia of [24, 25]) for (const desde of [null, '2026-12-01 10:00:00']) for (const soCarta of [true, false]) {
+          const hoje = { ano: 2026, mes: 12, dia };
+          const antes = await repo.memoriasDoInicio(usuario, desde, hoje, { soCarta });
+          const ler = () => cartoesDoInicio(usuario, 'https://teste.invalid', desde, hoje, soCarta);
+          const n = guardados.size;
+          expect(await ler()).toEqual(antes);
+          expect(await ler()).toEqual(antes);
+          expect(guardados.size).toBe(n + 1);
+        }
+      }
+      const u = usuarioDe(banco, 'gui');
+      const hoje = { ano: 2026, mes: 12, dia: 25 };
+      const antes = await cartoesDoInicio(u, 'https://teste.invalid', null, hoje, false);
+      const foto = antes.fotos[0]!;
+      banco.sqlite.prepare("UPDATE memorias SET excluida_em = '2026-12-24' WHERE id = ?").run(foto.id);
+      const depois = await cartoesDoInicio(u, 'https://teste.invalid', null, hoje, false);
+      expect(depois.fotos.map(m => m.id)).not.toContain(foto.id);
+      expect(depois).toEqual(await repo.memoriasDoInicio(u, null, hoje));
+    });
+  });
+
+  it('uma gravação entre as duas leituras da marca impede guardar o resultado do aquecimento', async () => {
+    const { banco, repo, leve } = await bancoDe('gui');
+    const { abrirLeiturasPorMarca } = await import('../src/lib/servidor/guardado-por-marca');
+    const { noPedido } = await import('../src/lib/servidor/ambiente');
+    const u = usuarioDe(banco, 'gui');
+    await comCacheFalso(async guardados => {
+      await noPedido(new Request('https://teste.invalid/explorar'), async () => {
+        await abrirLeiturasPorMarca();
+        await repo.aquecerOPedido('gui', 'pagina', { apelidos: true });
+        banco.sqlite.prepare("UPDATE memorias SET titulo = 'Outra história' WHERE id = 'zz-rascunho'").run();
+        await leve.pacoteDoExplorar(u, 'https://teste.invalid');
+        expect(guardados.size).toBe(0);
+      });
+    });
+  });
+
   /** Um cache do data center de mentira, em memória, enquanto `fazer` roda. */
   async function comCacheFalso(fazer: (guardados: Map<string, string>) => Promise<void>) {
     const guardados = new Map<string, string>();

@@ -22,3 +22,5 @@ As regras estão em `src/lib/painel.ts`, com teste em `testes/painel-funcional.t
 - **O cartão "Na TV da sala"** aparece no Início de 24 a 26 de dezembro, antes de tudo, fora da primeira visita (quando a tela é só a carta), e a carta ganha "Ver na TV". As regras estão em ["Explorar"](explorar.md#explorar), "A TV da sala". O `?hoje=` mostra o cartão antes do Natal fora da produção.
 
 Origem: [histórico, "Início (painel pessoal)"](../historico/decisoes-ate-2026-11-17.md#início-painel-pessoal); [depois de 17/11](../historico/decisoes-depois-de-2026-11-17.md#início-painel-pessoal); visual: ["Grupo 2: pessoal"](../historico/visual-ate-2026-11-17.md#grupo-2-pessoal).
+
+Os cartões de memórias e as contagens do Início ficam no cache interno por pessoa e pela marca do acervo. A chave inclui o dia efetivo em São Paulo (ou o do simulador), o instante a partir do qual contar novidades e se a visita pede só a carta. Cada abertura lê e grava a visita. Aniversários, texto da carta, avisos e relatos recentes são resolvidos no pedido.

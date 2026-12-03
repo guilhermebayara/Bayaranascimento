@@ -111,7 +111,7 @@ describe('relato em nome de quem só existe num laço privado', () => {
       const inicio = repositorio.search(new RegExp(`(export )?async function ${consulta}\\(`));
       expect(inicio, consulta).toBeGreaterThan(-1);
       const corpo = repositorio.slice(inicio, repositorio.indexOf('\n}\n', inicio));
-      expect(corpo, consulta).toContain('veORelato(');
+      expect(corpo, consulta).toContain(consulta === 'acessoAoAudio' ? 'sqlVeORelato(' : 'veORelato(');
     }
   });
 });

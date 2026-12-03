@@ -19,6 +19,7 @@ type Resultado = Awaited<ReturnType<ComandoDoBanco['all']>>;
 interface Pedido {
   homologa: boolean;
   tipos?: readonly Tipo[];
+  marcaAntesDoAquecimento?: number | null;
   apelidos?: ReadonlyMap<string, string>;
   /** A pessoa vista pelo "Ver como", só onde ele existe (guardarVerComoDoPedido) */
   verComo?: string;
@@ -105,6 +106,15 @@ export function noPedido<T>(request: Request, tratar: () => T): T {
 export function definirPessoaDoPedido(pessoa: string | undefined): void {
   const pedido = doPedido.getStore();
   if (pedido) pedido.pessoa = pessoa;
+}
+
+export function guardarMarcaAntesDoAquecimento(marca: number | null): void {
+  const pedido = doPedido.getStore();
+  if (pedido) pedido.marcaAntesDoAquecimento = marca;
+}
+
+export function marcaAntesDoAquecimento(): number | null | undefined {
+  return doPedido.getStore()?.marcaAntesDoAquecimento;
 }
 
 /** O que o pedido em curso fez no banco até agora. */

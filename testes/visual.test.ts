@@ -230,7 +230,7 @@ describe('conceito', () => {
   it('o painel é só de quem olha: lê as regras de src/lib/painel.ts e só memória publicada', () => {
     // docs/regras/inicio.md, "Início (painel pessoal)". A tela não refaz as regras.
     const painel = tela('pages/index.astro');
-    for (const regra of ['chegarAoPainel', 'aniversarios', 'memoriasDoInicio']) expect(painel).toContain(`${regra}(`);
+    for (const regra of ['chegarAoPainel', 'aniversarios', 'cartoesDoInicio']) expect(painel).toContain(`${regra}(`);
     expect(painel).not.toContain('listarMemorias(');
     // contar-no-banco compara a regra; mem7-inicio desenha a página com o banco e exige cada cartão no HTML.
     expect(painel).toContain('const naMesa = inicio.naMesa;');
