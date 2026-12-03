@@ -11,6 +11,8 @@ import '../visual/telas/tv.css';
 import '../visual/telas/lista.css';
 import '../visual/telas/busca.css';
 import Visual from '../layouts/Visual.astro';
+import CartaoDaNavegacao from '../components/visual/CartaoDaNavegacao.astro';
+import BarraDeNavegacao from '../components/navegacao/BarraDeNavegacao.astro';
 import Palco from '../components/explorar/Palco.astro';
 import PalcoDaTv from '../components/explorar/PalcoDaTv.astro';
 import { SEM_FILTRO, ancoraDaMemoria, enderecoDoExplorar, lerFiltros, lerForma, lerPassar, lerFotosDoMural, temFiltro } from '../lib/explorar';
@@ -110,6 +112,16 @@ const titulo = forma === 'tv' ? 'Modo TV' : (leve?.tela.titulo ?? 'Explorar');
   {leve && <Fragment set:html={leve.tela.html} />}
   {/* A lista leve, para o celular desenhar cada troca sem pedir a página (src/lib/cliente/explorar-leve.ts) */}
   {leve && <script type="application/json" data-lista-leve set:html={leve.celular} />}
+  {
+    /* "Como ver e filtrar", no celular (MEM-50, B4): o cartão nasce da barra, com Memórias marcada na base. O
+       conteúdo vem do <template data-como-ver> da região, a cada troca (src/lib/cliente/explorar-troca.ts) */
+    leve && (
+      <CartaoDaNavegacao id="como-ver" titulo="Como ver e filtrar">
+        <div class="como-ver__corpo" data-como-ver-corpo />
+        <BarraDeNavegacao slot="base" secao="explorar" caminho="/explorar" volta={encodeURIComponent(Astro.url.pathname + Astro.url.search)} noCartao="memorias" />
+      </CartaoDaNavegacao>
+    )
+  }
 </Visual>
 
 <script>

@@ -105,6 +105,8 @@ const TELAS = [
   { nome: 'familia', url: '/familia', como: 'giovanna' },
   { nome: 'avisos', url: '/avisos', como: 'giovanna' },
   { nome: 'cartao-familia', url: '/', como: 'giovanna', antes: async (p) => { await p.locator('[data-abrir-cartao="familia"]').filter({ visible: true }).first().evaluate((a) => a.click()); await p.waitForTimeout(400); } },
+  // “Como ver e filtrar” só existe no celular; no computador, a tela é o Explorar com os controles à vista
+  { nome: 'cartao-como-ver', url: '/explorar', como: 'giovanna', antes: async (p) => { const b = p.locator('.como-ver').filter({ visible: true }); if (await b.count()) { await b.first().evaluate((a) => a.click()); await p.waitForTimeout(400); } } },
   { nome: 'cartao-voce', url: '/', como: 'giovanna', antes: async (p) => { await p.locator('.topo__voce').click(); await p.waitForTimeout(400); } },
   { nome: 'cartao-sino', url: '/', como: 'giovanna', antes: async (p) => { await p.locator('.topo__sino').click(); await p.waitForTimeout(400); } },
   { nome: 'explorar-procurado', url: '/explorar?ver=lista&q=natal', como: 'elizete' },

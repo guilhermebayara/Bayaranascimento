@@ -17,7 +17,8 @@ const cartao = (id: string) => esqueleto.slice(esqueleto.indexOf(`<CartaoDaNaveg
 describe('a barra do celular', () => {
   it('os cinco itens, nesta ordem: Início, Memórias, Contar, Procurar e Família, cada um com ícone e palavra', () => {
     const palavras = [...barra.matchAll(/<ItemDaBarra [^>]*simbolo="(\w+)" palavra="([^"]+)"/g)].map((m) => m[2]);
-    expect(palavras.slice(0, 5)).toEqual(['Início', 'Memórias', 'Contar', 'Procurar', 'Família']);
+    // Memórias e Família aparecem duas vezes no código (na página e na base do cartão de onde nasceram)
+    expect([...new Set(palavras)]).toEqual(['Início', 'Memórias', 'Contar', 'Procurar', 'Família']);
     const item = ler('src/components/visual/ItemDaBarra.astro');
     expect(item).toMatch(/<Simbolo id=\{simbolo\} \/>/);
     expect(item).toMatch(/class="barra__palavra">\{palavra\}/);

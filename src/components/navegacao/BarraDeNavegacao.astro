@@ -1,8 +1,9 @@
 ---
 // A barra de navegação do celular (MEM-50): Início · Memórias · Contar · Procurar · Família, nesta ordem.
 // "Procurar" abre a folha da busca e "Família" abre o cartão Família (src/lib/cliente/cartoes.ts); sem
-// script, os dois levam às páginas /busca e /familia. Dentro do cartão Família, a mesma barra fica na base
-// dele, com Família marcada, e Família fecha o cartão.
+// script, os dois levam às páginas /busca e /familia. Dentro de um cartão que nasce da barra (Família, e
+// "Como ver e filtrar" no Explorar do celular), a mesma barra fica na base dele, com o item de onde ele
+// nasceu marcado, e esse item fecha o cartão.
 import Barra from '../visual/Barra.astro';
 import ItemDaBarra from '../visual/ItemDaBarra.astro';
 import { SECOES_DA_FAMILIA, SECOES_DE_MEMORIAS, marcaDoItem, type Secao } from '../../lib/navegacao';
@@ -12,22 +13,28 @@ interface Props {
   caminho: string;
   /** A página de agora, para a busca saber para onde voltar */
   volta: string;
-  /** A barra que fica na base do cartão Família */
-  noCartao?: boolean;
+  /** A barra que fica na base de um cartão: o item de onde ele nasceu */
+  noCartao?: 'familia' | 'memorias';
 }
 
-const { secao, caminho, volta, noCartao = false } = Astro.props;
-// No cartão Família, só Família fica marcada: a barra mostra de onde o cartão nasceu
+const { secao, caminho, volta, noCartao } = Astro.props;
+// No cartão, só o item de onde ele nasceu fica marcado: a barra mostra de onde o cartão veio
 const marca = (href: string, secoes: readonly Secao[] = []) => (noCartao ? undefined : marcaDoItem(href, caminho, secao, secoes));
 ---
 
-<Barra tipo="navegacao" rotulo={noCartao ? 'Navegação principal, no cartão Família' : 'Navegação principal'} flutuante={!noCartao}>
+<Barra tipo="navegacao" rotulo={noCartao ? `Navegação principal, no cartão ${noCartao === 'familia' ? 'Família' : '“Como ver e filtrar”'}` : 'Navegação principal'} flutuante={!noCartao}>
   <ItemDaBarra href="/" simbolo="inicio" palavra="Início" atual={marca('/')} />
-  <ItemDaBarra href="/explorar" simbolo="memorias" palavra="Memórias" atual={marca('/explorar', SECOES_DE_MEMORIAS)} />
+  {
+    noCartao === 'memorias' ? (
+      <ItemDaBarra href="/explorar" simbolo="memorias" palavra="Memórias" atual="true" data-fechar-cartao />
+    ) : (
+      <ItemDaBarra href="/explorar" simbolo="memorias" palavra="Memórias" atual={marca('/explorar', SECOES_DE_MEMORIAS)} />
+    )
+  }
   <ItemDaBarra href="/nova" simbolo="contar" palavra="Contar" atual={!noCartao && secao === 'nova' ? 'page' : undefined} destaque />
   <ItemDaBarra href={`/busca?volta=${volta}`} simbolo="procurar" palavra="Procurar" atual={!noCartao && caminho === '/busca' ? 'page' : undefined} data-abrir-busca />
   {
-    noCartao ? (
+    noCartao === 'familia' ? (
       <ItemDaBarra href="/familia" simbolo="familia" palavra="Família" atual="true" data-fechar-cartao />
     ) : (
       <ItemDaBarra href="/familia" simbolo="familia" palavra="Família" atual={marca('/familia', SECOES_DA_FAMILIA)} data-abrir-cartao="familia" />

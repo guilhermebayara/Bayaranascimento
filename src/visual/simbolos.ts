@@ -53,6 +53,13 @@ export const SIMBOLOS = [
   { id: 'sair', nome: 'Sair', desenho: '<path d="M14 4.5H5.5v15H14"/><path d="M10 12h10"/><path d="M16.5 8.5 20 12l-3.5 3.5"/>' },
   { id: 'seguir', nome: 'Seguir', desenho: '<path d="M9.5 6l6 6-6 6"/>' },
   { id: 'voltar', nome: 'Voltar', desenho: '<path d="M14.5 6l-6 6 6 6"/>' },
+  // As formas de ver e o que mais o cartão "Como ver e filtrar" traz (MEM-50, B4, Gui, 3/12)
+  { id: 'linha-do-tempo', nome: 'Linha do tempo', desenho: '<path d="M5.5 4v16"/><circle cx="5.5" cy="7.5" r="2"/><circle cx="5.5" cy="16.5" r="2"/><path d="M10.5 7.5h9"/><path d="M10.5 12h6"/><path d="M10.5 16.5h9"/>' },
+  { id: 'lista', nome: 'Lista', desenho: '<path d="M4 6.5h2"/><path d="M9 6.5h11"/><path d="M4 12h2"/><path d="M9 12h11"/><path d="M4 17.5h2"/><path d="M9 17.5h11"/>' },
+  { id: 'capitulos', nome: 'Capítulos', desenho: '<path d="M5 3.5h13.5v17H5z"/><path d="M8.5 3.5v17"/><path d="M11.5 9h4"/><path d="M11.5 12.5h4"/>' },
+  { id: 'filtrar', nome: 'Filtrar', desenho: '<path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/>' },
+  { id: 'ao-acaso', nome: 'Ao acaso', desenho: '<path d="M4.5 4.5h15v15h-15z"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="12" cy="12" r="1"/>' },
+  { id: 'tv', nome: 'TV', desenho: '<path d="M3.5 5.5h17v11.5h-17z"/><path d="M8.5 20.5h7"/>' },
 ] as const satisfies readonly Simbolo[];
 
 export type IdDoSimbolo = (typeof SIMBOLOS)[number]['id'];

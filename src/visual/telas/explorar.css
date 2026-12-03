@@ -116,9 +116,6 @@
   padding-top: 0;
   border-top: 0;
 }
-.linha__capa--explorar .controle__nome--decadas {
-  order: 7;
-}
 
 /* "Filtros": o nome, quantos estão ligados e o sinal de abrir, que vira xis aberto */
 .filtros > summary {
@@ -1645,4 +1642,222 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
   .mural[data-tamanho='grandes'] {
     --colunas: 5;
   }
+}
+
+/* --- "Como ver e filtrar", no celular (MEM-50, conceito B4 do Gui, 3/12) -------------------------------
+   Em 390 px, o alto do Explorar tinha sete camadas de controle antes da primeira memória. Com o script, no
+   celular, elas viram um botão só, na largura inteira, com o resumo do que está valendo; o toque abre o
+   cartão que nasce da barra (o modelo do cartão Família), com a barra na base. Sem script, ficam os
+   controles de sempre. No computador e na TV, nada muda: os controles continuam à vista. */
+.como-ver,
+.linha__nome-celular {
+  display: none;
+}
+@media (max-width: 61.99rem) {
+  /* O alto: só "Memórias" e, colada, a conta. A assinatura sai daqui (fica no Início e no rodapé) e continua
+     como o título da página para o leitor de tela */
+  .linha__nome-celular {
+    display: block;
+    order: -2;
+    margin: 0;
+    font-family: var(--serifa);
+    font-size: var(--t-titulo-2);
+    line-height: 1;
+  }
+  .linha__capa--explorar .assinatura {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html.com-troca .linha__capa--explorar .linha__conta {
+    order: -1;
+    margin-top: var(--e-1);
+    font-family: var(--grotesca);
+    font-size: var(--t-pequeno);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--tinta-suave);
+  }
+  /* O botão fala a língua da barra de onde o cartão nasce: o branco, o fio, a sombra do bilhete e os cantos
+     bem redondos, com o símbolo na pílula, como o item da barra */
+  html.com-troca .como-ver {
+    display: flex;
+    order: 0;
+    align-items: center;
+    gap: var(--e-3);
+    width: 100%;
+    min-height: 4rem;
+    margin-top: var(--e-5);
+    padding: var(--e-2) var(--e-4) var(--e-2) var(--e-2);
+    border: 1px solid var(--fio);
+    border-radius: var(--raio-barra);
+    background: var(--branco);
+    box-shadow: var(--sombra-bilhete);
+    color: var(--tinta);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html.com-troca .como-ver:active {
+    scale: 0.99;
+  }
+  /* O que o botão substitui: as famílias, as abas com as saídas e a ordem. Os filtros abrem por ele, no alto
+     da página, e somem de novo quando fecham */
+  html.com-troca .controles__familias,
+  html.com-troca .controles__formas,
+  html.com-troca .controles__ferramentas > .ordenar {
+    display: none;
+  }
+  html.com-troca .controles__ferramentas:not(:has(> .filtros[open])) {
+    display: none;
+  }
+}
+.como-ver__icone,
+.como-ver__forma-icone {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 2.5rem;
+  border-radius: var(--raio-pilula);
+  background: var(--papel);
+  font-size: 1.375rem;
+}
+.como-ver .simbolo,
+.como-ver__corpo .simbolo {
+  display: block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+.como-ver__texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.como-ver__nome {
+  font-weight: 600;
+}
+.como-ver__resumo {
+  color: var(--tinta-suave);
+  font-size: var(--t-pequeno);
+  line-height: 1.3;
+}
+.como-ver__seta {
+  color: var(--tinta-suave);
+  font-size: 1.125rem;
+}
+
+/* O cartão: as partes, cada uma com o nome em mono colado nela. A escolha de agora tem a marca do item ativo
+   da barra (a pílula amarela com o contorno de tinta), e não depende só da cor */
+.como-ver__corpo {
+  display: grid;
+  gap: var(--e-5);
+  /* A primeira parte se afasta do título do cartão: o nome dela fica colado no que nomeia */
+  margin-top: var(--e-5);
+}
+.como-ver__parte {
+  display: grid;
+  gap: var(--e-2);
+}
+.como-ver__parte > h3 {
+  margin: 0;
+}
+.como-ver__formas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e-2);
+}
+.como-ver__forma {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--e-2);
+  min-height: var(--toque);
+  padding: var(--e-3);
+  border: 1px solid var(--fio);
+  border-radius: var(--raio-barra);
+  background: var(--branco);
+  color: var(--tinta);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.como-ver__forma-nome {
+  font-weight: 600;
+  line-height: 1.2;
+}
+.como-ver__forma-sobre {
+  margin-top: calc(-1 * var(--e-1));
+  color: var(--tinta-suave);
+  font-size: var(--t-ficha);
+  line-height: 1.3;
+}
+.como-ver__forma[aria-current] {
+  border-color: var(--tinta);
+  box-shadow: inset 0 0 0 1px var(--tinta);
+}
+.como-ver__forma[aria-current] .como-ver__forma-icone {
+  background: var(--pastel);
+  box-shadow: inset 0 0 0 2px var(--tinta);
+}
+.como-ver__familias,
+.como-ver__ordens {
+  padding: 0;
+}
+.como-ver__ordens a::before {
+  display: none;
+}
+.como-ver__ordens a {
+  padding-inline: 1em;
+}
+.como-ver__familias a[aria-current],
+.como-ver__ordens a[aria-current] {
+  box-shadow: inset 0 0 0 2px var(--tinta);
+  font-weight: 600;
+}
+.como-ver__mais {
+  margin: 0;
+  padding: 0;
+  border-top: var(--traco) solid var(--fio);
+  list-style: none;
+}
+.como-ver__mais li + li {
+  border-top: var(--traco) solid var(--fio);
+}
+.como-ver__linha {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  width: 100%;
+  min-height: 3rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.como-ver__linha-icone {
+  font-size: 1.25rem;
+}
+.como-ver__linha-nome {
+  flex: 1;
+}
+.como-ver__ligados {
+  font-family: var(--mono);
+  font-size: var(--t-ficha);
+  color: var(--tinta-suave);
+}
+/* O foco do teclado acompanha os cantos redondos (o foco de base, em base.css, quadra os cantos) */
+html .como-ver:focus-visible,
+html .como-ver__forma:focus-visible {
+  border-radius: var(--raio-barra);
 }
