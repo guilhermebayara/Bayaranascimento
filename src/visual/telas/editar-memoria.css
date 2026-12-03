@@ -64,26 +64,6 @@
   rotate: 0deg;
 }
 
-/* O título e o tipo num bloco na cor do tipo, como a abertura da memória; a cor muda junto com o tipo */
-.pagina-de-formulario .editar__abertura {
-  padding: var(--e-5);
-  border-radius: var(--raio-bloco);
-  background: var(--tipo-pastel);
-}
-/* A pergunta fica dentro do bloco, e não montada na borda dele, como a legenda faria */
-.pagina-de-formulario .editar__abertura > legend {
-  float: left;
-  width: 100%;
-}
-.pagina-de-formulario .editar__campo-do-titulo input {
-  font-family: var(--serifa);
-  font-variation-settings: var(--serifa-ajustes);
-  font-weight: var(--serifa-peso);
-  font-size: var(--t-titulo-3);
-  letter-spacing: var(--aperto-titulo);
-  line-height: 1.15;
-}
-
 /* --- As fotos em fila, cada uma com a legenda, a escolha da linha do tempo e a ordem ---------------- */
 
 .pagina-de-formulario .editar-fotos:empty {
@@ -244,27 +224,6 @@
   }
 }
 
-/* Com o mouse, a lista das partes acompanha a rolagem, e "Salvar" fica preso embaixo da tela (Gui, 2/12). A barra
-   é presa dentro do formulário: no fim da página ela volta ao lugar dela, depois de "Quem pode ver?", e não cobre
-   nada. Para o campo com foco nunca ficar atrás dela, a rolagem do foco desconta a altura da barra
-   (scroll-padding-bottom, com a altura que o script mede). No toque, nada fica preso: a banda do Safari do iPhone
-   (docs/visual.md, "Cuidados que custaram tempo"), e "Salvar" fica no fim da página. */
-@media (hover: hover) and (pointer: fine) {
-  /* --barra-do-salvar: a altura da barra, que o script mede; antes dele, uma barra de um botão */
-  :root:has(.editar__barra:not([hidden])) {
-    --barra-do-salvar: 7rem;
-    scroll-padding-bottom: calc(var(--barra-do-salvar) + var(--e-5));
-  }
-  .pagina-de-formulario .editar__barra {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    max-width: none;
-    padding-block: var(--e-3) var(--e-4);
-    border-top: 1px solid var(--fio);
-    background: var(--papel);
-  }
-}
 @media (min-width: 62rem) and (hover: hover) and (pointer: fine) {
   .pagina-de-formulario .editar > .editar__indice {
     position: sticky;

@@ -3,6 +3,7 @@ import Janela from '../components/conversa/Janela.astro';
 import { fontesDaFoto } from '../lib/copias-das-fotos';
 import { conversaDosRelatos } from '../lib/servidor/conversa';
 import { situacaoDaTranscricaoAgora } from '../lib/servidor/transcricao';
+import '../visual/telas/editar-memoria.css';
 import Pagina from '../components/formularios/Pagina.astro';
 import CampoData from '../components/CampoData.astro';
 import QuemEstava from '../components/QuemEstava.astro';
@@ -15,6 +16,7 @@ import { podeEditarMemoria, podeExcluirMemoria, podeRemoverFoto } from '../lib/s
 import ZonaDePerigo from '../components/visual/ZonaDePerigo.astro';
 import Segmentado from '../components/visual/Segmentado.astro';
 import LinhaDeEstado from '../components/visual/LinhaDeEstado.astro';
+import BarraDeAcoes from '../components/formularios/BarraDeAcoes.astro';
 import SemScript from '../components/formularios/SemScript.astro';
 import { familiasDe, listarAudiosDosRelatos, listarCapitulos, listarCasais, contarMemoriasPorTipo, listarFiliacoes, listarIntegrantesQueVe, listarNucleos, listarRelatos, listarTemasVisiveis, obterMemoria } from '../lib/servidor/repositorio';
 
@@ -125,9 +127,6 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       }
     </p>
     <p class="em-frase__passo" data-passo-feito aria-hidden="true" data-so-com-script hidden></p>
-    {/* A linha de estado no alto, com a frase (resposta 2 do Gui no conceito, 30/11/2026): o rascunho que cada
-        "Continuar" guarda */}
-    <LinhaDeEstado lugar="alto" escondida />
   </header>
   {/* Um caminho só de gravação (4A): a ficha grava só com script. Sem ele, no lugar do formulário, o recado,
       que a página traz de saída e o script tira quando carrega */}
@@ -135,9 +134,10 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
   <form class="formulario em-frase" data-formulario-memoria data-id={memoria?.id ?? ''} data-versao={memoria?.versao} novalidate hidden data-espera-o-script>
     {/* Uma pergunta principal por etapa, e as opcionais depois das que contam a memória (QA de UX, 16/11/2026) */}
     <section data-etapa="O que aconteceu">
-    <fieldset>
+    {/* O título e o tipo, no bloco na cor do tipo, a mesma peça de "Editar memória" (MEM-50, parte 2) */}
+    <fieldset class="editar__abertura" data-bloco-do-tipo style={memoria ? estiloDoTipo(memoria.tipo) : undefined}>
       <legend>O que aconteceu?</legend>
-      <label class="campo">
+      <label class="campo editar__campo-do-titulo">
         <span>Título</span>
         <input type="text" name="titulo" required maxlength="120" autocomplete="off" value={memoria?.titulo ?? ''} placeholder="Ex.: Casamento da Giovanna" />
       </label>
@@ -238,14 +238,18 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         Escolher fotos
         <input type="file" accept="image/*" multiple data-escolher-fotos class="oculto-visualmente" />
       </label>
-      <ul class="fotos-enviadas" data-fotos>
+      <ul class="fotos-enviadas editar-fotos" data-fotos>
         {
           (memoria?.fotos ?? []).map((foto) => (
-            <li class="foto-enviada" data-foto-id={foto.id} data-mostrada>
+            <li class="foto-enviada foto-em-fila" data-foto-id={foto.id} data-mostrada>
               {/* As fotos que a página mostrava: só sai da memória a que a pessoa viu e tirou (Y3 do PR #160) */}
               <input type="hidden" name="fotosMostradas" value={foto.id} />
-              <div class="foto__papel">{foto.chave ? <img {...fontesDaFoto(foto, 'pequena', '160px')} alt="" /> : <div class="foto__reserva">Foto de exemplo</div>}</div>
-              <div class="foto-enviada__campos">
+              {/* A mesma peça das fotos de "Editar memória" (MEM-50, parte 2): a foto, a legenda, a linha do tempo e
+                  "Tirar foto" */}
+              <div class="foto-em-fila__foto">
+                <div class="foto__papel">{foto.chave ? <img {...fontesDaFoto(foto, 'pequena', '120px')} alt="" /> : <div class="foto__reserva">Foto de exemplo</div>}</div>
+              </div>
+              <div class="foto-em-fila__campos">
                 <label class="campo">
                   <span>Legenda</span>
                   <input type="text" data-legenda maxlength="200" value={foto.legenda ?? ''} />
@@ -254,12 +258,14 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
                   <input type="radio" name="fotoPrincipal" value={foto.id} checked={foto.principal} />
                   <span>Usar na linha do tempo</span>
                 </label>
+              </div>
+              <div class="foto-em-fila__acoes">
                 {podeRemoverFoto(usuario, foto.enviadaPor).ok ? (
-                  <button type="button" class="botao botao--leve" data-remover>
-                    Remover foto
+                  <button type="button" class="acao acao--quieta" data-remover>
+                    Tirar foto
                   </button>
                 ) : (
-                  <p class="dica">Só quem enviou e os administradores podem remover.</p>
+                  <p class="dica foto-em-fila__so-quem">Só quem enviou e os administradores tiram.</p>
                 )}
               </div>
             </li>
@@ -409,11 +415,14 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         guarda a etapa como rascunho, e na última "Publicar memória": o botão de salvar o rascunho saiu e
         virou a linha de estado (resposta 1A do Gui à crítica dos formulários, 30/11/2026). A memória publicada
         se edita em "Editar memória" (MEM-43), numa tela só, com "Salvar" */}
-    <div class="acoes acoes--etapas">
+    {/* A barra de ações (MEM-50, parte 2): "Voltar", a ação da etapa e a linha de estado colada em cima, com o
+        rascunho que cada "Continuar" guarda (antes, a linha morava no alto, com a frase) */}
+    <BarraDeAcoes class="acoes--etapas">
+      <LinhaDeEstado slot="estado" lugar="acoes" escondida />
       <button type="button" class="botao botao--leve" data-etapa-voltar>Voltar</button>
       <button type="button" class="botao" data-etapa-continuar>Continuar</button>
       <button type="submit" class="botao" data-salvar="publicada" data-so-no-fim>Publicar memória</button>
-    </div>
+    </BarraDeAcoes>
   </form>
 
   {/* A zona de perigo (pedido do Gui, 17/11/2026): o que apaga fica junto, no fim, longe do salvar.
@@ -468,7 +477,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     // --- A linha de estado, no alto, com a frase (respostas 1A, 6 e 2 do Gui, 30/11/2026) -------------
     // Rascunho é um estado, sem botão: cada passo adiante guarda ("Continuar", o Enter, a ida pela frase e a
     // seta da janela do relato), e a linha diz em que pé está.
-    const linha = linhaFixa(document.querySelector<HTMLElement>('[data-linha-de-estado="alto"]')!);
+    const linha = linhaFixa(document.querySelector<HTMLElement>('[data-linha-de-estado="acoes"]')!);
     linha.repouso(form.dataset.id ? 'guardado' : 'pendente', form.dataset.id ? LINHA.rascunhoAberto : LINHA.semNada);
     // A linha de avisos do formulário, e não a da janela do relato, que vem antes na página e mora numa etapa
     // escondida: com ela, "Dê um título…" e "Não consegui salvar." ficavam fora da vista (revisão Z2)
@@ -799,11 +808,13 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     form.addEventListener('click', () => setTimeout(acompanharLogo));
     acompanhar();
 
-    // "Outro" abre um campo para dizer o que foi
+    // "Outro" abre um campo para dizer o que foi, e o bloco do título acompanha a cor do tipo escolhido
     const campoOutro = form.querySelector<HTMLElement>('[data-tipo-outro]');
+    const blocoDoTipo = form.querySelector<HTMLElement>('[data-bloco-do-tipo]');
     for (const radio of form.querySelectorAll<HTMLInputElement>('input[name="tipo"]')) {
       radio.addEventListener('change', () => {
         if (campoOutro) campoOutro.hidden = radio.value !== 'outro';
+        blocoDoTipo?.setAttribute('style', radio.closest('label')?.getAttribute('style') ?? '');
       });
     }
 
@@ -883,15 +894,15 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       for (const arquivo of arquivos) {
         const marca = `nova-${proximaFoto++}`;
         const item = document.createElement('li');
-        item.className = 'foto-enviada';
+        item.className = 'foto-enviada foto-em-fila';
         item.dataset.estado = 'enviando';
         item.innerHTML = `
-          <div class="foto__papel"><div class="foto__reserva">Enviando…</div></div>
-          <div class="foto-enviada__campos">
+          <div class="foto-em-fila__foto"><div class="foto__papel"><div class="foto__reserva">Enviando…</div></div></div>
+          <div class="foto-em-fila__campos">
             <label class="campo"><span>Legenda</span><input type="text" data-legenda maxlength="200" /></label>
             <label class="marcar"><input type="radio" name="fotoPrincipal" value="${marca}" /><span>Usar na linha do tempo</span></label>
-            <button type="button" class="botao botao--leve" data-remover>Remover foto</button>
-          </div>`;
+          </div>
+          <div class="foto-em-fila__acoes"><button type="button" class="acao acao--quieta" data-remover>Tirar foto</button></div>`;
         listaFotos.append(item);
         form.dispatchEvent(new Event('change'));
         if (!form.querySelector('input[name="fotoPrincipal"]:checked')) {

@@ -1,4 +1,5 @@
 ---
+import BarraDeAcoes from '../../components/formularios/BarraDeAcoes.astro';
 // Os centros da árvore (onda 2, decisão do Gui de 17/11/2026): de quem é a linha direta quando a
 // árvore abre, para todo mundo. "Partir de" continua para todos. Regras em src/lib/centros-da-arvore.ts.
 import Pagina from '../../components/formularios/Pagina.astro';
@@ -59,9 +60,10 @@ const ORDINAIS = ['Primeira pessoa', 'Segunda pessoa', 'Terceira pessoa', 'Quart
         </label>
       ))}
       <p class="dica">Até {MAXIMO_DE_CENTROS} pessoas. Só aparece quem tem pais, filhos ou casal no acervo.</p>
-      <div class="acoes">
+      <BarraDeAcoes>
+        <a class="botao botao--leve acoes__saida" href="/admin">Voltar</a>
         <button class="botao" type="submit">Salvar os centros</button>
-      </div>
+      </BarraDeAcoes>
     </form>
     {!ehPadrao && (
       <form method="post" action="/api/ajustes" class="acoes">

@@ -374,8 +374,8 @@ describe('salto por década', () => {
 describe('cadastro de laços depois da sessão H', () => {
   const editar = fonte('src/pages/pessoas/[id]/editar.astro');
   const css = readFileSync('src/visual/telas/formulario.css', 'utf8');
-  it('o seguir da pergunta ("Continuar") fica na linha da ação principal, logo embaixo dos campos', () => {
-    const acoes = editar.slice(editar.indexOf('<div class="acoes acoes--pergunta">'), editar.indexOf('</form>', editar.indexOf('<div class="acoes acoes--pergunta">')));
+  it('o seguir da pergunta ("Continuar") fica na linha da ação principal, na barra de ações (MEM-50, parte 2)', () => {
+    const acoes = editar.slice(editar.indexOf('<BarraDeAcoes class="acoes--pergunta">'), editar.indexOf('</form>', editar.indexOf('<BarraDeAcoes class="acoes--pergunta">')));
     expect(acoes).toContain('>Adicionar</button>');
     expect(acoes).toContain('data-seguir>Continuar</a>');
   });

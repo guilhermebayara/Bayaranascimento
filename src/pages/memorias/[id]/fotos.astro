@@ -1,8 +1,10 @@
 ---
+import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
 // "Acrescentar fotos" (resposta do Gui ao PR #51, 17/11/2026): um atalho para quem vê a memória mandar
 // fotos sem escrever relato, pela mesma peça do passo de fotos do relato (src/lib/cliente/fotos.ts). A
 // foto entra no fim da ordem, sem trocar a principal, e só entram fotos que a própria pessoa enviou
 // (acrescentarFotos, em src/lib/servidor/repositorio.ts). Só com script, como as fotos da memória.
+import '../../../visual/telas/editar-memoria.css';
 import Pagina from '../../../components/formularios/Pagina.astro';
 import { formatarData } from '../../../lib/datas';
 import { obterMemoria } from '../../../lib/servidor/repositorio';
@@ -26,7 +28,7 @@ if (memoria.situacao === 'rascunho') return Astro.redirect(`/nova?id=${memoria.i
         Escolher fotos
         <input type="file" accept="image/*" multiple data-escolher-fotos class="oculto-visualmente" />
       </label>
-      <ul class="fotos-enviadas" data-fotos></ul>
+      <ul class="fotos-enviadas editar-fotos" data-fotos></ul>
       <p class="situacao" data-situacao-fotos role="status" aria-live="polite"></p>
       <noscript>
         <p class="recado">Para enviar fotos, o navegador precisa estar com o JavaScript ligado.</p>
@@ -34,10 +36,10 @@ if (memoria.situacao === 'rascunho') return Astro.redirect(`/nova?id=${memoria.i
     </fieldset>
 
     <p class="situacao" data-situacao role="status" aria-live="polite"></p>
-    <div class="acoes">
+    <BarraDeAcoes>
+      <a class="botao botao--leve acoes__saida" href={`/memorias/${memoria.id}`}>Voltar</a>
       <button type="submit" class="botao" data-salvar>Acrescentar fotos</button>
-      <a class="botao botao--leve" href={`/memorias/${memoria.id}`}>Voltar para a memória</a>
-    </div>
+    </BarraDeAcoes>
   </form>
 </Pagina>
 

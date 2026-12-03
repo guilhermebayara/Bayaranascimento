@@ -487,7 +487,7 @@ describe.skipIf(!B)('Z2 no navegador', () => {
   // estado. Os casos de antes acionavam "Salvar rascunho" e o formulário comum sem script; agora conferem o
   // "Continuar" que guarda, a linha, o código da intenção e a tela de quando o script não carrega.
   const linhaDoAlto = (pagina: Pagina) =>
-    pagina.locator('[data-linha-de-estado="alto"]').evaluate((e: HTMLElement) => ({
+    pagina.locator('[data-linha-de-estado="acoes"]').evaluate((e: HTMLElement) => ({
       estado: e.dataset.estado,
       visivel: !e.hidden && e.getBoundingClientRect().height > 0,
       texto: e.querySelector('[data-estado-texto]')!.textContent!.trim(),
@@ -525,7 +525,7 @@ describe.skipIf(!B)('Z2 no navegador', () => {
       expect(await pagina.locator('[data-salvar="rascunho"]').count()).toBe(0);
       // A pessoa tenta de novo, e agora o servidor responde: a página não recarrega, só ganha o endereço do rascunho
       await pagina.unroute('**/api/memorias');
-      await pagina.locator('[data-linha-de-estado="alto"] [data-estado-tentar]').click();
+      await pagina.locator('[data-linha-de-estado="acoes"] [data-estado-tentar]').click();
       await pagina.waitForURL(/\/nova\?id=/, { timeout: 15_000 });
       await expect.poll(async () => (await linhaDoAlto(pagina)).estado).toMatch(/^(feito|guardado)$/);
       expect(await pagina.locator('input[name="titulo"]').inputValue()).toBe(titulo);

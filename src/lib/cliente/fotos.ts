@@ -106,13 +106,14 @@ export function ligarFotos(caixa: HTMLElement, aoMudar: () => void = () => {}) {
 
   const item = (legenda: string | null) => {
     const li = document.createElement('li');
-    li.className = 'foto-enviada';
+    // A mesma peça das fotos de "Editar memória" (MEM-50, parte 2), com o mesmo verbo: "Tirar foto"
+    li.className = 'foto-enviada foto-em-fila';
     li.innerHTML = `
-      <div class="foto__papel"><div class="foto__reserva">Enviando…</div></div>
-      <div class="foto-enviada__campos">
+      <div class="foto-em-fila__foto"><div class="foto__papel"><div class="foto__reserva">Enviando…</div></div></div>
+      <div class="foto-em-fila__campos">
         <label class="campo"><span>Legenda</span><input type="text" data-legenda maxlength="200" /></label>
-        <button type="button" class="botao botao--leve" data-remover>Remover foto</button>
-      </div>`;
+      </div>
+      <div class="foto-em-fila__acoes"><button type="button" class="acao acao--quieta" data-remover>Tirar foto</button></div>`;
     li.querySelector<HTMLInputElement>('[data-legenda]')!.value = legenda ?? '';
     return li;
   };
@@ -127,7 +128,7 @@ export function ligarFotos(caixa: HTMLElement, aoMudar: () => void = () => {}) {
     const alvo = (evento.target as HTMLElement).closest('[data-remover]');
     if (!alvo) return;
     alvo.closest('.foto-enviada')?.remove();
-    if (situacao) situacao.textContent = 'Foto removida. Ela sai da memória quando você salvar.';
+    if (situacao) situacao.textContent = 'Foto tirada. Ela sai da memória quando você salvar.';
     aoMudar();
   });
 

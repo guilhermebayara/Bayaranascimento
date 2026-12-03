@@ -1,4 +1,5 @@
 ---
+import BarraDeAcoes from './formularios/BarraDeAcoes.astro';
 // Formulário da ficha de um integrante. Serve para cadastrar e para editar.
 import CampoData from './CampoData.astro';
 import CampoRetrato from './CampoRetrato.astro';
@@ -236,10 +237,21 @@ const primeiraQueFalta = apelidos.faltam[0] ?? 'familia';
     )
   }
 
-  <div class="acoes">
-    <button class="botao" type="submit">{i ? 'Salvar página' : 'Cadastrar pessoa'}</button>
-    <a class="botao botao--leve" href={i ? `/pessoas/${i.id}` : '/pessoas'}>Cancelar</a>
-  </div>
+  {/* Na pessoa nova, a ficha é a tela: a barra de ações (MEM-50, parte 2). Em "Editar página e laços", a ficha
+      é um cartão entre outros, que abre e fecha, e as ações ficam no fim dela */}
+  {
+    i ? (
+      <div class="acoes">
+        <button class="botao" type="submit">Salvar página</button>
+        <a class="botao botao--leve" href={`/pessoas/${i.id}`}>Cancelar</a>
+      </div>
+    ) : (
+      <BarraDeAcoes>
+        <a class="botao botao--leve acoes__saida" href="/pessoas">Voltar</a>
+        <button class="botao" type="submit">Cadastrar pessoa</button>
+      </BarraDeAcoes>
+    )
+  }
 </form>
 
 <script>

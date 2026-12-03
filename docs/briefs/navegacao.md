@@ -78,4 +78,16 @@ O "Editar memória" (MEM-43) é a referência. O mesmo campo fica igual em todo 
 3. **Mesma peça para a mesma coisa,** com o inventário abaixo.
 4. **Dois caminhos para a mesma coisa:** listados no relatório; juntos numa só quando isso não muda regra, rota que grava nem quem vê o quê.
 
-O inventário entra aqui ao começar a parte 2.
+### Inventário (3/12)
+
+| Coisa | Antes | Agora |
+| --- | --- | --- |
+| Onde ficam as ações | No fim do formulário; em "Editar memória", presas embaixo só com o mouse | A barra de ações (`BarraDeAcoes.astro`), presa embaixo em todo aparelho, nos formulários listados em `testes/formularios-iguais.test.ts` |
+| A ordem das ações | Variava: a principal primeiro em "Acrescentar fotos" e no recado, "Voltar" primeiro nas etapas | "Voltar" à esquerda, a principal à direita, cheia |
+| O nome da saída | "Voltar", "Voltar para a memória", "Voltar para o capítulo", "Voltar para a Administração" e "Cancelar" | "Voltar", em toda barra |
+| A linha de estado | No alto, com a frase, na memória nova; embaixo das ações em "Editar memória" e no capítulo | Colada em cima da barra |
+| O título e o tipo | Bloco na cor do tipo só em "Editar memória" | Também na memória nova e no rascunho, com a cor acompanhando o tipo escolhido |
+| A lista de fotos | Três desenhos: a fila de "Editar memória", a lista da memória nova e a de "Acrescentar fotos" | A fila de "Editar memória" nos três; mudar a ordem (Subir, Descer, a alça) continua só em "Editar memória" |
+| O verbo da foto | "Tirar foto" em "Editar memória"; "Remover foto" na memória nova e em "Acrescentar fotos" | "Tirar foto" na foto da memória. O retrato da pessoa continua "Remover foto" (resposta do Gui à P118) |
+
+Ficaram fora da barra, de propósito: as edições no lugar de "Editar página e laços" (cada laço abre o próprio "Editar", com "Salvar" e "Cancelar", e uma barra presa por laço confundiria), a ficha da pessoa dentro de "Editar página e laços" (um cartão que abre e fecha entre outros), as páginas de confirmação de excluir ("Excluir" e "Cancelar"), o relato (a janela da conversa tem a caixa de mensagem e a linha de estado dela) e as telas da Administração que são listas ou relatórios, sem um "Salvar" da tela (cópias das fotos, duplicados, espelho, exclusões, fotos soltas, transcrição, tipos).

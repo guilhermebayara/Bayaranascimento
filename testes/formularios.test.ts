@@ -90,7 +90,7 @@ describe('formulários sem JavaScript e depois de um erro', () => {
     expect(nova).toContain('<SemScript />');
     // "Editar memória" (MEM-43): sem script, a ficha se lê inteira, e a barra do "Salvar" nasce escondida, com o recado
     const editar = fonte('src/pages/memorias/[id]/editar.astro');
-    expect(editar).toMatch(/<SemScript \/>\s*<div class="editar__barra" hidden data-espera-o-script data-barra-do-salvar>/);
+    expect(editar).toMatch(/<SemScript \/>\s*<div class="editar__barra" hidden data-espera-o-script>\s*<BarraDeAcoes>/);
     expect(editar).not.toMatch(/action="\/api\/memorias"/);
     expect(nova).not.toMatch(/action="\/api\/memorias"/);
     const janela = fonte('src/components/conversa/Janela.astro');

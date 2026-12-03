@@ -1,0 +1,23 @@
+---
+// A barra de ações dos formulários (MEM-50, parte 2; docs/visual.md, "A barra de ações"): a mesma peça da
+// barra de navegação (Barra.astro), com "Voltar" à esquerda, a ação principal da etapa ou da tela à direita
+// e a linha de estado colada em cima, no mesmo papel. Com o script, ela fica presa embaixo da janela, em todo
+// aparelho, no lugar da barra de navegação (que a tela de formulário não mostra); o campo com foco nunca fica
+// atrás dela (scroll-padding-bottom, em formulario.css). Sem o script, ela fica no fim do formulário, no lugar
+// dela (o estilo do <noscript>, em Pagina.astro).
+import Barra from '../visual/Barra.astro';
+
+interface Props {
+  /** Classes a mais na fila dos botões (acoes--etapas, nos formulários com etapas) */
+  class?: string;
+}
+
+const { class: classe } = Astro.props;
+---
+
+<Barra tipo="acoes" rotulo="Ações do formulário" class="barra-de-acoes">
+  <slot name="estado" />
+  <div class:list={['acoes', 'barra-de-acoes__botoes', classe]}>
+    <slot />
+  </div>
+</Barra>

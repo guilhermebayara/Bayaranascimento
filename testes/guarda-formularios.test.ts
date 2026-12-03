@@ -73,9 +73,9 @@ describe('as peças da construção (MEM-24)', () => {
     // A memória publicada não se edita mais pelo passo a passo: ela vai para "Editar memória" (MEM-43, Gui, 2/12)
     expect(nova).toContain("if (memoria?.situacao === 'publicada') return Astro.redirect(`/memorias/${memoria.id}/editar`);");
     const editar = ler('src/pages/memorias/[id]/editar.astro');
-    expect(editar).toMatch(/<a class="botao botao--leve acoes__saida" href=\{`\/memorias\/\$\{m\.id\}`\}>Voltar para a memória<\/a>\s*<button type="submit" class="botao" data-salvar>Salvar<\/button>/);
+    expect(editar).toMatch(/<a class="botao botao--leve acoes__saida" href=\{`\/memorias\/\$\{m\.id\}`\}>Voltar<\/a>\s*<button type="submit" class="botao" data-salvar>Salvar<\/button>/);
     expect(editar).not.toContain('data-etapa-continuar');
-    expect(nova).toContain('<LinhaDeEstado lugar="alto" escondida />');
+    expect(nova).toContain('<LinhaDeEstado slot="estado" lugar="acoes" escondida />');
     // Cada passo adiante guarda, e a página não recarrega
     expect(nova).toContain('if (montou && indice > etapaAtual) guardarPasso();');
     expect(nova).not.toContain('location.replace(');
