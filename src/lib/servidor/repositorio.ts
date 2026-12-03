@@ -2105,12 +2105,12 @@ export async function acessoAFoto(usuario: Usuario, chave: string): Promise<Aces
 
   const { naoVe, excluidas } = naoVeParaSql(await pessoasQueONaoVe(usuario));
   const vistas = `WITH vistas AS NOT MATERIALIZED (
-    SELECT * FROM (${sqlDoAcessoAFoto()}) r WHERE r.por IS NULL OR ${sqlVeORelato('r', '?1', '?4', '?5')}
+    SELECT * FROM (${sqlDoAcessoAFoto()}) r WHERE r.por IS NULL OR ${sqlVeORelato('r', '?1', '?4', '?5', '?6')}
   )`;
-  const valores = [usuario.pessoa, chave, Number(usuario.admin), naoVe, excluidas];
+  const valores = [usuario.pessoa, chave, Number(usuario.admin), naoVe, excluidas, JSON.stringify(usuario.nucleos)];
   // Cada busca para assim que encontra uma ocorrência que decide o prazo. Só as linhas
   // com metadados precisam voltar ao Worker, para lerCopias descartar formatos antigos inválidos.
-  const [acesso, metadados] = await db().batch([
+  const [acesso, metadados] = await db().batch<{ guardar?: number | null; copias?: string | null }>([
     db().prepare(`${vistas} SELECT COALESCE((SELECT 1 FROM vistas WHERE guardar LIMIT 1),
       (SELECT 0 FROM vistas LIMIT 1)) AS guardar`).bind(...valores),
     db().prepare(`${vistas} SELECT copias FROM vistas WHERE copias IS NOT NULL ORDER BY foto`).bind(...valores),
@@ -2860,8 +2860,8 @@ export async function acessoAoAudio(usuario: Usuario, chave: string): Promise<{ 
   const publicada = await db().prepare(`SELECT 1 FROM audios a
     JOIN relatos r ON r.id = a.relato_id JOIN memorias m ON m.id = r.memoria_id
     WHERE a.chave = ?2 AND a.removido_em IS NULL AND r.situacao = 'publicada' AND ${FILTRO_PUBLICADA}
-      AND ${sqlEstaNoPublicoDoRelato('r', '?1')} AND (r.registrado_por = ?1 OR r.por NOT IN (${SQL.emPrivadosDeOutros}))
-    LIMIT 1`).bind(usuario.pessoa, chave, usuario.pessoa).first();
+      AND ${sqlEstaNoPublicoDoRelato('r', '?1', '?3')} AND (r.registrado_por = ?1 OR r.por NOT IN (${SQL.emPrivadosDeOutros}))
+    LIMIT 1`).bind(usuario.pessoa, chave, JSON.stringify(usuario.nucleos), usuario.pessoa).first();
   if (publicada) return { guardar: true };
 
   const { naoVe, excluidas } = naoVeParaSql(await pessoasQueONaoVe(usuario));
@@ -2874,9 +2874,9 @@ export async function acessoAoAudio(usuario: Usuario, chave: string): Promise<{ 
       OR ((a.removido_em IS NULL OR a.enviado_por = ?1) AND ${sqlRelatoAberto('r', '?1', { descartadoTambem: true })} AND ${FILTRO_VISIVEL}))
   ), vistas AS NOT MATERIALIZED (
     SELECT * FROM candidatas r WHERE EXISTS (SELECT 1 FROM candidatas WHERE por IS NULL)
-      OR ${sqlVeORelato('r', '?1', '?3', '?4')}
+      OR ${sqlVeORelato('r', '?1', '?3', '?4', '?5')}
   ) SELECT COALESCE((SELECT 1 FROM vistas WHERE guardar LIMIT 1), (SELECT 0 FROM vistas LIMIT 1)) AS guardar`)
-    .bind(usuario.pessoa, chave, naoVe, excluidas).first<{ guardar: number | null }>();
+    .bind(usuario.pessoa, chave, naoVe, excluidas, JSON.stringify(usuario.nucleos)).first<{ guardar: number | null }>();
   return resposta?.guardar == null ? null : { guardar: Boolean(resposta.guardar) };
 }
 
@@ -4122,9 +4122,8 @@ export async function espacoDosArquivosGuardado(agora = Date.now()): Promise<{ b
 
 /**
  * Que leituras o começo do pedido faz num lote só:
- * - 'arquivo': as rotas de fotos, áudios e retratos. Só as pessoas e os núcleos de cada uma, para saber
- *   quem pede: a conferência de quem vê lê o resto só quando precisa (a foto que veio com um relato, o
- *   retrato), para cada foto ler o mínimo.
+ * - 'arquivo': o middleware identifica só quem pediu, sem adiantar leituras. A rota lê os vínculos
+ *   de visibilidade quando precisa deles para o arquivo ou o relato.
  * - 'rota': as rotas de /api, que gravam. Mais quem está na lixeira, quem só existe num laço privado de
  *   outra pessoa e os tipos.
  * - 'pagina': as páginas. Mais o que o esqueleto (src/layouts/Visual.astro) e quase toda página leem: as

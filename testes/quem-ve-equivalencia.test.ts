@@ -288,6 +288,19 @@ describe.skipIf(!comSqlite)('quem vê o quê: o SQL e o TS dizem o mesmo', async
     expect(achados).toEqual(DIVERGENCIAS_CONHECIDAS.filter((d) => d.startsWith('voz na TV') || d.startsWith('memória com voz')));
   });
 
+  it('o retrato e sua cópia recebem a mesma decisão com a leitura de um só leitor', async () => {
+    const { usuarioDaPessoa } = await import('../src/lib/servidor/acesso');
+    const retratos = todas<{ chave: string }>('SELECT DISTINCT retrato AS chave FROM integrantes WHERE retrato IS NOT NULL');
+    for (const { pessoa } of leitores) {
+      const antiga = await usuarioDaPessoa(pessoa);
+      const atual = await usuarioDaPessoa(pessoa, true);
+      expect(atual).toEqual(antiga);
+      if (atual && antiga) for (const { chave } of retratos) {
+        expect(await repo.acessoAoRetrato(atual, chave)).toEqual(await repo.acessoAoRetrato(antiga, chave));
+      }
+    }
+  });
+
   it('cada chave de foto mantém a autorização, o prazo e a primeira cópia visível da leitura anterior', async () => {
     const { lerCopias } = await import('../src/lib/copias-das-fotos');
     const antiga = async (u: Usuario, chave: string) => {
@@ -296,7 +309,7 @@ describe.skipIf(!comSqlite)('quem vê o quê: o SQL e o TS dizem o mesmo', async
         .filter(r => r.por === null || permissoes.veORelato(doRelato(r), u, naoVe));
       return linhas.length ? { guardar: linhas.some(r => Boolean(r.guardar)), copias: linhas.map(r => lerCopias(r.copias)).find(Boolean) ?? null } : null;
     };
-    for (const u of leitores) for (const { chave } of todas<{ chave: string }>('SELECT DISTINCT chave FROM fotos')) {
+    for (const u of [...leitores, { ...leitores[0]!, nucleos: [] }]) for (const { chave } of todas<{ chave: string }>('SELECT DISTINCT chave FROM fotos')) {
       expect(await repo.acessoAFoto(u, chave), u.pessoa + ' ' + chave).toEqual(await antiga(u, chave));
     }
   });
@@ -330,7 +343,7 @@ describe.skipIf(!comSqlite)('quem vê o quê: o SQL e o TS dizem o mesmo', async
     const relatoPorId = new Map(relatos().map((r) => [r.id, r]));
     const porId = new Map(memorias().map((m) => [m.id, m]));
     const achados: string[] = [];
-    for (const u of leitores) {
+    for (const u of [...leitores, { ...leitores[0]!, nucleos: [] }]) {
       const naoVe = await repo.pessoasQueONaoVe(u);
       const sqlDiz: string[] = [];
       const tsDiz: string[] = [];

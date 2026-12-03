@@ -141,9 +141,9 @@ export function estaNoPublicoDoRelato(relato: { registradoPor: string; soParaNuc
 }
 
 /** estaNoPublicoDoRelato, em SQL. O CASE garante que a lista só é lida quando o relato espera. */
-export const sqlEstaNoPublicoDoRelato = (r = 'r', pessoa = '?1'): string =>
+export const sqlEstaNoPublicoDoRelato = (r = 'r', pessoa = '?1', nucleosDoLeitor?: string): string =>
   `(CASE WHEN ${sqlRelatoEspera(r)} THEN (${coluna(r, 'registrado_por')} = ${pessoa} OR EXISTS (
-    SELECT 1 FROM json_each(${coluna(r, 'so_para_nucleos')}) j WHERE ${sqlEhMembro('j.value', pessoa)}
+    SELECT 1 FROM json_each(${coluna(r, 'so_para_nucleos')}) j WHERE ${nucleosDoLeitor ? `j.value IN (SELECT value FROM json_each(${nucleosDoLeitor}))` : sqlEhMembro('j.value', pessoa)}
   )) ELSE 1 END)`;
 
 // --- Quem quem olha não vê ---------------------------------------------------------------------------
@@ -204,10 +204,10 @@ export function veORelato(relato: { por: string; registradoPor: string; soParaNu
 }
 
 /** veORelato, em SQL. `naoVe` e `excluidas` são os parâmetros com as listas de naoVeParaSql. */
-export const sqlVeORelato = (r = 'r', pessoa = '?1', naoVe = '?2', excluidas = '?3'): string =>
+export const sqlVeORelato = (r = 'r', pessoa = '?1', naoVe = '?2', excluidas = '?3', nucleosDoLeitor?: string): string =>
   `(${coluna(r, 'registrado_por')} = ${pessoa} OR (
     (${coluna(r, 'por')} IN (SELECT value FROM json_each(${excluidas})) OR ${coluna(r, 'por')} NOT IN (SELECT value FROM json_each(${naoVe})))
-    AND ${sqlEstaNoPublicoDoRelato(r, pessoa)}
+    AND ${sqlEstaNoPublicoDoRelato(r, pessoa, nucleosDoLeitor)}
   ))`;
 
 /**

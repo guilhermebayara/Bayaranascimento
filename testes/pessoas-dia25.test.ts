@@ -2,7 +2,7 @@ import { beforeAll, expect, it, vi } from 'vitest';
 import { criarD1, temSqlite } from './apoio/d1';
 import { acrescentarEscondido } from './apoio/casos-escondidos';
 
-const env = vi.hoisted(() => ({ AMBIENTE: 'previa', DB: undefined as unknown }));
+const env = vi.hoisted(() => ({ AMBIENTE: 'previa', DB: undefined as unknown, FOTOS: { list: async () => ({ objects: [], truncated: false }) } }));
 vi.mock('cloudflare:workers', () => ({ env }));
 const disponivel = await temSqlite();
 beforeAll(async () => {
