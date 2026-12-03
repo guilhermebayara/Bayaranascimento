@@ -36,7 +36,7 @@ describe('a barra do celular', () => {
   });
   it('flutua sem encostar nas bordas, acima da área segura do aparelho', () => {
     expect(tokens).toMatch(/--barra-lado: 0\.75rem;/);
-    expect(tokens).toMatch(/--barra-pe: 1\.375rem;/);
+    expect(tokens).toMatch(/--barra-pe: 0\.5rem;/);
     expect(css).toMatch(/\.barra--flutuante \{\s*position: fixed;\s*left: var\(--barra-lado\);\s*right: var\(--barra-lado\);\s*bottom: calc\(var\(--barra-pe\) \+ env\(safe-area-inset-bottom, 0px\)\);/);
   });
   it('o item ativo tem a pílula com contorno e a palavra mais forte, sem depender só da cor', () => {
@@ -122,7 +122,7 @@ describe('os cartões seguem a folha da busca', () => {
   it('o voltar do aparelho fecha o cartão, e o foco volta a quem abriu', () => {
     expect(cliente).toMatch(/history\.pushState\(/);
     expect(cliente).toMatch(/addEventListener\('popstate'/);
-    expect(cliente).toMatch(/volta\?\.focus\(\);/);
+    expect(cliente).toMatch(/volta\?\.focus\(\{ focusVisible: !quemAbriu\?\.porToque \} as FocusOptions\);/);
   });
   it('a página embaixo não rola e o cartão cresce de onde nasceu; com movimento reduzido, aparece pronto', () => {
     expect(css).toMatch(/html:has\(dialog\[open\]\) \{\s*overflow: hidden;/);
@@ -143,5 +143,26 @@ describe('o rodapé "Para você continuar"', () => {
   });
   it('o Início e Sua conta mandam o rascunho', () => {
     for (const tela of ['src/pages/index.astro', 'src/pages/conta.astro']) expect(ler(tela), tela).toMatch(/rascunho=\{rascunhoDoRodape\}/);
+  });
+});
+
+// Correções do Gui olhando no iPhone (3/12/2026, 20h)
+describe('o que o Gui corrigiu no iPhone', () => {
+  const cartoes = ler('src/lib/cliente/cartoes.ts');
+  const troca = ler('src/lib/cliente/explorar-troca.ts');
+  it('o cartão aberto com o toque não marca o foco num item: o foco fica no cartão, e só o teclado vai ao primeiro item', () => {
+    expect(cartoes).toContain('abrir(quem.dataset.abrirCartao!, quem, evento.detail > 0);');
+    expect(cartoes).toMatch(/if \(porToque\) \{[^}]*alvo\.tabIndex = -1;\s*alvo\.focus\(\{ preventScroll: true \}\);/);
+    expect(cartoes).toContain('volta?.focus({ focusVisible: !quemAbriu?.porToque } as FocusOptions);');
+    expect(css).toMatch(/\.cartao-nav:focus \{\s*outline: none;\s*\}/);
+    expect(troca).toContain('abrirOsFiltros(evento.detail > 0);');
+  });
+  it('no celular, o monograma sozinho; o nome volta no computador', () => {
+    expect(css).toMatch(/\.topo__nome \{\s*display: none;/);
+    expect(css).toMatch(/@media \(min-width: 62rem\) \{[\s\S]*?\.topo__nome \{\s*display: inline;/);
+    expect(topo).toMatch(/<a class="topo__marca" href="\/" aria-label="Memórias Bayara e Bracarense, página inicial">/);
+  });
+  it('“Como ver e filtrar” fica no grupo do título, com o dobro do vão antes das décadas', () => {
+    expect(ler('src/visual/telas/explorar.css')).toMatch(/html\.com-troca \.como-ver \{[^}]*margin-block: var\(--e-4\) var\(--e-6\);/);
   });
 });

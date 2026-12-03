@@ -122,7 +122,10 @@
   display: flex;
   font-size: 1.5rem;
 }
+/* No celular, o monograma basta (Gui, 3/12); o nome por extenso volta no computador. Para o leitor de tela,
+   o link continua com o nome inteiro no aria-label */
 .topo__nome {
+  display: none;
   font-size: calc(1.125rem * var(--escala-serifa));
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -236,6 +239,10 @@
   inset: auto var(--barra-lado) calc(var(--barra-pe) + env(safe-area-inset-bottom, 0px));
   max-height: calc(100dvh - var(--barra-pe) - var(--e-7));
 }
+/* Aberto com o toque, o foco fica no próprio cartão (cartoes.ts), sem marca */
+.cartao-nav:focus {
+  outline: none;
+}
 /* O alto do cartão vem de quem abriu (cartoes.ts põe --cartao-topo logo abaixo do retrato ou do sino) */
 .cartao-nav--alto {
   --cartao-origem: top right;
@@ -256,6 +263,7 @@ html:has(dialog[open]) {
     margin-right: 0;
   }
   .topo__nome {
+    display: inline;
     font-size: calc(1.25rem * var(--escala-serifa));
   }
   .topo__nav {

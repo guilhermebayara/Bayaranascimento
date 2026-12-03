@@ -1690,7 +1690,7 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
     gap: var(--e-3);
     width: 100%;
     min-height: 4rem;
-    margin-top: var(--e-5);
+    margin-block: var(--e-4) var(--e-6);
     padding: var(--e-2) var(--e-4) var(--e-2) var(--e-2);
     border: 1px solid var(--fio);
     border-radius: var(--raio-barra);

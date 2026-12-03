@@ -435,12 +435,12 @@ function ligarComoVer(trocarAqui: (endereco: URL) => void, daRegiao: (endereco: 
   copiar();
   document.addEventListener('explorar:trocou', copiar);
 
-  const abrirOsFiltros = () => {
+  const abrirOsFiltros = (porToque: boolean) => {
     const filtros = document.querySelector<HTMLDetailsElement>(`${REGIAO} .controles details.filtros`);
     if (!filtros) return;
     filtros.open = true;
     filtros.scrollIntoView({ block: 'start', behavior: calmo() ? 'instant' : 'smooth' });
-    filtros.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true });
+    filtros.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true, focusVisible: !porToque } as FocusOptions);
   };
 
   // Na captura: o cartão tem o comportamento próprio para os links dele (src/lib/cliente/cartoes.ts)
@@ -458,7 +458,7 @@ function ligarComoVer(trocarAqui: (endereco: URL) => void, daRegiao: (endereco: 
         const abrir = () => {
           if (feito) return;
           feito = true;
-          abrirOsFiltros();
+          abrirOsFiltros(evento.detail > 0);
         };
         addEventListener('popstate', abrir, { once: true });
         setTimeout(abrir, 400);

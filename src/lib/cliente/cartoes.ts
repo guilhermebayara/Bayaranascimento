@@ -19,13 +19,13 @@ export function ligarCartoes(): void {
   // Quem abre um cartão diz isso ao leitor de tela, só com o script (sem ele, é um link comum)
   for (const quem of document.querySelectorAll<HTMLElement>('[data-abrir-cartao]')) quem.setAttribute('aria-haspopup', 'dialog');
 
-  let quemAbriu: { id: string; elemento: HTMLElement } | null = null;
+  let quemAbriu: { id: string; elemento: HTMLElement; porToque: boolean } | null = null;
   // Fechar para abrir outra coisa no lugar (outro cartão ou a busca): a entrada do histórico fica para ela
   let trocando = false;
 
   const aberto = () => cartoes.find((c) => c.open);
 
-  const abrir = (id: string, de: HTMLElement) => {
+  const abrir = (id: string, de: HTMLElement, porToque: boolean) => {
     const alvo = cartao(id);
     if (!alvo) return;
     const outro = aberto();
@@ -34,7 +34,7 @@ export function ligarCartoes(): void {
       outro.close();
       trocando = false;
     }
-    quemAbriu = { id, elemento: de };
+    quemAbriu = { id, elemento: de, porToque };
     // No computador, o cartão desce de quem abriu: o Família, alinhado ao item; o sino e o Você, ao canto deles
     const caixa = de.getBoundingClientRect();
     alvo.style.setProperty('--cartao-topo', `${Math.round(caixa.bottom + 8)}px`);
@@ -42,8 +42,15 @@ export function ligarCartoes(): void {
     alvo.style.setProperty('--cartao-direita', `${Math.max(0, Math.round(document.documentElement.clientWidth - caixa.right))}px`);
     if (!alvo.open) alvo.showModal();
     if (!temAEntrada()) history.pushState({ ...((history.state as Estado) ?? {}), [MARCA]: true }, '');
-    // O foco vai ao primeiro item, e não ao "Fechar": quem usa o teclado já começa no que veio buscar
-    alvo.querySelector<HTMLElement>('.cartao-nav__corpo a[href], .cartao-nav__corpo button:not([data-fechar-cartao])')?.focus();
+    if (porToque) {
+      // Quem tocou ou clicou não vê a marca do foco num item que não escolheu (Gui, 3/12): o foco fica no
+      // próprio cartão, e o Tab entra nele
+      alvo.tabIndex = -1;
+      alvo.focus({ preventScroll: true });
+    } else {
+      // O foco vai ao primeiro item, e não ao "Fechar": quem usa o teclado já começa no que veio buscar
+      alvo.querySelector<HTMLElement>('.cartao-nav__corpo a[href], .cartao-nav__corpo button:not([data-fechar-cartao])')?.focus();
+    }
   };
 
   // Quem abre pode ser trocado no lugar (o sino, quando a pessoa responde a um aviso): o clique é ouvido na página
@@ -51,7 +58,8 @@ export function ligarCartoes(): void {
     const quem = evento.target instanceof Element ? evento.target.closest<HTMLElement>('[data-abrir-cartao]') : null;
     if (!quem || !semModificador(evento)) return;
     evento.preventDefault();
-    abrir(quem.dataset.abrirCartao!, quem);
+    // detail 0 é o clique do teclado (Enter ou espaço); o toque e o mouse contam pelo menos 1
+    abrir(quem.dataset.abrirCartao!, quem, evento.detail > 0);
   });
 
   for (const c of cartoes) {
@@ -71,7 +79,8 @@ export function ligarCartoes(): void {
       if (trocando) return;
       if (temAEntrada()) history.back();
       const volta = quemAbriu?.elemento.isConnected ? quemAbriu.elemento : document.querySelector<HTMLElement>(`[data-abrir-cartao="${quemAbriu?.id}"]`);
-      volta?.focus();
+      // A volta do foco também não marca quem abriu, quando o cartão foi aberto com o toque (o Safari marcaria)
+      volta?.focus({ focusVisible: !quemAbriu?.porToque } as FocusOptions);
     });
     // Um link do cartão leva a outra página no lugar da entrada do cartão: voltar de lá volta a esta página,
     // com o cartão fechado, num toque só

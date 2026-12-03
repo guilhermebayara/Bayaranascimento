@@ -253,9 +253,10 @@
   --toque: 2.75rem; /* 44 px: nada tocável fica abaixo disso */
 
   /* A barra que flutua embaixo, no celular e nos formulários (MEM-50, Gui, 3/12): não encosta nas bordas
-     da tela. A hipótese é que, sem encostar, o Safari não desenha a banda sólida atrás dela. */
+     da tela. Sem encostar, o Safari do iPhone não desenha a banda sólida atrás dela (conferido pelo Gui, 3/12).
+     O pé é curto porque o Safari já guarda um vão acima da barra dele (Gui, 3/12: estava longe demais) */
   --barra-lado: 0.75rem;
-  --barra-pe: 1.375rem;
+  --barra-pe: 0.5rem;
   --barra-altura: 4.5rem;
   --raio-barra: 1.75rem;
   /* O que a página guarda no fim para a barra não cobrir nada */
