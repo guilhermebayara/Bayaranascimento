@@ -139,8 +139,11 @@ describe.skipIf(!comSqlite)('guarda por pedido', async () => {
   it('as rotas de arquivo leem só o que a conferência de quem vê usa: nem tipos nem apelidos', async () => {
     await pedido('gui', async () => {
       const lidos = await contar(() => repositorio.aquecerOPedido('gui', 'arquivo', { apelidos: false }));
-      expect(lidos).toBe(2);
-      expect(await contar(() => repositorio.listarIntegrantes())).toBe(0);
+      expect(lidos).toBe(0);
+      const { usuarioDaPessoa } = await import('../src/lib/servidor/acesso');
+      for (const id of ['gui', 'giovanna', 'elizete', 'lucas-magno', 'inexistente']) {
+        expect(await usuarioDaPessoa(id, true)).toEqual(await usuarioDaPessoa(id));
+      }
       expect(await contar(() => repositorio.listarTipos())).toBe(1);
     });
     const { comecoDoPedido, usaApelidosDeQuemOlha } = await import('../src/lib/servidor/comeco-do-pedido');

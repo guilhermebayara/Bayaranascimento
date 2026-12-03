@@ -54,7 +54,7 @@ const tratar: Parameters<typeof defineMiddleware>[0] = async (contexto, proximo)
   const quem = await pessoaQuePede(contexto.request);
   definirPessoaDoPedido(quem);
   if (quem) await aquecerOPedido(quem, comeco, { apelidos });
-  const usuario = quem ? await usuarioDaPessoa(quem) : undefined;
+  const usuario = quem ? await usuarioDaPessoa(quem, comeco === 'arquivo') : undefined;
   if (!usuario) {
     const querJson = contexto.url.pathname.startsWith('/api/');
     return new Response(querJson ? JSON.stringify({ erro: 'Não foi possível identificar quem está pedindo.' }) : recado(), {

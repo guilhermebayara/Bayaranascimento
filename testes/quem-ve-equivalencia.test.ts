@@ -288,6 +288,19 @@ describe.skipIf(!comSqlite)('quem vê o quê: o SQL e o TS dizem o mesmo', async
     expect(achados).toEqual(DIVERGENCIAS_CONHECIDAS.filter((d) => d.startsWith('voz na TV') || d.startsWith('memória com voz')));
   });
 
+  it('cada chave de foto mantém a autorização, o prazo e a primeira cópia visível da leitura anterior', async () => {
+    const { lerCopias } = await import('../src/lib/copias-das-fotos');
+    const antiga = async (u: Usuario, chave: string) => {
+      const naoVe = await repo.pessoasQueONaoVe(u);
+      const linhas = todas<LinhaDeRelato & { guardar: number; copias: string | null }>(repo.sqlDoAcessoAFoto(), u.pessoa, chave, Number(u.admin))
+        .filter(r => r.por === null || permissoes.veORelato(doRelato(r), u, naoVe));
+      return linhas.length ? { guardar: linhas.some(r => Boolean(r.guardar)), copias: linhas.map(r => lerCopias(r.copias)).find(Boolean) ?? null } : null;
+    };
+    for (const u of leitores) for (const { chave } of todas<{ chave: string }>('SELECT DISTINCT chave FROM fotos')) {
+      expect(await repo.acessoAFoto(u, chave), u.pessoa + ' ' + chave).toEqual(await antiga(u, chave));
+    }
+  });
+
   it('os áudios, nos dois sentidos, para cada leitor', async () => {
     type LinhaDeAudio = { chave: string; relato_id: number | null; enviado_por: string; removido_em: string | null };
     const audios = todas<LinhaDeAudio>('SELECT chave, relato_id, enviado_por, removido_em FROM audios');

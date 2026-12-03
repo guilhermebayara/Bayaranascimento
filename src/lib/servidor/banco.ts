@@ -1276,6 +1276,13 @@ export const MIGRACOES: Migracao[] = [
         WHERE m.visibilidade = 'todos' AND i.excluida_em IS NULL`,
     ],
   },
+  {
+    id: '121-indices-dos-arquivos',
+    sql: [
+      'CREATE INDEX fotos_com_copias_por_chave ON fotos(chave) WHERE copias IS NOT NULL',
+      'CREATE INDEX membros_por_integrante ON nucleo_membros(integrante_id)',
+    ],
+  },
 ];
 
 // A guarda por pedido conhece os gatilhos que gravam pelo SQL das migrações (ver ambiente.ts)

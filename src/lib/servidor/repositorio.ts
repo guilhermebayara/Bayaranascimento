@@ -263,7 +263,7 @@ const FILTRO_PUBLICADA = sqlVeMemoria({ so: 'publicada' });
 // Cada leitura tem o SQL num lugar só, para o começo do pedido (aquecerOPedido) ler tudo num lote e as
 // funções abaixo acharem a leitura já guardada: o mesmo SQL com os mesmos valores, para a mesma pessoa.
 const SQL = {
-  integrantes: 'SELECT id, nome, apelido, tipo, especie, tratamento, nascimento_ano, nascimento_mes, nascimento_dia, falecimento_ano, falecimento_mes, falecimento_dia, retrato, admin, criado_por, falecido FROM integrantes WHERE excluida_em IS NULL ORDER BY ordem, nome',
+  integrantes: 'SELECT id, nome, apelido, tipo, especie, tratamento, nascimento_ano, nascimento_mes, nascimento_dia, falecimento_ano, falecimento_mes, falecimento_dia, retrato, admin, criado_por, falecido FROM integrantes WHERE excluida_em IS NULL',
   membros: 'SELECT nucleo_id, integrante_id, papel FROM nucleo_membros',
   nucleos: 'SELECT id, nome, sobrenomes FROM nucleos ORDER BY ordem, nome',
   tipos: 'SELECT id, rotulo, cor, cor_da_paleta AS corDaPaleta, icone FROM tipos ORDER BY ordem, rotulo',
@@ -288,10 +288,10 @@ const SQL = {
  */
 const ativa = (coluna: string) => `${coluna} NOT IN (SELECT id FROM integrantes WHERE excluida_em IS NOT NULL)`;
 
-export async function listarIntegrantes(): Promise<Integrante[]> {
+export async function listarIntegrantes(soEsta?: string): Promise<Integrante[]> {
   const [integrantes, membros] = await db().batch<Record<string, unknown>>([
-    db().prepare(SQL.integrantes),
-    db().prepare(SQL.membros),
+    soEsta === undefined ? db().prepare(SQL.integrantes + ' ORDER BY ordem, nome') : db().prepare(SQL.integrantes + ' AND id = ?').bind(soEsta),
+    soEsta === undefined ? db().prepare(SQL.membros) : db().prepare(SQL.membros + ' WHERE integrante_id = ?').bind(soEsta),
   ]);
   const linhas = membros.results as Record<string, unknown>[];
   const daPessoa = (id: string, papel: 'membro' | 'parente') =>
@@ -2086,23 +2086,32 @@ export interface AcessoAFoto {
  * exatamente a mesma conferência: a rota da cópia chama esta função com a chave da original.
  */
 export async function acessoAFoto(usuario: Usuario, chave: string): Promise<AcessoAFoto | null> {
-  const { results } = await db()
-    .prepare(sqlDoAcessoAFoto())
-    .bind(usuario.pessoa, chave, usuario.admin ? 1 : 0)
-    .all<{ por: string | null; registrado_por: string | null; so_para_nucleos: string | null; copias: string | null; guardar: number }>();
-  type Linha = { por: string | null; registrado_por: string | null; so_para_nucleos: string | null; copias: string | null; guardar: number };
-  let linhas = results as Linha[];
-  if (linhas.length === 0) return null;
-  // A foto sem relato não depende de quem contou. A de relato fica só se a pessoa vê o relato: com a mesma
-  // chave em mais de uma linha (as fotos de exemplo, nas prévias e na homologação), o guardar e as cópias
-  // valem só pelas linhas que ela vê de fato (item 15 da revisão R-D1, sessão D1d)
-  if (linhas.some((r) => r.por !== null)) {
-    const naoVe = await pessoasQueONaoVe(usuario);
-    linhas = linhas.filter((r) => r.por === null || veORelato({ por: r.por, registradoPor: r.registrado_por!, soParaNucleos: lerNucleosDoRelato(r.so_para_nucleos) }, usuario, naoVe));
-    if (linhas.length === 0) return null;
+  // Uma foto publicada fora de relato basta para guardar. As cópias só podem vir
+  // desta linha se nenhuma anterior tiver metadados, inclusive quando a chave se repete.
+  const simples = await db().prepare(`SELECT f.copias,
+      (SELECT c.id FROM fotos c WHERE c.chave = ?2 AND c.copias IS NOT NULL ORDER BY c.id LIMIT 1) AS primeira,
+      f.id FROM fotos f JOIN memorias m ON m.id = f.memoria_id
+      WHERE f.chave = ?2 AND f.removida_em IS NULL AND f.relato_id IS NULL AND ${FILTRO_PUBLICADA}
+      ORDER BY f.id LIMIT 1`).bind(usuario.pessoa, chave).first<{ id: number; copias: string | null; primeira: number | null }>();
+  if (simples) {
+    const copias = lerCopias(simples.copias);
+    if (simples.primeira === null || (simples.primeira === simples.id && copias)) return { guardar: true, copias };
   }
-  // Uma foto de exemplo é dividida por várias memórias: basta uma publicada que a pessoa vê para guardar
-  return { guardar: linhas.some((r) => Boolean(r.guardar)), copias: linhas.map((r) => lerCopias(r.copias)).find(Boolean) ?? null };
+
+  const { naoVe, excluidas } = naoVeParaSql(await pessoasQueONaoVe(usuario));
+  const vistas = `WITH vistas AS NOT MATERIALIZED (
+    SELECT * FROM (${sqlDoAcessoAFoto()}) r WHERE r.por IS NULL OR ${sqlVeORelato('r', '?1', '?4', '?5')}
+  )`;
+  const valores = [usuario.pessoa, chave, Number(usuario.admin), naoVe, excluidas];
+  // Cada busca para assim que encontra uma ocorrência que decide o prazo. Só as linhas
+  // com metadados precisam voltar ao Worker, para lerCopias descartar formatos antigos inválidos.
+  const [acesso, metadados] = await db().batch([
+    db().prepare(`${vistas} SELECT COALESCE((SELECT 1 FROM vistas WHERE guardar LIMIT 1),
+      (SELECT 0 FROM vistas LIMIT 1)) AS guardar`).bind(...valores),
+    db().prepare(`${vistas} SELECT copias FROM vistas WHERE copias IS NOT NULL ORDER BY foto`).bind(...valores),
+  ]);
+  const guardar = acesso.results[0].guardar;
+  return guardar == null ? null : { guardar: Boolean(guardar), copias: metadados.results.map(r => lerCopias(r.copias)).find(Boolean) ?? null };
 }
 
 /**
@@ -4129,7 +4138,7 @@ export async function espacoDosArquivosGuardado(agora = Date.now()): Promise<{ b
 export type ComecoDoPedido = 'arquivo' | 'rota' | 'pagina';
 
 function leiturasDoComeco(pessoa: string, comeco: ComecoDoPedido, { admin, apelidos }: { admin: boolean; apelidos: boolean }): Comando[] {
-  const lista = [db().prepare(SQL.integrantes), db().prepare(SQL.membros)];
+  const lista = [db().prepare(SQL.integrantes + ' ORDER BY ordem, nome'), db().prepare(SQL.membros)];
   if (comeco === 'arquivo') return lista;
   lista.push(db().prepare(SQL.pessoasExcluidas), db().prepare(SQL.emPrivadosDeOutros).bind(pessoa), db().prepare(SQL.tipos));
   if (comeco === 'rota') return lista;
@@ -4167,6 +4176,7 @@ function leiturasDoComeco(pessoa: string, comeco: ComecoDoPedido, { admin, apeli
  */
 export async function aquecerOPedido(pessoa: string, comeco: ComecoDoPedido, { apelidos }: { apelidos: boolean }): Promise<void> {
   // Saber se a pessoa administra pede as pessoas: vêm no mesmo lote, e as pendências, num segundo, só para ela
+  if (comeco === 'arquivo') return;
   const primeiro = leiturasDoComeco(pessoa, comeco, { admin: false, apelidos });
   await db().batch(primeiro);
   if (comeco !== 'pagina') return;

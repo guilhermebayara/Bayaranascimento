@@ -19,3 +19,5 @@
 - Se o limite chegar, a saída é o plano Workers Paid (10 GB por banco), e não dividir o acervo em dois bancos. A conta está na seção "Custo" do documento de estrutura.
 
 Origem: [histórico, "Infraestrutura"](../historico/decisoes-ate-2026-11-17.md#infraestrutura); [depois de 17/11](../historico/decisoes-depois-de-2026-11-17.md#infraestrutura).
+
+Na entrega de arquivos, o começo do pedido lê só a ficha e os vínculos de quem pediu. A foto procura a chave pelo índice. Uma ocorrência publicada visível fora de relato basta para autorizar o arquivo e o prazo. Quando há relato ou várias cópias possíveis, só os metadados de ocorrências autorizadas contam, pela ordem de id.
