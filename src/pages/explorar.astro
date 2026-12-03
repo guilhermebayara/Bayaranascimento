@@ -14,7 +14,7 @@ import Visual from '../layouts/Visual.astro';
 import Palco from '../components/explorar/Palco.astro';
 import PalcoDaTv from '../components/explorar/PalcoDaTv.astro';
 import { SEM_FILTRO, ancoraDaMemoria, enderecoDoExplorar, lerFiltros, lerForma, lerPassar, lerFotosDoMural, temFiltro } from '../lib/explorar';
-import { COOKIE_DA_LISTA_LEVE, PRIMEIRA_PARTE, montarTelaDoExplorar } from '../lib/explorar-tela';
+import { COOKIE_DA_LISTA_LEVE, PRIMEIRA_PARTE, montarTelaDoExplorar, regiaoEmPartes } from '../lib/explorar-tela';
 import { palcoAoAcaso } from '../lib/servidor/ao-acaso';
 import { buscaDoPacote, fotosDeCadaMemoria, pacoteDoExplorar, textoParaOCelular } from '../lib/servidor/lista-leve';
 import { listarRelatos } from '../lib/servidor/repositorio';
@@ -64,8 +64,8 @@ const leve = forma === 'linha' || forma === 'mural' || forma === 'lista' ? await
     forma === 'mural' && lerFotosDoMural(parametros) === 'todas' ? fotosDeCadaMemoria(usuario) : Promise.resolve(undefined),
   ]);
   const daTela = todasAsFotos ? { ...pacote, memorias: pacote.memorias.map((m) => ({ ...m, fotos: todasAsFotos.get(m.id) ?? m.fotos })) } : pacote;
-  // A troca que busca a página (src/lib/cliente/explorar-troca.ts) recebe a região inteira
-  const emPartes = Astro.cookies.get(COOKIE_DA_LISTA_LEVE)?.value === '1' && !Astro.request.headers.has('X-Explorar-Troca');
+  // A troca que busca a página (src/lib/cliente/explorar-troca.ts) e o mural com todas as fotos recebem a região inteira
+  const emPartes = regiaoEmPartes({ cookie: Astro.cookies.get(COOKIE_DA_LISTA_LEVE)?.value, troca: Astro.request.headers.has('X-Explorar-Troca'), todasAsFotos: Boolean(todasAsFotos) });
   const tela = montarTelaDoExplorar({ pacote: daTela, tipos, parametros, busca, primeira: emPartes ? PRIMEIRA_PARTE : undefined, todasAsFotos: Boolean(todasAsFotos) })!;
   return { tela, celular: textoParaOCelular({ pacote, tipos, busca }) };
 })() : undefined;

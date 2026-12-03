@@ -210,6 +210,37 @@ describe.skipIf(!comSqlite)('a lista leve do Explorar', async () => {
     expect(linha.anos[linha.desenhadas]).not.toBe(anoDaUltima);
   });
 
+  // Revisão MEM-47, "Fora da lista": abrir ou recarregar o mural com todas as fotos, com o script ligado
+  it('com o cookie, o mural com todas as fotos vem inteiro do servidor, igual à troca', async () => {
+    const { banco, repo, leve, montarTelaDoExplorar } = await bancoDe('gui');
+    const { regiaoEmPartes, PRIMEIRA_PARTE } = await import('../src/lib/explorar-tela');
+    const usuario = usuarioDe(banco, 'gui');
+    const tipos = await repo.listarTipos();
+    const pacote = await leve.montarPacote(usuario);
+    // O que explorar.astro faz: o pacote com as fotos todas de cada memória
+    const todas = await leve.fotosDeCadaMemoria(usuario);
+    const daTela = { ...pacote, memorias: pacote.memorias.map((m) => ({ ...m, fotos: todas.get(m.id) ?? m.fotos })) };
+    const parametros = new URLSearchParams('ver=mural&fotos=todas');
+    const desenhar = (troca: boolean) => {
+      const emPartes = regiaoEmPartes({ cookie: '1', troca, todasAsFotos: true });
+      return montarTelaDoExplorar({ pacote: daTela, tipos, parametros, primeira: emPartes ? PRIMEIRA_PARTE : undefined, todasAsFotos: true })!;
+    };
+    const aoAbrir = desenhar(false);
+    const naTroca = desenhar(true);
+    expect(pacote.memorias.length).toBeGreaterThan(PRIMEIRA_PARTE);
+    expect(aoAbrir.html).not.toContain('data-em-partes');
+    expect(aoAbrir.fim).toBe(true);
+    expect(aoAbrir.desenhadas).toBe(naTroca.desenhadas);
+    expect(aoAbrir.html).toBe(naTroca.html);
+    // As outras formas, com o cookie, continuam em partes; a troca e quem não tem o script recebem tudo
+    expect(regiaoEmPartes({ cookie: '1', troca: false, todasAsFotos: false })).toBe(true);
+    expect(regiaoEmPartes({ cookie: '1', troca: true, todasAsFotos: false })).toBe(false);
+    expect(regiaoEmPartes({ cookie: undefined, troca: false, todasAsFotos: false })).toBe(false);
+    // E a página decide por regiaoEmPartes, com as fotos todas
+    const pagina = Object.values(import.meta.glob<string>('../src/pages/explorar.astro', { query: '?raw', import: 'default', eager: true }))[0]!;
+    expect(pagina).toMatch(/const emPartes = regiaoEmPartes\(\{[^}]*todasAsFotos: Boolean\(todasAsFotos\) \}\);/);
+  });
+
   it('a linha sem nenhuma memória nos filtros mostra o vazio, com “Limpar filtros”, em cada forma de ver', async () => {
     const { banco, repo, leve, montarTelaDoExplorar } = await bancoDe('gui');
     const usuario = usuarioDe(banco, 'gui');
@@ -275,6 +306,94 @@ describe.skipIf(!comSqlite)('a lista leve do Explorar', async () => {
       global.caches = antes;
     }
   });
+
+  // Achado A da revisão MEM-47: o pacote guardado nunca é mais velho que a marca da chave dele
+  /** Um cache do data center de mentira, em memória, enquanto `fazer` roda. */
+  async function comCacheFalso(fazer: (guardados: Map<string, string>) => Promise<void>) {
+    const guardados = new Map<string, string>();
+    const cache = {
+      match: async (pedido: Request) => (guardados.has(pedido.url) ? new Response(guardados.get(pedido.url)) : undefined),
+      put: async (pedido: Request, resposta: Response) => void guardados.set(pedido.url, await resposta.text()),
+    };
+    const global = globalThis as { caches?: unknown };
+    const antes = global.caches;
+    global.caches = { default: cache };
+    try {
+      await fazer(guardados);
+    } finally {
+      global.caches = antes;
+    }
+  }
+  const ORIGEM = 'https://homologa.memorias.bayara.com.br';
+
+  /** O Explorar como o site pede: um pedido, a pessoa dele, o aquecimento do começo e o pacote. `noMeio` roda entre o aquecimento e o pacote. */
+  async function abrirOExplorar(quem: string, usuario: Usuario, noMeio: () => void = () => undefined) {
+    const { noPedido, definirPessoaDoPedido } = await import('../src/lib/servidor/ambiente');
+    const repo = await import('../src/lib/servidor/repositorio');
+    const leve = await import('../src/lib/servidor/lista-leve');
+    return noPedido(new Request(`${ORIGEM}/explorar`), async () => {
+      definirPessoaDoPedido(quem);
+      await repo.aquecerOPedido(quem, 'pagina', { apelidos: true });
+      noMeio();
+      return leve.pacoteDoExplorar(usuario, ORIGEM);
+    });
+  }
+
+  /** Uma pessoa que só existe num laço do coração aberto do Gui: quem não é o Gui a vê enquanto o laço é aberto. */
+  function pessoaDeUmLaco(banco: D1DeTeste) {
+    banco.sqlite.prepare(`INSERT INTO integrantes (id, nome, tipo, tratamento) VALUES ('zz-laco', 'Pessoa do Laço', 'pessoa', 'ela')`).run();
+    banco.sqlite.prepare(`INSERT INTO lacos_coracao (dono_id, pessoa_id, nome, papel, proximidade, privado) VALUES ('gui', 'zz-laco', 'Pessoa do Laço', 'primo', 1, 0)`).run();
+    return () => banco.sqlite.prepare(`UPDATE lacos_coracao SET privado = 1 WHERE pessoa_id = 'zz-laco'`).run();
+  }
+
+  it('uma gravação entre o aquecimento do pedido e a marca não deixa o pacote antigo sob a marca nova', async () => {
+    const { banco } = await bancoDe('lucas-magno');
+    const fecharOLaco = pessoaDeUmLaco(banco);
+    const lucas = usuarioDe(banco, 'lucas-magno');
+    const marca = () => (banco.sqlite.prepare('SELECT valor FROM marca_da_copia WHERE id = 1').get() as { valor: number }).valor;
+    await comCacheFalso(async (guardados) => {
+      // Antes: o Lucas vê a pessoa do laço aberto
+      expect((await abrirOExplorar('lucas-magno', lucas)).pessoas.map((p) => p.id)).toContain('zz-laco');
+      // O Gui fecha o laço enquanto o pedido do Lucas está entre o aquecimento (que já leu os laços) e a marca
+      const pacote = await abrirOExplorar('lucas-magno', lucas, fecharOLaco);
+      expect(pacote.pessoas.map((p) => p.id)).not.toContain('zz-laco');
+      // O que ficou guardado sob a marca nova já é sem a pessoa
+      const sobAMarcaNova = [...guardados].filter(([chave]) => chave.endsWith(`/${marca()}`));
+      expect(sobAMarcaNova).toHaveLength(1);
+      expect(sobAMarcaNova[0]![1]).not.toContain('zz-laco');
+      // E o pedido seguinte, que acha o guardado, também
+      expect((await abrirOExplorar('lucas-magno', lucas)).pessoas.map((p) => p.id)).not.toContain('zz-laco');
+    });
+  });
+
+  it('com o cache já cheio e a mesma chave, o que a pessoa deixa de ver some no primeiro pedido seguinte', async () => {
+    const { banco } = await bancoDe('lucas-magno');
+    const fecharOLaco = pessoaDeUmLaco(banco);
+    const lucas = usuarioDe(banco, 'lucas-magno');
+    // Uma memória aberta a todos, que vai ficar só da família Bayara Nascimento (o Lucas não é dela)
+    const aberta = (banco.sqlite.prepare(`SELECT id FROM memorias WHERE situacao = 'publicada' AND visibilidade = 'todos' AND excluida_em IS NULL AND id NOT LIKE 'zz-%' ORDER BY id LIMIT 1`).get() as { id: string }).id;
+    expect(lucas.nucleos).not.toContain('bayara-nascimento');
+    await comCacheFalso(async (guardados) => {
+      const antes = await abrirOExplorar('lucas-magno', lucas);
+      expect(antes.memorias.map((m) => m.id)).toContain(aberta);
+      expect(antes.pessoas.map((p) => p.id)).toContain('zz-laco');
+      // O cache cheio: o mesmo pedido acha o guardado
+      expect(await abrirOExplorar('lucas-magno', lucas)).toEqual(antes);
+      const chaves = guardados.size;
+      // Restringir a memória: a mesma pessoa, as mesmas famílias e o mesmo papel (a mesma chave, fora a marca)
+      banco.sqlite.prepare(`UPDATE memorias SET visibilidade = 'nucleos' WHERE id = ?`).run(aberta);
+      banco.sqlite.prepare(`DELETE FROM memoria_nucleos WHERE memoria_id = ?`).run(aberta);
+      banco.sqlite.prepare(`INSERT INTO memoria_nucleos (memoria_id, nucleo_id) VALUES (?, 'bayara-nascimento')`).run(aberta);
+      const depoisDaMemoria = await abrirOExplorar('lucas-magno', usuarioDe(banco, 'lucas-magno'));
+      expect(depoisDaMemoria.memorias.map((m) => m.id)).not.toContain(aberta);
+      expect(guardados.size).toBe(chaves + 1);
+      // Fechar o laço
+      fecharOLaco();
+      const depoisDoLaco = await abrirOExplorar('lucas-magno', usuarioDe(banco, 'lucas-magno'));
+      expect(depoisDoLaco.pessoas.map((p) => p.id)).not.toContain('zz-laco');
+      expect(guardados.size).toBe(chaves + 2);
+    });
+  });
 });
 
 /**
@@ -316,3 +435,51 @@ function posicaoDoFimDo(html: string, abertura: string, ultimo = false): number 
 
 /** O html sem a marca de "em partes" (a região inteira não a tem). */
 const semPartes = (html: string) => html.replace(' data-em-partes', '');
+
+// Achado B da revisão MEM-47: o capítulo de cima, quando a pessoa não o vê, não chega no `dentroDe` do de dentro
+describe.skipIf(!comSqlite)('o capítulo dentro de um restrito, na lista leve', () => {
+  it('o Lucas Magno recebe o capítulo menor sem o id do maior, restrito à família Bayara Nascimento', async () => {
+    vi.resetModules();
+    const { criarD1 } = await import('./apoio/d1');
+    const banco: D1DeTeste = await criarD1();
+    env.DB = banco;
+    await (await import('../src/lib/servidor/banco')).prepararBanco();
+    const sql = (texto: string, ...valores: (string | null)[]) => banco.sqlite.prepare(texto).run(...valores);
+    // Dois capítulos reunidos abertos, o menor dentro do maior; só o maior restrito à família Bayara Nascimento
+    sql(`INSERT INTO capitulos (id, titulo, modo, pai_id, visibilidade, criado_por) VALUES ('zz-maior', 'Capítulo escondido', 'reunido', NULL, 'nucleos', 'gui')`);
+    sql(`INSERT INTO capitulo_nucleos (capitulo_id, nucleo_id) VALUES ('zz-maior', 'bayara-nascimento')`);
+    sql(`INSERT INTO capitulos (id, titulo, modo, pai_id, visibilidade, criado_por) VALUES ('zz-menor', 'Capítulo de dentro', 'reunido', 'zz-maior', 'todos', 'gui')`);
+    const memoria = (banco.sqlite.prepare(`SELECT id FROM memorias WHERE situacao = 'publicada' AND visibilidade = 'todos' AND excluida_em IS NULL ORDER BY id LIMIT 1`).get() as { id: string }).id;
+    sql(`INSERT INTO capitulo_memorias (capitulo_id, memoria_id) VALUES ('zz-menor', ?)`, memoria);
+    const leve = await import('../src/lib/servidor/lista-leve');
+    const usuario = (pessoa: string) => {
+      const i = banco.sqlite.prepare('SELECT nome, admin FROM integrantes WHERE id = ?').get(pessoa) as { nome: string; admin: number };
+      const nucleos = (banco.sqlite.prepare(`SELECT nucleo_id FROM nucleo_membros WHERE integrante_id = ? AND papel = 'membro'`).all(pessoa) as { nucleo_id: string }[]).map((n) => n.nucleo_id);
+      return { pessoa, nome: i.nome, admin: Boolean(i.admin), nucleos };
+    };
+    const lucas = usuario('lucas-magno');
+    expect(lucas.nucleos).not.toContain('bayara-nascimento');
+    const doLucas = await leve.montarPacote(lucas);
+    expect(doLucas.capitulos.map((c) => c.id)).not.toContain('zz-maior');
+    expect(doLucas.capitulos.find((c) => c.id === 'zz-menor')?.dentroDe).toBeNull();
+    expect(JSON.stringify(doLucas)).not.toContain('zz-maior');
+    // A memória continua no capítulo menor, como na página do capítulo
+    expect(doLucas.memorias.find((m) => m.id === memoria)?.capitulos).toContain('zz-menor');
+    // Quem vê o maior recebe o vínculo
+    const doGui = await leve.montarPacote(usuario('gui'));
+    expect(doGui.capitulos.find((c) => c.id === 'zz-menor')?.dentroDe).toBe('zz-maior');
+  });
+});
+
+// Achado A da revisão MEM-47: o cache do data center, por pessoa e pela marca, passa só por guardadoPorMarca
+// (src/lib/servidor/guardado-por-marca.ts), que lê a marca antes da montagem e faz a montagem ler o banco de
+// novo. Um cache novo por pessoa (o do Início, na MEM-48) usa a mesma peça, sem repetir o defeito.
+describe('o cache do data center', () => {
+  const fontes = import.meta.glob<string>('../src/**/*.{astro,ts}', { query: '?raw', import: 'default', eager: true });
+  it('só guardado-por-marca.ts usa o cache do data center', () => {
+    const usam = Object.entries(fontes)
+      .filter(([, texto]) => /\bcaches\b/.test(texto.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')))
+      .map(([arquivo]) => arquivo.replace('../', ''));
+    expect(usam).toEqual(['src/lib/servidor/guardado-por-marca.ts']);
+  });
+});

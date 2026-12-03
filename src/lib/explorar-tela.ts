@@ -55,6 +55,16 @@ export const PARTE = 40;
 /** O cookie que diz ao servidor que o celular desenha o resto (posto por src/lib/cliente/explorar-leve.ts). */
 export const COOKIE_DA_LISTA_LEVE = 'explorar-leve';
 
+/**
+ * Se o servidor desenha só a primeira parte da região: com o script ligado (o cookie), fora da troca que busca a
+ * página (src/lib/cliente/explorar-troca.ts) e fora do mural com todas as fotos. O celular não monta esse mural a
+ * partir da lista leve, que leva só três fotos de cada memória, então ele vem inteiro do servidor, ao abrir ou
+ * recarregar, igual à troca (revisão MEM-47, "Fora da lista").
+ */
+export function regiaoEmPartes({ cookie, troca, todasAsFotos }: { cookie: string | undefined; troca: boolean; todasAsFotos: boolean }): boolean {
+  return cookie === '1' && !troca && !todasAsFotos;
+}
+
 /** As formas de ver que a lista leve desenha; o modo TV e o "ao acaso" têm o palco deles. */
 export const FORMAS_DA_LISTA_LEVE = ['linha', 'mural', 'lista'] as const;
 
