@@ -12,7 +12,7 @@
 //   marca nova, que essa gravação subiu, já tem outra chave;
 // - o guardado é usado só com a marca de agora: acertar a chave não lê mais nada.
 // O Explorar usa para o pacote da lista leve; o Início (MEM-48) pode usar para o dele, com outro nome.
-import { esquecerAsLeiturasDoPedido, guardarMarcaAntesDoAquecimento, lerAgora, marcaAntesDoAquecimento } from './ambiente';
+import { esquecerAsLeiturasDoPedido, guardarMarcaAntesDoAquecimento, lerAgora, marcaAntesDoAquecimento, type MarcaDoPedido } from './ambiente';
 import { TABELA_DA_MARCA } from './marca-da-copia';
 import type { Usuario } from './permissoes';
 
@@ -30,25 +30,26 @@ function cacheDoServidor(): Cache | undefined {
 }
 
 /** A marca de mudança do acervo agora, ou nada se a tabela ainda não existe. */
-export async function marcaDeAgora(): Promise<number | undefined> {
+export async function marcaDeAgora(tipo: MarcaDoPedido['tipo']): Promise<number | undefined> {
   try {
-    return (await lerAgora<{ valor: number }>(`SELECT valor FROM ${TABELA_DA_MARCA} WHERE id = 1`))?.valor;
+    return (await lerAgora<{ valor: number }>(`SELECT ${tipo === 'pacote' ? 'valor - fora_do_pacote' : 'valor'} AS valor FROM ${TABELA_DA_MARCA} WHERE id = 1`))?.valor;
   } catch {
     return undefined;
   }
 }
 
 /** A primeira marca delimita as leituras que o middleware vai adiantar para a página. */
-export async function abrirLeiturasPorMarca() {
+export async function abrirLeiturasPorMarca(tipo: MarcaDoPedido['tipo']) {
   if (!cacheDoServidor()) return;
-  const marca = await marcaDeAgora();
+  const marca = await marcaDeAgora(tipo);
   esquecerAsLeiturasDoPedido();
-  guardarMarcaAntesDoAquecimento(marca ?? null);
+  guardarMarcaAntesDoAquecimento({ tipo, valor: marca ?? null });
 }
 
 export interface GuardadoPorMarca<T> {
   /** O nome do que se guarda, no endereço da chave (só letras, números e hífen). */
   nome: string;
+  tipoDeMarca?: MarcaDoPedido['tipo'];
   /** Quem olha: a pessoa inteira como o pedido a vê, com o papel e as famílias. */
   usuario: Usuario;
   /** Entradas do cálculo que podem mudar sem gravação no acervo. Entram no resumo da chave. */
@@ -66,14 +67,14 @@ export interface GuardadoPorMarca<T> {
  * e senão do banco (e guardado). A chave leva o endereço do site, o nome, a versão do código, um resumo da pessoa
  * (sem o nome dela) e a marca. Sem cache, ou sem a marca, monta sem guardar. Qualquer falha do cache cai no banco.
  */
-export async function guardadoPorMarca<T>({ nome, usuario, origem, validade, montar, contexto = [] }: GuardadoPorMarca<T>): Promise<T> {
+export async function guardadoPorMarca<T>({ nome, usuario, origem, validade, montar, contexto = [], tipoDeMarca = 'acervo' }: GuardadoPorMarca<T>): Promise<T> {
   const cache = cacheDoServidor();
   if (!cache) return montar();
-  const marca = await marcaDeAgora();
+  const marca = await marcaDeAgora(tipoDeMarca);
   if (marca === undefined) return montar();
   const inicial = marcaAntesDoAquecimento();
   // Se houve gravação durante o aquecimento, este pedido não alimenta o cache.
-  if (inicial !== undefined && inicial !== marca) return montar();
+  if (inicial && (inicial.tipo !== tipoDeMarca || inicial.valor !== marca)) return montar();
   let chave: Request | undefined;
   try {
     const quem = paraHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([usuario.pessoa, usuario.admin, [...usuario.nucleos].sort(), usuario.nome, ...contexto]))));

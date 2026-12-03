@@ -54,7 +54,7 @@ const tratar: Parameters<typeof defineMiddleware>[0] = async (contexto, proximo)
   const apelidos = usaApelidosDeQuemOlha(caminho);
   const quem = await pessoaQuePede(contexto.request);
   definirPessoaDoPedido(quem);
-  if (quem && (caminho === '/' || caminho === '/explorar')) await abrirLeiturasPorMarca();
+  if (quem && (caminho === '/' || caminho === '/explorar')) await abrirLeiturasPorMarca(caminho === '/explorar' ? 'pacote' : 'acervo');
   if (quem) await aquecerOPedido(quem, comeco, { apelidos });
   const usuario = quem ? await usuarioDaPessoa(quem, comeco === 'arquivo') : undefined;
   if (!usuario) {

@@ -23,3 +23,5 @@ Origem: [histórico, "Infraestrutura"](../historico/decisoes-ate-2026-11-17.md#i
 Na entrega de arquivos, o começo do pedido lê só a ficha e os vínculos de quem pediu. A foto procura a chave pelo índice. Uma ocorrência publicada visível fora de relato basta para autorizar o arquivo e o prazo. Quando há relato ou várias cópias possíveis, só os metadados de ocorrências autorizadas contam, pela ordem de id.
 
 A voz da TV usa a mesma rota de áudio de um relato. Cada pedido começa no índice da chave e segue o relato até a memória dele. Uma voz publicada autorizada basta para o prazo. O laço privado e o público que ainda espera o sim continuam valendo para o arquivo.
+
+A marca geral da cópia e do Início continua contando toda gravação do acervo. A marca do pacote é `valor - fora_do_pacote`, na mesma linha e na mesma operação. Os gatilhos mantêm a diferença crescente para qualquer gravação que possa mudar a lista. A migração 123 substitui os gatilhos antigos das tabelas com exceção em uma transação.

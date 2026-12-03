@@ -343,7 +343,7 @@ describe.skipIf(!comSqlite)('a lista leve do Explorar', async () => {
     const u = usuarioDe(banco, 'gui');
     await comCacheFalso(async guardados => {
       await noPedido(new Request('https://teste.invalid/explorar'), async () => {
-        await abrirLeiturasPorMarca();
+        await abrirLeiturasPorMarca('pacote');
         await repo.aquecerOPedido('gui', 'pagina', { apelidos: true });
         banco.sqlite.prepare("UPDATE memorias SET titulo = 'Outra história' WHERE id = 'zz-rascunho'").run();
         await leve.pacoteDoExplorar(u, 'https://teste.invalid');
@@ -394,7 +394,7 @@ describe.skipIf(!comSqlite)('a lista leve do Explorar', async () => {
     const { banco } = await bancoDe('lucas-magno');
     const fecharOLaco = pessoaDeUmLaco(banco);
     const lucas = usuarioDe(banco, 'lucas-magno');
-    const marca = () => (banco.sqlite.prepare('SELECT valor FROM marca_da_copia WHERE id = 1').get() as { valor: number }).valor;
+    const marca = () => (banco.sqlite.prepare('SELECT valor - fora_do_pacote AS valor FROM marca_da_copia WHERE id = 1').get() as { valor: number }).valor;
     await comCacheFalso(async (guardados) => {
       // Antes: o Lucas vê a pessoa do laço aberto
       expect((await abrirOExplorar('lucas-magno', lucas)).pessoas.map((p) => p.id)).toContain('zz-laco');

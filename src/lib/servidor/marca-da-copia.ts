@@ -70,13 +70,42 @@ const OPERACOES = ['INSERT', 'UPDATE', 'DELETE'] as const;
 const entreAspas = (nome: string) => `"${nome.replace(/"/g, '""')}"`;
 const nomeDoGatilho = (tabela: string, operacao: (typeof OPERACOES)[number]) => `${TABELA_DA_MARCA}_${tabela}_${operacao.toLowerCase()}`;
 
-/** Os três gatilhos de uma tabela: depois de inserir, mudar ou apagar uma linha, a marca sobe. */
+// A migração 123 instala estas exceções nos mesmos gatilhos da cópia. Uma gravação
+// sempre soma 1 a valor. Somente a parte comprovadamente alheia ao pacote soma também
+// a fora_do_pacote. A diferença cresce a cada gravação que possa mudar a lista leve.
+export const COLUNAS_CONFERIDAS_DO_PACOTE = {
+  memorias: 'id titulo ano mes dia aproximada tipo lugar visibilidade situacao exemplo criada_por criada_em atualizada_em tipo_outro excluida_em excluida_por publicada_em',
+  relatos: 'id memoria_id por registrado_por situacao criado_em so_para_nucleos publico_conhecido descartado_em',
+  fotos: 'id memoria_id chave legenda principal ordem enviada_por enviada_em removida_em relato_id removida_por tamanho copias',
+  audios: 'id relato_id memoria_id chave tipo tamanho duracao transcricao ordem enviado_por enviado_em removido_em',
+} as const;
+
+const SEM_EFEITO_NO_PACOTE = ['reacoes', 'relato_mensagens'];
+export const TABELAS_COM_EXCECAO_123 = [...SEM_EFEITO_NO_PACOTE, ...Object.keys(COLUNAS_CONFERIDAS_DO_PACOTE)];
+
+function parcelaForaDoPacote(tabela: string, operacao: string): string {
+  if (SEM_EFEITO_NO_PACOTE.includes(tabela)) return ', fora_do_pacote = fora_do_pacote + 1';
+  if (operacao !== 'UPDATE' || !Object.hasOwn(COLUNAS_CONFERIDAS_DO_PACOTE, tabela)) return '';
+  const colunas = COLUNAS_CONFERIDAS_DO_PACOTE[tabela as keyof typeof COLUNAS_CONFERIDAS_DO_PACOTE].split(' ');
+  const iguais = ['rowid', ...colunas].map(c => `OLD.${c} IS NEW.${c}`);
+  // O pacote conta o relato se há conteúdo. Digitar mais texto conserva a conta.
+  // Passar entre vazio e preenchido invalida mesmo quando também há um anexo.
+  if (tabela === 'relatos') iguais.push("(TRIM(COALESCE(OLD.texto, '')) <> '') IS (TRIM(COALESCE(NEW.texto, '')) <> '')");
+  return `, fora_do_pacote = fora_do_pacote + (${iguais.join(' AND ')})`;
+}
+
+/** Os três gatilhos mantêm a marca geral e a parcela que não altera o pacote na mesma gravação. */
 export function gatilhosDaMarca(tabela: string): string[] {
-  return OPERACOES.map(
-    (operacao) =>
-      `CREATE TRIGGER IF NOT EXISTS ${entreAspas(nomeDoGatilho(tabela, operacao))} AFTER ${operacao} ON ${entreAspas(tabela)} BEGIN UPDATE ${TABELA_DA_MARCA} SET valor = valor + 1 WHERE id = 1; END`,
+  return OPERACOES.map(operacao =>
+    `CREATE TRIGGER IF NOT EXISTS ${entreAspas(nomeDoGatilho(tabela, operacao))} AFTER ${operacao} ON ${entreAspas(tabela)} BEGIN UPDATE ${TABELA_DA_MARCA} SET valor = valor + 1${parcelaForaDoPacote(tabela, operacao)} WHERE id = 1; END`,
   );
 }
+
+/** Troca na mesma transação os gatilhos já instalados pela migração 113. */
+export const atualizarGatilhosDoPacote123 = TABELAS_COM_EXCECAO_123.flatMap(tabela => [
+  ...OPERACOES.map(op => `DROP TRIGGER IF EXISTS ${entreAspas(nomeDoGatilho(tabela, op))}`),
+  ...gatilhosDaMarca(tabela),
+]);
 
 /** As tabelas de registro: vão na cópia, mas gravar nelas não sobe a marca (o critério está no alto). */
 export const TABELAS_DE_REGISTRO: Readonly<Record<string, string>> = {

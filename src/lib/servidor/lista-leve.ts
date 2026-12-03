@@ -12,8 +12,7 @@
 // - os temas são os de listarTemasVisiveis.
 //
 // O pacote fica guardado no cache do Cloudflare (o do data center, que só o próprio servidor lê), por pessoa e
-// pela marca de mudança do acervo (src/lib/servidor/guardado-por-marca.ts): qualquer gravação em qualquer tabela
-// do acervo sobe a marca, e o pacote guardado deixa de valer na hora. O pacote guardado nunca é mais velho que a
+// pela marca do pacote: toda gravação que possa mudar um campo da lista troca a chave. O pacote guardado nunca é mais velho que a
 // marca da chave dele. Ver "Onde a lista leve fica guardada" em docs/regras/explorar.md.
 import { ehEpoca } from '../capitulos';
 import type { Tipo } from '../tipos';
@@ -70,7 +69,7 @@ export async function montarPacote(usuario: Usuario): Promise<PacoteDoExplorar> 
  * nunca é mais velho que a marca da chave dele.
  */
 export function pacoteDoExplorar(usuario: Usuario, origem: string): Promise<PacoteDoExplorar> {
-  return guardadoPorMarca({ nome: 'lista-leve', usuario, origem, validade: VALIDADE_DO_PACOTE, montar: () => montarPacote(usuario) });
+  return guardadoPorMarca({ nome: 'lista-leve', tipoDeMarca: 'pacote', usuario, origem, validade: VALIDADE_DO_PACOTE, montar: () => montarPacote(usuario) });
 }
 
 /**

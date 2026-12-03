@@ -50,3 +50,5 @@ Ficam fora do build, porque o build do Cloudflare não tem servidor nem navegado
 Origem: o `CLAUDE.md`, "Conferências", até 26/11/2026; o processo está no [histórico depois de 17/11](../historico/decisoes-depois-de-2026-11-17.md#claudemd).
 
 Em `testes/pessoas-dia25.test.ts`, cada página de pessoa e as contagens dos grupos de Pessoas são comparadas com as memórias visíveis antes do filtro por integrante, para os quatro leitores da medição, com laço privado e relato em espera.
+
+`testes/marca-do-pacote.test.ts` refaz o pacote dos quatro leitores a cada tipo de operação nas tabelas da cópia e compara marca e conteúdo. Também confere os gatilhos instalados e o esquema das tabelas cujas atualizações têm exceções. `estimar-natal.mjs --entre-aberturas=coracao` mede o cenário em que apenas um coração separa duas aberturas do Explorar. A execução padrão continua medindo a perda do cache do pacote em toda abertura.

@@ -16,10 +16,12 @@ type Banco = Cloudflare.Env['DB'];
 type ComandoDoBanco = ReturnType<Banco['prepare']>;
 type Resultado = Awaited<ReturnType<ComandoDoBanco['all']>>;
 
+export type MarcaDoPedido = { tipo: 'acervo' | 'pacote'; valor: number | null };
+
 interface Pedido {
   homologa: boolean;
   tipos?: readonly Tipo[];
-  marcaAntesDoAquecimento?: number | null;
+  marcaAntesDoAquecimento?: MarcaDoPedido;
   apelidos?: ReadonlyMap<string, string>;
   /** A pessoa vista pelo "Ver como", só onde ele existe (guardarVerComoDoPedido) */
   verComo?: string;
@@ -108,12 +110,12 @@ export function definirPessoaDoPedido(pessoa: string | undefined): void {
   if (pedido) pedido.pessoa = pessoa;
 }
 
-export function guardarMarcaAntesDoAquecimento(marca: number | null): void {
+export function guardarMarcaAntesDoAquecimento(marca: MarcaDoPedido): void {
   const pedido = doPedido.getStore();
   if (pedido) pedido.marcaAntesDoAquecimento = marca;
 }
 
-export function marcaAntesDoAquecimento(): number | null | undefined {
+export function marcaAntesDoAquecimento(): MarcaDoPedido | undefined {
   return doPedido.getStore()?.marcaAntesDoAquecimento;
 }
 
