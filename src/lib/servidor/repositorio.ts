@@ -1025,7 +1025,7 @@ export async function listarMemorias(usuario: Usuario, filtro: FiltroDeMemorias 
   const valores: unknown[] = [usuario.pessoa];
   if (filtro.integrante) {
     valores.push(filtro.integrante);
-    condicoes.push(`EXISTS (SELECT 1 FROM memoria_integrantes mi WHERE mi.memoria_id = m.id AND mi.integrante_id = ?${valores.length})`);
+    condicoes.push(`m.id IN (SELECT mi.memoria_id FROM memoria_integrantes mi WHERE mi.integrante_id = ?${valores.length})`);
   }
   if (filtro.nucleo) {
     valores.push(filtro.nucleo);
@@ -1056,9 +1056,14 @@ const ORDEM_DA_LINHA = 'm.ano, COALESCE(m.mes, 0), COALESCE(m.dia, 0), m.criada_
 const ORDEM_INVERSA = 'm.ano DESC, COALESCE(m.mes, 0) DESC, COALESCE(m.dia, 0) DESC, m.criada_em DESC, m.rowid DESC';
 
 /** Contar sem materializar as memórias nem os anexos. Mesma regra de listarMemorias, só publicadas. */
-export async function contarMemoriasPorPessoa(usuario: Usuario): Promise<Map<string, number>> {
-  const { results } = await db().prepare(`SELECT mi.integrante_id AS id, COUNT(*) AS n
-    FROM memoria_integrantes mi JOIN memorias m ON m.id = mi.memoria_id WHERE ${FILTRO_PUBLICADA} GROUP BY mi.integrante_id`).bind(usuario.pessoa).all<{ id: string; n: number }>();
+export async function contarMemoriasPorPessoa(usuario: Usuario, pessoas?: readonly string[]): Promise<Map<string, number>> {
+  const filtro = pessoas ? 'AND mi.integrante_id IN (SELECT value FROM json_each(?2))' : '';
+  // Começa pelos vínculos das pessoas mostradas e confere o conjunto de memórias visíveis uma vez.
+  const consulta = db().prepare(`SELECT mi.integrante_id AS id, COUNT(*) AS n FROM memoria_integrantes mi
+    WHERE mi.memoria_id IN (SELECT m.id FROM memorias m WHERE ${FILTRO_PUBLICADA})
+      ${filtro} GROUP BY mi.integrante_id`);
+  const valores = pessoas ? [usuario.pessoa, JSON.stringify(pessoas)] : [usuario.pessoa];
+  const { results } = await consulta.bind(...valores).all<{ id: string; n: number }>();
   return new Map(results.map((r) => [r.id, r.n]));
 }
 

@@ -1283,6 +1283,10 @@ export const MIGRACOES: Migracao[] = [
       'CREATE INDEX membros_por_integrante ON nucleo_membros(integrante_id)',
     ],
   },
+  {
+    id: '122-relatos-publicados-da-pessoa',
+    sql: ["CREATE INDEX relatos_publicados_da_pessoa ON relatos(por, memoria_id) WHERE situacao = 'publicada'"],
+  },
 ];
 
 // A guarda por pedido conhece os gatilhos que gravam pelo SQL das migrações (ver ambiente.ts)
