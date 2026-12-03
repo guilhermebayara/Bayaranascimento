@@ -15,6 +15,7 @@
 // quem olha (?1 quase sempre). Um apelido vazio usa a coluna sem prefixo.
 
 import type { Copias } from '../copias-das-fotos';
+import { memoriaDoCapitulo, type Capitulo } from '../capitulos';
 
 /** Quem olha: o id e os núcleos de que é membro (parente não conta). */
 export interface Leitor {
@@ -267,11 +268,29 @@ export interface MemoriaDeEntrada {
   integrantes: readonly string[];
   capitulos: readonly string[];
   temas: readonly string[];
+  situacao: 'rascunho' | 'publicada';
+  visibilidade: 'todos' | 'nucleos';
+  nucleos: readonly string[];
+  exemplo: boolean;
+  criadaEm: string;
+  /** os relatos publicados que o leitor vê (completar, em repositorio.ts, já conta só esses) */
+  relatos: number;
 }
 
+/** Uma foto como sai na lista leve: a chave, a legenda e as cópias, campo a campo. */
+export interface FotoParaOLeitor {
+  chave: string;
+  legenda: string | null;
+  copias: Copias | null;
+}
+
+/** Quantas fotos de cada memória a lista leve leva: a capa e as duas de trás do monte da linha do tempo. */
+export const FOTOS_NA_LISTA_LEVE = 3;
+
 /**
- * O que pode sair do servidor para quem olha, numa lista leve: só os campos desta lista. Sem núcleos, sem
- * relatos, sem quem criou e sem as outras fotos. A D2 acrescenta campo aqui de propósito, se precisar.
+ * O que pode sair do servidor para quem olha, numa lista leve: só os campos desta lista. Sem quem criou, sem
+ * o texto dos relatos e sem as fotos além das três primeiras. A D2 (03/12/2026) acrescentou o que os filtros
+ * e as formas de ver do Explorar usam, cada campo já do jeito que a tela mostra hoje.
  */
 export interface MemoriaParaOLeitor {
   id: string;
@@ -284,20 +303,58 @@ export interface MemoriaParaOLeitor {
   tipo: string;
   tipoOutro: string | null;
   /** a foto principal da memória, nunca uma que veio com um relato */
-  fotoChave: { chave: string; legenda: string | null; copias: Copias | null } | null;
+  fotoChave: FotoParaOLeitor | null;
   /** quem estava, sem quem o leitor não vê */
   integrantes: string[];
-  /** os capítulos que o leitor vê */
+  /** os capítulos reunidos em que a memória foi colocada, só os que o leitor vê */
   capitulos: string[];
   /** os temas que o leitor vê */
   temas: string[];
+  /** o rascunho só chega a quem o criou (FILTRO_VISIVEL): é ele que o vê, levando ao formulário */
+  situacao: 'rascunho' | 'publicada';
+  /** as famílias da memória: o filtro de família e, na restrita, o "só Bayara e Nascimento" da ficha */
+  nucleos: string[];
+  /** restrita a algumas famílias (as de `nucleos`) */
+  restrita: boolean;
+  exemplo: boolean;
+  /** quando entrou no acervo: a ordem "Entraram por último" */
+  criadaEm: string;
+  /** quantos relatos publicados o leitor vê: a ficha e a ordem "Mais contadas" */
+  relatos: number;
+  /** as primeiras fotos que o leitor vê, na ordem da tela (a capa e as de trás do monte) */
+  fotos: FotoParaOLeitor[];
+  /** quantas fotos o leitor vê na memória: "4 fotos" e o filtro "com foto" */
+  quantasFotos: number;
+  /** tem áudio num relato publicado que o leitor vê: o sinal da lista e o filtro "com áudio" */
+  comAudio: boolean;
+  /** o leitor já contou (relato publicado dele): os filtros "você já contou" e "falta o seu relato" */
+  contei: boolean;
+  /** os capítulos que o leitor vê de que a memória é, pela regra da página do capítulo, sem os de dentro: os trilhos */
+  capitulosDaLinha: string[];
+  /** os mesmos, contando os capítulos de dentro: o filtro "Capítulo" */
+  capitulosDoFiltro: string[];
 }
 
-/** O que o leitor vê, para paraOLeitor: quem ele não vê (pessoasQueONaoVe) e os capítulos e temas que vê. */
+/** Os capítulos como paraOLeitor lê: o que memoriaDoCapitulo precisa. */
+export type CapituloParaOLeitor = Pick<Capitulo, 'id' | 'modo' | 'inicio' | 'fim' | 'dentroDe' | 'pessoas' | 'familias'>;
+
+/**
+ * O que o leitor vê, para paraOLeitor: quem ele não vê (pessoasQueONaoVe), os capítulos e os temas que vê e,
+ * para a lista leve do Explorar, o que sai dos relatos que ele vê. Sem os campos da lista leve, a memória sai
+ * como se não houvesse relato nenhum: nenhuma foto de relato, sem áudio, sem "contei".
+ */
 export interface VistoPeloLeitor {
   naoVe: ReadonlySet<string>;
   capitulosQueVe: ReadonlySet<string>;
   temasQueVe: ReadonlySet<string>;
+  /** os capítulos que o leitor vê, inteiros: de que capítulos a memória é */
+  capitulos?: readonly CapituloParaOLeitor[];
+  /** os relatos publicados que o leitor vê (veORelato): só as fotos deles saem */
+  relatosVistos?: ReadonlySet<number>;
+  /** as memórias com áudio num relato publicado que o leitor vê (memoriasComAudio) */
+  comAudio?: ReadonlySet<string>;
+  /** as memórias em que o leitor tem relato publicado (quemContouEmCadaMemoria) */
+  contei?: ReadonlySet<string>;
 }
 
 /**
@@ -326,6 +383,12 @@ function projetarCopias(copias: Copias | null): Copias | null {
 export function paraOLeitor(m: MemoriaDeEntrada, visto: VistoPeloLeitor): MemoriaParaOLeitor {
   const daMemoria = m.fotos.filter((f) => f.relatoId === null);
   const chave = daMemoria.find((f) => f.principal) ?? daMemoria[0];
+  const foto = (f: FotoDeEntrada): FotoParaOLeitor => ({ chave: f.chave, legenda: f.legenda, copias: projetarCopias(f.copias) });
+  // A foto de relato sai só se o relato é publicado e o leitor o vê; as outras, na ordem em que vieram
+  const vistas = m.fotos.filter((f) => f.relatoId === null || Boolean(visto.relatosVistos?.has(f.relatoId)));
+  const capitulos = visto.capitulos ?? [];
+  const deDentro = (id: string) => capitulos.filter((c) => c.dentroDe === id).map((c) => c.id);
+  const paraOCapitulo = { ano: m.ano, mes: m.mes, dia: m.dia, capitulos: [...m.capitulos], integrantes: [...m.integrantes], nucleos: [...m.nucleos] };
   return {
     id: m.id,
     titulo: m.titulo,
@@ -336,9 +399,23 @@ export function paraOLeitor(m: MemoriaDeEntrada, visto: VistoPeloLeitor): Memori
     lugar: m.lugar,
     tipo: m.tipo,
     tipoOutro: m.tipoOutro,
-    fotoChave: chave ? { chave: chave.chave, legenda: chave.legenda, copias: projetarCopias(chave.copias) } : null,
+    fotoChave: chave ? foto(chave) : null,
     integrantes: m.integrantes.filter((id) => !visto.naoVe.has(id)),
     capitulos: m.capitulos.filter((id) => visto.capitulosQueVe.has(id)),
     temas: m.temas.filter((id) => visto.temasQueVe.has(id)),
+    situacao: m.situacao === 'rascunho' ? 'rascunho' : 'publicada',
+    nucleos: [...m.nucleos],
+    restrita: m.visibilidade === 'nucleos',
+    exemplo: Boolean(m.exemplo),
+    criadaEm: m.criadaEm,
+    relatos: m.relatos,
+    fotos: vistas.slice(0, FOTOS_NA_LISTA_LEVE).map(foto),
+    quantasFotos: vistas.length,
+    comAudio: Boolean(visto.comAudio?.has(m.id)),
+    contei: Boolean(visto.contei?.has(m.id)),
+    // A regra é a da página do capítulo (memoriaDoCapitulo), com a memória inteira: quem o leitor não vê
+    // também conta, como conta hoje na tela, e não chega ao aparelho
+    capitulosDaLinha: capitulos.filter((c) => memoriaDoCapitulo(paraOCapitulo, c)).map((c) => c.id),
+    capitulosDoFiltro: capitulos.filter((c) => memoriaDoCapitulo(paraOCapitulo, c, deDentro(c.id))).map((c) => c.id),
   };
 }

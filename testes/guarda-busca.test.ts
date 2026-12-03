@@ -6,7 +6,7 @@ import { problemasDaBusca } from '../scripts/busca.mjs';
 
 const fs = 'node:fs';
 const { readFileSync } = (await import(/* @vite-ignore */ fs)) as { readFileSync: (caminho: string, codificacao: string) => string };
-const ARQUIVOS = ['src/layouts/Visual.astro', 'src/lib/servidor/tv.ts', 'src/lib/servidor/busca.ts', 'src/pages/explorar.astro', 'src/lib/explorar.ts'];
+const ARQUIVOS = ['src/layouts/Visual.astro', 'src/lib/servidor/tv.ts', 'src/lib/servidor/busca.ts', 'src/pages/explorar.astro', 'src/lib/explorar-tela.ts', 'src/lib/explorar.ts'];
 const deVerdade = Object.fromEntries(ARQUIVOS.map((a) => [a, readFileSync(a, 'utf8')]));
 const problemas = (troca: Record<string, (texto: string) => string> = {}) =>
   problemasDaBusca((caminho: string) => (troca[caminho] ? troca[caminho]!(deVerdade[caminho]!) : deVerdade[caminho]!), ARQUIVOS) as string[];
@@ -27,7 +27,8 @@ describe('a guarda da busca (regra 15)', () => {
   });
 
   it('uma tela que lê os filtros sem dizer se a busca existe ali é recusada', () => {
-    expect(problemas({ 'src/pages/explorar.astro': (t) => t.replace(/\n\s*\/\/ A busca \(`q`[^\n]*\n\s*busca: true,/, '') }).join()).toContain('src/pages/explorar.astro: soFiltrosConhecidos sem dizer');
+    // A tela do Explorar é montada em src/lib/explorar-tela.ts, no servidor e no celular (sessão D2, 03/12/2026)
+    expect(problemas({ 'src/lib/explorar-tela.ts': (t) => t.replace(/\n\s*\/\/ A busca \(`q`[^\n]*\n\s*busca: true,/, '') }).join()).toContain('src/lib/explorar-tela.ts: soFiltrosConhecidos sem dizer');
   });
 
   it('SQL de quem vê o quê escrito à mão na consulta da busca é recusado; ler a coluna para o código decidir, não', () => {

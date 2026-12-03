@@ -229,11 +229,13 @@ describe('monograma', () => {
 });
 
 describe('tokens e peças', () => {
-  const fontesDasTelas = import.meta.glob<string>(['../src/layouts/Visual.astro', '../src/components/visual/*.astro', '../src/pages/sistema.astro', '../src/pages/explorar.astro', '../src/pages/memorias/[[]id].astro', '../src/pages/index.astro', '../src/pages/carta.astro', '../src/pages/conta.astro', '../src/pages/pessoas/[[]id]/index.astro', '../src/pages/capitulos/index.astro', '../src/pages/capitulos/[[]id]/index.astro', '../src/pages/temas/[[]id].astro', '../src/pages/pessoas/index.astro', '../src/pages/arvore.astro', '../src/pages/nova.astro', '../src/pages/memorias/[[]id]/relato.astro', '../src/pages/capitulos/novo.astro', '../src/pages/capitulos/[[]id]/editar.astro', '../src/pages/pessoas/nova.astro', '../src/pages/pessoas/[[]id]/editar.astro', '../src/pages/memorias/[[]id]/historico.astro', '../src/pages/memorias/[[]id]/excluir.astro', '../src/pages/capitulos/[[]id]/excluir.astro', '../src/pages/lixeira.astro', '../src/pages/admin/*.astro', '../src/components/FichaDoIntegrante.astro', '../src/components/CampoRetrato.astro', '../src/components/ConfirmarRemocao.astro', '../src/components/ComoSeReferir.astro', '../src/components/formularios/*.astro', '../src/components/FichaDoCapitulo.astro', '../src/components/capitulos/*.astro', '../src/components/Carta.astro', '../src/components/explorar/*.astro', '../src/lib/visual.ts'], {
+  const fontesDasTelas = import.meta.glob<string>(['../src/layouts/Visual.astro', '../src/components/visual/*.astro', '../src/pages/sistema.astro', '../src/pages/explorar.astro', '../src/pages/memorias/[[]id].astro', '../src/pages/index.astro', '../src/pages/carta.astro', '../src/pages/conta.astro', '../src/pages/pessoas/[[]id]/index.astro', '../src/pages/capitulos/index.astro', '../src/pages/capitulos/[[]id]/index.astro', '../src/pages/temas/[[]id].astro', '../src/pages/pessoas/index.astro', '../src/pages/arvore.astro', '../src/pages/nova.astro', '../src/pages/memorias/[[]id]/relato.astro', '../src/pages/capitulos/novo.astro', '../src/pages/capitulos/[[]id]/editar.astro', '../src/pages/pessoas/nova.astro', '../src/pages/pessoas/[[]id]/editar.astro', '../src/pages/memorias/[[]id]/historico.astro', '../src/pages/memorias/[[]id]/excluir.astro', '../src/pages/capitulos/[[]id]/excluir.astro', '../src/pages/lixeira.astro', '../src/pages/admin/*.astro', '../src/components/FichaDoIntegrante.astro', '../src/components/CampoRetrato.astro', '../src/components/ConfirmarRemocao.astro', '../src/components/ComoSeReferir.astro', '../src/components/formularios/*.astro', '../src/components/FichaDoCapitulo.astro', '../src/components/capitulos/*.astro', '../src/components/Carta.astro', '../src/components/explorar/*.astro', '../src/lib/visual.ts', '../src/lib/explorar-html.ts', '../src/lib/explorar-tela.ts', '../src/lib/cliente/linha-do-tempo.ts', '../src/lib/cliente/mural.ts'], {
     query: '?raw',
     import: 'default',
     eager: true,
   });
+  // Desde a sessão D2, a marcação do Explorar (a linha do tempo, o mural, a lista e os controles) mora em
+  // src/lib/explorar-html.ts, e a capa, em src/lib/explorar-tela.ts: as duas entram junto com as telas
   const tudo = [...arquivosCss.map(css), ...Object.values(fontesDasTelas)].join('\n');
 
   it('toda variável usada no visual novo é definida em algum lugar', () => {
@@ -284,7 +286,13 @@ describe('tokens e peças', () => {
   });
 
   it('as telas usam as peças, sem reescrever a marcação delas', () => {
-    const telas = Object.entries(fontesDasTelas).filter(([caminho]) => caminho.includes('/pages/') || caminho.includes('/components/explorar/') || caminho.includes('/layouts/'));
+    const telas = Object.entries(fontesDasTelas).filter(([caminho]) => caminho.includes('/pages/') || caminho.includes('/components/explorar/') || caminho.includes('/layouts/') || caminho.endsWith('/lib/explorar-tela.ts'));
+    // Em src/lib/explorar-html.ts, a primeira parte é a das peças em texto (a foto revelada, a assinatura, o
+    // sinal do capítulo), o par de src/components/visual; da linha do tempo em diante, é tela, e usa as peças
+    const [caminhoDoDesenho, desenho] = Object.entries(fontesDasTelas).find(([caminho]) => caminho.endsWith('/lib/explorar-html.ts'))!;
+    const inicioDasTelas = desenho.indexOf('// --- As memórias como as formas de ver desenham');
+    expect(inicioDasTelas).toBeGreaterThan(0);
+    telas.push([`${caminhoDoDesenho} (as telas)`, desenho.slice(inicioDasTelas)]);
     expect(telas.length).toBeGreaterThanOrEqual(6);
     for (const [caminho, fonte] of telas) {
       expect(fonte, caminho).not.toMatch(/class="(carimbo|etiqueta|audio|bilhete|bilhete__assina|assinatura|sinal|verso)"/);

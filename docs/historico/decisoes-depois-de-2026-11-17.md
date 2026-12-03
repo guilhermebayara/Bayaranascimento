@@ -618,3 +618,15 @@ A revisão de QA da MEM-43 ([relatório](qa/2026-12-02-revisao-mem43.md), PR 209
 - Ponto 8: `restaurar-versao` passa pela conferência de quem só você vê, como a edição, e recusa com o recado da edição sem script. A escolha entre as três saídas dentro do histórico não existe: ficou para o Gui decidir se vale desenhar.
 - Fora da lista: "Adicionar alguém que não está no acervo" na tela de editar não fazia nada (a peça de `/nova` passou para `ligarPessoasNovas`, usada pelas duas), e a lista travada do administrador aceitava arrastar pelo mouse.
 - Os pontos 2, 3 e 5, a página antiga sem versão do ponto 4 e o resto do ponto 9 foram para "Em aberto".
+
+## D2: a lista leve do Explorar (3/12)
+
+A decisão 2 do brief de desempenho e a causa 5, construídas a partir do pedido do Gui de 3/12 (meta: o mínimo de linhas lidas no dia 25 sem perder desempenho; os 3 milhões são o teto). Regra em [`regras/explorar.md`, "A lista leve"](../regras/explorar.md#a-lista-leve); números em [`desempenho/2026-12-03-d2.md`](../desempenho/2026-12-03-d2.md).
+
+- `paraOLeitor` ganhou os campos que a tela já mostrava: a situação, as famílias e se é restrita, se é de exemplo, quando entrou, a conta dos relatos, o áudio, o "contei", até três fotos e os capítulos já calculados. A lista do que nunca sai ficou num teste.
+- O desenho da linha, do mural, da lista e dos controles passou para um arquivo só (`src/lib/explorar-html.ts`), usado pelo servidor e pelo celular. `Controles.astro` saiu; `Linha.astro`, `Mural.astro` e `Lista.astro` embrulham o mesmo desenho para as outras páginas.
+- O pacote fica no cache do servidor por pessoa e pela marca do acervo. A primeira versão do pacote lia 23.343 linhas sem o cache; ler as tabelas ao lado inteiras, em vez de pela lista de ids, baixou para 14.985.
+- `estimar-natal.mjs` passou a contar a abertura do Explorar sem o cache e as trocas como toques sem pedido, e a recusar um banco sem o acervo de exemplo (guarda, regra 12). `conferir-consultas.mjs` mede o Explorar com o cookie do celular, com tetos novos, e `medir-cpu.mjs` ganhou `--leve`.
+- A linha do tempo filtrada sem nenhuma memória mostra o vazio com “Limpar filtros” nas três formas de ver (teste em `testes/lista-leve.test.ts`).
+- As fotos do mural que chegam enquanto a pessoa rola recebem o tamanho guardado no aparelho (teste em `testes/mural-fotos.test.ts`).
+

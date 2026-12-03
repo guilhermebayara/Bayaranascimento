@@ -13,6 +13,11 @@
 // - Cada pessoa abre 20 páginas no dia, nesta mistura (PAGINAS_POR_PESSOA): Início 3, Explorar na linha do
 //   tempo 3, no mural 2, na lista 1, filtrado por família 2, "Me mostre uma memória" 2, memória 4, pessoa 1,
 //   Pessoas 1 e árvore 1. É a mesma conta da medição M1 (umas 20 páginas por pessoa).
+// - O Explorar com a lista leve (sessão D2, 3/12/2026; docs/regras/explorar.md, "A lista leve"): só abrir o
+//   Explorar pede a página. Trocar para o mural, para a lista ou de família é um toque no celular, que desenha
+//   a tela a partir da lista que já chegou, sem pedido (TOQUE: 0 linhas). A abertura é medida sem o cache do
+//   pacote (SEM_CACHE: a marca do acervo sobe antes de cada pedido), o pior caso do dia 25, em que a família
+//   reage e conversa o dia todo e cada gravação troca a marca. O mesmo vale para o Explorar com a busca.
 // - Cada pessoa vê 150 fotos e 20 retratos diferentes no dia, cada um uma vez: as fotos ficam guardadas
 //   no aparelho por 7 dias (decisão do Gui de 23/11, da sessão D1b). Sem essa guarda, cada foto vista de
 //   novo voltaria ao servidor.
@@ -44,7 +49,7 @@ const BASE = endereco.origin;
 if (/^(memorias|homologa\.memorias)\.bayara\.com\.br$/.test(new URL(BASE).hostname)) {
   throw new Error('A estimativa só roda no servidor local.');
 }
-const API = `${BASE}/cdn-cgi/local/explorer/api`;
+const API = new URL('/cdn-cgi/local/explorer/api', endereco).href;
 const LIMITE = 3_000_000;
 const PESSOAS = [
   { como: 'gui', quantas: 3, quem: 'quem administra (como o Gui)' },
@@ -52,10 +57,10 @@ const PESSOAS = [
 ];
 const PAGINAS_POR_PESSOA = [
   ['Início', '/', 3],
-  ['Explorar, linha do tempo', '/explorar', 3],
-  ['Explorar, mural', '/explorar?ver=mural', 2],
-  ['Explorar, lista', '/explorar?ver=lista', 1],
-  ['Explorar, filtro de família', '/explorar?nucleo=bracarense', 2],
+  ['Explorar, linha do tempo', '/explorar', 3, 'sem cache'],
+  ['Explorar, mural', '/explorar?ver=mural', 2, 'toque'],
+  ['Explorar, lista', '/explorar?ver=lista', 1, 'toque'],
+  ['Explorar, filtro de família', '/explorar?nucleo=bracarense', 2, 'toque'],
   ['Me mostre uma memória', '/explorar?ver=acaso&m=1992-chegada-do-gui', 2],
   ['Memória', '/memorias/1992-chegada-do-gui', 4],
   ['Pessoa', '/pessoas/gui', 1],
@@ -124,6 +129,20 @@ async function noBanco(sql, params = []) {
   const r = await (await fetch(`${API}/d1/database/${id}/raw`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sql, params }) })).json();
   const { columns, rows } = r.result[0].results;
   return rows.map((linha) => Object.fromEntries(columns.map((c, i) => [c, linha[i]])));
+}
+
+// A estimativa lê o banco pela Local Explorer para escolher as memórias da conversa e grava mensagens e
+// reações pelo site: só num banco com o acervo de exemplo, que é o do computador (guarda, regra 12)
+/** Sobe a marca do acervo antes do pedido, como faria uma gravação qualquer: o pacote guardado deixa de valer. */
+async function semCache() {
+  await noBanco('UPDATE marca_da_copia SET valor = valor + 1 WHERE id = 1');
+  return {};
+}
+
+const [{ exemplos }] = await noBanco(`SELECT count(*) AS exemplos FROM integrantes WHERE id LIKE 'ex-%'`);
+if (!exemplos) {
+  console.error('Este banco não tem o acervo de exemplo. A estimativa só roda no banco local do computador.');
+  process.exit(1);
 }
 
 /**
@@ -208,10 +227,14 @@ const partes = [];
 const gravacoes = [];
 for (const { como, quantas, quem } of PESSOAS) {
   let paginas = 0;
-  for (const [nome, caminho, vezes] of PAGINAS_POR_PESSOA) {
-    const linhas = await linhasDe(caminho, como, vezes * quantas);
+  for (const [nome, caminho, vezes, modo] of PAGINAS_POR_PESSOA) {
+    if (modo === 'toque') {
+      console.log(`  ${como.padEnd(8)} ${nome.padEnd(30)} ${'0'.padStart(8)} linhas × ${vezes}   (toque no celular, sem pedido)`);
+      continue;
+    }
+    const linhas = await linhasDe(caminho, como, vezes * quantas, modo === 'sem cache' ? semCache : undefined);
     paginas += linhas * vezes;
-    console.log(`  ${como.padEnd(8)} ${nome.padEnd(30)} ${formatar(linhas).padStart(8)} linhas × ${vezes}`);
+    console.log(`  ${como.padEnd(8)} ${nome.padEnd(30)} ${formatar(linhas).padStart(8)} linhas × ${vezes}${modo === 'sem cache' ? '   (sem o cache do pacote)' : ''}`);
   }
   const { foto, retrato } = await arquivos(como);
   const porFoto = foto ? await linhasDe(foto, como, FOTOS_POR_PESSOA * quantas) : 0;
@@ -224,7 +247,7 @@ for (const { como, quantas, quem } of PESSOAS) {
   let porExplorar = 0;
   for (const b of BUSCAS) {
     porResultado += (await linhasDe(`/busca/resultado?q=${encodeURIComponent(b)}`, como, BUSCAS_POR_PESSOA * quantas / BUSCAS.length * PEDIDOS_POR_BUSCA)) / BUSCAS.length;
-    porExplorar += (await linhasDe(`/explorar?q=${encodeURIComponent(b)}`, como, BUSCAS_POR_PESSOA * quantas / BUSCAS.length)) / BUSCAS.length;
+    porExplorar += (await linhasDe(`/explorar?q=${encodeURIComponent(b)}`, como, BUSCAS_POR_PESSOA * quantas / BUSCAS.length, semCache)) / BUSCAS.length;
   }
   console.log(`  ${como.padEnd(8)} ${'busca, o resultado'.padEnd(30)} ${formatar(porResultado).padStart(8)} linhas × ${BUSCAS_POR_PESSOA * PEDIDOS_POR_BUSCA}`);
   console.log(`  ${como.padEnd(8)} ${'busca, "Ver no Explorar"'.padEnd(30)} ${formatar(porExplorar).padStart(8)} linhas × ${BUSCAS_POR_PESSOA}`);

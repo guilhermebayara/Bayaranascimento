@@ -363,9 +363,10 @@ describe('linha do tempo', () => {
 
 describe('salto por década', () => {
   it('faixa com as décadas, só com mais de uma', () => {
-    const linha = fonte('src/components/explorar/Linha.astro');
-    expect(linha).toContain('decadas.length > 1 &&');
-    expect(linha).toContain('href={`#decada-${d}`}');
+    // A linha do tempo é desenhada em src/lib/explorar-html.ts (linhaHtml), desde a sessão D2
+    const linha = fonte('src/lib/explorar-html.ts');
+    expect(linha).toMatch(/decadas\.length > 1\s*\?/);
+    expect(linha).toContain("at('href', `#decada-${d}`)");
   });
 });
 

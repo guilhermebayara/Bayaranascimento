@@ -148,7 +148,8 @@ describe('Explorar', () => {
   });
   it('sem memória nenhuma, a cobertura da faixa parada não acende', () => {
     expect(regra(linha, 'html.pino-novo [data-sem-memorias] > .parada::before')).toMatch(/content: none/);
-    expect(ler('src/components/explorar/Linha.astro')).toMatch(/data-sem-memorias=\{anos\.length === 0/);
+    // A linha do tempo é desenhada em src/lib/explorar-html.ts (linhaHtml), desde a sessão D2
+    expect(ler('src/lib/explorar-html.ts')).toMatch(/at\('data-sem-memorias', anos\.length === 0/);
   });
   it('no modo TV, as fotos de volta da direita não passam de 30% para fora, para não cobrir o texto', () => {
     const css = ler('src/visual/telas/explorar.css');

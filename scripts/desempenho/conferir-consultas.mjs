@@ -44,18 +44,22 @@ const PESSOAS = (process.env.COMO ?? 'gui,elizete').split(',');
  */
 export const TETOS = {
   'Início': { linhas: 10040, kb: 30 },
-  'Explorar, linha do tempo': { linhas: 11730, kb: 1750 },
-  'Explorar, mural': { linhas: 11730, kb: 470 },
-  'Explorar, mural, todas as fotos': { linhas: 11730, kb: 2070 },
-  'Explorar, lista': { linhas: 11730, kb: 1150 },
-  'Explorar, filtro de família': { linhas: 11730, kb: 815 },
+  // Desde a D2 (3/12/2026), o Explorar leva a lista leve (uns 480 KB no acervo cheio, uns 40 KB comprimidos) e
+  // só a primeira parte desenhada; as trocas e o resto da linha são desenhados no celular. As linhas ficam no
+  // teto de antes: com o pacote no cache são umas 175, e sem ele o pacote devolve as memórias que a pessoa vê.
+  'Explorar, linha do tempo': { linhas: 11730, kb: 670 },
+  'Explorar, mural': { linhas: 11730, kb: 600 },
+  'Explorar, mural, todas as fotos': { linhas: 11730, kb: 675 },
+  'Explorar, lista': { linhas: 11730, kb: 645 },
+  'Explorar, filtro de família': { linhas: 11730, kb: 660 },
   // A primeira página do modo TV leva a ordem (só os ids, uns 8 KB no acervo cheio) desde a aplicação da E1;
   // as passagens seguintes pedem só a rota de uma memória (causa 6)
   'Modo TV (uma memória)': { linhas: 11730, kb: 20 },
   'Modo TV da sala, com a carta': { linhas: 11200, kb: 15 },
   'Modo TV, uma passagem': { linhas: 210, kb: 12 },
   'Modo TV da sala, uma passagem': { linhas: 215, kb: 12 },
-  'Me mostre uma memória': { linhas: 11730, kb: 15 },
+  // Desde a D2, leva as candidatas do sorteio (só os ids, uns 8 KB), para "Me mostre outra" sortear no celular
+  'Me mostre uma memória': { linhas: 11730, kb: 25 },
   'Memória': { linhas: 250, kb: 55 },
   'Pessoa (Gui)': { linhas: 1960, kb: 175 },
   'Pessoas': { linhas: 9650, kb: 30 },
@@ -141,9 +145,11 @@ for (const como of PESSOAS) {
     const caminho = fixo ?? arquivos[nome];
     if (!caminho) continue;
     const url = `${BASE}${caminho}`;
-    // Uma ida para aquecer: a primeira depois de subir o servidor prepara o banco
-    await (await fetch(url, { headers: { cookie: `como=${como}` } })).arrayBuffer();
-    const resposta = await fetch(url, { headers: { cookie: `como=${como}` }, redirect: 'manual' });
+    // Uma ida para aquecer: a primeira depois de subir o servidor prepara o banco. O cookie da lista leve é o
+    // do celular com o script ligado (sessão D2): o Explorar chega com a primeira parte e a lista leve
+    const cookie = `como=${como}; explorar-leve=1`;
+    await (await fetch(url, { headers: { cookie } })).arrayBuffer();
+    const resposta = await fetch(url, { headers: { cookie }, redirect: 'manual' });
     const bytes = (await resposta.arrayBuffer()).byteLength;
     const st = lerServerTiming(resposta.headers.get('server-timing'));
     const idas = (await rastro(url)) ?? [];

@@ -27,7 +27,7 @@ interface Medida {
   foto: DOMRect | null;
   tipo: string;
 }
-interface Ancora {
+export interface Ancora {
   chave: string;
   ano: number;
   topo: number;
@@ -40,7 +40,7 @@ const pertoDaTela = (c: DOMRect) => c.width > 0 && c.bottom > -innerHeight * 0.6
 const calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** O que a pessoa está olhando: a primeira memória abaixo do que fica parado no alto. */
-function acharAncora(regiao: HTMLElement): Ancora | null {
+export function acharAncora(regiao: HTMLElement): Ancora | null {
   // Com os controles ainda na tela, a pessoa está no alto da página: a rolagem fica como está
   const controles = regiao.querySelector('.controles');
   if (controles && controles.getBoundingClientRect().bottom > TOPO) return null;
@@ -165,6 +165,57 @@ export interface Troca {
 
 let pedido = 0;
 
+// --- A montagem no próprio aparelho (sessão D2) --------------------------------------------------
+// Com a lista leve na página (src/lib/cliente/explorar-leve.ts), a região nova do Explorar é montada aqui
+// mesmo, sem pedir a página ao servidor. A montagem devolve nada quando o endereço não é dela (o mural com
+// todas as fotos, outra página): aí a troca busca a página, como antes.
+export interface RegiaoMontada {
+  regiao: HTMLElement;
+  /** o título da página inteiro */
+  titulo: string;
+  /** a cor da tela (data-familia) */
+  familia: string;
+  /** a assinatura do rodapé */
+  rodape: string;
+}
+/** `ancorar`: a rolagem fica presa à memória do alto (o voltar e o avançar), e não a um controle */
+let montarAqui: ((endereco: URL, ancorar: boolean) => RegiaoMontada | null) | null = null;
+let montaAqui: (endereco: URL) => boolean = () => false;
+
+/** Liga a montagem no aparelho: `monta` diz, sem montar, se o endereço é dela (para não buscar à toa). */
+export function montarNoAparelho(montar: (endereco: URL, ancorar: boolean) => RegiaoMontada | null, monta: (endereco: URL) => boolean): void {
+  montarAqui = montar;
+  montaAqui = monta;
+}
+
+/** Espera o navegador pintar o quadro seguinte. */
+const quadroSeguinte = () => new Promise<void>((pronto) => requestAnimationFrame(() => setTimeout(pronto, 0)));
+
+/**
+ * A opção tocada aparece escolhida já, como vai ficar na região nova: nas opções de uma escolha só, ela e mais
+ * nenhuma; nas famílias, as do endereço novo (ou "Família completa", sem nenhuma).
+ */
+function marcarEscolha(link: HTMLAnchorElement, endereco: URL) {
+  const nav = link.closest('nav');
+  if (!nav) return;
+  const opcoes = [...nav.querySelectorAll<HTMLAnchorElement>('a[data-opcao]')];
+  if (nav.classList.contains('linha__opcoes--etiquetas')) {
+    const familias = endereco.searchParams.getAll('nucleo');
+    for (const a of opcoes) {
+      const escolhida = a.dataset.opcao ? familias.includes(a.dataset.opcao) : familias.length === 0;
+      if (escolhida) a.setAttribute('aria-current', a.dataset.opcao ? 'true' : 'page');
+      else a.removeAttribute('aria-current');
+    }
+    return;
+  }
+  const valor = opcoes.map((a) => a.getAttribute('aria-current')).find(Boolean) ?? 'true';
+  for (const a of opcoes) a.removeAttribute('aria-current');
+  link.setAttribute('aria-current', valor);
+}
+
+/** Cabeçalho do pedido da página pela troca: o servidor manda a região inteira, sem partes (o celular não as desenharia). */
+export const PEDIDO_DA_TROCA = { Accept: 'text/html', 'X-Explorar-Troca': '1' } as const;
+
 // --- Adiantar a página da troca ------------------------------------------------------------------
 // A troca espera o servidor montar a página nova, e na página da pessoa isso demorava (observação do
 // Gui, 18/11/2026). O endereço de uma opção é buscado antes do toque: quando o mouse passa por ela, o
@@ -184,7 +235,7 @@ export function adiantar(endereco: URL): void {
   const chave = chaveDe(endereco);
   const guardada = ADIANTADAS.get(chave);
   if (guardada && Date.now() - guardada.quando < VALIDADE_DA_ADIANTADA) return;
-  const texto = fetch(chave, { headers: { Accept: 'text/html' } }).then((r) => {
+  const texto = fetch(chave, { headers: PEDIDO_DA_TROCA }).then((r) => {
     if (!r.ok) throw new Error(String(r.status));
     return r.text();
   });
@@ -203,7 +254,7 @@ async function buscarPagina(endereco: URL): Promise<string> {
       // A adiantada falhou: busca de novo
     }
   }
-  const resposta = await fetch(endereco, { headers: { Accept: 'text/html' } });
+  const resposta = await fetch(endereco, { headers: PEDIDO_DA_TROCA });
   if (!resposta.ok) throw new Error(String(resposta.status));
   return resposta.text();
 }
@@ -218,17 +269,37 @@ export async function trocar(endereco: URL, { foco, empurrar }: Troca) {
   const meu = ++pedido;
   regiao.setAttribute('aria-busy', 'true');
   try {
-    const texto = await buscarPagina(endereco);
-    const pagina = new DOMParser().parseFromString(texto, 'text/html');
-    const nova = pagina.querySelector<HTMLElement>(REGIAO);
-    if (!nova) throw new Error('sem a região');
-    // Uma escolha mais nova já saiu: esta resposta chegou atrasada
-    if (meu !== pedido) return;
-
     // Quem usou um controle fica com ele no mesmo ponto da tela. Sem controle (o voltar e o avançar
     // do navegador), a rolagem fica presa à memória que estava no alto.
     const controle = foco ? regiao.querySelector<HTMLElement>(foco) : null;
     const controleEm = controle?.getClientRects().length ? controle.getBoundingClientRect().top : null;
+    // Montada aqui, da lista leve; senão, a página buscada no servidor. Antes de montar, o navegador pinta o
+    // que o toque já mudou (a opção escolhida, o seletor fechado): a montagem leva mais que um quadro.
+    if (montarAqui && montaAqui(endereco)) {
+      await quadroSeguinte();
+      if (meu !== pedido) return;
+    }
+    const aqui = montarAqui?.(endereco, controleEm === null) ?? null;
+    let nova: HTMLElement | null;
+    let familia: string | undefined;
+    let rodape: Element | null = null;
+    let titulo: string;
+    let pagina: Document | null = null;
+    if (aqui) {
+      ({ regiao: nova, familia, titulo } = aqui);
+      rodape = document.querySelector('footer.rodape .assinatura');
+    } else {
+      const texto = await buscarPagina(endereco);
+      pagina = new DOMParser().parseFromString(texto, 'text/html');
+      nova = pagina.querySelector<HTMLElement>(REGIAO);
+      familia = pagina.documentElement.dataset.familia;
+      rodape = pagina.querySelector('footer.rodape');
+      titulo = pagina.title;
+    }
+    if (!nova) throw new Error('sem a região');
+    // Uma escolha mais nova já saiu: esta resposta chegou atrasada
+    if (meu !== pedido) return;
+
     const ancora = controleEm === null ? acharAncora(regiao) : null;
     const antes = calmo() ? new Map<string, Medida>() : medir(regiao);
     manterFotos(antes, nova);
@@ -244,11 +315,10 @@ export async function trocar(endereco: URL, { foco, empurrar }: Troca) {
       if (rolagens[i]) l.scrollLeft = rolagens[i]!;
     });
     // A cor da tela e a assinatura do rodapé acompanham as famílias escolhidas
-    const familia = pagina.documentElement.dataset.familia;
     if (familia) document.documentElement.dataset.familia = familia;
-    const rodape = pagina.querySelector('footer.rodape');
-    if (rodape) document.querySelector('footer.rodape')?.replaceWith(rodape);
-    document.title = pagina.title;
+    if (aqui && rodape) rodape.outerHTML = aqui.rodape;
+    else if (rodape) document.querySelector('footer.rodape')?.replaceWith(rodape);
+    document.title = titulo;
     // A rolagem das trocas é nossa: o navegador não a devolve por conta própria ao voltar. Vale para
     // a entrada do histórico em que se está e para a que nasce agora.
     history.scrollRestoration = 'manual';
@@ -258,7 +328,8 @@ export async function trocar(endereco: URL, { foco, empurrar }: Troca) {
     if (controleEm !== null && controleNovo?.getClientRects().length) scrollBy({ top: controleNovo.getBoundingClientRect().top - controleEm, behavior: 'instant' });
     else devolverRolagem(nova, ancora);
     aplicarTamanho();
-    document.dispatchEvent(new CustomEvent('explorar:trocou'));
+    // A página buscada vai junto: a lista leve dela traz o que a busca nova achou
+    document.dispatchEvent(new CustomEvent('explorar:trocou', { detail: { pagina } }));
     if (!calmo()) animar(antes, nova);
     controleNovo?.focus({ preventScroll: true });
   } catch {
@@ -377,6 +448,8 @@ export function ligarTroca() {
     // A mesma opção, no mesmo controle: é o nome dela que não muda de uma página para a outra
     const controle = link.closest('nav')?.getAttribute('aria-labelledby') ?? '';
     const opcao = link.dataset.opcao ?? '';
+    // Montada aqui, a opção tocada já aparece escolhida no quadro seguinte, antes da região nova
+    if (montaAqui(endereco)) marcarEscolha(link, endereco);
     if (menu) {
       menu.open = false;
       return trocar(endereco, { empurrar: true, foco: '.controles details[data-menu] > summary' });
@@ -389,7 +462,7 @@ export function ligarTroca() {
     const link = evento.target instanceof Element ? evento.target.closest<HTMLAnchorElement>(`${REGIAO} .controles a[data-opcao][href]`) : null;
     if (!link || link.getAttribute('aria-current')) return;
     const endereco = new URL(link.href);
-    if (daRegiao(endereco)) adiantar(endereco);
+    if (daRegiao(endereco) && !montaAqui(endereco)) adiantar(endereco);
   };
   for (const tipo of ['pointerover', 'focusin', 'touchstart']) document.addEventListener(tipo, quandoChega, { passive: true });
 
@@ -457,6 +530,9 @@ export function ligarTroca() {
   document.addEventListener('explorar:trocou', () => {
     ondeEstava = location.pathname + location.search;
   });
+  // As fotos que a lista leve desenha enquanto a pessoa rola chegam sem o script do tamanho:
+  // elas recebem aqui o tamanho guardado no aparelho e a largura dele (Gui, 17/11)
+  document.addEventListener('explorar:cresceu', () => aplicarTamanho());
   addEventListener('popstate', () => {
     const endereco = new URL(location.href);
     // Só a âncora mudou (um link para outra parte da mesma página): não há o que trocar

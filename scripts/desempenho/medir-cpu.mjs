@@ -25,7 +25,7 @@
 //
 // E então:
 //
-//   node scripts/desempenho/medir-cpu.mjs --estado ESTADO --saida PASTA [--fase paginas,pesadas,gravacoes,espelho,copias,comeco] [--repeticoes 5]
+//   node scripts/desempenho/medir-cpu.mjs --estado ESTADO --saida PASTA [--fase paginas,pesadas,gravacoes,espelho,copias,comeco] [--repeticoes 5] [--leve]
 //
 // A fase "copias" (sessão D1e) mede a cópia em partes (o índice e cada parte, como administrador e com o
 // token de serviço) e a cópia para o espelho; a fase "espelho-familia", depois dela, o espelho recebendo essa
@@ -62,6 +62,9 @@ if (!dentro.startsWith('..') && !isAbsolute(dentro)) {
 mkdirSync(saida, { recursive: true });
 const repeticoes = Number(arg('--repeticoes', 5));
 const fases = arg('--fase', 'paginas,pesadas,gravacoes,espelho,comeco').split(',');
+// --leve: os pedidos levam o cookie da lista leve, como o celular com o script ligado (sessão D2): o Explorar
+// desenha só a primeira parte e manda a lista leve; sem ele, mede a reserva, que desenha tudo no servidor
+const LEVE = process.argv.includes('--leve');
 const PORTA_DO_INSPETOR = 9231;
 const PESSOAS = arg('--pessoas', 'gui,giovanna,lucas-magno,elizete').split(',');
 const MEMORIA_CHEIA = arg('--memoria', 'carga-0478');
@@ -274,7 +277,7 @@ async function pedir(caminho, { como = 'gui', metodo = 'GET', corpo, cabecalhos 
     method: metodo,
     body: corpo,
     redirect: 'manual',
-    headers: { cookie: `como=${como}`, Origin: BASE, ...cabecalhos },
+    headers: { cookie: `como=${como}${LEVE ? '; explorar-leve=1' : ''}`, Origin: BASE, ...cabecalhos },
   });
   const buffer = Buffer.from(await resposta.arrayBuffer());
   return { status: resposta.status, bytes: buffer.length, buffer, cabecalhos: resposta.headers };

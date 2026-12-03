@@ -20,9 +20,14 @@ const fs = 'node:fs';
 const { readFileSync } = (await import(/* @vite-ignore */ fs)) as { readFileSync: (caminho: URL, codificacao: string) => string };
 const ler = (caminho: string) => readFileSync(new URL(`../${caminho}`, import.meta.url), 'utf8');
 
-const controles = ler('src/components/explorar/Controles.astro');
+// O desenho da linha do tempo, do mural, da lista e dos controles mora em src/lib/explorar-html.ts (sessão D2),
+// e a montagem da tela do Explorar (a conta, a capa), em src/lib/explorar-tela.ts
+const html = ler('src/lib/explorar-html.ts');
+const trecho = (de: string, ate?: string) => html.slice(html.indexOf(de), ate ? html.indexOf(ate) : undefined);
+const controles = trecho('export function controlesHtml(');
 const pagina = ler('src/pages/explorar.astro');
-const linha = ler('src/components/explorar/Linha.astro');
+const tela = ler('src/lib/explorar-tela.ts');
+const linha = trecho('// --- A linha do tempo', '// --- O mural');
 const palco = ler('src/components/explorar/Palco.astro');
 const cssDaLinha = ler('src/visual/telas/linha.css');
 const cssDoExplorar = ler('src/visual/telas/explorar.css');
@@ -46,10 +51,13 @@ describe('o alto do Explorar (P32, P34, P35, P37)', () => {
   });
   it('no computador, a assinatura do Explorar tem dois terços do tamanho, e só ela', () => {
     expect(cssDaLinha).toMatch(/\.linha__capa--explorar \.assinatura \{\s*width: 66\.667%/);
-    expect(pagina.match(/linha__capa linha__capa--explorar/g)).toHaveLength(3);
+    // A capa do Explorar é uma só, montada em explorar-tela.ts, e vai no alto das três formas de ver
+    expect(tela.match(/linha__capa linha__capa--explorar/g)).toHaveLength(1);
+    expect(tela).toMatch(/\n {6}capa,\n/);
+    expect(tela.match(/html = `<div class="linha linha--(mural|lista)">\$\{capa\}/g)).toHaveLength(2);
   });
   it('toda opção reserva a largura do negrito', () => {
-    expect(controles.match(/class="opcao__texto" data-texto=/g)!.length).toBeGreaterThanOrEqual(4);
+    expect(controles.match(/class="opcao__texto"(?: data-texto=|\$\{at\('data-texto', )/g)!.length).toBeGreaterThanOrEqual(4);
     expect(cssDaLinha).toMatch(/\.opcao__texto::after \{[^}]*content: attr\(data-texto\)[^}]*height: 0[^}]*visibility: hidden[^}]*font-weight: 600/);
   });
   it('a faixa se chama "Ir para a década" e o filtro só tem "Do ano" e "Até o ano"', () => {
@@ -74,7 +82,8 @@ describe('os filtros (P33, P36, P38)', () => {
     expect(ler('src/lib/cliente/explorar-troca.ts')).toMatch(/painel\.open = false;\s*resultado\.scrollIntoView/);
   });
   it('cada forma de ver diz onde o resultado começa', () => {
-    for (const peca of ['Linha', 'Lista', 'Mural']) expect(ler(`src/components/explorar/${peca}.astro`), peca).toMatch(/data-resultado/);
+    for (const [peca, ate] of [['export function linhaHtml(', '// --- O mural'], ['export function muralHtml(', '// --- A lista'], ['export function listaHtml(', '// --- Os controles']] as const)
+      expect(trecho(peca, ate), peca).toMatch(/data-resultado/);
   });
   it('no celular, as caixas de marcar ficam em duas colunas fixas', () => {
     expect(cssDoExplorar).toMatch(/\.filtros__lista \{\s*display: grid;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
@@ -83,7 +92,7 @@ describe('os filtros (P33, P36, P38)', () => {
     expect(contaDoExplorar([])).toBe('Nenhuma memória');
     expect(contaDoExplorar([2019])).toBe('1 memória · em 2019');
     expect(contaDoExplorar([2026, 1958, 1990])).toBe('3 memórias · de 1958 a 2026');
-    expect(pagina).toMatch(/contaDoExplorar\(/);
+    expect(tela).toMatch(/contaDoExplorar\(/);
   });
 });
 
@@ -91,7 +100,7 @@ describe('a volta do modo TV e do "ao acaso" (P39)', () => {
   it('leva à linha do tempo, na memória que estava na tela', () => {
     expect(ancoraDaMemoria('2025-natal')).toBe('memoria-2025-natal');
     expect(pagina).toMatch(/sair=\{daVez \? `\$\{voltar\}#\$\{ancoraDaMemoria\(daVez\.id\)\}` : voltar\}/);
-    expect(linha).toMatch(/id=\{ancoraDaMemoria\(m\.id\)\}/);
+    expect(linha).toMatch(/at\('id', ancoraDaMemoria\(m\.id\)\)/);
     expect(cssDaLinha).toMatch(/\.entrada\[id\] \{\s*scroll-margin-top:/);
   });
 });

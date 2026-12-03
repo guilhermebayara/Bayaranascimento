@@ -9,6 +9,11 @@ const NODE_FS = 'node:fs';
 const { readFileSync } = (await import(/* @vite-ignore */ NODE_FS)) as { readFileSync: (caminho: URL, codificacao: string) => string };
 /** O arquivo de src/, lido do disco (o CSS que o Vite importa chega vazio) */
 const tela = (caminho: string): string => readFileSync(new URL(`../src/${caminho}`, import.meta.url), 'utf8');
+/** Os controles do Explorar: o trecho de controlesHtml em src/lib/explorar-html.ts */
+const controlesDoExplorar = (): string => {
+  const desenho = tela('lib/explorar-html.ts');
+  return desenho.slice(desenho.indexOf('export function controlesHtml('));
+};
 
 describe('críticas C1 e C2: os pontos pequenos', () => {
   it('a carta: a legenda de cada foto traz o título da memória, além do lugar e do ano', () => {
@@ -28,15 +33,21 @@ describe('críticas C1 e C2: os pontos pequenos', () => {
     expect(bloco).toMatch(/\.controles__formas \.abas \{[^}]*flex: 1 0 100%[^}]*border-bottom[^}]*overflow-x: auto/);
     expect(bloco).toMatch(/\.controles__formas \.controle__saidas \{[^}]*flex: 1 0 100%/);
     // Sem a segunda linha do esboço (escolha do Gui na E2): as saídas continuam só com o nome
-    expect(tela('components/explorar/Controles.astro')).toMatch(/<a class="acao acao--quieta saida" href=\{enderecoDoExplorar\(filtros, f\)\}>\s*\{NOMES_DAS_FORMAS\[f\]\}\s*<\/a>/);
+    // (os controles moram em controlesHtml, em src/lib/explorar-html.ts, desde a sessão D2)
+    expect(controlesDoExplorar()).toMatch(/<a class="acao acao--quieta saida"\$\{at\('href', enderecoDoExplorar\(filtros, f\)\)\}>\$\{texto\(NOMES_DAS_FORMAS\[f\]\)\}<\/a>/);
   });
 
   it('Explorar: no filtro "Quem estava junto", cada nome traz o parentesco de quem olha', () => {
     const pagina = tela('pages/explorar.astro');
-    // O modo TV não mostra os filtros: ali, nada é lido
-    expect(pagina).toMatch(/const parentescos = (modoTv \|\| acaso \? new Map<string, string>\(\) : )?await parentescosDeQuemOlha\(usuario, naLista\);/);
-    expect(pagina).toMatch(/parentesco: parentescos\.get\(i\.id\)/);
-    expect(tela('components/explorar/Controles.astro')).toMatch(/<small class="escolha__parentesco suave">\{o\.parentesco\}<\/small>/);
+    // Desde a sessão D2, o parentesco vem na lista leve (src/lib/servidor/lista-leve.ts), lido só para quem está
+    // em alguma memória que a pessoa vê, e a tela (src/lib/explorar-tela.ts) o leva ao filtro
+    const listaLeve = tela('lib/servidor/lista-leve.ts');
+    expect(listaLeve).toMatch(/const presentes = new Set\(lista\.flatMap\(\(m\) => m\.integrantes\)\);\s*const parentescos = await parentescosDeQuemOlha\(usuario, integrantes\.filter\(\(i\) => presentes\.has\(i\.id\)\)\);/);
+    expect(listaLeve).toMatch(/parentesco: parentescos\.get\(i\.id\)!/);
+    expect(tela('lib/explorar-tela.ts')).toMatch(/\.map\(\(i\) => \(\{ id: i\.id, nome: i\.apelido \?\? i\.nome, parentesco: i\.parentesco \}\)\)/);
+    // O modo TV não mostra os filtros: ali, nada é lido (a lista leve só é montada na linha do tempo, no mural e na lista)
+    expect(pagina).toMatch(/const leve = forma === 'linha' \|\| forma === 'mural' \|\| forma === 'lista' \? await \(async \(\) => \{\s*const pacote = await pacoteDoExplorar\(/);
+    expect(controlesDoExplorar()).toMatch(/<small class="escolha__parentesco suave">\$\{texto\(o\.parentesco\)\}<\/small>/);
   });
 
   it('Memória: "Quem estava" com retratos menores, para os relatos começarem mais perto do alto', () => {
