@@ -37,6 +37,13 @@ describe.skipIf(!(await temSqlite()))('Textos e atributos dos cartões saem igua
     expect(integrantes.some((i) => i.id === 'zz-pessoa')).toBe(false);
     comparar(integrantes.flatMap((i) => [i.nome, i.apelido, i.retrato]));
   });
+  it('preserva a aspa simples no texto e no atributo entre aspas duplas', () => {
+    const valor = `Copo d'água & "fotos"`;
+    comparar([valor]);
+    expect(texto(valor)).toBe(`Copo d'água &amp; "fotos"`);
+    expect(at('data-exemplo', valor)).toBe(` data-exemplo="Copo d'água &amp; &quot;fotos&quot;"`);
+  });
+
   it('preserva o título com caracteres especiais da memória restrita', async () => {
     const { repo, usuarioDe } = exemplo;
     expect(await repo.obterMemoria(usuarioDe('gui'), 'zz-restrita')).toBeUndefined();

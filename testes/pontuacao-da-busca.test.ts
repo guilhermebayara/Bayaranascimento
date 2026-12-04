@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { buscar, type DocumentoDaBusca } from '../src/lib/busca';
+import * as pontuacao from '../src/lib/busca';
+import type { DocumentoDaBusca } from '../src/lib/busca';
 import { abrirBancoDeExemplo } from './apoio/banco-de-exemplo';
 import { buscarAntes } from './apoio/busca-anterior';
 import { acrescentarEscondido } from './apoio/casos-escondidos';
@@ -34,13 +35,48 @@ describe.skipIf(!(await temSqlite()))('A pontuação da busca preserva os empate
   }
 
   function conferir(docs: DocumentoDaBusca[], consultas: string[]) {
-    for (const q of consultas) expect(buscar(docs, q), q).toEqual(buscarAntes(docs, q));
+    for (const q of consultas) expect(pontuacao.buscar(docs, q), q).toEqual(buscarAntes(docs, q));
   }
 
   it.each(['gui', 'giovanna', 'elizete', 'lucas-magno'])('preserva o resultado do acervo de %s', async (pessoa) => {
     const docs = await documentos(pessoa);
     conferir(docs, ['natal casa vó', 'natal', 'vo vivica', 'casamentos', 'sabará', '1994', 'buquê', 'praia casa', 'festa']);
   });
+  it('preserva os motivos de parentesco e da transcrição de áudio', () => {
+    const docs: DocumentoDaBusca[] = [{
+      id: 'memoria-com-audio', titulo: 'Um dia no quintal', ano: 1994, lugar: null, tipo: null, capitulos: [], temas: [],
+      pessoas: [{ id: 'bela', nome: 'Bela', outrosNomes: [], parentesco: 'sua avó' }],
+      textos: [{ campo: 'audio', por: 'Bela', texto: 'Plantamos uma castanheira perto do portão.' }],
+    }];
+    const busca = 'vovó castanheira';
+    conferir(docs, [busca]);
+    expect(pontuacao.buscar(docs, busca)).toEqual([{
+      id: 'memoria-com-audio', pontos: 6, motivos: [
+        { campo: 'pessoa', nome: 'Bela', parentesco: 'sua avó' },
+        { campo: 'audio', por: 'Bela', trecho: { antes: 'Plantamos uma ', achado: 'castanheira', depois: ' perto do portão.' } },
+      ],
+    }]);
+  });
+
+  it('preserva a resposta da busca no acervo com o trecho de um áudio de exemplo', async () => {
+    const { buscarNoAcervo } = await import('../src/lib/servidor/busca');
+    const leitor = exemplo.usuarioDe('gui');
+    const tipos = await exemplo.repo.listarTipos();
+    const busca = 'panela';
+    const atual = await buscarNoAcervo(leitor, tipos, busca);
+    const pontuarAntes = vi.spyOn(pontuacao, 'buscar').mockImplementation(buscarAntes);
+    try {
+      const anterior = await buscarNoAcervo(leitor, tipos, busca);
+      expect(pontuarAntes).toHaveBeenCalledWith(expect.any(Array), busca);
+      expect(atual).toEqual(anterior);
+      expect(atual.achados[0]).toMatchObject({
+        id: '1992-chegada-do-gui', motivos: [{ campo: 'audio', trecho: { achado: 'panela' } }],
+      });
+    } finally {
+      pontuarAntes.mockRestore();
+    }
+  });
+
   it('preserva o resultado quando um relato só existe num laço privado', async () => {
     const docs = await documentos('gui');
     expect(docs.flatMap((d) => d.textos).some((t) => t.por === 'zz-pessoa')).toBe(false);

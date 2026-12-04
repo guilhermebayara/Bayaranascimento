@@ -13,12 +13,19 @@ vi.mock('cloudflare:workers', () => ({ env }));
 const pessoas = ['gui', 'giovanna', 'elizete', 'lucas-magno'];
 const publico: Publico = { visibilidade: 'todos', nucleos: [] };
 type Entrada = { relatoId: number; publico: Publico };
+const data = '2026-12-04 12:00:00';
+const casosSemPedido = [
+  { id: 'sino-descartado', caso: 'relato descartado', situacao: 'rascunho', descartadoEm: data, excluidaEm: null, espera: '[]' },
+  { id: 'sino-na-lixeira', caso: 'memória na lixeira', situacao: 'publicada', descartadoEm: null, excluidaEm: data, espera: '[]' },
+  { id: 'sino-liberado', caso: 'relato já liberado', situacao: 'publicada', descartadoEm: null, excluidaEm: null, espera: null },
+] as const;
 
 describe.skipIf(!(await temSqlite()))('Os pedidos do sino em lote equivalem à leitura de cada aviso', () => {
   let exemplo: Awaited<ReturnType<typeof abrirBancoDeExemplo>>;
   let pedidos: Entrada[];
   const de = new Map<string, number>();
   let restrito: number;
+  const semPedido = new Map<string, number>();
   beforeAll(async () => {
     exemplo = await abrirBancoDeExemplo(env);
     const { banco, sql, ultimoRelato } = exemplo;
@@ -34,7 +41,14 @@ describe.skipIf(!(await temSqlite()))('Os pedidos do sino em lote equivalem à l
     }
     sql("INSERT INTO relatos (memoria_id, por, registrado_por, texto, situacao, so_para_nucleos) VALUES ('zz-restrita', 'gui', 'gui', 'Relato em memória restrita', 'publicada', '[]')");
     restrito = ultimoRelato();
-    pedidos = [...de.values(), restrito, -1].map((relatoId) => ({ relatoId, publico }));
+    for (const { id, situacao, descartadoEm, excluidaEm, espera } of casosSemPedido) {
+      sql(`INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao, excluida_em)
+        VALUES (?, 'Memória do sino', 2000, 'outro', 'gui', 'publicada', ?)`, id, excluidaEm);
+      sql(`INSERT INTO relatos (memoria_id, por, registrado_por, texto, situacao, so_para_nucleos, descartado_em)
+        VALUES (?, 'gui', 'gui', 'Começo do relato', ?, ?, ?)`, id, situacao, espera, descartadoEm);
+      semPedido.set(id, ultimoRelato());
+    }
+    pedidos = [...de.values(), restrito, ...semPedido.values(), -1].map((relatoId) => ({ relatoId, publico }));
   });
 
   async function pedidosAnteriores(quemOlha: Usuario, entradas: Entrada[]) {
@@ -78,5 +92,17 @@ describe.skipIf(!(await temSqlite()))('Os pedidos do sino em lote equivalem à l
     expect(await exemplo.repo.obterRelatoPorId(restrito)).toMatchObject({ registradoPor: 'gui' });
     expect(await exemplo.repo.obterMemoria(exemplo.usuarioDe('gui'), 'zz-restrita')).toBeUndefined();
     expect((await comparar('gui')).has(restrito)).toBe(false);
+  });
+
+  it.each(casosSemPedido)('preserva a ausência do pedido para $caso', async ({ id, excluidaEm, descartadoEm, espera }) => {
+    const relatoId = semPedido.get(id)!;
+    expect(await exemplo.repo.obterRelatoPorId(relatoId)).toMatchObject({
+      registradoPor: 'gui', descartadoEm, soParaNucleos: espera === null ? null : [],
+    });
+    const memoria = await exemplo.repo.obterMemoria(exemplo.usuarioDe('gui'), id);
+    expect(memoria?.id).toBe(excluidaEm ? undefined : id);
+    const resultado = await comparar('gui');
+    expect(resultado.has(de.get('gui')!)).toBe(true);
+    expect(resultado.has(relatoId)).toBe(false);
   });
 });

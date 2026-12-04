@@ -19,6 +19,18 @@ describe.skipIf(!(await temSqlite()))('Os marcos mantêm a primeira foto e as li
     sql("INSERT OR IGNORE INTO capitulo_memorias VALUES ('natais', ?)", aberta);
     sql("UPDATE fotos SET principal = 0 WHERE memoria_id = ?", aberta);
     sql("UPDATE fotos SET principal = 1 WHERE chave = '2026/zz-foto-do-relato.jpg'");
+
+    for (const id of ['marco-espera', 'marco-lixeira']) {
+      sql("INSERT INTO memorias (id, titulo, ano, tipo, criada_por, situacao) VALUES (?, 'Memória do marco', 1994, 'outro', 'gui', 'publicada')", id);
+      sql("INSERT INTO capitulo_memorias VALUES ('natais', ?)", id);
+      sql("INSERT INTO fotos (memoria_id, chave, enviada_por) VALUES (?, ?, 'gui')", id, `2026/${id}-reserva.jpg`);
+    }
+    sql(`INSERT INTO relatos (memoria_id, por, registrado_por, texto, situacao, so_para_nucleos)
+      VALUES ('marco-espera', 'lucio', 'lucio', 'Relato em espera', 'publicada', '["bracarense"]')`);
+    sql(`INSERT INTO fotos (memoria_id, relato_id, chave, principal, enviada_por)
+      VALUES ('marco-espera', ?, '2026/marco-espera-principal.jpg', 1, 'lucio')`, exemplo.ultimoRelato());
+    sql(`INSERT INTO fotos (memoria_id, chave, principal, enviada_por, removida_em)
+      VALUES ('marco-lixeira', '2026/marco-lixeira-principal.jpg', 1, 'gui', '2026-12-04 12:00:00')`);
   });
 
   async function marcosAnteriores(usuario: Usuario, capitulo: Capitulo, capitulos: Capitulo[]) {
@@ -48,6 +60,18 @@ describe.skipIf(!(await temSqlite()))('Os marcos mantêm a primeira foto e as li
     expect((await comparar('gui', 'natais')).find((m) => m.id === aberta)?.fotos[0]?.chave).not.toBe(chave);
     expect((await comparar('giovanna', 'natais')).find((m) => m.id === aberta)?.fotos[0]?.chave).toBe(chave);
   });
+  it('preserva a primeira foto do relato em espera para quem pode vê-la', async () => {
+    const gui = await comparar('gui', 'natais');
+    expect(gui.find((m) => m.id === 'marco-espera')?.fotos[0]?.chave).toBe('2026/marco-espera-reserva.jpg');
+    const lucio = await comparar('lucio', 'natais');
+    expect(lucio.find((m) => m.id === 'marco-espera')?.fotos[0]?.chave).toBe('2026/marco-espera-principal.jpg');
+  });
+
+  it('preserva a foto de reserva quando a principal está na lixeira', async () => {
+    const marcos = await comparar('gui', 'natais');
+    expect(marcos.find((m) => m.id === 'marco-lixeira')?.fotos[0]?.chave).toBe('2026/marco-lixeira-reserva.jpg');
+  });
+
   it('preserva o marco restrito no capítulo só para quem pode ver a memória', async () => {
     expect((await comparar('gui', 'natais')).some((m) => m.id === 'zz-restrita')).toBe(false);
     expect((await comparar('lucio', 'natais')).some((m) => m.id === 'zz-restrita')).toBe(true);
