@@ -40,6 +40,17 @@ const SOLTOS = Object.fromEntries([
   ['env', [{ tipo: 'env' }]],
 ]);
 
+/** A posição do último trecho em ordem, ou -1. A exclusão exige que as primeiras ocorrências estejam em ordem. */
+export function naOrdem(texto, trechos, primeiraOcorrencia = false) {
+  let anterior = -1;
+  for (const trecho of trechos) {
+    const onde = texto.indexOf(trecho, primeiraOcorrencia ? 0 : anterior + 1);
+    if (onde <= anterior) return -1;
+    anterior = onde;
+  }
+  return anterior;
+}
+
 // --- As partes de código de cada arquivo ---
 
 const cacheDeLeitura = new Map();
