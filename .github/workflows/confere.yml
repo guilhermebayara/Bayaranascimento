@@ -49,6 +49,10 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Servidor local com o acervo de exemplo
         run: |
+          # A barra de ferramentas do Astro (astro-dev-toolbar) só existe no astro dev e cobre os botões
+          # da página, e o Playwright fica sem conseguir clicar neles. Desligada só aqui, na conferência;
+          # o site publicado não muda.
+          npx astro preferences disable devToolbar
           npx astro dev --port 4321 --background
           # O servidor atende em "localhost", que no GitHub pode ser só IPv6: 127.0.0.1 nunca respondia.
           # Qualquer resposta HTTP basta para saber que subiu; se não subir, o log ajuda a entender
