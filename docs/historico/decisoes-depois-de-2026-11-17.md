@@ -685,3 +685,7 @@ Pedido do Gui em [GUI-267](https://linear.app/gui-bayara/issue/GUI-267/mem-56-fi
 - **A ação no pé:** a primeira versão deixava “Ver as N memórias” parada no pé do cartão, mas a regra do toque (só a parada do ano e a cabeça do ano ficam presas, pela banda do Safari) não permite; a ação ficou no fim do fluxo da etapa.
 - **O vão:** no celular, entre o botão e a primeira memória havia de 56 a 88 px, a soma da margem de baixo do botão (`--e-6`) com o respiro de baixo do alto (`--e-5`) ou o vão da fileira escondida e o respiro de cima de cada forma de ver (de `--e-5` a `--e-7`). Ficou `--e-6` em toda lista, medido a partir do grupo do botão.
 - **O que o pedido citava e não existia:** a regra “Mesma coisa, mesmo lugar” não está em `docs/visual.md`; valeu o que ela diz pelo nome, e o cartão continua o mesmo, nascendo da barra.
+
+## MEM-58: guardas e testes que leem o código
+
+4/12/2026. A guarda da produção passa a compartilhar leituras e a árvore do código. Os casos de recusa continuam documentados por prova. A TV, a árvore e o histórico ganham provas de comportamento, e o histórico mantém a prova textual para revisão de outra família. A parte da cópia valida só a tabela pedida, e as rotas reais passam a provar a retirada e a disputa de áudio. [Relatório da MEM-58](qa/2026-12-04-mem58.md)

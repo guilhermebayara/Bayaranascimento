@@ -614,6 +614,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       expect(impressao()).toBe(depois);
       expect(relatosDa(id)).toHaveLength(1);
       expect(textos(id, 'elizete')).toEqual(['Eu lembro desse dia.']);
+      expect(relatosDa(id)[0].texto).toBe('Eu lembro desse dia.');
       expect(avisosDa(id)).toBe(avisos);
       expect([segundo.status, segundo.corpo.repetido]).toEqual([200, true]);
       expect([segundo.corpo.url, segundo.corpo.situacao, idsDe(segundo.corpo)]).toEqual([primeiro.corpo.url, primeiro.corpo.situacao, idsDe(primeiro.corpo)]);
@@ -654,7 +655,9 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
     it('dois envios diferentes e legítimos seguidos, cada um com o seu código: os dois gravam, na ordem', async () => {
       const id = await novaMemoria('Z2: dois envios legítimos');
       await janela(elizete, { memoria: id, texto: 'A primeira mensagem.', envio: 'z2-legitimo-1' });
-      await janela(elizete, { memoria: id, texto: 'A segunda mensagem.', envio: 'z2-legitimo-2' });
+      const segundo = await janela(elizete, { memoria: id, texto: 'A segunda mensagem.', envio: 'z2-legitimo-2' });
+      expect([segundo.status, segundo.corpo.repetido]).toEqual([200, undefined]);
+      expect(textos(id, 'elizete')).toEqual(['A primeira mensagem.', 'A segunda mensagem.']);
       await janela(elizete, { memoria: id, texto: 'A primeira mensagem.', envio: 'z2-legitimo-3' });
       expect(textos(id, 'elizete')).toEqual(['A primeira mensagem.', 'A segunda mensagem.', 'A primeira mensagem.']);
     });
@@ -1527,41 +1530,6 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       expect(doGui.erro).not.toContain('memórias que você não vê');
     });
   });
-
-  // ---------------------------------------------------------------------------------------------------
-  describe('ponto 14: toda rota que grava tocada pela Z tem o caso em pedido-recusado, com a impressão do banco inteiro', () => {
-    const recusado = readFileSync('testes/pedido-recusado.test.ts', 'utf-8');
-    const casos = recusado.split(/\n  it\(/).slice(1).map((bloco) => ({ nome: bloco.slice(0, bloco.indexOf('\n')), corpo: bloco }));
-    const daImpressao = casos.filter((c) => /const antes = impressao\(\);/.test(c.corpo) && /expect\(impressao\(\)\)\.toBe\(antes\);/.test(c.corpo));
-
-    it('a impressão é do banco inteiro: todas as tabelas, todas as linhas', () => {
-      // Só a marca da cópia fica de fora (item 1 da revisão D1f): ela conta toda gravação, inclusive a do
-      // concorrente que o teste simula, e não é acervo; uma gravação de verdade aparece na tabela dela
-      expect(recusado).toContain(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'marca_da_copia' ORDER BY name`);
-      expect(recusado).toMatch(/SELECT \* FROM "\$\{t\}" ORDER BY rowid/);
-    });
-
-    for (const [item, rota] of [
-      ['D1', '/api/memorias'],
-      ['D2', '/api/memorias'],
-      ['D3', '/api/relatos'],
-      ['D5', '/api/relatos'],
-      ['D6', '/api/memorias'],
-    ]) {
-      it(`${rota}: o caso do ${item} da sessão Z compara a impressão antes e depois`, () => {
-        const caso = daImpressao.filter((c) => c.nome.includes(rota) && c.nome.includes(`${item} da sessão Z`));
-        expect(caso, `${item} em ${rota}`).toHaveLength(1);
-      });
-    }
-
-    it('as rotas que a Z mudou são só /api/memorias e /api/relatos, e as que só mudaram por dentro (lixeira) já tinham o caso', () => {
-      // ligarAudios e gravarMensagens, refeitos pela Z, também servem /api/lixeira
-      expect(daImpressao.some((c) => c.nome.includes('/api/lixeira'))).toBe(true);
-      // D4, D7 e D8 mudam o que a rota grava num pedido aceito; a recusa do D4 (trocar a ordem) é conferida aqui
-      expect(readFileSync('testes/z-correcoes.test.ts', 'utf-8')).toMatch(/trocar a ordem das fotos que a página mostra continua recusado[\s\S]{0,400}expect\(impressao\(\)\)\.toBe\(antes\);/);
-    });
-  });
-
 
   // ---------------------------------------------------------------------------------------------------
   describe('pontos 1, 4 e 6: as correções pequenas da Z2 no script das páginas', () => {

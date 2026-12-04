@@ -32,6 +32,8 @@ describe('a ficha da árvore', () => {
   it('fecha no "×", no Esc e no toque no vazio (P84)', () => {
     expect(cliente).toMatch(/closest\('\[data-fechar-ficha\]'\)\) return fecharFicha\(\);/);
     expect(cliente).toMatch(/e\.key !== 'Escape' \|\| e\.defaultPrevented \|\| !fichaAberta\) return;\s*e\.preventDefault\(\);\s*fecharFicha\(\);/);
+    expect(ficha).toContain('const estavaNaFicha = ficha.contains(document.activeElement);');
+    expect(ficha).toMatch(/if \(estavaNaFicha\) \(raiz\.querySelector<HTMLElement>\(.*a\.no.*CSS\.escape\(estado\.foco\).*\) \?\? mapa\)\.focus\(\{ preventScroll: true \}\);/);
     expect(cliente).toMatch(/closest\('a\.no, button, \.ramo, \[data-sobre-o-mapa\]'\)\) return;\s*fecharFicha\(\);/);
   });
   it('o toque que encerra um arrasto não fecha a ficha', () => {

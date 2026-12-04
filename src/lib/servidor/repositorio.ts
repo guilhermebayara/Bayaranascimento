@@ -2838,25 +2838,6 @@ export function comandosDosAudios(relato: RelatoNoLote, memoriaId: string, aceit
 }
 
 /**
- * Liga ao relato os áudios da lista, na ordem dela e com a transcrição de cada um, e marca como removidos
- * os que eram do relato e saíram da lista. Só entram áudios que a própria pessoa enviou para esta memória.
- * Devolve quantos da lista foram aceitos.
- */
-export async function ligarAudios(relatoId: number, memoriaId: string, itens: { id: number; transcricao?: string }[], usuario: Usuario): Promise<number> {
-  // Um áudio que outro pedido levou no meio tempo recusa o lote (comandosDosAudios): a lista é lida de novo,
-  // já sem ele
-  for (let vez = 1; ; vez++) {
-    const validos = await audiosQueEntram(relatoId, memoriaId, itens, usuario);
-    try {
-      await loteDaMemoria(comandosDosAudios(relatoId, memoriaId, validos));
-      return validos.length;
-    } catch (erro) {
-      if (!(erro instanceof MemoriaMudou) || vez >= 3) throw erro;
-    }
-  }
-}
-
-/**
  * Quem pode ouvir: o áudio solto, só quem enviou; o áudio de um relato, quem vê o relato (publicado, ou o
  * rascunho de quem registrou) numa memória que vê; o removido, só quem enviou.
  */

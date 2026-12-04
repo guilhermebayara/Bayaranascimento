@@ -48,6 +48,6 @@ describe('a transcrição automática', () => {
     expect(rota).toContain('cabeNoTeto(usados, minutos)');
     expect(rota).toContain('audioParaTranscrever(id, locals.usuario)');
     // Não grava a transcrição: ela volta como rascunho para a caixa do formulário
-    expect(rota).not.toMatch(/UPDATE audios|ligarAudios/);
+    expect(rota).not.toMatch(/UPDATE audios|comandosDosAudios/);
   });
 });

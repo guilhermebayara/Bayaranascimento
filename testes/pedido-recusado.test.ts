@@ -66,6 +66,21 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     const tabelas = (banco.sqlite.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'marca_da_copia' ORDER BY name`).all() as { name: string }[]).map((t) => t.name).filter(foraDoIndiceDaBusca);
     return JSON.stringify(tabelas.map((t) => [t, banco.sqlite.prepare(`SELECT * FROM "${t}" ORDER BY rowid`).all()]));
   };
+  it('a impressão inclui uma tabela nova com todas as linhas, em ordem', () => {
+    const antes = impressao();
+    banco.sqlite.exec('CREATE TABLE prova_da_impressao (valor TEXT)');
+    try {
+      banco.sqlite.exec("INSERT INTO prova_da_impressao VALUES ('primeira'), ('segunda')");
+      const tabelas = new Map<string, unknown>(JSON.parse(impressao()));
+      expect(tabelas.get('prova_da_impressao')).toEqual([{ valor: 'primeira' }, { valor: 'segunda' }]);
+      expect(tabelas.has('marca_da_copia')).toBe(false);
+      expect(tabelas.has('sqlite_sequence')).toBe(false);
+    } finally {
+      banco.sqlite.exec('DROP TABLE prova_da_impressao');
+    }
+    expect(impressao()).toBe(antes);
+  });
+
   /** Um formulário comum para uma rota, como o navegador manda */
   const formulario = async (rota: { POST: (contexto: never) => Promise<Response> | Response }, caminho: string, quem: Usuario, campos: Record<string, string | File>) => {
     const dados = new FormData();

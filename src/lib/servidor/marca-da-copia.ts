@@ -62,9 +62,11 @@ const FORA = [TABELA_DA_MARCA, ...Object.keys(TABELAS_FORA_DA_COPIA)].map((t) =>
  * "sqlite_%" uma como "sqlitezinho", e a cópia perderia os dados delas sem avisar. Hoje nenhuma tabela cai na
  * diferença (testes/tabelas-da-copia.test.ts).
  */
-export const TABELAS_DA_COPIA = `SELECT name FROM sqlite_master
-     WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name NOT IN (${FORA})
-     ORDER BY name`;
+const TABELAS_ELEGIVEIS = `FROM sqlite_master
+     WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name NOT IN (${FORA})`;
+
+export const TABELAS_DA_COPIA = `SELECT name ${TABELAS_ELEGIVEIS}\n     ORDER BY name`;
+export const TABELA_PEDIDA_DA_COPIA = `SELECT 1 ${TABELAS_ELEGIVEIS} AND name = ?`;
 
 const OPERACOES = ['INSERT', 'UPDATE', 'DELETE'] as const;
 const entreAspas = (nome: string) => `"${nome.replace(/"/g, '""')}"`;

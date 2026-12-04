@@ -81,7 +81,7 @@ O que cada uma confere, regra por regra, está em `docs/regras/conferencias.md`.
 - `npm test`: os testes de `testes/`, que cobrem quase todo o site.
 - `npm run build` roda os dois primeiros antes do build (`prebuild`). O Cloudflare publica com `npm run build`: se algo falhar, nada vai ao ar e a versão anterior continua.
 - Com o servidor local no ar, fora do build: `npm run gestalt` (a proximidade dos títulos, em 390 e 1280 px; antes de cada push para a `homologa`, é a única conferência dela nesse caminho), `npm run tv` (o modo TV em oito janelas) e, com o acervo cheio, `node scripts/desempenho/conferir-consultas.mjs` e `node scripts/desempenho/estimar-natal.mjs`.
-- No GitHub, `.github/workflows/confere.yml` roda só a gestalt, no PR para a `main` e por disparo manual (Gui, 20/11).
+- No GitHub, `.github/workflows/confere.yml` roda a gestalt e as interações no navegador, no PR para a `main` e por disparo manual (Gui, 20/11 e revisão MEM-60).
 - Toda rota que grava ganha um caso em `testes/pedido-recusado.test.ts` quando alguém mexer nela: o pedido recusado, com a impressão do banco inteiro antes e depois, que precisa sair igual (Gui, 22/11).
 
 Regra nova que nasce de um achado vira teste em `testes/` ou verificação na guarda, no mesmo commit da correção, para continuar valendo sem depender de memória.

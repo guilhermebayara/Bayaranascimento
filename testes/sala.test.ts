@@ -420,6 +420,25 @@ describe.skipIf(!comSqlite)('o modo TV no banco: a ordem, a rota de uma memória
     expect((await ordemDoModoTv(elizete, p('ver=tv&nucleo=bracarense'), tipos)).ordem.length).toBeLessThan((await ordemDoModoTv(elizete, p('ver=tv'), tipos)).ordem.length);
   });
 
+  it('a sala ignora q e conserva o filtro de Natal, mesmo para quem vê mais no Explorar', async () => {
+    const endereco = 'ver=tv&sala=1&tema=natal&ordem=antigas';
+    const semBusca = await ordemDoModoTv(giovanna, p(endereco), tipos);
+    const comBusca = await ordemDoModoTv(giovanna, p(endereco + '&q=apartamento+novo'), tipos);
+    expect(semBusca.ordem.length).toBeGreaterThan(1);
+    expect(comBusca.ordem).toEqual(semBusca.ordem);
+    expect(comBusca.filtros.busca).toBe('');
+    expect(comBusca.ordem).not.toContain(CEIA);
+  });
+
+  it('a TV de fora da sala conserva a busca do Explorar para quem vê o resultado', async () => {
+    const q = 'apartamento+novo';
+    const comBusca = await ordemDoModoTv(giovanna, p(`ver=tv&q=${q}`), tipos);
+    expect(comBusca.filtros.busca).toBe('apartamento novo');
+    expect(comBusca.ordem).toEqual([CEIA]);
+    expect((await ordemDoModoTv(giovanna, p('ver=tv'), tipos)).ordem.length).toBeGreaterThan(1);
+    expect((await ordemDoModoTv(elizete, p(`ver=tv&q=${q}`), tipos)).ordem).not.toContain(CEIA);
+  });
+
   it('a rota de uma memória: a restrita pedida na sala é recusada, mesmo por quem a vê', async () => {
     expect(await palcoDaTv({ usuario: giovanna, parametros: p(`ver=tv&sala=1&m=${CEIA}`) })).toBeUndefined();
     // Recusada igual a uma memória que não existe

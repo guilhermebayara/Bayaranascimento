@@ -12,14 +12,12 @@
 // bucket é seguido até a origem (bucketDeFotos e os outros de ambiente.ts, ou um `.FOTOS` do env), com qualquer
 // nome no meio, numa variável, desestruturado, devolvido por uma função do projeto ou passado a ela. Antes, o
 // nome de quem chamava .delete precisava conter "bucket". As recusas pelo texto, de antes, continuam somadas.
-import { lerProjeto } from './codigo-lido.mjs';
+import { lerProjeto, naOrdem } from './codigo-lido.mjs';
 
 export const ROTA_DAS_FOTOS_SOLTAS = 'src/pages/api/fotos-soltas.ts';
 
 /** O único jeito de apagar aceito na rota das fotos soltas: a original e as cópias dela, num pedido só. */
 export const APAGAR_A_FOTO_SOLTA = 'await bucketDeFotos().delete([foto.chave, ...chavesDasCopias(foto.chave)]);';
-
-const naOrdem = (texto, ...trechos) => trechos.every((t, i) => texto.indexOf(t) >= 0 && (i === 0 || texto.indexOf(t) > texto.indexOf(trechos[i - 1])));
 
 /** O que este arquivo apaga sem poder, lido sozinho. Lista vazia: nada de errado. */
 export function apagamentosProibidos(arquivo, texto) {
@@ -31,13 +29,13 @@ const condicoesDaFotoSolta = (arquivo, texto) =>
   arquivo === ROTA_DAS_FOTOS_SOLTAS &&
   (texto.match(/\.delete\(/g) ?? []).length === 1 &&
   texto.includes("import { chavesDasCopias } from '../../lib/copias-das-fotos';") &&
-  naOrdem(texto, 'const decisao = podeApagarFotoSolta(locals.usuario);', 'if (!decisao.ok) return', 'const foto = await obterFotoSolta(', 'if (!foto) return', APAGAR_A_FOTO_SOLTA);
+  naOrdem(texto, ['const decisao = podeApagarFotoSolta(locals.usuario);', 'if (!decisao.ok) return', 'const foto = await obterFotoSolta(', 'if (!foto) return', APAGAR_A_FOTO_SOLTA], true) >= 0;
 
 /** O que os arquivos dados ({ caminho: texto }) apagam sem poder, com o bucket seguido até a origem. */
-export function apagamentosProibidosNoProjeto(fontes) {
+export function apagamentosProibidosNoProjeto(fontes, projeto = lerProjeto(fontes)) {
   const falhas = [];
   for (const [arquivo, texto] of Object.entries(fontes)) falhas.push(...apagamentosPeloTexto(arquivo, texto));
-  falhas.push(...apagamentosPelaArvore(fontes));
+  falhas.push(...apagamentosPelaArvore(fontes, projeto));
   return [...new Set(falhas)];
 }
 
@@ -45,9 +43,8 @@ const MENSAGEM = (arquivo, quem) =>
   `${arquivo}: ${quem}.delete(...) apagaria arquivos. Só a limpeza do bucket de teste apaga, por bucketDeTesteParaGravar(), e a foto sem memória com as cópias dela, por ${ROTA_DAS_FOTOS_SOLTAS}.`;
 
 /** Pela árvore: todo .delete de um bucket, chamado ou guardado para chamar depois, seguido até a origem. */
-function apagamentosPelaArvore(fontes) {
+function apagamentosPelaArvore(fontes, projeto) {
   const falhas = [];
-  const projeto = lerProjeto(fontes);
   for (const [arquivo, info] of projeto.arquivos) {
     const texto = fontes[arquivo];
     const usos = [];

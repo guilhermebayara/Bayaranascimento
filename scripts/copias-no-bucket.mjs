@@ -24,7 +24,7 @@
 // de outro arquivo que devolve o nome da cópia), e o bucket é seguido até bucketDeFotos ou o env. As recusas pelo
 // texto, de antes, continuam somadas: nenhum caso antigo deixa de ser recusado.
 import { APAGAR_A_FOTO_SOLTA, ROTA_DAS_FOTOS_SOLTAS } from './apagar-no-bucket.mjs';
-import { FUNCOES_DE_NOME_DE_COPIA, lerProjeto } from './codigo-lido.mjs';
+import { FUNCOES_DE_NOME_DE_COPIA, lerProjeto, naOrdem } from './codigo-lido.mjs';
 
 export const ROTAS_DAS_COPIAS_DAS_FOTOS = ['src/pages/api/fotos.ts', 'src/pages/api/copias-das-fotos.ts'];
 export const ROTAS_DAS_COPIAS_DOS_RETRATOS = ['src/pages/api/integrantes.ts', 'src/pages/api/copias-dos-retratos.ts'];
@@ -180,15 +180,6 @@ function separarSemLembrar(texto) {
 
 export const soCodigo = (texto) => separar(texto).codigo;
 
-/** Onde está o último trecho, procurando cada um depois do anterior; -1 se algum faltar. */
-const naOrdem = (texto, ...trechos) => {
-  let onde = -1;
-  for (const t of trechos) {
-    onde = texto.indexOf(t, onde + 1);
-    if (onde < 0) return -1;
-  }
-  return onde;
-};
 /** Um nome de cópia montado à mão: ".pequena.", ".media." ou ".pequeno." num texto entre aspas */
 const MONTADO_A_MAO = /\.(pequena|media|pequeno)(\.|$)/;
 const NOME_DE_COPIA = /\bchaveDaCopia(DoRetrato)?\(|\bchavesDasCopias\(/;
@@ -228,8 +219,9 @@ function gravacoes(codigo) {
  * Tudo o que está errado com as cópias nos arquivos dados ({ caminho: texto }, todos os de src/). Lista vazia:
  * nada de errado. Soma o que a leitura pelo texto e a leitura pela árvore do código recusam.
  */
-export function copiasErradas(fontes) {
-  return [...new Set([...copiasErradasPeloTexto(fontes), ...copiasErradasPelaArvore(fontes)])];
+export function copiasErradas(fontes, projeto) {
+  projeto ??= lerProjeto(Object.fromEntries(Object.entries(fontes).filter(([arquivo]) => arquivo.startsWith('src/'))));
+  return [...new Set([...copiasErradasPeloTexto(fontes), ...copiasErradasPelaArvore(fontes, projeto)])];
 }
 
 const REPOSITORIO = 'src/lib/servidor/repositorio.ts';
@@ -237,12 +229,10 @@ const GUARDAR = { [`${REPOSITORIO}#guardarCopias`]: AJUSTE_DAS_FOTOS, [`${REPOSI
 const PASTA = 'src/lib/retratos.ts#PASTA_DOS_RETRATOS';
 
 /** Pela árvore do código: cada função e cada bucket pela origem, com qualquer nome local. */
-function copiasErradasPelaArvore(fontes) {
+function copiasErradasPelaArvore(fontes, projeto) {
   const falhas = [];
   const falhar = (m) => falhas.push(m);
   const ROTAS = [...ROTAS_DAS_COPIAS_DAS_FOTOS, ...ROTAS_DAS_COPIAS_DOS_RETRATOS];
-  const doSrc = Object.fromEntries(Object.entries(fontes).filter(([a]) => a.startsWith('src/')));
-  const projeto = lerProjeto(doSrc);
   const { avaliar, trecho, desembrulhar } = projeto;
   const origens = (valores) => valores.filter((v) => v.tipo === 'funcao').map((v) => v.origem);
   const nomes = (valores) => valores.filter((v) => v.tipo === 'nomeDeCopia').map((v) => v.qual);
@@ -325,7 +315,7 @@ function copiasErradasPelaArvore(fontes) {
       const antes = LEITORES[arquivo];
       if (!antes || !ehTs) falhar(`${arquivo}: só as rotas das fotos e dos retratos leem cópias, depois de conferir a original (${Object.keys(LEITORES).join(' e ')}).`);
       else {
-        const conferido = naOrdem(codigo, ...antes);
+        const conferido = naOrdem(codigo, antes);
         if (conferido < 0 || usos.some((u) => u.onde < conferido)) falhar(`${arquivo}: a cópia só é lida depois da conferência da original, com a chave da original.`);
       }
     }
@@ -395,7 +385,7 @@ function copiasErradasPeloTexto(fontes) {
       const antes = LEITORES[arquivo];
       if (!antes) falhar(`${arquivo}: só as rotas das fotos e dos retratos leem cópias, depois de conferir a original (${Object.keys(LEITORES).join(' e ')}).`);
       else {
-        const conferido = naOrdem(codigo, ...antes);
+        const conferido = naOrdem(codigo, antes);
         const usos = [...codigo.matchAll(new RegExp(NOME_DE_COPIA.source, 'g'))].map((u) => u.index);
         if (conferido < 0 || usos.some((u) => u < conferido)) falhar(`${arquivo}: a cópia só é lida depois da conferência da original, com a chave da original.`);
       }
@@ -424,7 +414,7 @@ function copiasErradasPeloTexto(fontes) {
       `const reserva = await reservarCopias(${alvo}(chave));`,
       "if ('recusa' in reserva) return erro(409,",
     ];
-    const conferido = naOrdem(codigo, ...ordem);
+    const conferido = naOrdem(codigo, ordem);
     if (
       (codigo.match(/const decisao = podeFazerCopiasDasFotos\(locals\.usuario\);\n\s*if \(!decisao\.ok\) return erro\(403, decisao\.motivo\);/g) ?? []).length !== 2 ||
       post < 0 ||
@@ -447,7 +437,7 @@ function copiasErradasPeloTexto(fontes) {
   }
   for (const [arquivo, antes] of Object.entries(LEITORES)) {
     if (!(arquivo in fontes) || !NOME_DE_COPIA.test(soCodigo(fontes[arquivo]))) falhar(`${arquivo}: a rota que entrega as cópias não foi achada.`);
-    else if (naOrdem(soCodigo(fontes[arquivo]), ...antes) < 0) falhar(`${arquivo}: a cópia só é lida depois da conferência da original, com a chave da original.`);
+    else if (naOrdem(soCodigo(fontes[arquivo]), antes) < 0) falhar(`${arquivo}: a cópia só é lida depois da conferência da original, com a chave da original.`);
   }
   return falhas;
 }

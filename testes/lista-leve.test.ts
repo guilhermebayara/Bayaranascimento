@@ -180,6 +180,19 @@ describe.skipIf(!comSqlite)('a lista leve do Explorar', async () => {
     expect(leve.textoParaOCelular({ pacote: { ...pacote, memorias: [{ ...pacote.memorias[0]!, titulo: '</script><b>' }] }, tipos })).not.toContain('</script>');
   });
 
+  it('o Explorar conserva q e desenha só as memórias que a busca encontrou para quem olha', async () => {
+    const { banco, repo, leve, montarTelaDoExplorar } = await bancoDe('giovanna');
+    const usuario = usuarioDe(banco, 'giovanna');
+    const tipos = await repo.listarTipos();
+    const pacote = await leve.montarPacote(usuario);
+    const q = 'apartamento novo';
+    const busca = await leve.buscaDoPacote(usuario, tipos, q, pacote);
+    const parametros = new URLSearchParams({ q });
+    const tela = montarTelaDoExplorar({ pacote, tipos, parametros, busca });
+    expect(tela?.html).toContain('href="/memorias/2024-ceia-so-nossa"');
+    expect(tela?.html).not.toContain('href="/memorias/1992-chegada-do-gui"');
+  });
+
   it('a tela desenhada em partes é a mesma desenhada de uma vez', async () => {
     const { banco, repo, leve, montarTelaDoExplorar } = await bancoDe('gui');
     const usuario = usuarioDe(banco, 'gui');
