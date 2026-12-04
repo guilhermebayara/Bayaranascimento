@@ -1,12 +1,13 @@
 // "Sua conta": junta, para quem está logado, as listas de src/lib/conta.ts. A tela é src/pages/conta.astro.
-import { administracao, fraseDaLixeira, pendenciasDaAdministracao, seusLacos, seusRascunhos, type SituacaoDaAdministracao } from '../conta';
+import { administracao, fraseDaLixeira, pendenciasDaAdministracao, separarQuemEntrou, seusLacos, seusRascunhos, type PessoaComAcesso, type SituacaoDaAdministracao } from '../conta';
+import { coresDasPessoas } from '../familias';
 import { emMegabytes, LIMITE_DO_PLANO, situacaoDoBanco } from '../tamanho-do-banco';
 import { AJUSTE_DOS_CENTROS } from '../centros-da-arvore';
 import { situacaoDaTranscricaoAgora } from './transcricao';
 import { AJUSTE_DOS_NAO_DUPLICADOS } from '../juntar';
 import { possiveisDuplicados } from '../nomes-parecidos';
 import { fraseDoEspaco, notaDosSemMedida, situacaoDoEspaco } from '../espaco-dos-arquivos';
-import { lerAcessos, semLogin } from './acesso';
+import { lerAcessos, pessoasComAcesso, semLogin } from './acesso';
 import { ambiente, bucketDeFotos, ehHomologacao } from './ambiente';
 import { podeEspelhar } from './espelho';
 import { podeExcluirMemoria, type Usuario } from './permissoes';
@@ -35,6 +36,7 @@ import {
   tamanhoDoBanco,
   listarPedidosDeExclusao,
   ultimaCopiaMensal,
+  quemJaEntrou,
 } from './repositorio';
 
 /**
@@ -162,10 +164,25 @@ export async function montarConta(usuario: Usuario) {
 }
 
 /**
- * A página da Administração (decisão do Gui, 18/11/2026: ela sai de "Sua conta" e ganha página própria):
- * os atalhos, a situação do acervo, as pendências, o banco e o espaço das fotos e áudios. Só para quem
- * administra; para os outros, nada.
+ * A página Cuidar do acervo, a Administração (decisão do Gui, 18/11/2026: ela sai de "Sua conta" e ganha página
+ * própria; MEM-52, 4/12/2026: o painel com os números no alto): os atalhos, a situação do acervo, as pendências,
+ * o banco, o espaço das fotos e áudios e quem já entrou. Só para quem administra; para os outros, nada.
  */
+/**
+ * "Já entraram", em Cuidar do acervo (Gui, 4/12/2026): quem tem acesso ao site e já entrou alguma vez, só para
+ * quem administra. A única leitura nova é a tabela `acessos` (quemJaEntrou: uma linha por pessoa que entrou,
+ * só o id); quem tem acesso vem dos ids do segredo ACESSOS (pessoasComAcesso, sem os e-mails), e as duas listas
+ * passam pelas pessoas que o administrador vê, que a página já leu para as pendências. A cor da pílula é a da
+ * primeira família da pessoa, sem ler os casais. Nenhuma data, nenhuma conta de visitas.
+ */
+export async function quemJaEntrouNoAcervo(usuario: Usuario): Promise<{ entraram: PessoaComAcesso[]; faltam: PessoaComAcesso[] } | undefined> {
+  if (!usuario.admin) return undefined;
+  const [comAcesso, entraram, integrantes, nucleos] = await Promise.all([pessoasComAcesso(), quemJaEntrou(), listarIntegrantesQueVe(usuario), listarNucleos()]);
+  const corDe = coresDasPessoas(integrantes, [], nucleos.map((n) => n.id));
+  const pessoas = integrantes.filter((i) => comAcesso.has(i.id)).map((i) => ({ id: i.id, nome: i.apelido ?? i.nome, familia: corDe(i.id) }));
+  return separarQuemEntrou(pessoas, entraram);
+}
+
 export async function montarAdministracao(usuario: Usuario) {
   if (!usuario.admin) return undefined;
   // Quem administra abre a página: os arquivos de antes da contagem são medidos aos poucos, só lendo o tamanho
@@ -174,8 +191,10 @@ export async function montarAdministracao(usuario: Usuario) {
   } catch {
     // Medir é um extra: um erro do bucket nunca derruba a página
   }
+  // "Já entraram" vai junto das pendências, no mesmo Promise.all: as leituras que as duas dividem saem uma vez só
+  const [pendentes, jaEntraram] = await Promise.all([situacaoDasPendencias(usuario), quemJaEntrouNoAcervo(usuario)]);
   const situacao: SituacaoDaAdministracao = {
-    ...(await situacaoDasPendencias(usuario)),
+    ...pendentes,
     tipos: (await listarTipos()).length,
     familias: (await listarNucleos()).length,
     transcricao: await situacaoDaTranscricaoAgora(),
@@ -196,5 +215,7 @@ export async function montarAdministracao(usuario: Usuario) {
     bancoEmAviso: Boolean(banco?.passouDoAviso),
     /** o espaço das fotos e áudios: a medida, a porcentagem, o aviso a partir de 7 GB e o que falta medir */
     espaco: espaco && { frase: fraseDoEspaco(espaco), porcento: espaco.porcento, emAviso: espaco.passouDoAviso, nota: notaDosSemMedida(espaco.semMedida) },
+    /** quem tem acesso e já entrou alguma vez, e quem ainda não (Gui, 4/12/2026): sem datas nem e-mails */
+    jaEntraram: jaEntraram ?? { entraram: [], faltam: [] },
   };
 }

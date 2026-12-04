@@ -32,8 +32,8 @@ describe('onde o aviso aparece', () => {
     // A Administração tem página própria desde 18/11/2026 (montarAdministracao, só para quem administra)
     expect(fontes['src/lib/servidor/conta.ts']).toMatch(/export async function montarAdministracao\(usuario: Usuario\) \{\s*if \(!usuario\.admin\) return undefined;/);
     const admin = fontes['src/pages/admin/index.astro'];
-    expect(admin).toMatch(/\{adm\.bancoEmAviso && <p class="conta__nota">Perto do limite do plano gratuito\./);
-    expect(admin).toContain("'conta__medidor--aviso': adm.bancoEmAviso");
+    expect(admin).toMatch(/\{adm\.bancoEmAviso && <p class="acervo__nota">Perto do limite do plano gratuito\./);
+    expect(admin).toContain("'acervo__medidor--aviso': adm.bancoEmAviso");
   });
 
   it('na cópia, com o tamanho, e o script do Drive falha depois de salvar o arquivo', () => {

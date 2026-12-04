@@ -1,16 +1,33 @@
 ---
-// A Administração em página própria (decisão do Gui, 18/11/2026: ela saiu de "Sua conta", que fica igual
-// para todos). Só os administradores chegam aqui; para os outros, a página não existe. O cartão é o da
-// proposta A do conceito da sessão H (escolha do Gui, 18/11/2026; registro em docs/visual/conceito-h/):
-// os atalhos em grupos por tema, cada grupo uma linha que abre e fecha, uma por vez, e no alto "Tudo em
-// dia" ou o sinal das pendências, que abre a lista delas por cima. Os endereços antigos da seção (as
-// âncoras de "Sua conta") chegam aqui pelo script de /conta. As regras estão em src/lib/conta.ts; os
-// dados, em montarAdministracao (src/lib/servidor/conta.ts).
-import '../../visual/telas/painel.css';
-import '../../visual/telas/conta.css';
+// Cuidar do acervo, a página da Administração (decisão do Gui, 18/11/2026: ela saiu de "Sua conta", que fica igual
+// para todos; MEM-52, conceito D escolhido pelo Gui em 4/12/2026, canvas da linha D). Só os administradores chegam
+// aqui; para os outros, a página não existe. A base é a mesa da D1, com a fileira de números do alto da D2:
+// - os números no alto, cada um levando ao que resume: "Pede sua atenção", "Banco", "Cópia mensal" e "Já entraram";
+// - "Pede sua atenção", um cartão por pendência, ou "Tudo em dia";
+// - os atalhos em quatro cartões, todos à vista, sem nada que abre e fecha.
+// "Já entraram" é só o controle de quem já fez a conta (Gui, 4/12): sem datas, sem e-mails, fora do sino. Ao tocar,
+// abre um cartão da navegação; sem script, o número leva à seção do fim da página, com as mesmas listas.
+// As regras estão em src/lib/conta.ts; os dados, em montarAdministracao (src/lib/servidor/conta.ts).
+import '../../visual/telas/acervo.css';
 import Visual from '../../layouts/Visual.astro';
-import { FRASE_DA_COPIA_DO_ACERVO, FRASE_DA_COPIA_PARA_O_ESPELHO, GRUPO_DO_ESPACO, contaDePendencias, grupoDaPendencia, gruposDaAdministracao, fraseDaCopiaMensal, idDoGrupo, porcentoDoBanco, resumoDoGrupo } from '../../lib/conta';
-import { LIMITE_DO_PLANO } from '../../lib/tamanho-do-banco';
+import CartaoDaNavegacao from '../../components/visual/CartaoDaNavegacao.astro';
+import PilulaDeFamilia from '../../components/visual/PilulaDeFamilia.astro';
+import Simbolo from '../../components/visual/Simbolo.astro';
+import {
+  FRASE_DA_COPIA_DO_ACERVO,
+  FRASE_DA_COPIA_PARA_O_ESPELHO,
+  GRUPO_DO_ESPACO,
+  contaDePendencias,
+  fraseDaCopiaMensal,
+  gruposDaAdministracao,
+  idDoGrupo,
+  numeroDaCopiaMensal,
+  numeroDasPendencias,
+  numeroDeQuemEntrou,
+  porcentoDoBanco,
+  type NumeroDoAcervo,
+} from '../../lib/conta';
+import { LIMITE_DO_PLANO, emMegabytes } from '../../lib/tamanho-do-banco';
 import { comArtigo, juntarNomes } from '../../lib/servidor/conteudo';
 import { montarAdministracao } from '../../lib/servidor/conta';
 import { listarIntegrantes } from '../../lib/servidor/repositorio';
@@ -21,143 +38,219 @@ if (!adm) return new Response('Página não encontrada', { status: 404 });
 
 // "Só você, a Giovanna e o Lucas Magno veem esta página": os administradores, com quem olha primeiro
 const quemVe = juntarNomes(['você', ...(await listarIntegrantes()).filter((i) => i.admin && i.id !== usuario.pessoa).map(comArtigo)]);
-// "Baixar cópia do acervo" baixa um arquivo: fica à parte dos links que abrem página, junto do tamanho do banco (P153)
+// "Baixar cópia do acervo" baixa um arquivo: fica no cartão "Espaço e cópias", junto das medidas (P153)
 const paginasDaAdministracao = adm.administracao.filter((item) => !item.baixar);
 const copias = adm.administracao.filter((item) => item.baixar);
-const { pendencias, situacao } = adm;
-const pendenciaDo = (tipo: string) => pendencias.find((p) => p.tipo === tipo);
-// Os atalhos em grupos por tema, cada um numa lista de linhas (observação do Gui, 18/11/2026)
+const { pendencias, situacao, jaEntraram } = adm;
 const grupos = gruposDaAdministracao(paginasDaAdministracao);
 const bancoPorcento = situacao.banco ? porcentoDoBanco(situacao.banco.bytes, LIMITE_DO_PLANO) : 0;
 const copiaMensal = fraseDaCopiaMensal(situacao.copiaMensal, adm.hoje);
+const copiaPendente = pendencias.some((p) => p.tipo === 'copia');
+const ESPACO = idDoGrupo(GRUPO_DO_ESPACO);
+
+// A fileira de números do alto, na ordem do que mais importa (Gui, 4/12/2026)
+const numeroDoBanco: NumeroDoAcervo = adm.banco
+  ? { valor: `${bancoPorcento}%`, linha: `de ${emMegabytes(LIMITE_DO_PLANO)}${adm.espaco ? ` · fotos e áudios em ${adm.espaco.porcento}%` : ''}`, alerta: adm.bancoEmAviso || Boolean(adm.espaco?.emAviso) }
+  : { valor: 'Sem medida', linha: adm.espaco ? `Fotos e áudios em ${adm.espaco.porcento}%` : 'O banco não disse o tamanho', alerta: Boolean(adm.espaco?.emAviso) };
+const entrou = numeroDeQuemEntrou(jaEntraram);
+const numeros: (NumeroDoAcervo & { rotulo: string; href: string; cartao?: string; quieto?: boolean })[] = [
+  { rotulo: 'Pede sua atenção', href: '#pede-sua-atencao', ...numeroDasPendencias(pendencias) },
+  { rotulo: 'Banco', href: `#${ESPACO}`, ...numeroDoBanco },
+  { rotulo: 'Cópia mensal', href: `#${ESPACO}`, ...numeroDaCopiaMensal(situacao.copiaMensal, adm.hoje) },
+  ...(entrou.valor === '0 de 0' ? [] : [{ rotulo: 'Já entraram', href: '#ja-entraram', cartao: 'ja-entraram', quieto: entrou.todos, ...entrou }]),
+];
+const comAcesso = jaEntraram.entraram.length + jaEntraram.faltam.length;
 ---
 
-<Visual titulo="Administração" secao="administracao">
-  <div class="admin miolo">
-    <header class="admin__abre">
+<Visual titulo="Cuidar do acervo" secao="administracao">
+  <div class="acervo miolo">
+    <header class="acervo__abre">
       <p class="rotulo suave">{quemVe === 'você' ? 'Só você vê esta página' : `Só ${quemVe} veem esta página`}</p>
-      <h1 class="t-1">Administração</h1>
+      <h1 class="t-1">Cuidar do acervo</h1>
     </header>
 
-    <section class="cartao conta__admin admin__cartao" aria-label="Atalhos e situação do acervo">
-      {/* Proposta A do conceito da sessão H (escolha do Gui, 18/11/2026): cada grupo é uma linha que abre e
-          fecha, uma por vez, como no painel da árvore; o sinal do alto abre, por cima, a lista das pendências */}
-      <div class="conta__admin-alto">
-        {pendencias.length > 0 ? (
-          <details class="conta__sinal" data-menu-acoes>
-            <summary class="conta__pendencias ficha">{contaDePendencias(pendencias.length)}</summary>
-            <div class="conta__balao">
-              <p class="rotulo suave">O que pede você</p>
-              <ul>
-                {pendencias.map((p) => (
-                  <li>
-                    <a class="menu-acoes__item" href={p.href ?? `#${idDoGrupo(grupoDaPendencia(p))}`} data-abre-grupo={p.href ? undefined : idDoGrupo(grupoDaPendencia(p))}>
-                      <strong>{p.texto}</strong>
-                      <span class="ficha suave">em {grupoDaPendencia(p)}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </details>
-        ) : (
-          <span class="ficha suave">Tudo em dia</span>
-        )}
+    {/* Os números no alto, como um painel: cada um leva ao que resume */}
+    <ul class="acervo__numeros" aria-label="O acervo em números">
+      {
+        numeros.map((n) => (
+          <li>
+            <a class:list={['acervo__numero', { 'acervo__numero--alerta': n.alerta, 'acervo__numero--quieto': n.quieto }]} href={n.href} data-abrir-cartao={n.cartao}>
+              <span class="rotulo acervo__numero-rotulo">{n.rotulo}</span>
+              <span class="acervo__numero-valor serifa t-2">{n.valor}</span>
+              <span class="acervo__numero-linha">{n.linha}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    {/* "Pede sua atenção": um cartão por pendência, ou a linha calma */}
+    <section class="acervo__atencao" id="pede-sua-atencao" aria-labelledby="pede-sua-atencao-titulo">
+      <div class="acervo__cabeca">
+        <h2 class="t-3" id="pede-sua-atencao-titulo">Pede sua atenção</h2>
+        {pendencias.length > 0 && <span class="ficha acervo__pendente">{contaDePendencias(pendencias.length)}</span>}
       </div>
-      {grupos.map((grupo) => {
-        const marcadas = pendencias.filter((p) => grupoDaPendencia(p) === grupo.titulo).length;
-        return (
-          <details class="conta__grupo" name="administracao" id={idDoGrupo(grupo.titulo)}>
-            <summary>
-              <span class="conta__grupo-nome">{grupo.titulo}</span>
-              <span class:list={['ficha', marcadas ? 'conta__pendente' : 'suave']}>{resumoDoGrupo(grupo.itens.length, marcadas)}</span>
-            </summary>
+      {
+        pendencias.length > 0 ? (
+          <ul class="acervo__pendencias">
+            {pendencias.map((p) => (
+              <li class="acervo__pendencia">
+                <strong class="acervo__pendencia-titulo">{p.titulo}</strong>
+                <span class="acervo__pendencia-situacao">{p.situacao}</span>
+                <a class="acervo__pendencia-acao" href={p.href ?? `#${ESPACO}`}>
+                  {p.acao}
+                  <Simbolo id="seguir" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="acervo__em-dia suave">Tudo em dia.</p>
+        )
+      }
+    </section>
+
+    {/* Os atalhos em quatro cartões, todos à vista. O id de cada um é o do grupo de antes: os endereços antigos chegam nele */}
+    <div class="acervo__mesa">
+      {
+        grupos.map((grupo) => (
+          <section class="acervo__cartao" id={idDoGrupo(grupo.titulo)} aria-labelledby={`${idDoGrupo(grupo.titulo)}-titulo`}>
+            <h2 class="t-3" id={`${idDoGrupo(grupo.titulo)}-titulo`}>
+              {grupo.titulo}
+            </h2>
             <ul>
               {grupo.itens.map((item) => (
                 <li>
-                  <a class:list={['conta__atalho', { 'conta__atalho--pendente': item.pendencia }]} href={item.href}>
-                    <strong>{item.rotulo}</strong>
+                  <a class:list={['acervo__atalho', { 'acervo__atalho--pendente': item.pendencia }]} href={item.href}>
+                    <span class="acervo__atalho-nome">{item.rotulo}</span>
                     {item.situacao && <span class="ficha">{item.situacao}</span>}
                   </a>
                 </li>
               ))}
             </ul>
-          </details>
-        );
-      })}
-      {(() => {
-        const marcadas = pendencias.filter((p) => grupoDaPendencia(p) === GRUPO_DO_ESPACO).length;
-        return (
-          <details class="conta__grupo" name="administracao" id={idDoGrupo(GRUPO_DO_ESPACO)}>
-            <summary>
-              <span class="conta__grupo-nome">{GRUPO_DO_ESPACO}</span>
-              <span class:list={['ficha', marcadas ? 'conta__pendente' : 'suave']}>{marcadas ? contaDePendencias(marcadas) : adm.banco ? `banco em ${bancoPorcento}%` : 'tudo certo'}</span>
-            </summary>
-            <div class="conta__banco">
-              <div class="conta__medidores">
-                {adm.banco && (
-                  <div class:list={['conta__medidor', { 'conta__medidor--aviso': adm.bancoEmAviso }]}>
-                    <p class="conta__banco-linha">
-                      <strong>Banco do acervo</strong>
-                      <span class="ficha">{adm.banco}</span>
-                    </p>
-                    <div class="conta__medida" role="img" aria-label={`Banco: ${adm.banco}`}>
-                      <span style={`width: ${bancoPorcento}%`} />
-                    </div>
-                    {adm.bancoEmAviso && <p class="conta__nota">Perto do limite do plano gratuito. A saída combinada é o plano Workers Paid.</p>}
-                  </div>
-                )}
-                {adm.espaco && (
-                  <div class:list={['conta__medidor', { 'conta__medidor--aviso': adm.espaco.emAviso }]}>
-                    <p class="conta__banco-linha">
-                      <strong>Fotos e áudios</strong>
-                      <span class="ficha">{adm.espaco.frase}</span>
-                    </p>
-                    <div class="conta__medida" role="img" aria-label={`Fotos e áudios: ${adm.espaco.frase}`}>
-                      <span style={`width: ${adm.espaco.porcento}%`} />
-                    </div>
-                    {adm.espaco.emAviso && <p class="conta__nota">Perto do limite do plano gratuito, que soma a produção, a homologação e as prévias.</p>}
-                    {adm.espaco.nota && <p class="conta__nota ficha">{adm.espaco.nota}</p>}
-                  </div>
-                )}
+          </section>
+        ))
+      }
+      <section class="acervo__cartao acervo__espaco" id={ESPACO} aria-labelledby={`${ESPACO}-titulo`}>
+        <h2 class="t-3" id={`${ESPACO}-titulo`}>{GRUPO_DO_ESPACO}</h2>
+        <div class="acervo__medidores">
+          {
+            adm.banco && (
+              <div class:list={['acervo__medidor', { 'acervo__medidor--aviso': adm.bancoEmAviso }]}>
+                <p class="acervo__medidor-linha">
+                  <span>Banco do acervo</span>
+                  <span class="ficha">{adm.banco}</span>
+                </p>
+                <div class="acervo__medida" role="img" aria-label={`Banco: ${adm.banco}`}>
+                  <span style={`width: ${bancoPorcento}%`} />
+                </div>
+                {adm.bancoEmAviso && <p class="acervo__nota">Perto do limite do plano gratuito. A saída combinada é o plano Workers Paid.</p>}
               </div>
-              <div class="conta__copias">
-                {copiaMensal && <p class:list={['conta__nota', 'ficha', { conta__pendente: Boolean(pendenciaDo('copia')) }]}>{copiaMensal}</p>}
-                {/* A cópia do acervo vem em partes, que o navegador pede e junta num arquivo só (sessão D1e); a cópia para o espelho é pequena e vem de uma vez. Cada uma fica junto da frase dela */}
-                {copias.map((copia) => (
-                  <div class="conta__copia" data-copia-em-partes={copia.emPartes ? '' : undefined}>
-                    {copia.emPartes ? (
-                      <button type="button" class="acao" data-copia-baixar>
-                        {copia.rotulo}
-                      </button>
-                    ) : (
-                      <a class="acao" href={copia.href} download>
-                        {copia.rotulo}
-                      </a>
-                    )}
-                    {copia.emPartes && <span class="conta__nota ficha" data-copia-andamento role="status" aria-live="polite" />}
-                    {copia.emPartes && (
-                      <noscript>
-                        <span class="conta__nota">Para baixar a cópia, o navegador precisa estar com o JavaScript ligado.</span>
-                      </noscript>
-                    )}
-                    <p class="conta__nota conta__copia-frase">{copia.emPartes ? FRASE_DA_COPIA_DO_ACERVO : FRASE_DA_COPIA_PARA_O_ESPELHO}</p>
-                  </div>
-                ))}
+            )
+          }
+          {
+            adm.espaco && (
+              <div class:list={['acervo__medidor', { 'acervo__medidor--aviso': adm.espaco.emAviso }]}>
+                <p class="acervo__medidor-linha">
+                  <span>Fotos e áudios</span>
+                  <span class="ficha">{adm.espaco.frase}</span>
+                </p>
+                <div class="acervo__medida" role="img" aria-label={`Fotos e áudios: ${adm.espaco.frase}`}>
+                  <span style={`width: ${adm.espaco.porcento}%`} />
+                </div>
+                {adm.espaco.emAviso && <p class="acervo__nota">Perto do limite do plano gratuito, que soma a produção, a homologação e as prévias.</p>}
+                {adm.espaco.nota && <p class="acervo__nota ficha">{adm.espaco.nota}</p>}
               </div>
-            </div>
-          </details>
-        );
-      })()}
-    </section>
+            )
+          }
+        </div>
+        <p class:list={['acervo__nota', 'ficha', { acervo__pendente: copiaPendente }]}>{copiaMensal}</p>
+        {/* A cópia do acervo vem em partes, que o navegador pede e junta num arquivo só (sessão D1e); a cópia para o espelho é pequena e vem de uma vez. Cada uma fica junto da frase dela */}
+        <div class="acervo__copias">
+          {
+            copias.map((copia) => (
+              <div class="acervo__copia" data-copia-em-partes={copia.emPartes ? '' : undefined}>
+                {copia.emPartes ? (
+                  <button type="button" class="acao" data-copia-baixar>
+                    {copia.rotulo}
+                  </button>
+                ) : (
+                  <a class="acao" href={copia.href} download>
+                    {copia.rotulo}
+                  </a>
+                )}
+                {copia.emPartes && <span class="acervo__nota ficha" data-copia-andamento role="status" aria-live="polite" />}
+                {copia.emPartes && (
+                  <noscript>
+                    <span class="acervo__nota">Para baixar a cópia, o navegador precisa estar com o JavaScript ligado.</span>
+                  </noscript>
+                )}
+                <p class="acervo__nota acervo__copia-frase">{copia.emPartes ? FRASE_DA_COPIA_DO_ACERVO : FRASE_DA_COPIA_PARA_O_ESPELHO}</p>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+    </div>
+
+    {/* "Já entraram" (Gui, 4/12/2026): sem script, esta seção é o que o número mostra; com o script, o conteúdo dela
+        vai para o cartão que o número abre, e ela some. Só nomes e a cor da família: nenhuma data, nenhum e-mail */}
+    {
+      comAcesso > 0 && (
+        <section class="acervo__entraram" id="ja-entraram" aria-labelledby="ja-entraram-titulo" data-ja-entraram>
+          <h2 class="t-3" id="ja-entraram-titulo">
+            Já entraram
+          </h2>
+          <div class="acervo__quem" data-ja-entraram-corpo>
+            {jaEntraram.faltam.length > 0 && (
+              <div class="acervo__quem-grupo">
+                <p class="rotulo suave">Ainda não entraram</p>
+                <div class="pilulas-de-familia">
+                  {jaEntraram.faltam.map((p) => (
+                    <PilulaDeFamilia href={`/pessoas/${encodeURIComponent(p.id)}`} familia={p.familia}>
+                      {p.nome}
+                    </PilulaDeFamilia>
+                  ))}
+                </div>
+              </div>
+            )}
+            {jaEntraram.entraram.length > 0 && (
+              <div class="acervo__quem-grupo">
+                <p class="rotulo suave">Já entraram</p>
+                <div class="pilulas-de-familia">
+                  {jaEntraram.entraram.map((p) => (
+                    <PilulaDeFamilia href={`/pessoas/${encodeURIComponent(p.id)}`} familia={p.familia}>
+                      {p.nome}
+                    </PilulaDeFamilia>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )
+    }
   </div>
+  {
+    comAcesso > 0 && (
+      <CartaoDaNavegacao id="ja-entraram" titulo="Já entraram" subtitulo={`${entrou.linha}.`} nasce="alto">
+        <div data-ja-entraram-cartao />
+      </CartaoDaNavegacao>
+    )
+  }
 </Visual>
 
 <script>
-  // O balão das pendências (Esc, toque fora) e a pendência sem página própria, que abre o grupo dela
-  import { ligarMenus } from '../../lib/cliente/menus';
   import { AcervoMudouNaCopia, baixarCopiaEmPartes, nomeDoArquivoDaCopia } from '../../lib/copia-em-partes';
-  ligarMenus();
+
+  // "Já entraram": com o script, as listas vão para o cartão que o número abre, e a seção do fim some
+  const secao = document.querySelector<HTMLElement>('[data-ja-entraram]');
+  const corpo = secao?.querySelector('[data-ja-entraram-corpo]');
+  const noCartao = document.querySelector('[data-ja-entraram-cartao]');
+  if (secao && corpo && noCartao) {
+    noCartao.replaceWith(corpo);
+    secao.hidden = true;
+  }
 
   // "Baixar cópia do acervo": o navegador pede o índice e cada parte, com o andamento à vista, e monta o
   // arquivo de sempre no aparelho (src/lib/copia-em-partes.ts)
@@ -195,16 +288,4 @@ const copiaMensal = fraseDaCopiaMensal(situacao.copiaMensal, adm.hoje);
       }
     });
   }
-  // Quem chega pelo endereço de um grupo (/admin#espaco-e-copias, ou uma âncora antiga de "Sua conta") o encontra aberto
-  const doEndereco = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-  if (doEndereco instanceof HTMLDetailsElement) doEndereco.open = true;
-  document.addEventListener('click', (e) => {
-    const link = (e.target as HTMLElement).closest<HTMLAnchorElement>('[data-abre-grupo]');
-    const grupo = link && (document.getElementById(link.dataset.abreGrupo!) as HTMLDetailsElement | null);
-    if (!link || !grupo) return;
-    e.preventDefault();
-    link.closest<HTMLDetailsElement>('details[data-menu-acoes]')!.open = false;
-    grupo.open = true;
-    grupo.querySelector('summary')?.focus();
-  });
 </script>

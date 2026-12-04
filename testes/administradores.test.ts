@@ -243,4 +243,19 @@ describe.skipIf(!comSqlite)('administradores, nas rotas e no banco', async () =>
     const versoes = await repo.listarVersoes<{ nome: string }>('laco-coracao', String(id));
     expect(versoes[0]).toMatchObject({ autor: 'giovanna', dados: { nome: 'compadre' } });
   });
+
+  // "Já entraram", em Cuidar do acervo (MEM-52, Gui, 4/12/2026): só para quem administra, e só o nome, a cor da
+  // família e se já entrou. Nenhuma data, nenhum e-mail, nada do segredo ACESSOS
+  it('"Já entraram" é só dos administradores, e só diz quem já entrou', async () => {
+    const conta = await import('../src/lib/servidor/conta');
+    sql(`INSERT OR IGNORE INTO acessos (pessoa) VALUES ('giovanna')`);
+    expect(await conta.quemJaEntrouNoAcervo(dona)).toBeUndefined();
+    expect(await conta.montarAdministracao(dona)).toBeUndefined();
+    const quem = (await conta.quemJaEntrouNoAcervo(admin))!;
+    expect(quem.entraram.map((p) => p.id)).toEqual(['giovanna']);
+    expect(quem.faltam.map((p) => p.id).sort()).toEqual(['elizete', 'gui', 'lucas-magno']);
+    for (const p of [...quem.entraram, ...quem.faltam]) expect(Object.keys(p).sort()).toEqual(['familia', 'id', 'nome']);
+    expect(JSON.stringify(quem)).not.toMatch(/@|\d{4}-\d{2}-\d{2}/);
+    expect((await conta.montarAdministracao(admin))!.jaEntraram).toEqual(quem);
+  });
 });

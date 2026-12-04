@@ -114,12 +114,12 @@ const erro = Astro.url.searchParams.get('erro');
             <a class="acao" href={`/pessoas/${usuario.pessoa}`}>
               Ver sua página
             </a>
-            {/* O atalho para a Administração, só para quem administra (decisão do Gui, 18/11/2026), com as
+            {/* O atalho para Cuidar do acervo, a Administração, só para quem administra (decisão do Gui, 18/11/2026), com as
                 pendências dela ao lado, na cor de alerta */}
             {admin && (
               <span class="conta__administra">
                 <a class="acao" href={ENDERECO_DA_ADMINISTRACAO}>
-                  Administração
+                  Cuidar do acervo
                 </a>
                 {conta.pendenciasDaAdministracao > 0 && <span class="ficha conta__pendente">{contaDePendencias(conta.pendenciasDaAdministracao)}</span>}
               </span>

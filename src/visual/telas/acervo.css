@@ -1,0 +1,342 @@
+/*
+ * Cuidar do acervo (/admin), a página da Administração (MEM-52, conceito D escolhido pelo Gui em 4/12/2026): a
+ * mesa da D1 com a fileira de números do alto da D2. Papel sem tinta, porque é do acervo e não da pessoa.
+ *
+ * No celular, tudo numa coluna: os números dois por linha, "Pede sua atenção" e os quatro cartões. No computador
+ * (62rem), os quatro números lado a lado, as pendências na mesma grade de quatro e os quatro cartões dos atalhos dois
+ * a dois; na tela grande e na TV (100rem), os quatro cartões lado a lado, alinhados com os quatro números.
+ */
+
+.acervo {
+  display: grid;
+  gap: var(--e-7);
+  padding-block: var(--e-6) var(--e-8);
+}
+.acervo__abre h1 {
+  margin-top: var(--e-2);
+  margin-left: -0.04em;
+}
+
+/* --- Os números no alto ------------------------------------------------------------------------------
+   Cada um é um link: o rótulo em mono, o número grande em serifa e uma linha embaixo, sobre um fio. A cor só
+   onde ajuda a ler: o que pede ação ganha o fio, o ponto e a tinta de alerta. */
+.acervo__numeros {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e-5) var(--calha);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.acervo__numero {
+  display: grid;
+  align-content: start;
+  gap: var(--e-1);
+  height: 100%;
+  padding-top: var(--e-3);
+  border-top: var(--traco) solid var(--tinta);
+  color: var(--tinta);
+  text-decoration: none;
+}
+.acervo__numero-rotulo {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5em;
+  color: var(--tinta-suave);
+}
+.acervo__numero-valor {
+  overflow-wrap: break-word;
+}
+.acervo__numero-linha {
+  color: var(--tinta-suave);
+  font-size: var(--t-pequeno);
+  line-height: 1.35;
+}
+.acervo__numero--alerta {
+  border-top-color: var(--alerta);
+}
+.acervo__numero--alerta .acervo__numero-rotulo,
+.acervo__numero--alerta .acervo__numero-valor,
+.acervo__numero--alerta .acervo__numero-linha {
+  color: var(--alerta-tinta);
+}
+.acervo__numero--alerta .acervo__numero-rotulo::before,
+.acervo__pendente::before,
+.acervo__atalho--pendente .ficha::before {
+  content: '';
+  flex: none;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: var(--alerta);
+}
+/* "Já entraram" com todos dentro não chama atenção: o fio e o número na tinta suave */
+.acervo__numero--quieto {
+  border-top-color: var(--fio);
+}
+.acervo__numero--quieto .acervo__numero-valor {
+  color: var(--tinta-suave);
+}
+.acervo__numero:focus-visible {
+  outline: var(--traco) solid var(--tinta);
+  outline-offset: var(--e-1);
+}
+@media (hover: hover) {
+  .acervo__numero:hover .acervo__numero-linha {
+    text-decoration: underline;
+    text-decoration-thickness: var(--traco);
+    text-underline-offset: 0.2em;
+  }
+}
+
+/* --- Pede sua atenção ------------------------------------------------------------------------------- */
+.acervo__atencao {
+  display: grid;
+  gap: var(--e-4);
+}
+.acervo__cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--e-1) var(--e-4);
+}
+.acervo__cabeca h2,
+.acervo__cartao h2,
+.acervo__entraram h2 {
+  margin: 0;
+}
+.acervo__pendente,
+.acervo__atalho--pendente .ficha {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5em;
+  color: var(--alerta-tinta);
+}
+.acervo__pendencias {
+  display: grid;
+  gap: var(--e-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Um cartão por pendência: o que é, a situação em uma linha na tinta de alerta e a ação. O cartão inteiro é a
+   área de toque da ação (o ::after do link cobre o cartão) */
+.acervo__pendencia {
+  position: relative;
+  display: grid;
+  gap: var(--e-1);
+  padding: var(--e-4) var(--e-5);
+  border-radius: var(--raio-bloco);
+  background: var(--branco);
+  box-shadow: var(--sombra-bilhete);
+}
+.acervo__pendencia-titulo {
+  font-weight: 650;
+  line-height: 1.25;
+}
+.acervo__pendencia-situacao {
+  color: var(--alerta-tinta);
+  font-size: var(--t-pequeno);
+  line-height: 1.35;
+}
+.acervo__pendencia-acao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
+  justify-self: start;
+  min-height: var(--toque);
+  color: var(--tinta);
+  text-decoration: underline;
+  text-decoration-thickness: var(--traco);
+  text-underline-offset: 0.2em;
+}
+.acervo__pendencia-acao::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.acervo__pendencia-acao .simbolo {
+  width: 1.1em;
+  height: 1.1em;
+}
+.acervo__pendencia:has(.acervo__pendencia-acao:focus-visible) {
+  outline: var(--traco) solid var(--tinta);
+  outline-offset: 2px;
+}
+.acervo__pendencia-acao:focus-visible {
+  outline: none;
+}
+.acervo__em-dia {
+  font-size: var(--t-corpo);
+}
+
+/* --- A mesa: os quatro cartões dos atalhos, todos à vista ------------------------------------------- */
+.acervo__mesa {
+  display: grid;
+  gap: var(--calha);
+  align-items: start;
+}
+.acervo__cartao {
+  display: grid;
+  gap: var(--e-3);
+  min-width: 0;
+  padding: var(--e-4) var(--e-5) var(--e-5);
+  border-radius: var(--raio-bloco);
+  background: var(--branco);
+  scroll-margin-top: var(--e-8);
+}
+.acervo__cartao ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Cada atalho é uma linha: o nome e, à direita, a situação em mono */
+.acervo__atalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--e-3);
+  min-height: var(--toque);
+  padding-block: var(--e-2);
+  border-top: 1px solid var(--fio);
+  color: var(--tinta);
+  text-decoration: none;
+}
+.acervo__atalho-nome {
+  font-weight: 550;
+  line-height: 1.3;
+}
+.acervo__atalho .ficha {
+  color: var(--tinta-suave);
+}
+.acervo__atalho--pendente .ficha {
+  color: var(--alerta-tinta);
+}
+@media (hover: hover) {
+  .acervo__atalho:hover .acervo__atalho-nome {
+    text-decoration: underline;
+    text-decoration-thickness: var(--traco);
+    text-underline-offset: 0.2em;
+  }
+}
+.acervo__atalho:focus-visible {
+  outline: var(--traco) solid var(--tinta);
+  outline-offset: 2px;
+}
+
+/* Espaço e cópias: as duas medidas em barra discreta, a linha da cópia mensal e as cópias para baixar */
+.acervo__medidores {
+  display: grid;
+  gap: var(--e-5);
+  padding-top: var(--e-3);
+  border-top: 1px solid var(--fio);
+}
+.acervo__medidor {
+  display: grid;
+  gap: var(--e-2);
+}
+.acervo__medidor-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--e-3);
+  font-weight: 550;
+}
+.acervo__medidor-linha .ficha {
+  color: var(--tinta-suave);
+  font-weight: 400;
+}
+.acervo__medida {
+  height: var(--e-2);
+  overflow: hidden;
+  border-radius: var(--raio-pilula);
+  background: var(--papel-recuo);
+}
+.acervo__medida span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--vivo);
+}
+.acervo__medidor--aviso .acervo__medida span {
+  background: var(--alerta);
+}
+.acervo__medidor--aviso .acervo__medidor-linha .ficha {
+  color: var(--alerta-tinta);
+}
+.acervo__nota {
+  font-size: var(--t-pequeno);
+}
+.acervo__nota.ficha {
+  color: var(--tinta-suave);
+}
+.acervo__nota.acervo__pendente {
+  color: var(--alerta-tinta);
+}
+.acervo__copias {
+  display: grid;
+  gap: var(--e-4);
+}
+/* Cada cópia é um grupo: o botão, o andamento ao lado ("Baixando 3 de 14") e a frase dela embaixo, colada */
+.acervo__copia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--e-3);
+}
+.acervo__copia .acao {
+  min-height: var(--toque);
+}
+.acervo__copia-frase {
+  flex-basis: 100%;
+  color: var(--tinta-suave);
+}
+
+/* --- Já entraram, sem script: a seção do fim da página (com o script, o conteúdo vai para o cartão) ----- */
+.acervo__entraram {
+  display: grid;
+  gap: var(--e-4);
+  padding-top: var(--e-5);
+  border-top: 1px solid var(--fio);
+}
+.acervo__entraram[hidden] {
+  display: none;
+}
+.acervo__quem {
+  display: grid;
+  gap: var(--e-5);
+}
+.acervo__quem-grupo {
+  display: grid;
+  gap: var(--e-2);
+}
+/* No cartão, o primeiro rótulo se afasta do título do cartão: é outro grupo (gestalt) */
+.cartao-nav--ja-entraram .acervo__quem {
+  padding-block: var(--e-4) var(--e-3);
+}
+
+@media (min-width: 62rem) {
+  .acervo {
+    padding-top: var(--e-7);
+  }
+  .acervo__numeros {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* As pendências na mesma grade de quatro dos números, para as colunas se alinharem da fileira até os cartões */
+  .acervo__pendencias {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--calha);
+  }
+  .acervo__mesa {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 100rem) {
+  .acervo__mesa {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

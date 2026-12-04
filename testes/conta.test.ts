@@ -23,6 +23,10 @@ import {
   grupoDaPendencia,
   idDoGrupo,
   resumoDoGrupo,
+  numeroDaCopiaMensal,
+  numeroDasPendencias,
+  numeroDeQuemEntrou,
+  separarQuemEntrou,
 } from '../src/lib/conta';
 import { numeroDoSino, rotuloDoSino, somaDoSino } from '../src/lib/avisos';
 
@@ -213,7 +217,7 @@ describe('administração: situação e pendências', () => {
   it('fotos soltas e cadastros duplicados: indisponíveis ou zero não contam, e com número viram pendência com endereço', () => {
     expect(pendenciasDaAdministracao({ ...tudoEmDia, fotosSoltas: null, duplicados: 0 }, hoje)).toEqual([]);
     const p = pendenciasDaAdministracao({ ...tudoEmDia, fotosSoltas: 4, duplicados: 1 }, hoje);
-    expect(p).toEqual([
+    expect(p).toMatchObject([
       { tipo: 'fotos-soltas', texto: '4 fotos sem memória há mais de 30 dias.', href: '/admin/fotos-soltas', quantas: 4 },
       { tipo: 'duplicados', texto: 'Um possível cadastro duplicado.', href: '/admin/duplicados', quantas: 1 },
     ]);
@@ -282,48 +286,81 @@ describe('Editar seus dados', () => {
   });
 });
 
-// Proposta A do conceito da sessão H (escolha do Gui, 18/11/2026): os grupos abrem e fecham, um por vez, e
-// o sinal do alto abre o balão das pendências, cada uma dizendo onde mora
-describe('administração em seções que abrem e fecham', () => {
-  // A Administração tem página própria (decisão do Gui, 18/11/2026)
+// Cuidar do acervo (MEM-52, conceito D escolhido pelo Gui em 4/12/2026): a mesa da D1 com os números da D2. Os
+// grupos de antes viraram quatro cartões sempre à vista, e as pendências saíram do balão para "Pede sua atenção"
+describe('Cuidar do acervo: a mesa com os números no alto', () => {
   const pagina = readFileSync('src/pages/admin/index.astro', 'utf8');
-  const css = readFileSync('src/visual/telas/conta.css', 'utf8');
+  const css = readFileSync('src/visual/telas/acervo.css', 'utf8');
+  const cssDaConta = readFileSync('src/visual/telas/conta.css', 'utf8');
   it('cada pendência mora num grupo: a carta no acervo, as faxinas em "Para arrumar" e o resto no espaço', () => {
     expect(grupoDaPendencia({ tipo: 'carta' })).toBe('Do acervo');
     expect(grupoDaPendencia({ tipo: 'fotos-soltas' })).toBe('Para arrumar');
     expect(grupoDaPendencia({ tipo: 'duplicados' })).toBe('Para arrumar');
     for (const tipo of ['banco', 'espaco', 'copia'] as const) expect(grupoDaPendencia({ tipo })).toBe(GRUPO_DO_ESPACO);
   });
-  it('o grupo fechado diz as pendências dele, ou quantos atalhos tem', () => {
+  it('o id de cada cartão é o do grupo de antes, para os endereços antigos chegarem nele', () => {
     expect(resumoDoGrupo(4, 0)).toBe('4 atalhos');
-    expect(resumoDoGrupo(1, 0)).toBe('1 atalho');
-    expect(resumoDoGrupo(4, 2)).toBe('2 pendências');
     expect(idDoGrupo('Espaço e cópias')).toBe('administracao-espaco-e-copias');
+    expect(pagina).toContain('<section class="acervo__cartao" id={idDoGrupo(grupo.titulo)}');
+    expect(pagina).toContain('<section class="acervo__cartao acervo__espaco" id={ESPACO}');
   });
-  it('os grupos são seções de um nome só, e o sinal abre o balão como um menu', () => {
-    expect(pagina).toContain('<details class="conta__grupo" name="administracao"');
-    expect(pagina).toContain('<details class="conta__sinal" data-menu-acoes>');
-    expect(pagina).toContain('ligarMenus();');
-    expect(pagina).toContain('em {grupoDaPendencia(p)}');
+  it('nada abre e fecha: sem details, sem balão de pendências e sem menu de ações', () => {
+    expect(pagina).not.toContain('<details');
+    expect(pagina).not.toContain('ligarMenus');
+    expect(pagina).not.toContain('data-abre-grupo');
+    expect(pagina).not.toContain('Quem já entrou');
   });
-  it('no computador o cartão fica à direita do título, e na conta os rascunhos não ocupam a largura toda', () => {
-    expect(css).toMatch(/\.admin__abre \{\s*grid-column: 1 \/ span 5;/);
-    expect(css).toMatch(/\.admin__cartao \{\s*grid-column: 6 \/ -1;/);
-    expect(css).toMatch(/\.conta__rascunhos \{\s*grid-column: 1 \/ span 7;/);
-    expect(css).toMatch(/\.conta__lacos \{\s*grid-column: 8 \/ -1;\s*grid-row: span 2;/);
+  it('os números vêm na ordem do Gui e cada um leva ao que resume', () => {
+    const rotulos = [...pagina.matchAll(/\{ rotulo: '([^']+)', href: ([^,]+),/g)].map((m) => [m[1], m[2]]);
+    expect(rotulos).toEqual([
+      ['Pede sua atenção', "'#pede-sua-atencao'"],
+      ['Banco', '`#${ESPACO}`'],
+      ['Cópia mensal', '`#${ESPACO}`'],
+      ['Já entraram', "'#ja-entraram'"],
+    ]);
+    expect(pagina).toContain('data-abrir-cartao={n.cartao}');
+  });
+  it('a pendência diz o que é, a situação e a ação, ou a página diz “Tudo em dia”', () => {
+    expect(pagina).toContain('<strong class="acervo__pendencia-titulo">{p.titulo}</strong>');
+    expect(pagina).toContain('<span class="acervo__pendencia-situacao">{p.situacao}</span>');
+    expect(pagina).toContain('<p class="acervo__em-dia suave">Tudo em dia.</p>');
+  });
+  it('os números ficam dois por linha no celular e quatro no computador; os cartões, dois a dois e depois lado a lado', () => {
+    expect(css).toMatch(/\.acervo__numeros \{\s*display: grid;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    expect(css).toMatch(/@media \(min-width: 62rem\) \{[\s\S]*?\.acervo__numeros \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);[\s\S]*?\.acervo__mesa \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    expect(css).toMatch(/@media \(min-width: 100rem\) \{\s*\.acervo__mesa \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
+  });
+  it('na conta, os rascunhos não ocupam a largura toda, e o CSS da página velha saiu', () => {
+    expect(cssDaConta).toMatch(/\.conta__rascunhos \{\s*grid-column: 1 \/ span 7;/);
+    expect(cssDaConta).toMatch(/\.conta__lacos \{\s*grid-column: 8 \/ -1;\s*grid-row: span 2;/);
+    expect(cssDaConta).not.toContain('.admin__');
   });
 });
 
-describe('a administração chega fechada', () => {
-  // Observação do Gui depois da sessão H (18/11/2026): todos os grupos começam fechados
-  it('nenhum grupo da administração vem aberto, com ou sem pendência', () => {
-    const conta = readFileSync('src/pages/admin/index.astro', 'utf8');
-    const grupos = [...conta.matchAll(/<details class="conta__grupo"[^>]*>/g)].map((m) => m[0]);
-    expect(grupos.length).toBe(2);
-    for (const g of grupos) expect(g).not.toMatch(/\bopen=/);
+// Os números do alto de Cuidar do acervo (MEM-52, Gui, 4/12/2026)
+describe('Cuidar do acervo: os números do alto', () => {
+  const hoje = new Date('2026-12-04T15:00:00Z');
+  it('"Pede sua atenção" conta as pendências e diz quais; sem nenhuma, "Tudo em dia", sem alerta', () => {
+    expect(numeroDasPendencias([])).toEqual({ valor: '0', linha: 'Tudo em dia', alerta: false });
+    expect(numeroDasPendencias([{ tipo: 'carta' }, { tipo: 'fotos-soltas' }])).toEqual({ valor: '2', linha: 'Carta de Natal e fotos sem memória', alerta: true });
   });
-  it('a pendência continua abrindo o grupo dela', () => {
-    expect(readFileSync('src/pages/admin/index.astro', 'utf8')).toContain('data-abre-grupo={p.href ? undefined : idDoGrupo(grupoDaPendencia(p))}');
+  it('cada pendência traz o que é, a situação e a ação', () => {
+    const [carta] = pendenciasDaAdministracao({ carta: null, copiaMensal: { conferida: false, ultima: null } }, hoje);
+    expect(carta).toMatchObject({ titulo: 'Carta de Natal', situacao: 'Ainda não escrita', acao: 'Escrever a carta' });
+  });
+  it('"Cópia mensal": a data sem o ano corrente, e se foi confirmada ou está atrasada', () => {
+    expect(numeroDaCopiaMensal({ conferida: false, ultima: null }, hoje)).toEqual({ valor: 'Nenhuma', linha: 'Só a produção faz a cópia mensal', alerta: false });
+    expect(numeroDaCopiaMensal({ conferida: true, ultima: null }, hoje)).toEqual({ valor: 'Nenhuma', linha: 'Ainda não feita', alerta: true });
+    expect(numeroDaCopiaMensal({ conferida: true, ultima: '2026-12-01 12:00:00' }, hoje)).toEqual({ valor: '1 dez', linha: 'Confirmada', alerta: false });
+    expect(numeroDaCopiaMensal({ conferida: true, ultima: '2025-12-01 12:00:00' }, hoje)).toEqual({ valor: '1 dez 2025', linha: 'Atrasada', alerta: true });
+  });
+  it('"Já entraram" só separa quem entrou de quem falta, na ordem recebida, e nunca pede atenção', () => {
+    const pessoas = [{ id: 'gui' }, { id: 'elizete' }, { id: 'giovanna' }];
+    const quem = separarQuemEntrou(pessoas, new Set(['giovanna', 'gui', 'alguem-sem-acesso']));
+    expect(quem).toEqual({ entraram: [{ id: 'gui' }, { id: 'giovanna' }], faltam: [{ id: 'elizete' }] });
+    expect(numeroDeQuemEntrou(quem)).toEqual({ valor: '2 de 3', linha: '1 ainda não entrou', alerta: false, todos: false });
+    expect(numeroDeQuemEntrou({ entraram: [1], faltam: [2, 3] }).linha).toBe('2 ainda não entraram');
+    expect(numeroDeQuemEntrou({ entraram: [1, 2], faltam: [] })).toEqual({ valor: '2 de 2', linha: 'Todos já entraram', alerta: false, todos: true });
   });
 });
 
@@ -345,7 +382,7 @@ describe('a cópia do acervo (decisão do Gui depois do QA de 18/11/2026)', () =
   it('a página diz numa frase que a cópia leva tudo, inclusive o que o administrador não vê', () => {
     expect(FRASE_DA_COPIA_DO_ACERVO).toContain('inclusive o que você não vê no site');
     // Desde a sessão D1e, cada cópia fica junto da frase dela: a do acervo e a para o espelho
-    expect(readFileSync('src/pages/admin/index.astro', 'utf-8')).toContain('<p class="conta__nota conta__copia-frase">{copia.emPartes ? FRASE_DA_COPIA_DO_ACERVO : FRASE_DA_COPIA_PARA_O_ESPELHO}</p>');
+    expect(readFileSync('src/pages/admin/index.astro', 'utf-8')).toContain('<p class="acervo__nota acervo__copia-frase">{copia.emPartes ? FRASE_DA_COPIA_DO_ACERVO : FRASE_DA_COPIA_PARA_O_ESPELHO}</p>');
   });
 });
 
@@ -374,19 +411,21 @@ describe('a Administração em página própria', () => {
   });
   it('a página nova é só dos administradores, e as páginas de dentro voltam para ela', () => {
     expect(admin).toContain("if (!adm) return new Response('Página não encontrada', { status: 404 });");
-    expect(admin).toContain('<Visual titulo="Administração" secao="administracao">');
-    for (const pagina of ['tipos', 'familias', 'arvore', 'carta', 'fotos-soltas', 'exclusoes', 'transcricao', 'espelho', 'duplicados/index']) {
+    expect(admin).toContain('<Visual titulo="Cuidar do acervo" secao="administracao">');
+    for (const pagina of ['tipos', 'familias', 'arvore', 'carta', 'fotos-soltas', 'exclusoes', 'transcricao', 'espelho', 'copias-das-fotos', 'duplicados/index']) {
       const fonte = readFileSync(`src/pages/admin/${pagina}.astro`, 'utf8');
       expect(fonte).not.toContain('/conta#administracao');
-      expect(fonte).toContain('<a class="acao" href="/admin">Voltar para a Administração</a>');
+      expect(fonte).toContain('rotulo="Cuidar do acervo"');
+      expect(fonte).toContain('<a class="acao" href="/admin">Voltar</a>');
     }
   });
   it('o cartão Você e o do sino levam à página nova, e nada mais aponta para a seção antiga', () => {
     expect(esqueleto.match(/<ItemDoCartao href=\{ENDERECO_DA_ADMINISTRACAO\} simbolo="acervo" nome="Cuidar do acervo"/g)).toHaveLength(2);
     expect(esqueleto).not.toContain('/conta#administracao');
   });
-  it('quem chega pelo endereço de um grupo o encontra aberto', () => {
-    expect(admin).toContain('if (doEndereco instanceof HTMLDetailsElement) doEndereco.open = true;');
+  it('quem chega pelo endereço de um grupo cai no cartão dele, que já está à vista', () => {
+    expect(admin).not.toContain('doEndereco');
+    expect(admin).toContain('id={idDoGrupo(grupo.titulo)}');
   });
 });
 

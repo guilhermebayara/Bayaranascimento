@@ -167,8 +167,12 @@ export type TipoDePendencia = 'carta' | 'banco' | 'espaco' | 'copia' | 'fotos-so
 
 export interface Pendencia {
   tipo: TipoDePendencia;
-  /** a frase curta, em "Sua conta" */
+  /** a frase inteira ("A carta de Natal ainda não foi escrita.") */
   texto: string;
+  /** o cartão da pendência em Cuidar do acervo (MEM-52): o que é, a situação em uma linha e a ação */
+  titulo: string;
+  situacao: string;
+  acao: string;
   /** onde se resolve; vazio quando se resolve fora do site (o banco e a cópia) */
   href?: string;
   /** quantos itens ela junta, para as listas (fotos soltas, duplicados) */
@@ -232,18 +236,53 @@ export function porcentoDoBanco(bytes: number, limite: number): number {
  */
 export function pendenciasDaAdministracao(s: Pick<SituacaoDaAdministracao, 'carta' | 'banco' | 'espaco' | 'copiaMensal' | 'fotosSoltas' | 'duplicados' | 'exclusoes'>, hoje: Date): Pendencia[] {
   const lista: Pendencia[] = [];
-  if (!s.carta) lista.push({ tipo: 'carta', texto: 'A carta de Natal ainda não foi escrita.', href: '/admin/carta' });
-  if (s.banco?.passouDoAviso) lista.push({ tipo: 'banco', texto: 'O banco está perto do limite do plano gratuito.' });
-  if (s.espaco?.passouDoAviso) lista.push({ tipo: 'espaco', texto: 'As fotos e os áudios estão perto do limite do plano gratuito.' });
+  const perto = 'Perto do limite do plano gratuito';
+  if (!s.carta) lista.push({ tipo: 'carta', texto: 'A carta de Natal ainda não foi escrita.', titulo: 'Carta de Natal', situacao: 'Ainda não escrita', acao: 'Escrever a carta', href: '/admin/carta' });
+  if (s.banco?.passouDoAviso) lista.push({ tipo: 'banco', texto: 'O banco está perto do limite do plano gratuito.', titulo: 'Banco do acervo', situacao: perto, acao: 'Ver o espaço' });
+  if (s.espaco?.passouDoAviso) lista.push({ tipo: 'espaco', texto: 'As fotos e os áudios estão perto do limite do plano gratuito.', titulo: 'Fotos e áudios', situacao: perto, acao: 'Ver o espaço' });
   if (s.copiaMensal.conferida && copiaAtrasada(s.copiaMensal.ultima, hoje)) {
-    lista.push({ tipo: 'copia', texto: s.copiaMensal.ultima ? `A cópia mensal está atrasada: a última foi em ${diaDaCopia(s.copiaMensal.ultima)}.` : 'A cópia mensal ainda não foi feita.' });
+    const ultima = s.copiaMensal.ultima;
+    lista.push({
+      tipo: 'copia',
+      texto: ultima ? `A cópia mensal está atrasada: a última foi em ${diaDaCopia(ultima)}.` : 'A cópia mensal ainda não foi feita.',
+      titulo: 'Cópia mensal',
+      situacao: ultima ? `Atrasada: a última foi em ${diaDaCopia(ultima)}` : 'Ainda não feita',
+      acao: 'Ver as cópias',
+    });
   }
   const n = s.fotosSoltas ?? 0;
-  if (n > 0) lista.push({ tipo: 'fotos-soltas', texto: n === 1 ? 'Uma foto sem memória há mais de 30 dias.' : `${n} fotos sem memória há mais de 30 dias.`, href: '/admin/fotos-soltas', quantas: n });
+  if (n > 0)
+    lista.push({
+      tipo: 'fotos-soltas',
+      texto: n === 1 ? 'Uma foto sem memória há mais de 30 dias.' : `${n} fotos sem memória há mais de 30 dias.`,
+      titulo: 'Fotos sem memória',
+      situacao: n === 1 ? 'Uma foto há mais de 30 dias' : `${n} fotos há mais de 30 dias`,
+      acao: 'Ver as fotos',
+      href: '/admin/fotos-soltas',
+      quantas: n,
+    });
   const d = s.duplicados ?? 0;
-  if (d > 0) lista.push({ tipo: 'duplicados', texto: d === 1 ? 'Um possível cadastro duplicado.' : `${d} possíveis cadastros duplicados.`, href: '/admin/duplicados', quantas: d });
+  if (d > 0)
+    lista.push({
+      tipo: 'duplicados',
+      texto: d === 1 ? 'Um possível cadastro duplicado.' : `${d} possíveis cadastros duplicados.`,
+      titulo: 'Cadastros duplicados',
+      situacao: d === 1 ? 'Um possível' : `${d} possíveis`,
+      acao: 'Conferir os cadastros',
+      href: '/admin/duplicados',
+      quantas: d,
+    });
   const e = s.exclusoes ?? 0;
-  if (e > 0) lista.push({ tipo: 'exclusoes', texto: e === 1 ? 'Um pedido para excluir uma pessoa.' : `${e} pedidos para excluir pessoas.`, href: '/admin/exclusoes', quantas: e });
+  if (e > 0)
+    lista.push({
+      tipo: 'exclusoes',
+      texto: e === 1 ? 'Um pedido para excluir uma pessoa.' : `${e} pedidos para excluir pessoas.`,
+      titulo: 'Pedidos para excluir',
+      situacao: e === 1 ? 'Um pedido esperando resposta' : `${e} pedidos esperando resposta`,
+      acao: 'Ver os pedidos',
+      href: '/admin/exclusoes',
+      quantas: e,
+    });
   return lista;
 }
 
@@ -360,6 +399,72 @@ export function administracao(usuario: { admin: boolean }, onde: { podeEspelhar:
     if ('pendencia' in item && item.pendencia) limpo.pendencia = true;
     return limpo;
   });
+}
+
+// --- Cuidar do acervo (MEM-52, conceito D escolhido pelo Gui em 4/12/2026) ---------------------------------
+
+/** "a, b e c" */
+function juntar(partes: string[]): string {
+  return partes.length <= 1 ? (partes[0] ?? '') : `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
+}
+
+/** O nome curto de cada pendência, para a linha embaixo do número "Pede sua atenção" */
+const NOME_CURTO_DA_PENDENCIA: Record<TipoDePendencia, string> = {
+  carta: 'carta de Natal',
+  banco: 'banco',
+  espaco: 'fotos e áudios',
+  copia: 'cópia mensal',
+  'fotos-soltas': 'fotos sem memória',
+  duplicados: 'cadastros duplicados',
+  exclusoes: 'pedidos para excluir',
+};
+
+/** Um número da fileira do alto: o valor grande, a linha embaixo e se pede a tinta de alerta */
+export interface NumeroDoAcervo {
+  valor: string;
+  linha: string;
+  alerta: boolean;
+}
+
+/** "Pede sua atenção": quantas pendências, e quais, em poucas palavras ("carta de Natal e fotos sem memória") */
+export function numeroDasPendencias(pendencias: Pick<Pendencia, 'tipo'>[]): NumeroDoAcervo {
+  if (pendencias.length === 0) return { valor: '0', linha: 'Tudo em dia', alerta: false };
+  const nomes = juntar(pendencias.map((p) => NOME_CURTO_DA_PENDENCIA[p.tipo]));
+  return { valor: String(pendencias.length), linha: nomes.charAt(0).toUpperCase() + nomes.slice(1), alerta: true };
+}
+
+/** "Cópia mensal": a data da última e se foi confirmada. A data leva o ano só quando não é o de hoje. */
+export function numeroDaCopiaMensal(copia: SituacaoDaAdministracao['copiaMensal'], hoje: Date): NumeroDoAcervo {
+  if (!copia.conferida) return { valor: 'Nenhuma', linha: 'Só a produção faz a cópia mensal', alerta: false };
+  if (!copia.ultima) return { valor: 'Nenhuma', linha: 'Ainda não feita', alerta: true };
+  const dia = diaDaCopia(copia.ultima);
+  const ano = String(new Date(hoje.getTime() - 3 * 60 * 60 * 1000).getUTCFullYear());
+  const valor = dia.endsWith(` ${ano}`) ? dia.slice(0, -ano.length - 1) : dia;
+  return copiaAtrasada(copia.ultima, hoje) ? { valor, linha: 'Atrasada', alerta: true } : { valor, linha: 'Confirmada', alerta: false };
+}
+
+/** Uma pessoa com acesso ao site, em "Já entraram": só o nome e a cor da família, sem e-mail nem datas */
+export interface PessoaComAcesso {
+  id: string;
+  nome: string;
+  familia: string;
+}
+
+/**
+ * "Já entraram" (Gui, 4/12/2026): só se cada pessoa com acesso já entrou alguma vez. Quem chama entrega as
+ * pessoas com acesso que o administrador vê, na ordem da família, e o conjunto de quem já entrou; nada mais
+ * sai daqui (nem a data da primeira entrada, que só serve para saber se a pessoa entrou).
+ */
+export function separarQuemEntrou<P extends { id: string }>(comAcesso: P[], entraram: ReadonlySet<string>): { entraram: P[]; faltam: P[] } {
+  return { entraram: comAcesso.filter((p) => entraram.has(p.id)), faltam: comAcesso.filter((p) => !entraram.has(p.id)) };
+}
+
+/** O número de "Já entraram": "3 de 24" e "21 ainda não entraram"; com todos dentro, "Todos já entraram", sem alerta nunca */
+export function numeroDeQuemEntrou(quem: { entraram: unknown[]; faltam: unknown[] }): NumeroDoAcervo & { todos: boolean } {
+  const total = quem.entraram.length + quem.faltam.length;
+  const faltam = quem.faltam.length;
+  const linha = faltam === 0 ? 'Todos já entraram' : faltam === 1 ? '1 ainda não entrou' : `${faltam} ainda não entraram`;
+  return { valor: `${quem.entraram.length} de ${total}`, linha, alerta: false, todos: faltam === 0 };
 }
 
 /**
