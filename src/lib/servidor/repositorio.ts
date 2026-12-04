@@ -1140,8 +1140,9 @@ const TEM_FOTO_VISIVEL = `EXISTS (SELECT 1 FROM fotos f WHERE f.memoria_id = m.i
 /** A existência de foto como completar a devolveria, inclusive a foto de relato que espera o sim.
  * completar só tira fotos dos relatos PUBLICADOS que o leitor não vê; conservar essa exceção é necessário.
  */
-const TEM_FOTO_DO_INICIO = `EXISTS (SELECT 1 FROM fotos f WHERE f.memoria_id = m.id AND f.removida_em IS NULL
-  AND NOT EXISTS (SELECT 1 FROM relatos r WHERE r.id = f.relato_id AND r.situacao = 'publicada' AND NOT ${sqlVeORelato()}))`;
+const fotoQueCompletarMostra = (naoVe = '?2', excluidas = '?3') => `f.removida_em IS NULL
+  AND NOT EXISTS (SELECT 1 FROM relatos r WHERE r.id = f.relato_id AND r.situacao = 'publicada' AND NOT ${sqlVeORelato('r', '?1', naoVe, excluidas)})`;
+const TEM_FOTO_DO_INICIO = `EXISTS (SELECT 1 FROM fotos f WHERE f.memoria_id = m.id AND ${fotoQueCompletarMostra()})`;
 
 export async function fotosDaCarta(usuario: Usuario): Promise<Memoria[]> {
   const { naoVe, excluidas } = naoVeParaSql(await pessoasQueONaoVe(usuario));
@@ -1284,6 +1285,34 @@ export async function memoriasDoCapitulo(usuario: Usuario, c: Capitulo, capitulo
     AND ${sqlMemoriaDoCapitulo('m', '?2', '?3', c.modo)} ORDER BY ${ORDEM_DA_LINHA}`)
     .bind(usuario.pessoa, JSON.stringify(c), ...(c.modo === 'reunido' ? [JSON.stringify(comFilhos(c, capitulos, incluirFilhos))] : [])).all<Record<string, unknown>>();
   return completar(results.map(lerMemoria), usuario);
+}
+
+type MemoriaDoMarco = Pick<Memoria, 'id' | 'ano' | 'mes' | 'dia' | 'aproximada' | 'lugar' | 'titulo' | 'tipo' | 'integrantes' | 'capitulos'> & {
+  fotos: Pick<Foto, 'chave' | 'legenda' | 'copias'>[];
+};
+
+/** Os marcos usam os nomes, os vínculos e a primeira foto que completar mostraria. */
+export async function memoriasDosMarcos(usuario: Usuario, c: Capitulo, capitulos: Capitulo[]): Promise<MemoriaDoMarco[]> {
+  const { naoVe, excluidas } = naoVeParaSql(await pessoasQueONaoVe(usuario));
+  const { results } = await db().prepare(`SELECT m.id, m.ano, m.mes, m.dia, m.aproximada, m.lugar, m.titulo, m.tipo,
+    (SELECT json_group_array(mi.integrante_id ORDER BY mi.integrante_id)
+      FROM memoria_integrantes mi WHERE mi.memoria_id = m.id) AS integrantes,
+    (SELECT json_group_array(cm.capitulo_id ORDER BY cm.rowid)
+      FROM capitulo_memorias cm JOIN capitulos c ON c.id = cm.capitulo_id
+      WHERE cm.memoria_id = m.id AND c.excluido_em IS NULL) AS capitulos,
+    (SELECT json_object('chave', f.chave, 'legenda', f.legenda, 'copias', f.copias) FROM fotos f
+      WHERE f.memoria_id = m.id AND ${fotoQueCompletarMostra('?4', '?5')}
+      ORDER BY f.principal DESC, f.ordem, f.id LIMIT 1) AS foto
+    FROM memorias m WHERE ${FILTRO_PUBLICADA}
+    AND ${sqlMemoriaDoCapitulo('m', '?2', '?3', c.modo)} ORDER BY ${ORDEM_DA_LINHA}`)
+    .bind(usuario.pessoa, JSON.stringify(c), JSON.stringify(comFilhos(c, capitulos)), naoVe, excluidas)
+    .all<Omit<MemoriaDoMarco, 'aproximada' | 'integrantes' | 'capitulos' | 'fotos'> & { aproximada: number; integrantes: string; capitulos: string; foto: string | null }>();
+  return results.map(({ foto, integrantes, capitulos, aproximada, ...m }) => {
+    const primeira = foto ? JSON.parse(foto) as { chave: string; legenda: string | null; copias: string | null } : null;
+    return { ...m, aproximada: Boolean(aproximada), integrantes: JSON.parse(integrantes) as string[],
+      capitulos: JSON.parse(capitulos) as string[],
+      fotos: primeira ? [{ chave: primeira.chave, legenda: primeira.legenda, copias: lerCopias(primeira.copias) }] : [] };
+  });
 }
 
 /** Uma linha por capítulo: COUNT e as duas datas das pontas, sem completar nenhuma memória. */
