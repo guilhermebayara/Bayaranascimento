@@ -26,7 +26,7 @@ A regra das exclusões e a regra 13 leem a árvore do código (`scripts/codigo-l
 
 ### Os testes
 
-`npm test` roda os testes de `testes/`, que cobrem quase todo o site: as regras de quem vê e de quem pode, as datas, o login, o parentesco, a árvore, as telas e os textos, as rotas que gravam e os módulos da guarda. Dois arquivos rodam no navegador e ficam pulados sem o servidor (`SALA_SERVIDOR` e `Z2_SERVIDOR`). Alguns que valem para toda sessão:
+`npm test` roda os testes de `testes/`, que cobrem quase todo o site: as regras de quem vê e de quem pode, as datas, o login, o parentesco, a árvore, as telas e os textos, as rotas que gravam e os módulos da guarda. As suítes de navegador que recebem `SALA_SERVIDOR`, `Z2_SERVIDOR` e `INTERACOES_SERVIDOR` ficam puladas sem o servidor. Alguns que valem para toda sessão:
 
 - `testes/sala.test.ts` confere que a sala ignora o `q` recebido e que a TV de fora da sala conserva a busca legítima. O tipo `FiltrosConhecidos` exige a escolha de busca de cada chamador.
 - `testes/esquema-da-copia.test.ts` falha se o esquema de verdade passar a ter coluna gerada, índice único por expressão, collation diferente da BINARY numa coluna de chave ou tabela `WITHOUT ROWID`: a cópia do acervo confere o arquivo por uma régua que não sustenta isso, e o recado diz para ajustar a cópia junto (ver "A rede no fim da cópia" e "O esquema que a cópia sustenta", em [`docs/copia-no-drive.md`](../copia-no-drive.md#por-dentro-as-regras-da-cópia)).
@@ -39,7 +39,7 @@ A regra das exclusões e a regra 13 leem a árvore do código (`scripts/codigo-l
 
 Ficam fora do build, porque o build do Cloudflare não tem servidor nem navegador.
 
-- `INTERACOES_SERVIDOR=http://localhost:4400 npx vitest run testes/interacoes-navegador.test.ts` abre a lupa e a folha da busca no Explorar e confere que os controles ficam fora do palco da TV. Usa o Playwright instalado na máquina.
+- `INTERACOES_SERVIDOR=http://localhost:4400 npx vitest run testes/interacoes-navegador.test.ts` abre a lupa e a folha da busca no Explorar e confere que os controles ficam fora do palco da TV. Na árvore, confere o toque, o arrasto, o Esc e a volta do foco. No histórico, confere quem pode ver e restaurar cada versão, junto da prova textual em `testes/vazamentos.test.ts`. Usa o Playwright instalado na máquina.
 - `npm run gestalt` (`scripts/confere-gestalt.mjs`): a gestalt que se confere sozinha. Precisa do servidor local no ar (`npm run dev` e `npm run fotos-de-exemplo`); recebe o endereço, como `npm run gestalt -- http://localhost:4400`. A regra e o que fica de fora estão em ["Visual"](telas.md#visual).
 - `npm run tv` (`scripts/confere-tv.mjs`): o modo TV com todas as memórias de exemplo em oito janelas (ver ["Modo TV"](explorar.md#modo-tv)). Roda só no computador e nas prévias de teste: recusa a produção e a homologação.
 - Desempenho, à mão, com o acervo cheio (`scripts/desempenho/carga-local.mjs`): `node scripts/desempenho/conferir-consultas.mjs` falha se uma página passar de 50 consultas ao D1, e `node scripts/desempenho/estimar-natal.mjs`, se o dia 25 passar de 3 milhões de linhas lidas (ver "Desempenho do servidor", em [`site.md`](site.md#como-o-site-funciona)).

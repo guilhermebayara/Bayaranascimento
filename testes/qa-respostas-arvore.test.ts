@@ -23,21 +23,6 @@ const celular = css.slice(0, css.indexOf('@media (min-width: 40rem)'));
 
 describe('a ficha da árvore', () => {
   const ficha = cliente.slice(cliente.indexOf('let fichaAberta'), cliente.indexOf('const marcaDeBicho'));
-  it('a árvore abre sem ficha, e ela aparece ao tocar em alguém (P84)', () => {
-    expect(ficha).toMatch(/let fichaAberta = false;/);
-    expect(ficha).toMatch(/if \(!fichaAberta\) return ficha\.replaceChildren\(\);/);
-    expect(cliente).toMatch(/const focar = \(id: string\) => \{\s*estado\.foco = id;\s*fichaAberta = true;/);
-    expect(quadro).toMatch(/\.pm__ficha:empty \{\s*display: none;/);
-  });
-  it('fecha no "×", no Esc e no toque no vazio (P84)', () => {
-    expect(cliente).toMatch(/closest\('\[data-fechar-ficha\]'\)\) return fecharFicha\(\);/);
-    expect(cliente).toMatch(/e\.key !== 'Escape' \|\| e\.defaultPrevented \|\| !fichaAberta\) return;\s*e\.preventDefault\(\);\s*fecharFicha\(\);/);
-    expect(cliente).toMatch(/closest\('a\.no, button, \.ramo, \[data-sobre-o-mapa\]'\)\) return;\s*fecharFicha\(\);/);
-  });
-  it('o toque que encerra um arrasto não fecha a ficha', () => {
-    expect(cliente).toMatch(/mapa\.addEventListener\('click', \(evento\) => \{\s*if \(anda\.acabouDeArrastar\(\)\) return;/);
-    expect(ler('src/lib/cliente/mapa-que-anda.ts')).toMatch(/acabouDeArrastar: \(\) => Date\.now\(\) - fimDoArrasto < 300,/);
-  });
   it('tem "Ver a página" e "Ver a árvore de Fulano", e não tem mais "Laços" (P91)', () => {
     expect(ficha).toContain("textContent: 'Ver a página'");
     expect(ficha).toContain('textContent: `Ver a árvore de ${p.nome}`');
