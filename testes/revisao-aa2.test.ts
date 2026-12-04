@@ -682,27 +682,37 @@ describe.skipIf(!comSqlite)('AA2: revisão da Sessão AA contra a lista fechada'
       // A perdedora não tem relato vazio nem mensagem apontando para o áudio
       expect(linhas('SELECT id FROM relatos WHERE memoria_id = ?', idPerdedora)).toHaveLength(0);
       expect(linhas('SELECT id FROM relato_mensagens WHERE audio_id = ?', a)).toHaveLength(1);
+    });
 
-      // Mesmo caminho em ligarAudios (/api/relatos): se outro relato leva o áudio na porta do lote, o segundo tenta de novo e não rouba
-      const a2 = await audioSolto(elizete);
-      const mRel1 = (await pedirJson('memorias', elizete, { titulo: 'AA2: Relato Áudio 1', ano: 2021, tipo: 'causo', visibilidade: 'todos', situacao: 'publicada' })).corpo.id as string;
-      const mRel2 = (await pedirJson('memorias', elizete, { titulo: 'AA2: Relato Áudio 2', ano: 2021, tipo: 'causo', visibilidade: 'todos', situacao: 'publicada' })).corpo.id as string;
-      await pedirJson('relatos', elizete, { memoria: mRel1, por: 'elizete', texto: 'Um.', situacao: 'publicada' });
-      await pedirJson('relatos', elizete, { memoria: mRel2, por: 'elizete', texto: 'Dois.', situacao: 'publicada' });
-      const rel1 = uma<{ id: number }>('SELECT id FROM relatos WHERE memoria_id = ? AND por = ?', mRel1, 'elizete');
-      const rel2 = uma<{ id: number }>('SELECT id FROM relatos WHERE memoria_id = ? AND por = ?', mRel2, 'elizete');
-      const ligados = await comOutroPedidoNaPorta(
-        /UPDATE audios SET relato_id/,
-        async () => {
-          await repo.ligarAudios(rel1.id, mRel1, [{ id: a2 }], elizete);
-        },
-        () => repo.ligarAudios(rel2.id, mRel2, [{ id: a2 }], elizete),
-      );
-      expect(ligados).toBe(0);
-      expect(uma<{ memoria_id: string; relato_id: number }>('SELECT memoria_id, relato_id FROM audios WHERE id = ?', a2)).toEqual({
-        memoria_id: mRel1,
-        relato_id: rel1.id,
-      });
+    it('7a: dois pedidos à rota de relatos disputam um áudio solto e só o vencedor o vincula', async () => {
+      const audio = await audioSolto(elizete);
+      const criar = async (titulo: string) => {
+        const criada = await pedirJson('memorias', elizete, { titulo, ano: 2021, tipo: 'causo' });
+        expect(criada.status).toBe(201);
+        const memoria = criada.corpo.id as string;
+        const texto = { tipo: 'texto', texto: titulo };
+        const publicado = await pedirJson('relatos', elizete, { memoria, por: 'elizete', mensagens: [texto] });
+        expect(publicado.status).toBe(201);
+        const [mensagem] = publicado.corpo.mensagens as { id: number }[];
+        const relato = uma<{ id: number }>("SELECT id FROM relatos WHERE memoria_id = ? AND por = 'elizete'", memoria).id;
+        return { memoria, relato, mensagens: [{ ...texto, id: mensagem.id }, { tipo: 'audio', audioId: audio }] };
+      };
+      const vence = await criar('AA2: venceu o áudio');
+      const perde = await criar('AA2: perdeu o áudio');
+      const anexar = ({ memoria, mensagens }: Awaited<ReturnType<typeof criar>>) => pedirJson('relatos', elizete, { memoria, por: 'elizete', mensagens });
+
+      let tentativasDeVinculo = 0;
+      const resposta = await comLote(async (lista) => {
+        if (lista.some((c) => /UPDATE audios SET relato_id/.test(c.sql)) && ++tentativasDeVinculo === 1) {
+          expect((await anexar(vence)).status).toBe(200);
+        }
+        return lote(lista);
+      }, () => anexar(perde));
+      expect(resposta.status).toBe(200);
+      expect(tentativasDeVinculo).toBe(2);
+      expect(uma('SELECT memoria_id, relato_id FROM audios WHERE id = ?', audio)).toEqual({ memoria_id: vence.memoria, relato_id: vence.relato });
+      expect(linhas('SELECT relato_id FROM relato_mensagens WHERE audio_id = ?', audio)).toEqual([{ relato_id: vence.relato }]);
+      expect(linhas('SELECT texto FROM relato_mensagens WHERE relato_id = ?', perde.relato)).toEqual([{ texto: 'AA2: perdeu o áudio' }]);
     });
 
     it('7b: falha ao gravar as mensagens não deixa nada pela metade, e a nova tentativa com o mesmo código grava tudo', async () => {
