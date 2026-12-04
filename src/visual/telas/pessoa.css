@@ -122,7 +122,7 @@
 .verbete__faixa {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--e-4) var(--e-6);
+  gap: var(--e-6);
   margin-top: var(--e-6);
   padding-block: var(--e-4);
   border-block: 1px solid var(--fio);
