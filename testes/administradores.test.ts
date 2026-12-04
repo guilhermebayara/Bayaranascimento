@@ -105,7 +105,7 @@ describe('Quem pode o quê: o que muda para os administradores', () => {
 });
 
 const comSqlite = await temSqlite();
-const env = vi.hoisted(() => ({ AMBIENTE: 'previa' as string, DB: undefined as unknown, FOTOS: undefined as unknown }));
+const env = vi.hoisted(() => ({ AMBIENTE: 'previa' as string, DB: undefined as unknown, FOTOS: undefined as unknown, ACESSOS: undefined as string | undefined }));
 vi.mock('cloudflare:workers', () => ({ env }));
 env.FOTOS = { list: async () => ({ objects: [], truncated: false }), delete: async () => undefined, put: async () => undefined, get: async () => null, head: async () => null };
 
@@ -257,5 +257,56 @@ describe.skipIf(!comSqlite)('administradores, nas rotas e no banco', async () =>
     for (const p of [...quem.entraram, ...quem.faltam]) expect(Object.keys(p).sort()).toEqual(['familia', 'id', 'nome']);
     expect(JSON.stringify(quem)).not.toMatch(/@|\d{4}-\d{2}-\d{2}/);
     expect((await conta.montarAdministracao(admin))!.jaEntraram).toEqual(quem);
+  });
+
+  // A página real de /admin (revisão MEM-53, ponto 8): o mesmo caminho dos testes de página (testes/apoio/pagina-astro.ts),
+  // com o HTML que o navegador recebe. Datas conhecidas em acessos e visitas, para a busca ter o que procurar
+  describe('/admin pela página real', async () => {
+    const { paginaAstro } = await import('./apoio/pagina-astro');
+    const pagina = await paginaAstro('src/pages/admin/index.astro', env);
+    const pedir = (quem: Usuario) => pagina.response({ locals: { usuario: quem, tipos }, request: new Request('http://localhost/admin') });
+    // Cada data com as formas que a página poderia escrever: o dia ISO, o dia e o mês, e a hora em UTC e em Brasília
+    const DATAS = [
+      { tabela: 'acessos', quando: '2026-10-13 07:41:52', formas: ['2026-10-13', '13/10', '13 out', '13 de outubro', '07:41', '04:41'] },
+      { tabela: 'visitas', quando: '2026-11-29 21:37:15', formas: ['2026-11-29', '29/11', '29 nov', '29 de novembro', '21:37', '18:37'] },
+      { tabela: 'visitas', quando: '2026-11-30 05:53:08', formas: ['2026-11-30', '30/11', '30 nov', '30 de novembro', '05:53', '02:53'] },
+      { tabela: 'visitas', quando: '2026-11-28 18:26:44', formas: ['2026-11-28', '28/11', '28 nov', '28 de novembro', '18:26', '15:26'] },
+    ];
+    const EMAIL_DE_TESTE = 'elizete.teste@exemplo.com';
+    const gravarDatas = () => {
+      sql(`DELETE FROM acessos WHERE pessoa IN ('giovanna', 'elizete')`);
+      sql(`INSERT INTO acessos (pessoa, primeiro_em) VALUES ('giovanna', ?), ('elizete', ?)`, DATAS[0].quando, DATAS[0].quando);
+      sql(`INSERT OR REPLACE INTO visitas (pessoa, primeira_em, visita_em, ultima_em, anterior_em, carta_em) VALUES ('elizete', ?, ?, ?, ?, ?)`, DATAS[0].quando, DATAS[1].quando, DATAS[2].quando, DATAS[3].quando, DATAS[1].quando);
+      sql(`INSERT OR REPLACE INTO visitas (pessoa, primeira_em, visita_em, ultima_em, anterior_em, carta_em) VALUES ('giovanna', ?, ?, ?, ?, NULL)`, DATAS[0].quando, DATAS[1].quando, DATAS[2].quando, DATAS[3].quando);
+    };
+
+    it('quem não administra recebe 404, sem nada de "Já entraram"', async () => {
+      gravarDatas();
+      const resposta = await pedir(dona);
+      expect(resposta.status).toBe(404);
+      const corpo = await resposta.text();
+      for (const trecho of ['Já entraram', 'Ainda não entraram', 'ainda não entr', 'Todos já entraram', 'data-ja-entraram', 'Giovanna', 'Lucas Magno', 'Cuidar do acervo']) expect(corpo).not.toContain(trecho);
+      expect(corpo).not.toMatch(/\d+ de \d+/);
+    });
+
+    it('para o administrador, o HTML não tem as datas de acessos e visitas, nem e-mail, nem contagem de visitas', async () => {
+      gravarDatas();
+      env.ACESSOS = JSON.stringify({ [EMAIL_DE_TESTE]: 'elizete' });
+      try {
+        const resposta = await pedir(admin);
+        expect(resposta.status).toBe(200);
+        const html = await resposta.text();
+        // A página saiu inteira, com a lista: senão a busca não acharia nada por não ter nada
+        expect(html).toContain('Cuidar do acervo');
+        expect(html).toContain('Já entraram');
+        expect(html).toContain('Elizete');
+        for (const { tabela, formas } of DATAS) for (const forma of formas) expect(html, `${forma} (de ${tabela})`).not.toContain(forma);
+        expect(html).not.toContain(EMAIL_DE_TESTE);
+        expect(html).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.-]+/);
+        expect(html).not.toMatch(/\d+\s+(visitas?|acessos?|entradas?|vezes)\b/i);
+      } finally {
+        delete env.ACESSOS;
+      }
+    });
   });
 });
