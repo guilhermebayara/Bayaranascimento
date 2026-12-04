@@ -15,12 +15,11 @@ import Mural from '../../components/explorar/Mural.astro';
 import CartaoDaNavegacao from '../../components/visual/CartaoDaNavegacao.astro';
 import BarraDeNavegacao from '../../components/navegacao/BarraDeNavegacao.astro';
 import Vazio from '../../components/visual/Vazio.astro';
-import { ehEpoca, nomeDoModo, resumoDoCapitulo } from '../../lib/capitulos';
+import { nomeDoModo } from '../../lib/capitulos';
 import { FORMAS_DA_PESSOA, NOMES_DAS_FORMAS, TAMANHO_PADRAO, fotosDoMuralNoEndereco, lerFormaDaPessoa, lerFotosDoMural, mostraRascunho } from '../../lib/explorar';
 import { controlesDaListaHtml, lerOrdemDaLista, ordemNoEndereco, quaisFotosHtml } from '../../lib/explorar-html';
-import { coresDosCapitulos } from '../../lib/linha-capitulos';
 import { letrasDaMaiorPalavra } from '../../lib/visual';
-import { listarCapitulos, listarIntegrantesQueVe, listarMemorias, listarNucleos, listarTemasVisiveis, memoriasComAudio } from '../../lib/servidor/repositorio';
+import { listarCapitulos, listarIntegrantesQueVe, listarMemorias, listarNucleos, listarTemasVisiveis, memoriasComAudio, sumarioDosCapitulos } from '../../lib/servidor/repositorio';
 
 const { usuario } = Astro.locals;
 const tema = (await listarTemasVisiveis(usuario)).find((t) => t.id === Astro.params.id);
@@ -30,7 +29,10 @@ const capitulos = todos.filter((c) => c.temas.includes(tema.id));
 // Da mais recente para a mais antiga, como em toda linha do tempo do site, ou ao contrário, se a pessoa
 // escolher (linha C, MEM-51). A ordem é a mesma lista lida ao contrário.
 const ordem = lerOrdemDaLista(Astro.url.searchParams);
-const doTema = await listarMemorias(usuario, { tema: tema.id });
+const [doTema, sumario] = await Promise.all([
+  listarMemorias(usuario, { tema: tema.id }),
+  capitulos.length ? sumarioDosCapitulos(usuario, todos) : undefined,
+]);
 const todasDoTema = ordem === 'antigas' ? doTema : [...doTema].reverse();
 // As formas de ver são as da página da pessoa, e a escolha fica no endereço ("ver"). Como lá, o
 // rascunho só aparece na linha do tempo e na lista de quem escreveu.
@@ -43,11 +45,6 @@ const enderecoDoTema = (f: (typeof FORMAS_DA_PESSOA)[number], mais: Record<strin
   for (const [nome, valor] of Object.entries(mais)) if (valor) p.set(nome, valor);
   return `/temas/${tema.id}${p.size > 0 ? `?${p}` : ''}`;
 };
-const acervo = await listarMemorias(usuario);
-const cores = coresDosCapitulos(
-  [...acervo].reverse(),
-  todos.map((c) => (ehEpoca(c) ? { ...c, deTodos: true } : c)),
-);
 // O modo TV passa só as publicadas
 const publicadas = todasDoTema.filter((m) => m.situacao !== 'rascunho').length;
 const contar = (n: number) => `${n} ${n === 1 ? 'memória' : 'memórias'}`;
@@ -88,10 +85,10 @@ const controles = controlesDaListaHtml({
               <ol class="indice">
                 {capitulos.map((c) => {
                   // A linha igual à do sumário: o que é, o período e a conta
-                  const r = resumoDoCapitulo(c, todos, acervo);
+                  const r = sumario!.resumos.get(c.id)!;
                   return (
                     <li>
-                      <Entrada href={`/capitulos/${c.id}`} titulo={c.titulo} selo={nomeDoModo(c)} periodo={r.periodo} detalhe={contar(r.memorias)} cor={cores.get(c.id)} dentro />
+                      <Entrada href={`/capitulos/${c.id}`} titulo={c.titulo} selo={nomeDoModo(c)} periodo={r.periodo} detalhe={contar(r.memorias)} cor={sumario!.cores.get(c.id)} dentro />
                     </li>
                   );
                 })}

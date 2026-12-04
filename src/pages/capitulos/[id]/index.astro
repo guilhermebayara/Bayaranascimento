@@ -37,7 +37,7 @@ import BarraDeNavegacao from '../../../components/navegacao/BarraDeNavegacao.ast
 import { jaFaleceu, maisRecentesPrimeiro } from '../../../lib/datas';
 import { enderecoDoRetrato } from '../../../lib/retratos';
 import { podeEditarCapitulo } from '../../../lib/servidor/permissoes';
-import { familiasDe, listarCapitulos, listarCasais, listarIntegrantesQueVe, memoriasDoCapitulo, coresDosCapitulosNoBanco, resumosDosCapitulos, listarNucleos, listarTemas, memoriasComAudio, pessoasQueONaoVe } from '../../../lib/servidor/repositorio';
+import { familiasDe, listarCapitulos, listarCasais, listarIntegrantesQueVe, memoriasDoCapitulo, sumarioDosCapitulos, listarNucleos, listarTemas, memoriasComAudio, pessoasQueONaoVe } from '../../../lib/servidor/repositorio';
 import { coresDasPessoas } from '../../../lib/familias';
 import { carimboDaData, estiloDoCapitulo, estiloDoTipo, legendaLugarAno, letrasDaMaiorPalavra, listaCurta } from '../../../lib/visual';
 
@@ -47,8 +47,8 @@ const capitulo = capitulos.find((c) => c.id === Astro.params.id);
 // Capítulo que a pessoa não pode ver é como se não existisse
 if (!capitulo) return new Response('Capítulo não encontrado', { status: 404 });
 
-const [cores, resumos, memorias] = await Promise.all([
-  coresDosCapitulosNoBanco(usuario, capitulos), resumosDosCapitulos(usuario, capitulos), memoriasDoCapitulo(usuario, capitulo, capitulos),
+const [{ cores, resumos }, memorias] = await Promise.all([
+  sumarioDosCapitulos(usuario, capitulos), memoriasDoCapitulo(usuario, capitulo, capitulos),
 ]);
 const dentro = capitulos.filter((c) => c.dentroDe === capitulo.id);
 const periodoDe = (c: Capitulo) => resumos.get(c.id)!.datas;
