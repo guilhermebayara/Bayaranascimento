@@ -355,3 +355,11 @@ export function corDaPessoa(familiasDaPessoa: string[], ordemDosNucleos: string[
   if (formada && familiasDaPessoa.includes(formada) && ordemDosNucleos.includes(formada)) return corDoNucleo(formada, ordemDosNucleos);
   return corDoNucleo(ordemDosNucleos.find((n) => familiasDaPessoa.includes(n)), ordemDosNucleos);
 }
+
+/**
+ * Quantas letras tem a maior palavra de um título (linha C, MEM-51): o título grande nunca parte no meio da
+ * palavra e encolhe para a maior caber na coluna, como o nome em "Sua conta" (.titulo-que-cabe, em pecas.css).
+ */
+export function letrasDaMaiorPalavra(titulo: string): number {
+  return Math.max(1, ...titulo.split(/\s+/).map((p) => [...p].length));
+}

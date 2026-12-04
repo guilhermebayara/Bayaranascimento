@@ -418,7 +418,7 @@ function verOResultado(botao: HTMLElement) {
 }
 
 /**
- * "Como ver e filtrar", no celular (MEM-50, conceito B4 do Gui, 3/12). O cartão mora fora da região e recebe, a
+ * "Como ver e filtrar", no celular (MEM-50, conceito B4 do Gui, 3/12; em toda lista desde a linha C, MEM-51). O cartão mora fora da região e recebe, a
  * cada troca, o conteúdo do <template data-como-ver> dela, montado com os controles (controlesHtml). Uma escolha
  * no cartão fecha o cartão e troca a região no lugar, com o mesmo movimento dos controles: a entrada do histórico
  * que o cartão somou vira a da escolha nova, e o voltar do aparelho volta à escolha de antes num toque só.
@@ -429,7 +429,8 @@ function ligarComoVer(trocarAqui: (endereco: URL) => void, daRegiao: (endereco: 
   const corpo = cartao?.querySelector<HTMLElement>('[data-como-ver-corpo]');
   if (!cartao || !corpo) return;
   const copiar = () => {
-    const modelo = document.querySelector<HTMLTemplateElement>(`${REGIAO} template[data-como-ver]`);
+    // O modelo mora na região; em /capitulos, que não troca no lugar, mora na página
+    const modelo = document.querySelector<HTMLTemplateElement>('template[data-como-ver]');
     if (modelo) corpo.replaceChildren(modelo.content.cloneNode(true));
   };
   copiar();
@@ -507,8 +508,9 @@ export function ligarTroca() {
       evento.preventDefault();
       return trocarTamanho(link);
     }
-    // Num seletor do sistema (a ordem), a escolha fecha o seletor, e o foco volta para ele
-    const menu = link.closest<HTMLDetailsElement>('details[data-menu]');
+    // Num seletor do sistema de uma escolha só (a ordem), a escolha fecha o seletor, e o foco volta para ele.
+    // O das famílias aceita mais de uma: ele fica aberto, e o foco fica na opção tocada.
+    const menu = link.closest<HTMLDetailsElement>('details[data-menu="ordem"]');
     const endereco = new URL(link.href);
     endereco.searchParams.delete('tamanho');
     // A âncora do link é de quem está sem script: aqui a rolagem já fica no lugar
@@ -522,7 +524,7 @@ export function ligarTroca() {
     if (montaAqui(endereco)) marcarEscolha(link, endereco);
     if (menu) {
       menu.open = false;
-      return trocar(endereco, { empurrar: true, foco: '.controles details[data-menu] > summary' });
+      return trocar(endereco, { empurrar: true, foco: '.controles details[data-menu="ordem"] > summary' });
     }
     trocar(endereco, { empurrar: true, foco: `.controles nav[aria-labelledby="${CSS.escape(controle)}"] a[data-opcao="${CSS.escape(opcao)}"]` });
   });

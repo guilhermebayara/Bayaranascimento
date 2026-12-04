@@ -14,7 +14,6 @@ import { ehEpoca, memoriaDoCapitulo } from './capitulos';
 import { capitulosNosTrilhos, chaoDaEpoca, montarTrilhos, trilhosNaEpoca, trilhosNaMarca, type CapituloDaLinha, type MemoriaDaLinha } from './linha-capitulos';
 import {
   FORMAS_NO_LUGAR,
-  FORMAS_QUE_SAEM,
   FOTOS_DO_MURAL,
   FOTOS_DO_MURAL_PADRAO,
   NOMES_DAS_FORMAS,
@@ -267,9 +266,6 @@ export function assinaturaHtml(sobrenomes = SOBRENOMES_DE_REFERENCIA, titulo = f
   return `<${marca} class="assinatura"${at('aria-label', porExtensoDaAssinatura(sobrenomes))}${at('style', estilo || undefined)}><span class="assinatura__memorias" aria-hidden="true">MEMÓRIAS</span><span class="assinatura__sobrenomes" aria-hidden="true">${texto(sobrenomes)}</span></${marca}>`;
 }
 
-/** A aba "Capítulos", na fila das formas de ver do Explorar e no alto de /capitulos (MEM-50) */
-export const ABA_DOS_CAPITULOS = '<a href="/capitulos" class="abas__capitulos"><span class="opcao__texto" data-texto="Capítulos">Capítulos</span></a>';
-
 /** Um símbolo do sistema (src/visual/simbolos.ts) como o Simbolo.astro desenha, para o HTML montado aqui */
 export const simboloHtml = (id: IdDoSimbolo) =>
   `<svg class="simbolo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${at('data-simbolo', id)}>${simbolo(id).desenho}</svg>`;
@@ -515,7 +511,7 @@ export function linhaHtml(p: PropsDaLinha, parte: Parte = {}): { html: string; b
   const { anos, decadas, montagem } = montada;
   const faixa =
     p.trilhos && decadas.length > 1
-      ? `<nav class="decadas" aria-label="Ir para a década"><div class="decadas__dentro miolo"><p class="decadas__nome rotulo" aria-hidden="true">Ir para a década</p><ul>${decadas.map((d, i) => `<li${at('data-decada', d)}${at('data-aqui', i === 0 ? '' : undefined)}><a${at('href', `#decada-${d}`)}>${d}</a></li>`).join('')}</ul></div></nav>`
+      ? `<nav class="decadas" aria-label="Ir para a década"><div class="decadas__dentro miolo"><ul>${decadas.map((d, i) => `<li${at('data-decada', d)}${at('data-aqui', i === 0 ? '' : undefined)}><a${at('href', `#decada-${d}`)}>${d}</a></li>`).join('')}</ul></div></nav>`
       : '';
   const dados = JSON.stringify(Object.fromEntries(montagem.capitulos.map((c) => [c.id, { titulo: c.titulo, periodo: c.periodo, estilo: estiloDoCapitulo(c.cor) }]))).replace(/</g, '\\u003c');
   const vazio = p.memorias.length === 0 ? `<div class="miolo">${p.vazio ?? vazioDoExplorarHtml(p.limpar)}</div>` : '';
@@ -770,22 +766,24 @@ export function controlesHtml(p: PropsDosControles): string {
     { campo: 'falta', texto: 'falta o seu relato', marcado: filtros.falta },
   ];
 
-  const familias =
+  // As famílias, as formas (Capítulos mora dentro de Memórias, MEM-50: a quarta forma, que leva à página dos
+  // capítulos) e a ordem: as mesmas opções na fileira do computador e no cartão do celular (comoVerHtml)
+  const familias: OpcaoDeVer[] =
     nucleos.length > 0
-      ? `<div class="controles__familias"><p class="so-leitor" id="controle-familia">Famílias</p><div class="controle__linha"><nav class="linha__opcoes linha__opcoes--etiquetas" aria-labelledby="controle-familia"><a${at('href', enderecoDoExplorar({ ...filtros, familias: [] }, forma, doMural))} data-opcao="" data-familia="tudo"${at('aria-current', filtros.familias.length === 0 ? 'page' : undefined)}><span class="opcao__texto" data-texto="Família completa">Família completa</span></a>${nucleos
-          .map(
-            (n) =>
-              `<a${at('href', enderecoDoExplorar({ ...filtros, familias: alternarFamilia(filtros.familias, n.id, ordemDasFamilias) }, forma, doMural))}${at('data-opcao', n.id)}${at('data-familia', corDoNucleo(n.id, ordemDasFamilias))}${at('aria-current', filtros.familias.includes(n.id) ? 'true' : undefined)}><span class="opcao__texto"${at('data-texto', n.nome)}>${texto(n.nome)}</span></a>`,
-          )
-          .join('')}</nav></div></div>`
-      : '';
-
-  // Capítulos mora dentro de Memórias (MEM-50, Gui, 3/12): a quarta aba da mesma fila, que leva à página dos
-  // capítulos. As três primeiras trocam no lugar (data-opcao); esta é navegação comum.
-  const formas = `<div class="controles__formas"><p class="so-leitor" id="controle-forma">Forma de ver</p><div class="controle__linha"><nav class="abas" aria-labelledby="controle-forma">${FORMAS_NO_LUGAR.map(
-    (f) =>
-      `<a${at('href', enderecoDoExplorar(filtros, f, f === 'mural' ? { ...tamanhoNoEndereco(tamanho), ...fotosDoMuralNoEndereco(fotos) } : {}))}${at('data-opcao', f)}${at('aria-current', f === forma ? 'page' : undefined)}><span class="opcao__texto"${at('data-texto', NOMES_DAS_FORMAS[f])}>${texto(NOMES_DAS_FORMAS[f])}</span></a>`,
-  ).join('')}${ABA_DOS_CAPITULOS}</nav><p class="controle__saidas">${FORMAS_QUE_SAEM.map((f) => `<a class="acao acao--quieta saida"${at('href', enderecoDoExplorar(filtros, f))}>${texto(NOMES_DAS_FORMAS[f])}</a>`).join('')}</p></div></div>`;
+      ? [
+          { opcao: '', nome: 'Família completa', href: enderecoDoExplorar({ ...filtros, familias: [] }, forma, doMural), atual: filtros.familias.length === 0, familia: 'tudo', marca: 'page' },
+          ...nucleos.map((n): OpcaoDeVer => ({
+            opcao: n.id,
+            nome: n.nome,
+            href: enderecoDoExplorar({ ...filtros, familias: alternarFamilia(filtros.familias, n.id, ordemDasFamilias) }, forma, doMural),
+            atual: filtros.familias.includes(n.id),
+            familia: corDoNucleo(n.id, ordemDasFamilias),
+            marca: 'true',
+          })),
+        ]
+      : [];
+  const formas = formasDoExplorar((f) => enderecoDoExplorar(filtros, f, f === 'mural' ? { ...tamanhoNoEndereco(tamanho), ...fotosDoMuralNoEndereco(fotos) } : {}), forma);
+  const ordens: OpcaoDeVer[] = ORDENS.map((o) => ({ opcao: o, nome: NOMES_DAS_ORDENS[o], href: para({ ...filtros, ordem: o }), atual: o === filtros.ordem }));
 
   const ocultos = juntos([
     forma !== 'linha' && `<input type="hidden" name="ver"${at('value', forma)}>`,
@@ -814,11 +812,9 @@ export function controlesHtml(p: PropsDosControles): string {
   const acoes = `<p class="filtros__acoes"><button class="botao sem-troca" type="submit">Mostrar memórias</button>${
     verOResultado ? `<button class="botao so-com-troca" type="button" data-ver-resultado>${texto(verOResultado)}</button>` : '<span class="so-com-troca">Nenhuma memória passa nesses filtros.</span>'
   }${filtrando ? `<a class="acao acao--quieta"${at('href', para(semFiltros))}>Limpar filtros</a>` : ''}</p>`;
-  const ferramentas = `<div class="controles__ferramentas"><details class="filtros"><summary${at('aria-describedby', ligados.length > 0 ? 'filtros-quantos' : undefined)}><span>Filtros</span>${
+  const filtrar = `<details class="filtros"><summary${at('aria-describedby', ligados.length > 0 ? 'filtros-quantos' : undefined)}>${simboloHtml('filtrar')}<span>Filtrar</span>${
     ligados.length > 0 ? `<b class="filtros__quantos" id="filtros-quantos"${at('aria-label', ligados.length === 1 ? '1 ligado' : `${ligados.length} ligados`)}>${ligados.length}</b>` : ''
-  }</summary><form class="filtros__cartao" method="get" action="/explorar" data-filtros>${ocultos}${rapidosHtml}<div class="filtros__grupos">${gruposHtml}${periodoHtml}</div>${acoes}</form></details><details class="ordenar" data-menu><summary><span class="rotulo suave" id="controle-ordem">Ordem</span><span class="ordenar__atual">${texto(NOMES_DAS_ORDENS[filtros.ordem])}</span></summary><nav class="ordenar__menu" aria-labelledby="controle-ordem">${ORDENS.map(
-    (o) => `<a${at('href', para({ ...filtros, ordem: o }))}${at('data-opcao', o)}${at('aria-current', o === filtros.ordem ? 'true' : undefined)}>${texto(NOMES_DAS_ORDENS[o])}</a>`,
-  ).join('')}</nav></details></div>`;
+  }</summary><form class="filtros__cartao" method="get" action="/explorar" data-filtros>${ocultos}${rapidosHtml}<div class="filtros__grupos">${gruposHtml}${periodoHtml}</div>${acoes}</form></details>`;
   const ligadosHtml =
     ligados.length > 0
       ? `<ul class="controles__ligados" aria-label="Filtros ligados">${ligados.map((l) => `<li><a class="ficha-ligada"${at('href', para(l.sem))}${at('aria-label', `Tirar o filtro “${l.texto}”`)}>${texto(l.texto)}</a></li>`).join('')}<li class="controles__limpar"><a class="acao acao--quieta"${at('href', para(semFiltros))}>Limpar filtros</a></li></ul>`
@@ -830,50 +826,175 @@ export function controlesHtml(p: PropsDosControles): string {
             `<a${at('href', enderecoDoExplorar(filtros, forma, { ...tamanhoNoEndereco(t), ...fotosDoMuralNoEndereco(fotos) }))}${at('data-opcao', t)}${at('data-tamanho-das-fotos', t)}${at('aria-current', t === tamanho ? 'page' : undefined)}><span class="opcao__texto"${at('data-texto', NOMES_DOS_TAMANHOS[t])}>${texto(NOMES_DOS_TAMANHOS[t])}</span></a>`,
         ).join('')}</nav></div>${quaisFotosHtml(fotos, (f) => enderecoDoExplorar(filtros, forma, { ...tamanhoNoEndereco(tamanho), ...fotosDoMuralNoEndereco(f) }))}</div>`
       : '';
-  const comoVer = comoVerHtml({ filtros, forma, nucleos, ligados, doMural, ordemDasFamilias });
-  return `<div class="controles">${comoVer}${familias}${formas}${ferramentas}${ligadosHtml}${tamanhoHtml}</div>`;
+  const nomesDasFamilias = filtros.familias.map((id) => nucleos.find((n) => n.id === id)?.nome ?? id);
+  const deQuem = nomesDasFamilias.length === 0 ? 'Família completa' : nomesDasFamilias.length <= 2 ? nomesDasFamilias.join(' e ') : `${nomesDasFamilias.length} famílias`;
+  const resumo = [NOMES_DAS_FORMAS[forma], deQuem, ORDENS_NO_RESUMO[filtros.ordem], ligados.length === 1 ? '1 filtro' : ligados.length > 1 ? `${ligados.length} filtros` : ''].filter(Boolean).join(' · ');
+  const quantosLigados = ligados.length > 0 ? `<span class="como-ver__ligados">${ligados.length === 1 ? '1 ligado' : `${ligados.length} ligados`}</span>` : '';
+  const { botao, fileira, modelo } = comoVerHtml({
+    resumo,
+    formas,
+    familias,
+    deQuem,
+    ordens,
+    linhas: [
+      { nome: 'Filtrar por pessoa, tipo ou lugar', simbolo: 'filtrar', abrirFiltros: true, extra: quantosLigados },
+      { nome: NOMES_DAS_FORMAS.acaso, simbolo: 'ao-acaso', href: enderecoDoExplorar(filtros, 'acaso') },
+      { nome: 'Passar no modo TV', simbolo: 'tv', href: enderecoDoExplorar(filtros, 'tv') },
+    ],
+    tv: enderecoDoExplorar(filtros, 'tv'),
+    filtrar,
+  });
+  return `<div class="controles">${botao}${fileira}${ligadosHtml}${tamanhoHtml}${modelo}</div>`;
 }
 
-/**
- * "Como ver e filtrar", no celular (MEM-50, conceito B4 do Gui, 3/12): um botão só, na largura inteira, com o
- * resumo do que está valendo, no lugar das famílias, das abas, das saídas, dos filtros e da ordem. O toque abre
- * o cartão que nasce da barra (src/pages/explorar.astro), e o conteúdo dele vem daqui, num <template> que acompanha
- * cada troca (src/lib/cliente/explorar-troca.ts, ligarComoVer). Só aparece com o script: sem ele, ficam os
- * controles de sempre.
- */
-// O resumo do botão é curto: "Linha do tempo · Família completa · Mais recentes" (o quadro B4)
-const ORDENS_NO_RESUMO: Record<Ordem, string> = { recentes: 'Mais recentes', antigas: 'Mais antigas', entraram: 'Entraram por último', contadas: 'Mais contadas' };
+/** O resumo do botão é curto: "Linha do tempo · Família completa · Mais recentes" (o quadro B4) */
+export const ORDENS_NO_RESUMO: Record<Ordem, string> = { recentes: 'Mais recentes', antigas: 'Mais antigas', entraram: 'Entraram por último', contadas: 'Mais contadas' };
 
-function comoVerHtml(p: { filtros: Filtros; forma: Forma; nucleos: Opcao[]; ligados: { texto: string }[]; doMural: Record<string, string | undefined>; ordemDasFamilias: string[] }): string {
-  const { filtros, forma, nucleos, ligados, doMural, ordemDasFamilias } = p;
-  const nomesDasFamilias = filtros.familias.map((id) => nucleos.find((n) => n.id === id)?.nome ?? id);
-  const familias = nomesDasFamilias.length === 0 ? 'Família completa' : nomesDasFamilias.length <= 2 ? nomesDasFamilias.join(' e ') : `${nomesDasFamilias.length} famílias`;
-  const resumo = [NOMES_DAS_FORMAS[forma], familias, ORDENS_NO_RESUMO[filtros.ordem], ligados.length === 1 ? '1 filtro' : ligados.length > 1 ? `${ligados.length} filtros` : ''].filter(Boolean).join(' · ');
+/** Uma opção de "Como ver e filtrar" e da fileira: o endereço, se é a de agora e, no cartão, o símbolo e o que é. */
+export interface OpcaoDeVer {
+  /** o valor de data-opcao; sem ele, a opção é navegação comum (Capítulos, que leva a /capitulos) */
+  opcao?: string;
+  nome: string;
+  href: string;
+  atual: boolean;
+  simbolo?: IdDoSimbolo;
+  sobre?: string;
+  /** a cor da família, nas pílulas das famílias */
+  familia?: string;
+  /** o valor de aria-current da opção marcada: "page" para a forma, "true" para a família e a ordem */
+  marca?: 'page' | 'true';
+}
+
+/** Uma linha no fim do cartão: uma saída ("Passar no modo TV") ou, no Explorar, o filtro. */
+export interface LinhaDoComoVer {
+  nome: string;
+  simbolo: IdDoSimbolo;
+  href?: string;
+  /** a linha que fecha o cartão e abre os filtros da página (só no Explorar) */
+  abrirFiltros?: boolean;
+  extra?: string;
+}
+
+export interface PropsDoComoVer {
+  /** o que está valendo, no botão: "Linha do tempo · Mais recentes" */
+  resumo: string;
+  /** o nome da parte das formas no cartão: "Como ver" ou "Como ver · As 10 memórias da época" */
+  rotulo?: string;
+  formas: OpcaoDeVer[];
+  /** só no Explorar: de qual família */
+  familias?: OpcaoDeVer[];
+  /** o nome da escolha na pílula da fileira: "Família completa", "Bayara e Nascimento" ou "3 famílias" */
+  deQuem?: string;
+  ordens?: OpcaoDeVer[];
+  linhas?: LinhaDoComoVer[];
+  /** o "Modo TV" da fileira do computador */
+  tv?: string;
+  /** só no Explorar: o painel dos filtros, que a fileira mostra antes da ordem */
+  filtrar?: string;
+}
+
+const opcaoHtml = (o: OpcaoDeVer, dentro: string, classe?: string) =>
+  `<a${at('class', classe)}${at('href', o.href)}${at('data-opcao', o.opcao)}${at('data-familia', o.familia)}${at('aria-current', o.atual ? (o.marca ?? 'page') : undefined)}>${dentro}</a>`;
+const comTexto = (nome: string) => `<span class="opcao__texto"${at('data-texto', nome)}>${texto(nome)}</span>`;
+
+/**
+ * "Como ver e filtrar" (MEM-50 no Explorar; linha C, MEM-51, em toda lista: o capítulo, a época, o tema, a vida da
+ * pessoa e /capitulos). Uma peça só, em três partes que andam juntas:
+ * - o botão, na largura inteira, com o resumo do que está valendo. Só aparece no celular e com o script; o toque
+ *   abre o cartão que nasce da barra (CartaoDaNavegacao id="como-ver", em cada página);
+ * - a fileira do computador: o segmento das formas, as famílias (só no Explorar) e, à direita, a ordem no seletor
+ *   do sistema, "Modo TV" e o filtro (só no Explorar). Sem script, ela aparece em toda largura, e cada opção é
+ *   um link comum, que guarda a escolha no endereço;
+ * - o conteúdo do cartão, num <template data-como-ver> que acompanha cada troca (src/lib/cliente/explorar-troca.ts,
+ *   ligarComoVer): as formas, as famílias, a ordem e as linhas do fim.
+ */
+export function comoVerHtml(p: PropsDoComoVer): { botao: string; fileira: string; modelo: string } {
+  const { resumo, rotulo = 'Como ver', formas, familias = [], deQuem, ordens = [], linhas = [], tv, filtrar } = p;
   const botao = `<button class="como-ver" type="button" data-abrir-cartao="como-ver" aria-haspopup="dialog"><span class="como-ver__icone">${simboloHtml('filtrar')}</span><span class="como-ver__texto"><span class="como-ver__nome">Como ver e filtrar</span><span class="como-ver__resumo">${texto(resumo)}</span></span><span class="como-ver__seta">${simboloHtml('seguir')}</span></button>`;
-  const para = (f: Filtros, outra: Forma = forma) => enderecoDoExplorar(f, outra, outra === 'mural' ? doMural : {});
-  const formas = `${FORMAS_NO_CARTAO.map(
-    (f) =>
-      `<a class="como-ver__forma"${at('href', para(filtros, f.forma))}${at('data-opcao', f.forma)}${at('aria-current', f.forma === forma ? 'page' : undefined)}><span class="como-ver__forma-icone">${simboloHtml(f.simbolo)}</span><span class="como-ver__forma-nome">${texto(NOMES_DAS_FORMAS[f.forma])}</span><span class="como-ver__forma-sobre">${texto(f.sobre)}</span></a>`,
-  ).join('')}<a class="como-ver__forma" href="/capitulos"><span class="como-ver__forma-icone">${simboloHtml('capitulos')}</span><span class="como-ver__forma-nome">Capítulos</span><span class="como-ver__forma-sobre">Memórias juntadas como num livro</span></a>`;
-  const familiasHtml =
-    nucleos.length > 0
-      ? `<section class="como-ver__parte" aria-labelledby="como-ver-familia"><h3 class="rotulo suave" id="como-ver-familia">De qual família</h3><nav class="linha__opcoes linha__opcoes--etiquetas como-ver__familias" aria-labelledby="como-ver-familia"><a${at('href', para({ ...filtros, familias: [] }))} data-opcao="" data-familia="tudo"${at('aria-current', filtros.familias.length === 0 ? 'page' : undefined)}>Família completa</a>${nucleos
-          .map(
-            (n) =>
-              `<a${at('href', para({ ...filtros, familias: alternarFamilia(filtros.familias, n.id, ordemDasFamilias) }))}${at('data-opcao', n.id)}${at('data-familia', corDoNucleo(n.id, ordemDasFamilias))}${at('aria-current', filtros.familias.includes(n.id) ? 'true' : undefined)}>${texto(n.nome)}</a>`,
-          )
-          .join('')}</nav></section>`
+
+  // A fileira: o segmento, as famílias e as ferramentas da direita
+  const segmento = `<div class="fileira__formas"><p class="so-leitor" id="controle-forma">Forma de ver</p><div class="controle__linha"><nav class="segmento" aria-labelledby="controle-forma">${formas.map((o) => opcaoHtml(o, comTexto(o.nome))).join('')}</nav></div></div>`;
+  // As famílias, numa pílula só com a escolhida e o ponto da cor dela: o seletor do sistema (o mesmo da ordem)
+  // abre "De qual família", com as opções do cartão do celular. Sem script, o <details> abre igual, e cada
+  // opção é um link. A escolha aceita mais de uma família: o seletor fica aberto entre um toque e outro.
+  const escolhidas = familias.filter((o) => o.atual);
+  const familiaEscolhida = escolhidas.length === 1 ? escolhidas[0]! : null;
+  const nomeDaEscolha = deQuem ?? familiaEscolhida?.nome ?? 'Família completa';
+  const familiasNaFileira =
+    familias.length > 0
+      ? `<div class="fileira__familias"><details class="ordenar ordenar--familia" data-menu="familia"><summary><span class="so-leitor">Família: </span><span class="ordenar__atual ordenar__atual--pilula"${at('data-familia', familiaEscolhida?.familia ?? 'tudo')}>${texto(nomeDaEscolha)}</span></summary><div class="ordenar__menu"><p class="rotulo suave" id="controle-familia">De qual família</p><nav class="linha__opcoes linha__opcoes--etiquetas" aria-labelledby="controle-familia">${familias.map((o) => opcaoHtml(o, comTexto(o.nome))).join('')}</nav></div></details></div>`
       : '';
-  const ordens = `<section class="como-ver__parte" aria-labelledby="como-ver-ordem"><h3 class="rotulo suave" id="como-ver-ordem">Em que ordem</h3><nav class="linha__opcoes linha__opcoes--etiquetas como-ver__ordens" aria-labelledby="como-ver-ordem">${ORDENS.map(
-    (o) => `<a${at('href', para({ ...filtros, ordem: o }))}${at('data-opcao', o)}${at('aria-current', o === filtros.ordem ? 'true' : undefined)}>${texto(NOMES_DAS_ORDENS[o])}</a>`,
-  ).join('')}</nav></section>`;
-  const linha = (conteudo: string, simboloDaLinha: IdDoSimbolo, nome: string, extra = '') =>
-    `${conteudo}<span class="como-ver__linha-icone">${simboloHtml(simboloDaLinha)}</span><span class="como-ver__linha-nome">${texto(nome)}</span>${extra}<span class="como-ver__seta">${simboloHtml('seguir')}</span>`;
-  const quantosLigados = ligados.length > 0 ? `<span class="como-ver__ligados">${ligados.length === 1 ? '1 ligado' : `${ligados.length} ligados`}</span>` : '';
-  const mais = `<ul class="como-ver__mais"><li><button class="como-ver__linha" type="button" data-abrir-filtros>${linha('', 'filtrar', 'Filtrar por pessoa, tipo ou lugar', quantosLigados)}</button></li>${FORMAS_QUE_SAEM.slice()
-    .reverse()
-    .map((f) => `<li><a class="como-ver__linha"${at('href', enderecoDoExplorar(filtros, f))}>${linha('', f === 'tv' ? 'tv' : 'ao-acaso', f === 'tv' ? 'Ver no modo TV' : NOMES_DAS_FORMAS[f])}</a></li>`)
-    .join('')}</ul>`;
-  const cartao = `<section class="como-ver__parte" aria-labelledby="como-ver-forma"><h3 class="rotulo suave" id="como-ver-forma">Como ver</h3><nav class="como-ver__formas" aria-labelledby="como-ver-forma">${formas}</nav></section>${familiasHtml}${ordens}${mais}`;
-  return `${botao}<template data-como-ver>${cartao}</template>`;
+  const atual = ordens.find((o) => o.atual);
+  const ordem = atual
+    ? `<details class="ordenar" data-menu="ordem"><summary><span class="so-leitor" id="controle-ordem">Ordem</span><span class="ordenar__atual">${texto(atual.nome)}</span></summary><nav class="ordenar__menu" aria-labelledby="controle-ordem">${ordens.map((o) => opcaoHtml({ ...o, marca: 'true' }, texto(o.nome))).join('')}</nav></details>`
+    : '';
+  const tvHtml = tv ? `<a class="acao acao--quieta fileira__tv"${at('href', tv)}>${simboloHtml('tv')}<span>Modo TV</span></a>` : '';
+  const fileira = `<div${at('class', filtrar ? 'fileira fileira--com-filtros' : 'fileira')}>${segmento}${familiasNaFileira}<div class="fileira__ferramentas">${ordem}${tvHtml}${filtrar ?? ''}</div></div>`;
+
+  // O cartão
+  const formasNoCartao = formas
+    .map((o) =>
+      opcaoHtml(
+        o,
+        `<span class="como-ver__forma-icone">${simboloHtml(o.simbolo ?? 'linha-do-tempo')}</span><span class="como-ver__forma-nome">${texto(o.nome)}</span>${o.sobre ? `<span class="como-ver__forma-sobre">${texto(o.sobre)}</span>` : ''}`,
+        'como-ver__forma',
+      ),
+    )
+    .join('');
+  const familiasNoCartao =
+    familias.length > 0
+      ? `<section class="como-ver__parte" aria-labelledby="como-ver-familia"><h3 class="rotulo suave" id="como-ver-familia">De qual família</h3><nav class="linha__opcoes linha__opcoes--etiquetas como-ver__familias" aria-labelledby="como-ver-familia">${familias.map((o) => opcaoHtml(o, texto(o.nome))).join('')}</nav></section>`
+      : '';
+  const ordensNoCartao =
+    ordens.length > 0
+      ? `<section class="como-ver__parte" aria-labelledby="como-ver-ordem"><h3 class="rotulo suave" id="como-ver-ordem">Em que ordem</h3><nav class="linha__opcoes linha__opcoes--etiquetas como-ver__ordens" aria-labelledby="como-ver-ordem">${ordens.map((o) => opcaoHtml({ ...o, marca: 'true' }, texto(o.nome))).join('')}</nav></section>`
+      : '';
+  const linha = (l: LinhaDoComoVer) =>
+    `<span class="como-ver__linha-icone">${simboloHtml(l.simbolo)}</span><span class="como-ver__linha-nome">${texto(l.nome)}</span>${l.extra ?? ''}<span class="como-ver__seta">${simboloHtml('seguir')}</span>`;
+  const mais =
+    linhas.length > 0
+      ? `<ul class="como-ver__mais">${linhas
+          .map((l) => `<li>${l.abrirFiltros ? `<button class="como-ver__linha" type="button" data-abrir-filtros>${linha(l)}</button>` : `<a class="como-ver__linha"${at('href', l.href)}>${linha(l)}</a>`}</li>`)
+          .join('')}</ul>`
+      : '';
+  const cartao = `<section class="como-ver__parte" aria-labelledby="como-ver-forma"><h3 class="rotulo suave" id="como-ver-forma">${texto(rotulo)}</h3><nav class="como-ver__formas" aria-labelledby="como-ver-forma">${formasNoCartao}</nav></section>${familiasNoCartao}${ordensNoCartao}${mais}`;
+  return { botao, fileira, modelo: `<template data-como-ver>${cartao}</template>` };
+}
+
+/** As formas que levam aos capítulos: a quarta forma do Explorar e de /capitulos, que é navegação comum */
+export const FORMA_DOS_CAPITULOS = { nome: 'Capítulos', simbolo: 'capitulos', sobre: 'Memórias juntadas como num livro' } as const satisfies { nome: string; simbolo: IdDoSimbolo; sobre: string };
+
+/** As quatro formas de ver do Explorar, com os endereços dados, para o Explorar e para /capitulos */
+export function formasDoExplorar(endereco: (f: (typeof FORMAS_NO_LUGAR)[number]) => string, atual: Forma | 'capitulos'): OpcaoDeVer[] {
+  return [
+    ...FORMAS_NO_CARTAO.map((f) => ({ opcao: f.forma, nome: NOMES_DAS_FORMAS[f.forma], href: endereco(f.forma), atual: f.forma === atual, simbolo: f.simbolo, sobre: f.sobre })),
+    { nome: FORMA_DOS_CAPITULOS.nome, href: '/capitulos', atual: atual === 'capitulos', simbolo: FORMA_DOS_CAPITULOS.simbolo, sobre: FORMA_DOS_CAPITULOS.sobre },
+  ];
+}
+
+/** As ordens das listas de dentro de outras páginas: as duas do tempo (as outras ficam no Explorar, linha C) */
+export const ORDENS_DAS_LISTAS = ['recentes', 'antigas'] as const satisfies readonly Ordem[];
+export type OrdemDaLista = (typeof ORDENS_DAS_LISTAS)[number];
+export const lerOrdemDaLista = (p: URLSearchParams): OrdemDaLista => (p.get('ordem') === 'antigas' ? 'antigas' : 'recentes');
+/** A ordem no endereço: a padrão, das mais recentes, não vai */
+export const ordemNoEndereco = (o: OrdemDaLista): Record<string, string | undefined> => ({ ordem: o === 'antigas' ? 'antigas' : undefined });
+
+/**
+ * Os controles de uma lista dentro de outra página (linha C, MEM-51, Gui, 4/12): o capítulo, a época, o tema e a
+ * vida da pessoa. A mesma peça do Explorar (comoVerHtml), sem as famílias e sem os capítulos: as formas de ver da
+ * lista, as duas ordens do tempo e "Passar no modo TV" com o filtro da página. "extra" é o que fica à vista
+ * embaixo, como "Quais fotos" no mural.
+ */
+export function controlesDaListaHtml(p: { rotulo: string; formas: OpcaoDeVer[]; ordem: OrdemDaLista; enderecoDaOrdem: (o: OrdemDaLista) => string; tv?: string; extra?: string }): string {
+  const ordens = ORDENS_DAS_LISTAS.map((o): OpcaoDeVer => ({ opcao: o, nome: NOMES_DAS_ORDENS[o], href: p.enderecoDaOrdem(o), atual: o === p.ordem }));
+  const resumo = [p.formas.find((f) => f.atual)?.nome, ORDENS_NO_RESUMO[p.ordem]].filter(Boolean).join(' · ');
+  const { botao, fileira, modelo } = comoVerHtml({
+    resumo,
+    rotulo: p.rotulo,
+    formas: p.formas,
+    ordens,
+    tv: p.tv,
+    linhas: p.tv ? [{ nome: 'Passar no modo TV', simbolo: 'tv', href: p.tv }] : [],
+  });
+  return `<div class="controles controles--lista">${botao}${fileira}${p.extra ?? ''}${modelo}</div>`;
 }

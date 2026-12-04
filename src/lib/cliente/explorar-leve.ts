@@ -167,9 +167,9 @@ function montarRegiao(endereco: URL, ancorar: boolean) {
   return { regiao, titulo: `${tela.titulo} | Memórias Bayara e Bracarense`, familia: tela.familia, rodape: assinaturaHtml(tela.sobrenomes) };
 }
 
-/** "Me mostre uma memória", nos controles: o sorteio é aqui, entre as publicadas que passam nos filtros. */
+/** "Me mostre uma memória", na linha do título e no cartão "Como ver e filtrar": o sorteio é aqui, entre as publicadas que passam nos filtros. */
 function sortearDaTela(evento: MouseEvent) {
-  const link = evento.target instanceof Element ? evento.target.closest<HTMLAnchorElement>(`${REGIAO} .controle__saidas a[href]`) : null;
+  const link = evento.target instanceof Element ? evento.target.closest<HTMLAnchorElement>(`${REGIAO} .linha__acaso[href], dialog[data-cartao="como-ver"] a.como-ver__linha[href]`) : null;
   if (!link || evento.defaultPrevented || evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
   const destino = new URL(link.href);
   if (destino.searchParams.get('ver') !== 'acaso' || !atual) return;

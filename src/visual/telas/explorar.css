@@ -4,97 +4,69 @@
  * memória"), uma memória por vez, grande, para ver junto.
  */
 
-/* --- Os controles do Explorar: cada coisa no seu lugar ------------------------------------------
-   Proposta A do conceito da sessão D (decisão do Gui, 18/11/2026). A família, a forma de ver e os
-   filtros são três coisas, cada uma com a sua cara: a família é pílula redonda com o ponto da cor
-   dela, logo abaixo do nome do acervo; a forma de ver são abas coladas no conteúdo, com a conta das
-   memórias na mesma linha; o filtro é uma ficha de canto reto, que fica escura quando está ligada.
-   O alto da página vira uma grade, e os controles entram nela peça por peça (display: contents). */
-
+/* --- O alto do Explorar (MEM-50, B4, no celular; linha C, MEM-51, no computador, Gui, 4/12) ---------------
+   "Memórias" em serifa, com a conta colada ao lado e "Me mostre uma memória" na mesma linha, à direita: escolhe
+   uma memória do acervo inteiro e sai da lista, então não disputa a fileira. Embaixo, os controles: no celular
+   com o script, o botão "Como ver e filtrar" (mais abaixo); sem script e no computador, a fileira (telas/linha.css).
+   A assinatura com os sobrenomes sai daqui (fica no Início e no rodapé) e continua como o título da página para o
+   leitor de tela. */
 .linha__capa--explorar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--e-3);
+  padding-bottom: var(--e-5);
 }
 .linha__capa--explorar > * {
   min-width: 0;
 }
+.linha__nome {
+  margin: 0;
+  font-family: var(--serifa);
+  font-size: var(--t-titulo-2);
+  line-height: 1;
+}
+.linha__capa--explorar .assinatura {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.linha__capa--explorar .linha__conta {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--tinta-suave);
+  font-size: var(--t-pequeno);
+}
+.linha__acaso {
+  gap: 0.45em;
+  min-height: var(--toque);
+  margin-left: auto;
+  font-size: var(--t-pequeno);
+  white-space: nowrap;
+}
+.linha__acaso .simbolo {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+}
+/* Os controles são o outro grupo: o dobro do espaço que separa o título da conta */
 .linha__capa--explorar .controles {
-  display: contents;
-}
-/* As famílias, de quem são as memórias, coladas no nome do acervo */
-.controles__familias {
-  order: 1;
-  margin-top: var(--e-3);
-}
-/* As abas: longe das famílias, coladas no que vem embaixo, com o fio que fecha o alto do conteúdo */
-.controles__formas {
-  order: 2;
-  margin-top: var(--e-7);
-  border-bottom: var(--traco) solid var(--tinta);
-}
-.controles__formas .controle__linha {
-  margin-block: 0;
-  padding-block: 0;
-}
-/* No celular, as saídas ("Me mostre uma memória" e "Modo TV") ficam à vista, numa linha só, embaixo
-   das abas, fora da fila que rola para o lado (resposta do Gui às críticas C1 e C2, 22/11/2026; sem a
-   segunda linha do esboço, para a primeira foto subir). O fio fica embaixo das abas, colado nelas, e
-   só as abas rolam para o lado quando não cabem. No computador nada muda: as saídas seguem ao lado. */
-@media (max-width: 61.99rem) {
-  .controles__formas {
-    border-bottom: 0;
-  }
-  .controles__formas .controle__linha {
-    flex-wrap: wrap;
-    margin-inline: 0;
-    padding-inline: 0;
-    overflow: visible;
-  }
-  .controles__formas .abas {
-    flex: 1 0 100%;
-    margin-inline: calc(-1 * var(--margem));
-    padding-inline: var(--margem);
-    border-bottom: var(--traco) solid var(--tinta);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .controles__formas .abas::-webkit-scrollbar {
-    display: none;
-  }
-  .controles__formas .controle__saidas {
-    flex: 1 0 100%;
-    flex-wrap: wrap;
-    gap: 0 var(--e-6);
-    margin-top: var(--e-2);
-  }
-  .controles__formas .saida {
-    min-height: var(--toque);
-  }
-}
-/* "Filtros" à esquerda e a ordem à direita, na mesma linha; o cartão dos filtros abre embaixo dos dois */
-.controles__ferramentas {
-  order: 3;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  margin-top: var(--e-2);
-}
-.controles__ferramentas > .filtros {
-  grid-column: 1 / -1;
-  grid-row: 1;
-}
-.controles__ferramentas > .ordenar {
-  grid-column: 2;
-  grid-row: 1;
-  z-index: 2;
+  flex: 1 0 100%;
+  gap: 0;
+  margin-top: var(--e-5);
+  padding: 0;
+  border: 0;
 }
 .controles__ligados {
-  order: 4;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--e-2);
-  margin: var(--e-2) 0 0;
+  margin: var(--e-3) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -102,19 +74,38 @@
   margin-left: var(--e-3);
 }
 .controles__tamanho {
-  order: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--e-3) var(--e-6);
-  margin-top: var(--e-2);
+  margin-top: var(--e-3);
 }
-/* A conta é do resultado: no celular fica por último, junto do que ela conta */
-.linha__capa--explorar .linha__conta {
-  order: 6;
-  margin-top: var(--e-5);
-  padding-top: 0;
-  border-top: 0;
+@media (max-width: 61.99rem) {
+  /* No celular, a conta embaixo do nome, colada nele; sem script, "Me mostre uma memória" logo abaixo */
+  .linha__capa--explorar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .linha__capa--explorar .linha__conta {
+    margin-top: var(--e-1);
+  }
+  .linha__acaso {
+    margin: var(--e-1) 0 0;
+  }
+  html.com-troca .linha__acaso {
+    display: none;
+  }
+  html.com-troca .linha__capa--explorar .controles {
+    margin-top: 0;
+  }
+  /* O botão "Como ver e filtrar" vai na largura inteira, mesmo com um resumo curto ("Capítulos") */
+  .linha__capa--explorar .controles {
+    align-self: stretch;
+  }
+  .controles__ligados,
+  .controles__tamanho {
+    margin-top: var(--e-2);
+  }
 }
 
 /* "Filtros": o nome, quantos estão ligados e o sinal de abrir, que vira xis aberto */
@@ -127,6 +118,11 @@
   cursor: pointer;
   font-size: var(--t-pequeno);
   font-weight: 600;
+}
+.filtros > summary .simbolo {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
 }
 .filtros summary::-webkit-details-marker {
   display: none;
@@ -390,7 +386,7 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
   background: var(--branco);
   box-shadow: var(--sombra-bilhete);
 }
-.ordenar__menu a {
+.ordenar__menu > a {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -403,11 +399,11 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
   text-decoration: none;
   white-space: nowrap;
 }
-.ordenar__menu a[aria-current] {
+.ordenar__menu > a[aria-current] {
   font-weight: 600;
 }
 /* O tique da ordem em uso */
-.ordenar__menu a[aria-current]::after {
+.ordenar__menu > a[aria-current]::after {
   content: '';
   flex: none;
   width: 0.35em;
@@ -418,59 +414,47 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
   rotate: 45deg;
 }
 @media (hover: hover) {
-  .ordenar__menu a:hover {
+  .ordenar__menu > a:hover {
     background: var(--papel-recuo);
   }
 }
-.ordenar__menu a:focus-visible {
+.ordenar__menu > a:focus-visible {
   outline: 3px solid var(--tinta);
   outline-offset: -3px;
 }
 
+/* As famílias na fileira: o mesmo seletor, fechado numa pílula com a família escolhida e o ponto da cor
+   dela (a etiqueta das famílias, linha.css). Aberto, o cartão mostra "De qual família" com as etiquetas,
+   uma embaixo da outra, e nasce da borda esquerda da pílula. */
+.ordenar__atual--pilula {
+  gap: 0.55em;
+  min-height: var(--toque);
+  padding: 0 1em 0 0.85em;
+  border: var(--traco) solid var(--pastel);
+  border-radius: var(--raio-pilula);
+  background: var(--pastel);
+  font-weight: 400;
+}
+.ordenar__atual--pilula::before {
+  content: '';
+  flex: none;
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  background: var(--vivo);
+}
+.ordenar--familia .ordenar__menu {
+  right: auto;
+  left: 0;
+  gap: var(--e-2);
+  padding: var(--e-3) var(--e-4) var(--e-4);
+}
+.ordenar--familia .linha__opcoes--etiquetas {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 @media (min-width: 62rem) {
-  .linha__capa--explorar {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-  }
-  .linha__capa--explorar > *,
-  .linha__capa--explorar .controles > * {
-    grid-column: 1 / -1;
-  }
-  .linha__capa--explorar .assinatura {
-    grid-column: 1 / span 8;
-    grid-row: 1;
-  }
-  .controles__familias {
-    grid-row: 2;
-    margin-top: var(--e-4);
-  }
-  .controles__formas {
-    grid-row: 3;
-  }
-  .controles__formas .controle__linha {
-    gap: 0 var(--e-7);
-  }
-  .abas {
-    gap: var(--e-6);
-  }
-  /* A conta sobe para a linha das abas, à direita: quantas memórias, na forma de ver escolhida */
-  .linha__capa--explorar .linha__conta {
-    grid-row: 3;
-    grid-column: 9 / -1;
-    justify-self: end;
-    align-self: end;
-    z-index: 1;
-    margin: 0 0 var(--e-3);
-    padding: 0;
-  }
-  .controles__ferramentas {
-    grid-row: 4;
-  }
-  .controles__ligados {
-    grid-row: 5;
-  }
-  .controles__tamanho {
-    grid-row: 6;
-  }
   /* No computador o cartão tem dois lados: à esquerda o que liga com um toque e a saída, à direita
      os grupos que abrem */
   .filtros__cartao {
@@ -1647,40 +1631,13 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
 /* --- "Como ver e filtrar", no celular (MEM-50, conceito B4 do Gui, 3/12) -------------------------------
    Em 390 px, o alto do Explorar tinha sete camadas de controle antes da primeira memória. Com o script, no
    celular, elas viram um botão só, na largura inteira, com o resumo do que está valendo; o toque abre o
-   cartão que nasce da barra (o modelo do cartão Família), com a barra na base. Sem script, ficam os
-   controles de sempre. No computador e na TV, nada muda: os controles continuam à vista. */
-.como-ver,
-.linha__nome-celular {
+   cartão que nasce da barra (o modelo do cartão Família), com a barra na base. Sem script, fica a fileira
+   (telas/linha.css). No computador e na TV, a fileira continua à vista. Desde a linha C (MEM-51), o mesmo
+   botão e o mesmo cartão servem o capítulo, a época, o tema, a vida da pessoa e /capitulos. */
+.como-ver {
   display: none;
 }
 @media (max-width: 61.99rem) {
-  /* O alto: só "Memórias" e, colada, a conta. A assinatura sai daqui (fica no Início e no rodapé) e continua
-     como o título da página para o leitor de tela */
-  .linha__nome-celular {
-    display: block;
-    order: -2;
-    margin: 0;
-    font-family: var(--serifa);
-    font-size: var(--t-titulo-2);
-    line-height: 1;
-  }
-  .linha__capa--explorar .assinatura {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  html.com-troca .linha__capa--explorar .linha__conta {
-    order: -1;
-    margin-top: var(--e-1);
-    font-family: var(--grotesca);
-    font-size: var(--t-pequeno);
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--tinta-suave);
-  }
   /* O botão fala a língua da barra de onde o cartão nasce: o branco, o fio, a sombra do bilhete e os cantos
      bem redondos, com o símbolo na pílula, como o item da barra */
   html.com-troca .como-ver {
@@ -1704,16 +1661,6 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
   }
   html.com-troca .como-ver:active {
     scale: 0.99;
-  }
-  /* O que o botão substitui: as famílias, as abas com as saídas e a ordem. Os filtros abrem por ele, no alto
-     da página, e somem de novo quando fecham */
-  html.com-troca .controles__familias,
-  html.com-troca .controles__formas,
-  html.com-troca .controles__ferramentas > .ordenar {
-    display: none;
-  }
-  html.com-troca .controles__ferramentas:not(:has(> .filtros[open])) {
-    display: none;
   }
 }
 .como-ver__icone,

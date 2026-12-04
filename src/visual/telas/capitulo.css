@@ -1,43 +1,51 @@
 /*
  * Capítulos. A ideia forte: abertura de capítulo de livro. A lista é um sumário; a página de cada
- * capítulo tem o título, o período e as pessoas à esquerda (parados, no computador com mouse) e,
- * à direita, os marcos numerados, com a data e o lugar em mono. A cor do capítulo, a mesma do
+ * capítulo tem no alto o título, o período e a abertura e, embaixo, na largura toda, os marcos
+ * numerados, com a data e o lugar em mono (linha C, MEM-51). A cor do capítulo, a mesma do
  * trilho dele na linha do tempo, marca o ponto de cada linha do sumário e o número de cada marco.
  * A página do tema usa o mesmo sumário.
  */
 
 /* --- O sumário: a lista de capítulos ----------------------------------------------------------- */
 
+/* O sumário vem logo abaixo da fileira, na largura toda, no ritmo da Lista (linha C, correção do Gui de 4/12):
+   no alto, a conta e as duas ações numa linha, sobre o fio de tinta; depois, um capítulo por linha. */
 .sumario {
-  row-gap: var(--e-7);
-  padding-block: var(--e-5) var(--e-9);
+  padding-block: var(--e-6) var(--e-9);
 }
-/* A fila das formas de ver, no alto (MEM-50): o fio embaixo, como no Explorar. No celular, a fila rola para
-   o lado quando não cabe, sem a barra de rolagem à vista. */
-.sumario__formas {
-  border-bottom: var(--traco) solid var(--tinta);
+.sumario__cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--e-1) var(--e-4);
+  padding-bottom: var(--e-2);
+  border-bottom: 1px solid var(--tinta);
 }
-.sumario__formas .abas {
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.sumario__formas .abas::-webkit-scrollbar {
-  display: none;
-}
-.sumario__abre h1 {
-  margin-top: var(--e-2);
-  margin-left: -0.04em;
-}
-.sumario__frase {
-  max-width: 22em;
-  margin-top: var(--e-4);
+.sumario__conta {
+  margin: 0;
+  font-size: var(--t-pequeno);
+  font-weight: 600;
 }
 .sumario__acoes {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--e-2) var(--e-5);
-  margin-top: var(--e-5);
+  gap: 0 var(--e-5);
+  margin: 0;
+  font-size: var(--t-pequeno);
+}
+.sumario .indice {
+  border-top: 0;
+}
+/* Cada capítulo no tamanho do título da Lista; no celular, o que ele é, o período e a conta embaixo */
+.sumario .entrada-de-capitulo {
+  gap: var(--e-1);
+  padding-block: var(--e-3);
+}
+.sumario .entrada-de-capitulo__titulo {
+  font-size: var(--t-leitura);
+  line-height: 1.25;
 }
 .indice {
   border-top: 1px solid var(--fio);
@@ -121,32 +129,20 @@
 
 /* --- A página do capítulo ---------------------------------------------------------------------- */
 
+/* O cabeçalho na largura toda e, embaixo, as memórias na largura toda (linha C, MEM-51). No celular, um
+   embaixo do outro, na ordem da marcação: o selo, o título, o período, a abertura, as notas, as ações e os
+   índices. Nada fica preso, em nenhuma largura: a lista já não divide a tela com a capa. */
 .capitulo {
-  row-gap: var(--e-7);
   padding-block: var(--e-7) var(--e-9);
 }
-/* No celular, a capa é uma coluna só e a frase de abertura vem antes das ações: é ela que faz a
-   tela parecer livro. O bloco que fica parado no computador se desfaz aqui, e a ordem é dada
-   peça a peça. Só muda o lugar de um texto: a ordem do teclado continua a da marcação. */
 .capitulo__capa {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  gap: var(--e-7);
+  align-items: start;
 }
-.capitulo__parado,
-.capitulo__rolagem {
-  display: contents;
-}
-.capitulo__abertura {
-  order: 1;
-}
-.capitulo__acoes {
-  order: 2;
-}
-.capitulo__notas {
-  order: 3;
-}
-.capitulo__gente {
-  order: 4;
+.capitulo__abre {
+  container-type: inline-size;
+  min-width: 0;
 }
 /* O selo: o que o capítulo é ou, no capítulo de dentro, de qual ele faz parte */
 .capitulo__selo {
@@ -166,7 +162,6 @@
 .capitulo__titulo {
   margin-top: var(--e-3);
   margin-left: -0.04em;
-  overflow-wrap: anywhere;
 }
 .capitulo__periodo {
   display: flex;
@@ -179,13 +174,6 @@
   max-width: var(--medida);
   margin-top: var(--e-3);
   font-size: var(--t-pequeno);
-}
-.capitulo__acoes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--e-2) var(--e-5);
-  margin-top: var(--e-5);
 }
 .capitulo__abertura {
   max-width: 24em;
@@ -208,11 +196,51 @@
   flex-wrap: wrap;
   gap: 0 var(--e-5);
 }
-.capitulo__gente {
+.capitulo__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2) var(--e-5);
   margin-top: var(--e-6);
 }
-/* No celular, quem aparece é uma linha de nomes corrida, sem fotos: "Gui (10), Giovanna (8)".
-   Cada nome leva à pessoa, com a altura de toque na própria linha. */
+/* Os índices curtos: "Capítulos dentro deste" e "Aconteceu neste período" */
+.capitulo__indices {
+  display: grid;
+  gap: var(--e-7);
+  min-width: 0;
+}
+.capitulo__parte > .indice {
+  margin-top: var(--e-3);
+}
+/* As memórias: o título da parte e a fileira de controles, na largura do miolo; a lista embaixo */
+.capitulo__memorias {
+  margin-top: var(--e-7);
+  padding-top: var(--e-6);
+  border-top: 1px solid var(--fio);
+  scroll-margin-top: var(--e-5);
+}
+.capitulo__memorias-abre > .controles--lista {
+  margin-top: var(--e-4);
+}
+.capitulo__memorias > .miolo > .vazio,
+.capitulo__memorias > .marcos {
+  margin-top: var(--e-5);
+}
+/* O mural e a lista são do Explorar e trazem a própria margem */
+.capitulo .capitulo__explorar .mural,
+.capitulo .capitulo__explorar .lista {
+  padding-top: var(--e-5);
+}
+/* Quem aparece, no fim: no celular, uma linha de nomes corrida, sem fotos ("Gui (10), Giovanna (8)"), com
+   a altura de toque na própria linha. Na tela grande, a lista com os retratos. */
+.capitulo__gente {
+  margin-top: var(--e-8);
+  padding-top: var(--e-7);
+  border-top: 1px solid var(--fio);
+}
+.capitulo__gente h2 {
+  scroll-margin-top: var(--e-6);
+}
 .capitulo__gente .capitulo__nomes {
   margin-top: var(--e-1);
   line-height: var(--toque);
@@ -231,37 +259,6 @@
 }
 .capitulo__gente > .ficha {
   margin-top: var(--e-3);
-}
-.capitulo__corpo {
-  display: grid;
-  gap: var(--e-7);
-  align-content: start;
-  min-width: 0;
-}
-.capitulo__parte > .indice,
-.capitulo__parte > .marcos,
-.capitulo__parte > .vazio {
-  margin-top: var(--e-3);
-}
-/* A forma de ver: os marcos, o mural ou a lista, e o atalho para o modo TV na mesma linha */
-.capitulo__memorias .capitulo__controles {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0 var(--e-6);
-  margin-top: var(--e-2);
-  padding-block: 0 var(--e-3);
-  border-top: 0;
-}
-/* O mural e a lista são do Explorar e trazem a própria margem: no celular eles vão de ponta a ponta.
-   Na tela grande moram na coluna do corpo, no mesmo lugar da linha do tempo, e a margem some. */
-.capitulo__explorar {
-  margin-inline: calc(-1 * var(--margem));
-}
-.capitulo .capitulo__explorar .mural,
-.capitulo .capitulo__explorar .lista {
-  padding-top: var(--e-5);
 }
 
 /* --- Os marcos numerados ----------------------------------------------------------------------- */
@@ -332,35 +329,10 @@
 
 /* --- A página do tema -------------------------------------------------------------------------- */
 
-.tema__abre {
-  padding-block: var(--e-7) var(--e-6);
-}
-.tema__abre h1 {
-  margin-top: var(--e-2);
-  margin-left: -0.04em;
-  overflow-wrap: anywhere;
-}
-.tema__abre .acao {
-  margin-top: var(--e-3);
-}
-.tema__capitulos {
-  padding-bottom: var(--e-7);
-}
-.tema__rolagem {
-  margin-top: var(--e-3);
-}
-.tema__memorias {
-  padding-top: var(--e-7);
-  border-top: 1px solid var(--fio);
-}
-.tema__memorias h2 {
-  margin-top: var(--e-2);
-}
-.tema__memorias .vazio {
-  margin-block: var(--e-6) var(--e-8);
-}
-.tema__memorias {
-  scroll-margin-top: var(--e-5);
+/* O mesmo desenho do capítulo (linha C, MEM-51): as peças são as do capítulo (capitulo__capa,
+   capitulo__memorias), e só o espaço de cima é do tema */
+.tema {
+  padding-block: var(--e-7) var(--e-9);
 }
 
 @media (min-width: 40rem) {
@@ -375,172 +347,64 @@
 }
 
 @media (min-width: 62rem) {
-  /* Na tela grande, quem aparece volta a ser a lista com os retratos */
+  /* Na tela grande, quem aparece volta a ser a lista com os retratos, em colunas */
   .capitulo__nomes {
     display: none;
   }
   .capitulo__gente ul {
-    display: block;
-  }
-  .sumario {
-    padding-block: var(--e-8) var(--e-9);
-  }
-  .sumario .sumario__abre {
-    grid-column: 1 / span 5;
-  }
-  .sumario .sumario__lista {
-    grid-column: 7 / -1;
-  }
-  .capitulo {
-    padding-block: var(--e-8) var(--e-9);
-  }
-  .capitulo .capitulo__capa {
-    display: block;
-    grid-column: 1 / span 5;
-  }
-  .capitulo .capitulo__parado,
-  .capitulo .capitulo__rolagem {
-    display: block;
-  }
-  .capitulo .capitulo__corpo {
-    grid-column: 7 / -1;
-  }
-  /* O mural e a lista ficam na coluna do corpo, o mesmo lugar dos marcos: a margem do Explorar zera
-     e, na coluna mais estreita, o mural tem menos fotos por linha (como no tema) */
-  .capitulo__explorar {
-    --margem: 0px;
-  }
-  .capitulo__explorar .mural,
-  .capitulo__explorar .mural[data-tamanho] {
-    --colunas: 3;
-  }
-  .marco {
-    grid-template-columns: 6.5rem minmax(0, 1fr) 9rem;
-    column-gap: var(--calha);
-    padding-block: var(--e-6) var(--e-7);
-  }
-  /* Duas colunas, como o capítulo: o nome do tema e os capítulos à esquerda, as memórias à
-     direita, desde o alto. A coluna das memórias traz a margem dela zerada, porque a linha do
-     tempo, o mural e a lista são do Explorar e contam com a margem da página. */
-  .tema {
     display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--calha);
+  }
+  /* No computador, uma linha só: o título à esquerda e, à direita, o que ele é, o período e a conta */
+  .sumario .entrada-de-capitulo {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: var(--e-6);
+  }
+  .sumario .entrada-de-capitulo__dados {
+    justify-content: flex-end;
+  }
+  .capitulo,
+  .tema {
+    padding-block: var(--e-8) var(--e-9);
+  }
+  /* O cabeçalho em duas colunas: o que o capítulo é à esquerda, os índices à direita */
+  .capitulo__capa {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     column-gap: var(--calha);
-    align-items: start;
-    padding-inline: var(--margem);
   }
-  .tema > .tema__capa {
-    grid-column: 1 / span 4;
-    --margem: 0px;
+  .capitulo__abre {
+    grid-column: 1 / span 7;
   }
-  .tema > .tema__memorias {
-    grid-column: 6 / -1;
-    min-width: 0;
-    padding-top: var(--e-8);
+  .capitulo__indices {
+    grid-column: 9 / -1;
+    padding-top: var(--e-4);
+  }
+  /* Os marcos em duas colunas, para a largura toda não esticar cada linha */
+  .marcos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--calha);
     border-top: 0;
-    --margem: 0px;
   }
-  .tema__abre {
-    padding-block: var(--e-8) var(--e-6);
-  }
-  /* A lista de capítulos tem um teto e rola dentro dele quando é longa, abaixo do nome do tema.
-     Lista curta não chega ao teto e não rola. Este é o jeito do toque (o iPad deitado): nada fica
-     preso, a página rola com as memórias. No celular as colunas se empilham e a lista corre
-     inteira. Com mouse, a coluna toda fica parada e a lista ocupa a altura da janela (abaixo). */
-  .tema__rolagem {
-    max-height: 60svh;
-    overflow-y: auto;
-  }
-  .tema__rolagem:focus-visible {
-    outline-offset: var(--e-1);
-  }
-  /* Na coluna, o mural tem menos fotos por linha */
-  .tema__memorias .mural,
-  .tema__memorias .mural[data-tamanho] {
-    --colunas: 3;
-  }
-}
-
-/* No computador com mouse, a capa e o alto do sumário ficam parados enquanto a lista rola. No
-   toque, nada novo fica preso (docs/visual.md, "Safari do iPhone e peças paradas"). */
-@media (min-width: 62rem) and (hover: hover) and (pointer: fine) {
-  /* A capa inteira fica parada, como a coluna da página do tema. No alto, parados, o selo, o título,
-     o período e as ações. Tudo o que vem abaixo da data e da conta (a abertura, as notas e "Quem
-     aparece") ocupa o resto da altura da janela e rola por dentro só quando não cabe. A rolagem da
-     página fica com as memórias, nas três formas de ver. Como a capa nunca passa da janela, ela
-     sempre cabe e não precisa de um script que meça. */
-  .capitulo .capitulo__capa {
-    position: sticky;
-    top: var(--e-6);
-    align-self: start;
-    display: flex;
-    flex-direction: column;
-    max-height: calc(100svh - var(--e-6) - var(--e-4));
-  }
-  .capitulo .capitulo__parado {
-    flex: none;
-  }
-  .capitulo .capitulo__rolagem {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    /* O que passa pelas bordas some aos poucos, e não num corte seco. O respiro da abertura e o
-       de baixo (padding) são maiores que o esmaecido: parada no começo ou no fim, a leitura fica limpa. */
-    padding-bottom: var(--e-4);
-    -webkit-mask-image: linear-gradient(transparent, var(--papel) var(--e-4), var(--papel) calc(100% - var(--e-4)), transparent);
-    mask-image: linear-gradient(transparent, var(--papel) var(--e-4), var(--papel) calc(100% - var(--e-4)), transparent);
-  }
-  .capitulo .capitulo__rolagem:focus-visible {
-    outline-offset: var(--e-1);
-  }
-  /* O alto do sumário ("Capítulos", a frase e "Novo capítulo") cabe na janela e acompanha a lista */
-  .sumario .sumario__abre {
-    position: sticky;
-    top: var(--e-6);
-    align-self: start;
-  }
-  /* Página do tema: a coluna da esquerda inteira fica parada, como a capa do capítulo. O nome e
-     "Todos os capítulos e temas" ficam no alto dela e a lista de capítulos ocupa o resto da altura
-     da janela, rolando por dentro só quando não couber. A rolagem da página fica com as memórias.
-     O alto do nome sobe um pouco ao parar, para o respiro de cima não gastar a janela. A coluna é
-     parada nas três formas de ver (linha do tempo, mural e lista): trocar de forma nunca muda o
-     lugar de nada. */
-  .tema > .tema__capa {
-    --sobe: calc(var(--e-8) - var(--e-6));
-    position: sticky;
-    top: calc(-1 * var(--sobe));
-    display: flex;
-    flex-direction: column;
-    max-height: calc(100svh + var(--sobe));
-  }
-  .tema .tema__capitulos {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  .tema .tema__rolagem {
-    min-height: 10rem;
-    max-height: none;
+  .marco {
+    grid-template-columns: 5rem minmax(0, 1fr) 8rem;
+    column-gap: var(--e-5);
+    padding-block: var(--e-6) var(--e-7);
+    border-top: 1px solid var(--fio);
+    border-bottom: 0;
   }
 }
 
 @media (min-width: 100rem) {
-  .tema__memorias .mural,
-  .tema__memorias .mural[data-tamanho],
-  .capitulo__explorar .mural,
-  .capitulo__explorar .mural[data-tamanho] {
-    --colunas: 4;
+  .capitulo__abre {
+    grid-column: 1 / span 6;
   }
-  .capitulo .capitulo__capa,
-  .sumario .sumario__abre {
-    grid-column: 1 / span 4;
-  }
-  /* O corpo vai até a margem da página, como o menu do alto, e a foto do marco cresce */
-  .capitulo .capitulo__corpo,
-  .sumario .sumario__lista {
-    grid-column: 6 / -1;
+  .marcos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .marco {
-    grid-template-columns: 8rem minmax(0, 1fr) 14rem;
+    grid-template-columns: 5.5rem minmax(0, 1fr) 9rem;
   }
 }

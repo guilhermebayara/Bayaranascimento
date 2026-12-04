@@ -142,70 +142,10 @@
   margin-top: var(--e-5);
 }
 
-/* --- O alto do Explorar mais compacto ------------------------------------------------------------ */
-
-/* No celular, a assinatura numa linha só, como um cabeçalho de revista: "MEMÓRIAS" e os sobrenomes
-   lado a lado, com a mesma largura cada um. Continua dizendo de quem é o que está filtrado. */
-.linha__capa--compacta .assinatura {
-  width: 46%;
-  white-space: nowrap;
-}
-.linha__capa--compacta .assinatura > span {
-  display: inline-block;
-  vertical-align: baseline;
-}
-.linha__capa--compacta .assinatura__memorias {
-  padding-top: 0.2em;
-}
-.linha__capa--compacta .assinatura__sobrenomes {
-  margin: 0 0 0 0.6em;
-}
-
-/* As abas um pouco mais perto das famílias: continua o espaço entre grupos, e a primeira foto sobe */
-.linha__capa--compacta .controles__formas {
-  margin-top: var(--e-5);
-}
-
 @media (min-width: 62rem) {
   .lista__achou {
     grid-column: 3 / -1;
     grid-row: 3;
-  }
-  /* No computador: a assinatura em duas linhas de novo, menor, e as famílias sobem para a linha dela, à direita */
-  .linha__capa--compacta .assinatura {
-    grid-column: 1 / span 4;
-    width: 100%;
-  }
-  .linha__capa--compacta .assinatura > span {
-    display: block;
-  }
-  .linha__capa--compacta .assinatura__sobrenomes {
-    margin: 0.08em 0 0;
-  }
-  .linha__capa--compacta .controles__familias {
-    grid-row: 1;
-    grid-column: 5 / -1;
-    align-self: end;
-    justify-self: end;
-    margin: 0 0 var(--e-2);
-  }
-  /* No computador, as abas voltam à distância de hoje das famílias: a conta, na linha delas, fica com o
-     dobro do espaço acima (gestalt), e a primeira foto ainda sobe, porque as famílias foram para o alto */
-  .linha__capa--compacta .controles__formas {
-    grid-row: 2;
-    margin-top: var(--e-7);
-  }
-  .linha__capa--compacta .linha__conta {
-    grid-row: 2;
-  }
-  .linha__capa--compacta .controles__ferramentas {
-    grid-row: 3;
-  }
-  .linha__capa--compacta .controles__ligados {
-    grid-row: 4;
-  }
-  .linha__capa--compacta .controles__tamanho {
-    grid-row: 5;
   }
 }
 

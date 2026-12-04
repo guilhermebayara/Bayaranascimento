@@ -61,20 +61,20 @@ describe('a página, depois das observações do Gui (18/11/2026)', () => {
   const pagina = ler('src/pages/pessoas/[id]/index.astro');
   const css = ler('src/visual/telas/pessoa.css');
 
-  it('o quadro é como o painel da árvore: partes em sanfona, uma aberta por vez, "Dados" aberta e "Na árvore" fechada com um resumo', () => {
-    expect(pagina).toMatch(/<details class="quadro__secao" name="quadro-da-pessoa" open>\s*<summary>\s*<span class="quadro__nome">Dados<\/span>/);
-    expect(pagina).toMatch(/<details class="quadro__secao" name="quadro-da-pessoa">\s*<summary>\s*<span class="quadro__nome">Na árvore<\/span>\s*<span class="quadro__resumo"/);
-    expect(pagina).toContain('<span class="quadro__conta ficha suave">{resumoDaArvore}</span>');
+  it('linha C (MEM-51): sem quadro em sanfona; os dados ficam numa faixa entre fios, e "Na árvore" leva aos laços com um resumo', () => {
+    expect(pagina).not.toContain('quadro__secao');
+    expect(pagina).toMatch(/<dl class="verbete__faixa" aria-label=/);
+    expect(pagina).toMatch(/<a class="faixa__arvore" href="#lacos">/);
+    expect(pagina).toContain('<span>{resumoDaArvore}</span>');
+    expect(css).toMatch(/\.verbete__faixa \{[^}]*border-block: 1px solid var\(--fio\);/);
   });
-  it('com mouse, o quadro acompanha a rolagem e rola por dentro; no toque, nada fica preso', () => {
+  it('com mouse, a coluna da pessoa acompanha a rolagem e rola por dentro; no toque, nada fica preso', () => {
     const preso = css.slice(css.indexOf('@media (min-width: 62rem) and (hover: hover) and (pointer: fine)'));
-    expect(preso).toMatch(/position: sticky;[^}]*max-height: calc\(100vh - 2 \* var\(--e-5\)\);/);
-    // Rola por dentro só a parte aberta (QA de 18/11/2026, abaixo)
-    expect(preso).toMatch(/\.quadro__secao\[open\] \{[^}]*overflow-y: auto;/);
+    expect(preso).toMatch(/\.verbete__alto > \.verbete__coluna \{\s*position: sticky;[^}]*max-height: calc\(100vh - 2 \* var\(--e-5\)\);[^}]*overflow-y: auto;/);
     expect(css.slice(0, css.indexOf('@media (min-width: 62rem) and (hover: hover) and (pointer: fine)'))).not.toMatch(/position: sticky/);
   });
   it('"Mostrar datas" e "Como você chama" não recarregam a página (o mínimo de recarregamentos)', () => {
-    expect(pagina).toMatch(/<div class="dados__data" data-falecimento hidden=\{!p\.mostrarDatas\}>/);
+    expect(pagina).toMatch(/<div class="faixa__item" data-falecimento hidden=\{!p\.mostrarDatas\}>/);
     expect(pagina).toMatch(/falecimento\.hidden = !falecimento\.hidden;/);
     expect(pagina).toMatch(/history\.replaceState\(history\.state, '', endereco\);/);
     expect(pagina).toMatch(/<form class="como-chama__form" method="post" action="\/api\/apelidos" data-no-lugar="abertura" data-chave="como-chama">/);
@@ -92,7 +92,7 @@ describe('a página, depois das observações do Gui (18/11/2026)', () => {
     expect(css).not.toMatch(/verbete__vida--mural\s*\{\s*grid-column: 1 \/ -1/);
   });
   it('o histórico da página aparece para quem pode mudá-la', () => {
-    expect(pagina).toMatch(/\{p\.podeEditar && \(\s*<a class="acao acao--quieta" href=\{`\/pessoas\/\$\{pessoa\.id\}\/historico`\}>/);
+    expect(pagina).toMatch(/\{p\.podeEditar && \(\s*<li>\s*<a class="acao acao--quieta" href=\{`\/pessoas\/\$\{pessoa\.id\}\/historico`\}>/);
   });
 });
 
@@ -118,21 +118,20 @@ describe('os nomes da família de perto seguem "como se referir" (QA de 18/11/20
     expect(contaDaFamiliaDePerto({ pais: [ela], casais: 0, filhos: [], irmaos: [] })).toBe('1 mãe');
     expect(contaDaFamiliaDePerto({ pais: [ela, ele], casais: 1, filhos: [ela, ela], irmaos: [ele] })).toBe('2 pais, casal, 2 filhas e 1 irmão');
   });
-  it('a página usa os nomes que seguem o tratamento, e não as duas formas fixas', () => {
+  it('a página usa a conta que segue o tratamento, e não as duas formas fixas', () => {
     const pagina = readFileSync('src/pages/pessoas/[id]/index.astro', 'utf8');
     expect(pagina).not.toContain("'Irmão ou irmã'");
     expect(pagina).not.toContain("'pai ou mãe'");
-    expect(pagina).toContain("nomeDoGrupoDePerto('irmaos', irmaos)");
+    expect(pagina).toContain('contaDaFamiliaDePerto({ pais, casais: casais.length, filhos, irmaos })');
   });
 });
 
-describe('o quadro em tela baixa (decisão do Gui depois do QA de 18/11/2026)', () => {
+describe('a coluna da pessoa em tela baixa (linha C, MEM-51)', () => {
   const css = readFileSync('src/visual/telas/pessoa.css', 'utf8');
-  it('o retrato e os títulos das partes fechadas ficam à vista, e só a parte aberta rola por dentro', () => {
-    expect(css).toMatch(/\.verbete__alto\.grade > \.verbete__quadro \{\s*position: sticky;[^}]*display: flex;\s*flex-direction: column;\s*max-height: calc\(100vh - 2 \* var\(--e-5\)\);\s*\}/);
-    expect(css).toMatch(/\.verbete__quadro > \* \{\s*flex: none;\s*\}/);
-    expect(css).toMatch(/\.verbete__quadro > \.quadro__secao\[open\] \{\s*flex: 0 1 auto;\s*min-height: 0;\s*overflow-y: auto;/);
-    expect(css).toMatch(/\.verbete__quadro > \.quadro__secao\[open\] > summary \{\s*position: sticky;\s*top: 0;/);
+  it('em 1280×800, a coluna inteira rola por dentro, sem cortar as ações de baixo', () => {
+    expect(css).toMatch(/\.verbete__alto > \.verbete__coluna \{[^}]*overscroll-behavior: contain;/);
+    // A coluna é uma só no computador; no celular ela se desfaz e cada peça entra na ordem da página
+    expect(css).toMatch(/\.verbete__coluna \{\s*display: contents;/);
   });
 });
 

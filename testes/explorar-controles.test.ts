@@ -17,23 +17,26 @@ const css = ler('src/visual/telas/explorar.css');
 const troca = ler('src/lib/cliente/explorar-troca.ts');
 
 describe('cada coisa no seu lugar', () => {
-  it('as famílias em pílula, as formas de ver em abas e "Filtros" como uma ferramenta só, nessa ordem', () => {
-    const familias = controles.indexOf('class="controles__familias"');
-    const formas = controles.indexOf('class="controles__formas"');
-    const ferramentas = controles.indexOf('class="controles__ferramentas"');
-    expect(familias).toBeGreaterThan(0);
-    expect(formas).toBeGreaterThan(familias);
-    expect(ferramentas).toBeGreaterThan(formas);
-    expect(controles).toContain('<nav class="linha__opcoes linha__opcoes--etiquetas" aria-labelledby="controle-familia">');
-    expect(controles).toContain('<nav class="abas" aria-labelledby="controle-forma">');
-    // Na tela, a ordem visual é a do conceito: família, abas, filtros, fichas ligadas, conta
-    for (const [seletor, ordem] of [['.controles__familias', 1], ['.controles__formas', 2], ['.controles__ferramentas', 3], ['.controles__ligados', 4]] as const)
-      expect(css).toMatch(new RegExp(`\\${seletor} \\{\\s*order: ${ordem};`));
+  // Linha C (MEM-51, Gui, 4/12): uma fileira só, com a forma de ver num segmento, as famílias em pílulas e, à
+  // direita, a ordem, o modo TV e "Filtrar". A fileira é desenhada por comoVerHtml, a mesma peça das outras listas
+  it('a forma de ver num segmento, as famílias em pílulas e, à direita, a ordem, o modo TV e “Filtrar”, nessa ordem', () => {
+    const comoVer = html.slice(html.indexOf('export function comoVerHtml('));
+    const fileira = comoVer.slice(comoVer.indexOf('const segmento = '), comoVer.indexOf('// O cartão'));
+    expect(fileira).toMatch(/<nav class="segmento" aria-labelledby="controle-forma">/);
+    expect(fileira).toMatch(/<nav class="linha__opcoes linha__opcoes--etiquetas" aria-labelledby="controle-familia">/);
+    expect(fileira).toMatch(/\$\{segmento\}\$\{familiasNaFileira\}<div class="fileira__ferramentas">\$\{ordem\}\$\{tvHtml\}\$\{filtrar \?\? ''\}<\/div>/);
+    // O Explorar passa as famílias e o painel dos filtros; o título grande da família e as abas saíram
+    expect(controles).toMatch(/comoVerHtml\(\{[\s\S]*familias,[\s\S]*filtrar,\s*\}\)/);
+    expect(controles).not.toMatch(/class="abas"|controles__formas|controles__familias/);
   });
 
-  it('as abas ficam coladas no conteúdo, longe das famílias (proximidade)', () => {
-    expect(css).toMatch(/\.controles__formas \{\s*order: 2;\s*margin-top: var\(--e-7\);\s*border-bottom: var\(--traco\) solid var\(--tinta\);/);
-    expect(css).toMatch(/\.controles__familias \{\s*order: 1;\s*margin-top: var\(--e-3\);/);
+  it('a fileira quebra em duas linhas quando não cabe, com as ferramentas sempre à direita', () => {
+    const linha = ler('src/visual/telas/linha.css');
+    const grande = linha.slice(linha.indexOf('.fileira {', linha.indexOf('@media (min-width: 62rem)', linha.indexOf('/* --- A fileira de controles'))));
+    expect(grande).toMatch(/\.fileira \{[^}]*flex-direction: row;[^}]*flex-wrap: wrap;/);
+    expect(grande).toMatch(/\.fileira__ferramentas \{[^}]*margin-left: auto;/);
+    // O painel dos filtros abre sobre a lista, embaixo da fileira, sem empurrar nada
+    expect(grande).toMatch(/\.fileira--com-filtros \.filtros__cartao \{[^}]*position: absolute;/);
   });
 
   it('"Filtros" fechado diz quantos estão ligados, e cada ligado vira uma ficha que se desliga', () => {
@@ -49,9 +52,27 @@ describe('cada coisa no seu lugar', () => {
     expect(css).toMatch(/\.filtros__cartao \{\s*display: grid;[^}]*background: var\(--branco\);/);
   });
 
+  // Correção do Gui antes do merge da linha C (4/12): a fileira numa linha só a 1280 px
+  it('as famílias são uma pílula só na fileira, que abre "De qual família" no mesmo seletor da ordem', () => {
+    const fileira = html.slice(html.indexOf('export function comoVerHtml('), html.indexOf('// O cartão', html.indexOf('export function comoVerHtml(')));
+    expect(fileira).not.toMatch(/linha__opcoes--etiquetas" aria-labelledby="controle-familia">\$\{familias\.map\(\(o\) => opcaoHtml\(o, comTexto\(o\.nome\)\)\)\.join\(''\)\}<\/nav><\/div><\/div>/);
+    expect(fileira).toMatch(/<details class="ordenar ordenar--familia" data-menu="familia"><summary><span class="so-leitor">Família: <\/span><span class="ordenar__atual ordenar__atual--pilula"\$\{at\('data-familia', familiaEscolhida\?\.familia \?\? 'tudo'\)\}>\$\{texto\(nomeDaEscolha\)\}<\/span><\/summary>/);
+    // O mesmo texto e as mesmas opções do cartão do celular, em links (sem script, o <details> abre igual)
+    expect(fileira).toMatch(/<div class="ordenar__menu"><p class="rotulo suave" id="controle-familia">De qual família<\/p><nav class="linha__opcoes linha__opcoes--etiquetas" aria-labelledby="controle-familia">\$\{familias\.map/);
+    // A pílula diz a escolha com o mesmo nome do resumo: "Família completa", "X e Y" ou "N famílias"
+    expect(controles).toMatch(/comoVerHtml\(\{[\s\S]*?familias,\s*deQuem,/);
+    // A escolha aceita mais de uma família: só o seletor da ordem fecha a cada escolha
+    expect(troca).toContain(`link.closest<HTMLDetailsElement>('details[data-menu="ordem"]')`);
+    const regras = ler('src/visual/telas/explorar.css');
+    expect(regras).toMatch(/\.ordenar__atual--pilula \{[^}]*border-radius: var\(--raio-pilula\);[^}]*background: var\(--pastel\);/);
+    expect(regras).toMatch(/\.ordenar__atual--pilula::before \{[^}]*background: var\(--vivo\);/);
+    // As regras dos links da ordem não pegam as etiquetas das famílias
+    expect(regras).not.toMatch(/\.ordenar__menu a[ \[:{]/);
+  });
+
   it('a ordem é um seletor do sistema, com links, e não o do navegador', () => {
     expect(controles).not.toMatch(/<select/);
-    expect(controles).toMatch(/<details class="ordenar" data-menu>/);
+    expect(controles).toMatch(/<details class="ordenar" data-menu="ordem">/);
     expect(controles).toMatch(/<nav class="ordenar__menu" aria-labelledby="controle-ordem">/);
     // O filtro não desfaz a ordem: ela vai junto no formulário
     expect(controles).toContain("filtros.ordem !== ORDEM_PADRAO && `<input type=\"hidden\" name=\"ordem\"${at('value', filtros.ordem)}>`");

@@ -443,10 +443,13 @@ export function falhaDeRede(erro: unknown, online: boolean): boolean {
  * de 1958 a 2026". Sem resultado, diz "Nenhuma memória" (resposta do Gui à P38, 17/11/2026).
  */
 export function contaDoExplorar(anos: number[]): string {
-  if (anos.length === 0) return 'Nenhuma memória';
-  const primeiro = Math.min(...anos);
-  const ultimo = Math.max(...anos);
-  const quantas = `${anos.length} ${anos.length === 1 ? 'memória' : 'memórias'}`;
+  return anos.length === 0 ? 'Nenhuma memória' : contaDasMemorias(anos.length, Math.min(...anos), Math.max(...anos));
+}
+
+/** A mesma conta, a partir do total e dos dois anos das pontas (o alto de /capitulos, que não lê as memórias). */
+export function contaDasMemorias(total: number, primeiro: number | null, ultimo: number | null): string {
+  if (total === 0 || primeiro === null || ultimo === null) return 'Nenhuma memória';
+  const quantas = `${total} ${total === 1 ? 'memória' : 'memórias'}`;
   return `${quantas} · ${primeiro === ultimo ? `em ${primeiro}` : `de ${primeiro} a ${ultimo}`}`;
 }
 

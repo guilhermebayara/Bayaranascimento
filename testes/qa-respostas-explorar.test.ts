@@ -36,18 +36,21 @@ const cssDaLista = ler('src/visual/telas/lista.css');
 const memoria = (id: string, ano: number) => ({ id, ano, mes: null, dia: null, tipo: 'dia-a-dia', integrantes: [], nucleos: [], temas: [], fotos: [], relatos: 0, criadaEm: `2026-01-01T00:00:${id}` });
 
 describe('o alto do Explorar (P32, P34, P35, P37)', () => {
-  it('"Forma de ver" tem as três formas que trocam no lugar, e as outras duas são saídas', () => {
+  it('"Forma de ver" tem as três formas que trocam no lugar e Capítulos; o modo TV e o acaso não são formas', () => {
     expect([...FORMAS_NO_LUGAR, ...FORMAS_QUE_SAEM]).toEqual(FORMAS);
     expect(FORMAS_QUE_SAEM).toEqual(['tv', 'acaso']);
-    expect(controles).toMatch(/FORMAS_NO_LUGAR\.map/);
-    expect(controles).toMatch(/FORMAS_QUE_SAEM\.map[\s\S]*?class="acao acao--quieta saida"/);
-    // A saída nunca fica marcada como a forma em uso, e leva a seta
-    expect(controles.match(/class="acao acao--quieta saida"[^>]*>/)![0]).not.toMatch(/aria-current/);
-    expect(cssDaLinha).toMatch(/\.saida::after\s*\{\s*content: '→'/);
+    // Na linha C (MEM-51), as saídas soltas saíram da fileira: o modo TV fica nas ferramentas, à direita, e
+    // "Me mostre uma memória", na linha do título. No cartão do celular, os dois são linhas no fim
+    const html = ler('src/lib/explorar-html.ts');
+    expect(html).toMatch(/const FORMAS_NO_CARTAO = \[\s*\{ forma: 'linha'[^\n]*\n\s*\{ forma: 'mural'[^\n]*\n\s*\{ forma: 'lista'/);
+    expect(html).toMatch(/\.\.\.FORMAS_NO_CARTAO\.map\(\(f\) => \(\{ opcao: f\.forma,[\s\S]*?\{ nome: FORMA_DOS_CAPITULOS\.nome, href: '\/capitulos'/);
+    expect(controles).not.toMatch(/class="acao acao--quieta saida"/);
+    expect(tela).toMatch(/linha__acaso"\$\{at\('href', enderecoDoExplorar\(filtros, 'acaso'\)\)\}/);
   });
   it('no celular, as opções de um controle ficam numa linha que rola para o lado', () => {
     expect(cssDaLinha).toMatch(/\n\.controle__linha \{[^}]*overflow-x: auto/);
-    expect(controles.match(/class="controle__linha"/g)).toHaveLength(2);
+    // As formas de ver; as famílias, desde a correção do Gui de 4/12, são uma pílula só, que abre um seletor
+    expect(controles.match(/class="controle__linha"/g)).toHaveLength(1);
   });
   it('no computador, a assinatura do Explorar tem dois terços do tamanho, e só ela', () => {
     expect(cssDaLinha).toMatch(/\.linha__capa--explorar \.assinatura \{\s*width: 66\.667%/);
@@ -57,11 +60,16 @@ describe('o alto do Explorar (P32, P34, P35, P37)', () => {
     expect(tela.match(/html = `<div class="linha linha--(mural|lista)">\$\{capa\}/g)).toHaveLength(2);
   });
   it('toda opção reserva a largura do negrito', () => {
-    expect(controles.match(/class="opcao__texto"(?: data-texto=|\$\{at\('data-texto', )/g)!.length).toBeGreaterThanOrEqual(4);
+    const html = ler('src/lib/explorar-html.ts');
+    expect(html).toMatch(/const comTexto = \(nome: string\) => `<span class="opcao__texto"\$\{at\('data-texto', nome\)\}>/);
+    // O segmento das formas e as pílulas das famílias, na fileira
+    expect(html.match(/opcaoHtml\(o, comTexto\(o\.nome\)\)/g)).toHaveLength(2);
     expect(cssDaLinha).toMatch(/\.opcao__texto::after \{[^}]*content: attr\(data-texto\)[^}]*height: 0[^}]*visibility: hidden[^}]*font-weight: 600/);
   });
   it('a faixa se chama "Ir para a década" e o filtro só tem "Do ano" e "Até o ano"', () => {
-    expect(linha).toMatch(/class="decadas__nome rotulo"[^>]*>\s*Ir para a década\s*</);
+    // A linha visível "Ir para a década" saiu (MEM-50); o nome continua para o leitor de tela
+    expect(linha).toMatch(/<nav class="decadas" aria-label="Ir para a década">/);
+    expect(linha).not.toMatch(/decadas__nome/);
     expect(controles).not.toMatch(/name="decada"/);
     expect(controles).toMatch(/name="de"/);
     expect(controles).toMatch(/name="ate"/);
