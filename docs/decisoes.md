@@ -46,9 +46,9 @@ O mapa do que foi para onde na divisão de 26/11/2026 está em [`historico/mapa-
 
 ## Decidido, a construir
 
-- **Listas com “Como ver e filtrar”, Explorar e pessoa na tela grande** (linha C do canvas da navegação, Gui, 4/12; MEM-51): o botão e o cartão do Explorar em toda lista, a fileira de controles do computador, Capítulos como forma de ver e a página da pessoa sem o cartão de dados. Brief: [`briefs/linha-c.md`](briefs/linha-c.md).
-
 O que o Gui decidiu no chat e ainda não existe no site. É daqui que uma sessão do Claude Code tira o que construir. Ao terminar, o item sai desta lista e vira regra no arquivo do assunto, em `docs/regras/`. Item grande tem um brief à parte em `docs/briefs/`, e aqui fica só a linha com o resumo e o link (ver "Como o trabalho acontece", no CLAUDE.md). Ainda sem brief, a escrever antes da construção: "Administração do zero", "O mínimo de recarregamentos no site todo", "Revisão visual: movimento, detalhes e o aparelho". A lista como estava em 18/11/2026 fica em [`historico/decidido-ate-2026-11-18.md`](historico/decidido-ate-2026-11-18.md).
+
+- **Listas com “Como ver e filtrar”, Explorar e pessoa na tela grande** (linha C do canvas da navegação, Gui, 4/12; MEM-51): o botão e o cartão do Explorar em toda lista, a fileira de controles do computador, Capítulos como forma de ver e a página da pessoa sem o cartão de dados. Brief: [`briefs/linha-c.md`](briefs/linha-c.md).
 
 - **Críticas de design C1 e C2 dos fluxos de quem recebe o presente** (respostas do Gui, 22/11/2026; relatórios e esboços em `docs/critica/`). Os pontos pequenos já estão nas regras, e a exploração E3, "A memória como lugar de ler e contar", foi construída na MEM-30 ([histórico](historico/decisoes-depois-de-2026-11-17.md#mem-30-a-memória-como-lugar-de-ler-e-contar); o brief foi para [`historico/briefs/memoria-ler-e-contar.md`](historico/briefs/memoria-ler-e-contar.md)). Fica:
     - **Login no dia 25:** o Gui, a Giovanna e o Magno fazem o primeiro login no celular de cada pessoa, na festa, com o ícone na tela inicial. A página de entrada do Cloudflare Access ganha texto em português, e a sessão dura o máximo que o Access permitir sem custo. É configuração no Cloudflare, sem código, feita pelo chat.
