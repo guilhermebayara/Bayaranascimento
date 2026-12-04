@@ -685,3 +685,9 @@ Pedido do Gui em [GUI-267](https://linear.app/gui-bayara/issue/GUI-267/mem-56-fi
 - **A ação no pé:** a primeira versão deixava “Ver as N memórias” parada no pé do cartão, mas a regra do toque (só a parada do ano e a cabeça do ano ficam presas, pela banda do Safari) não permite; a ação ficou no fim do fluxo da etapa.
 - **O vão:** no celular, entre o botão e a primeira memória havia de 56 a 88 px, a soma da margem de baixo do botão (`--e-6`) com o respiro de baixo do alto (`--e-5`) ou o vão da fileira escondida e o respiro de cima de cada forma de ver (de `--e-5` a `--e-7`). Ficou `--e-6` em toda lista, medido a partir do grupo do botão.
 - **O que o pedido citava e não existia:** a regra “Mesma coisa, mesmo lugar” não está em `docs/visual.md`; valeu o que ela diz pelo nome, e o cartão continua o mesmo, nascendo da barra.
+
+## MEM-59 · Capítulos e CPU antes do dia 25 (4/12)
+
+- A referência da `homologa` foi medida antes do código, com as duas cargas AD e os quatro perfis. A lista, o capítulo e a época compartilham o sumário com o índice dos temas. Os marcos leem a primeira foto visível. Os pedidos para liberar relatos no sino leem em lote. A entrada da TV sem filtros completa só a memória do palco. O dia dos relatos, o HTML e a pontuação da busca passam pelo mesmo resultado com menos trabalho.
+- A forma anterior do SQL agregado foi preservada depois que a suíte reproduziu o limite de subconsultas no workerd do Astro. A prova dos marcos roda também nesse motor. As regras de acesso continuam nas funções existentes.
+- Em ambas as cargas, a maior contagem foi 45 consultas e o dia 25 ficou abaixo de 1,42 milhão de linhas. A repetição alternada baixou a mediana de CPU de Capítulos, e Natais, época, tema Natal, mural completo e busca de várias palavras ainda têm valores locais acima de 10 ms. A calibração de CPU e parede no Workers Observability continua pendente. [Relatório da MEM-59](../desempenho/2026-12-04-mem59.md)
