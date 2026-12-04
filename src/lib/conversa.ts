@@ -128,11 +128,13 @@ export function soAcrescentou(antes: readonly Mensagem[], depois: readonly Mensa
   return antes.every((m, i) => mesma(m, depois[i]));
 }
 
+const formatoDoDia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+
 /** O dia de um momento do SQLite (UTC), no fuso de São Paulo: "2026-12-03". */
 export function diaDe(momento: string): string {
   const data = new Date(`${momento.replace(' ', 'T')}${/Z|[+-]\d\d:?\d\d$/.test(momento) ? '' : 'Z'}`);
   if (Number.isNaN(data.getTime())) return momento.slice(0, 10);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(data);
+  return formatoDoDia.format(data);
 }
 
 /**
