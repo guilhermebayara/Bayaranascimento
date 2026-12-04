@@ -31,6 +31,13 @@
   margin-top: var(--e-5);
   padding-bottom: var(--e-5);
 }
+/* Os controles das listas de dentro (capítulo, tema e pessoa, linha C): o botão e a fileira, sem o fio nem
+   o lugar na grade da capa do Explorar. Quem os põe na página dá o respiro. */
+.controles.controles--lista {
+  margin-top: 0;
+  padding: 0;
+  border-top: 0;
+}
 .controle {
   display: grid;
 }
@@ -71,20 +78,77 @@
 .controle__linha:has(.linha__opcoes--etiquetas) {
   margin-top: var(--e-1);
 }
-/* As saídas ("Modo TV", "Me mostre uma memória"): levam a outra tela, e a seta diz isso (P34) */
-.controle__saidas {
+/* --- A fileira de controles das listas (linha C, MEM-51, Gui, 4/12) ------------------------------------
+   No Explorar, no capítulo, na época, no tema, na vida da pessoa e em /capitulos: o segmento das formas de ver à
+   esquerda, as famílias (só no Explorar) e, à direita, a ordem, o modo TV e o filtro (só no Explorar). Quando não
+   cabe numa linha (o Explorar a 1280 px), as famílias e as ferramentas descem juntas para a segunda. Sem script, aparece em toda largura, empilhada no celular. No celular com o script, ela dá lugar ao
+   botão "Como ver e filtrar" (telas/explorar.css), e o filtro só aparece aberto. */
+.fileira {
   display: flex;
-  gap: 0 var(--e-5);
-  font-size: var(--t-pequeno);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--e-3);
 }
-.saida {
+.fileira > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.fileira__ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2) var(--e-5);
+}
+.fileira .linha__opcoes {
+  gap: var(--e-2);
+}
+.fileira__tv {
   gap: 0.45em;
+  min-height: var(--toque);
+  font-size: var(--t-pequeno);
   white-space: nowrap;
 }
-.saida::after {
-  content: '→';
-  content: '→' / '';
+.fileira__tv .simbolo {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
 }
+@media (max-width: 61.99rem) {
+  html.com-troca .fileira > :not(.fileira__ferramentas),
+  html.com-troca .fileira__ferramentas > :not(.filtros),
+  html.com-troca .fileira__ferramentas:not(:has(> .filtros[open])) {
+    display: none;
+  }
+}
+@media (min-width: 62rem) {
+  .fileira {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--e-3) var(--e-6);
+  }
+  .fileira__ferramentas {
+    flex-wrap: nowrap;
+    margin-left: auto;
+  }
+  /* O painel dos filtros (só no Explorar) abre como um cartão sobre a lista, na largura da fileira, logo
+     embaixo dela: a fileira não muda de lugar, e a lista atrás acompanha cada escolha. "Ver as N memórias"
+     fecha o cartão e leva ao resultado */
+  .fileira--com-filtros {
+    position: relative;
+  }
+  .fileira--com-filtros .filtros__cartao {
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    /* acima da faixa das décadas (.parada) e do nome do trilho */
+    z-index: 7;
+    max-height: 75svh;
+    overflow-y: auto;
+    box-shadow: var(--sombra-bilhete);
+  }
+}
+
 /* Marcada, a opção fica em negrito. O texto reserva essa largura desde antes, para nenhuma opção
    mudar de lugar quando outra é marcada (P37): a cópia em negrito não aparece nem é lida. */
 .opcao__texto {
@@ -200,10 +264,6 @@
   align-items: center;
   gap: var(--e-4);
   height: var(--barra);
-}
-.decadas__nome {
-  display: none;
-  flex: none;
 }
 .decadas ul {
   /* Uma linha só, de altura fixa: é sobre ela que o ano fica parado. Com muitas décadas, a
@@ -929,11 +989,6 @@ html.pino-novo .parada__ano[data-vazia] {
   }
   .decadas__dentro {
     gap: 0;
-  }
-  .decadas__nome {
-    display: block;
-    width: var(--coluna-do-nome);
-    white-space: nowrap;
   }
   .ano {
     padding-top: var(--e-9);

@@ -169,7 +169,8 @@ describe('a página da pessoa', () => {
   // respostas P102 a P107 viraram: os áudios em "Nas palavras de" e no "No acervo" do quadro; os laços
   // quietos no fim, sempre à vista; o retrato no quadro ao lado, na cor da família
   const pagina = (ler('src/pages/pessoas/[id]/index.astro') + ler('src/lib/servidor/pagina-da-pessoa.ts'));
-  const alto = pagina.slice(pagina.indexOf('<header class="verbete__abre">'), pagina.indexOf('</header>', pagina.indexOf('<header class="verbete__abre">')));
+  // Linha C (MEM-51): o alto da pessoa é a coluna (a capa, a faixa, os números e as ações)
+  const alto = pagina.slice(pagina.indexOf('<div class="verbete__coluna">'), pagina.indexOf('class="verbete__abertura'));
 
   it('os áudios só aparecem, e só contam, os que quem olha pode ouvir (P102)', () => {
     // A conta do quadro e a lista de "Nas palavras de" saem da mesma consulta, que já filtra pelo que a pessoa vê
@@ -189,8 +190,8 @@ describe('a página da pessoa', () => {
     expect(relatos).toMatch(/r\.por = \?2 AND r\.situacao = 'publicada' AND \$\{sqlRelatoComConteudo\(\)\} AND \$\{FILTRO_PUBLICADA\}/);
     expect(relatos).toMatch(/\.filter\(\(r: Relato\) => veORelato\(r, usuario, naoVe\)\)/);
   });
-  it('o botão cheio é a memória nova; editar é texto, e a árvore mora no quadro (P104)', () => {
-    const acoes = alto.slice(alto.indexOf('<p class="verbete__acoes">'));
+  it('o botão cheio é a memória nova; editar é texto, e a árvore mora na faixa (P104)', () => {
+    const acoes = alto.slice(alto.indexOf('<div class="verbete__acoes">'));
     expect(acoes.match(/class="botao"/g)).toHaveLength(1);
     expect(acoes).toMatch(/<a class="botao" href=\{`\/nova\?com=\$\{pessoa\.id\}`\}>\s*Nova memória com \{p\.comQuem\}/);
     expect(acoes).toMatch(/<a class="acao" href=\{`\/pessoas\/\$\{pessoa\.id\}\/editar`\}>/);
@@ -199,7 +200,7 @@ describe('a página da pessoa', () => {
   it('a própria página diz "você", tem "Nova memória com você" e leva a "Sua conta" (P107)', () => {
     expect(alto).toMatch(/<Carimbo itens=\{\[p\.ehMinha && 'Você', p\.especie\]\} \/>/);
     expect(pagina).toMatch(/comQuem: ehMinha \? 'você' : chamar,/);
-    expect(alto).toMatch(/\{p\.ehMinha && \(\s*<a class="acao acao--quieta" href="\/conta">\s*Sua conta/);
+    expect(alto).toMatch(/\{p\.ehMinha && \(\s*<li>\s*<a class="acao acao--quieta" href="\/conta">\s*Sua conta/);
   });
   it('o nascimento entra no carimbo, sem rótulo (P108)', () => {
     expect(pagina).not.toMatch(/datasDeVida|quem-e__vida/);

@@ -418,7 +418,7 @@ function verOResultado(botao: HTMLElement) {
 }
 
 /**
- * "Como ver e filtrar", no celular (MEM-50, conceito B4 do Gui, 3/12). O cartão mora fora da região e recebe, a
+ * "Como ver e filtrar", no celular (MEM-50, conceito B4 do Gui, 3/12; em toda lista desde a linha C, MEM-51). O cartão mora fora da região e recebe, a
  * cada troca, o conteúdo do <template data-como-ver> dela, montado com os controles (controlesHtml). Uma escolha
  * no cartão fecha o cartão e troca a região no lugar, com o mesmo movimento dos controles: a entrada do histórico
  * que o cartão somou vira a da escolha nova, e o voltar do aparelho volta à escolha de antes num toque só.
@@ -429,7 +429,8 @@ function ligarComoVer(trocarAqui: (endereco: URL) => void, daRegiao: (endereco: 
   const corpo = cartao?.querySelector<HTMLElement>('[data-como-ver-corpo]');
   if (!cartao || !corpo) return;
   const copiar = () => {
-    const modelo = document.querySelector<HTMLTemplateElement>(`${REGIAO} template[data-como-ver]`);
+    // O modelo mora na região; em /capitulos, que não troca no lugar, mora na página
+    const modelo = document.querySelector<HTMLTemplateElement>('template[data-como-ver]');
     if (modelo) corpo.replaceChildren(modelo.content.cloneNode(true));
   };
   copiar();

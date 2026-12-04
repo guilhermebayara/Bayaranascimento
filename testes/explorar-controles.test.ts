@@ -17,23 +17,26 @@ const css = ler('src/visual/telas/explorar.css');
 const troca = ler('src/lib/cliente/explorar-troca.ts');
 
 describe('cada coisa no seu lugar', () => {
-  it('as famílias em pílula, as formas de ver em abas e "Filtros" como uma ferramenta só, nessa ordem', () => {
-    const familias = controles.indexOf('class="controles__familias"');
-    const formas = controles.indexOf('class="controles__formas"');
-    const ferramentas = controles.indexOf('class="controles__ferramentas"');
-    expect(familias).toBeGreaterThan(0);
-    expect(formas).toBeGreaterThan(familias);
-    expect(ferramentas).toBeGreaterThan(formas);
-    expect(controles).toContain('<nav class="linha__opcoes linha__opcoes--etiquetas" aria-labelledby="controle-familia">');
-    expect(controles).toContain('<nav class="abas" aria-labelledby="controle-forma">');
-    // Na tela, a ordem visual é a do conceito: família, abas, filtros, fichas ligadas, conta
-    for (const [seletor, ordem] of [['.controles__familias', 1], ['.controles__formas', 2], ['.controles__ferramentas', 3], ['.controles__ligados', 4]] as const)
-      expect(css).toMatch(new RegExp(`\\${seletor} \\{\\s*order: ${ordem};`));
+  // Linha C (MEM-51, Gui, 4/12): uma fileira só, com a forma de ver num segmento, as famílias em pílulas e, à
+  // direita, a ordem, o modo TV e "Filtrar". A fileira é desenhada por comoVerHtml, a mesma peça das outras listas
+  it('a forma de ver num segmento, as famílias em pílulas e, à direita, a ordem, o modo TV e “Filtrar”, nessa ordem', () => {
+    const comoVer = html.slice(html.indexOf('export function comoVerHtml('));
+    const fileira = comoVer.slice(comoVer.indexOf('const segmento = '), comoVer.indexOf('// O cartão'));
+    expect(fileira).toMatch(/<nav class="segmento" aria-labelledby="controle-forma">/);
+    expect(fileira).toMatch(/<nav class="linha__opcoes linha__opcoes--etiquetas" aria-labelledby="controle-familia">/);
+    expect(fileira).toMatch(/\$\{segmento\}\$\{familiasNaFileira\}<div class="fileira__ferramentas">\$\{ordem\}\$\{tvHtml\}\$\{filtrar \?\? ''\}<\/div>/);
+    // O Explorar passa as famílias e o painel dos filtros; o título grande da família e as abas saíram
+    expect(controles).toMatch(/comoVerHtml\(\{[\s\S]*familias,[\s\S]*filtrar,\s*\}\)/);
+    expect(controles).not.toMatch(/class="abas"|controles__formas|controles__familias/);
   });
 
-  it('as abas ficam coladas no conteúdo, longe das famílias (proximidade)', () => {
-    expect(css).toMatch(/\.controles__formas \{\s*order: 2;\s*margin-top: var\(--e-7\);\s*border-bottom: var\(--traco\) solid var\(--tinta\);/);
-    expect(css).toMatch(/\.controles__familias \{\s*order: 1;\s*margin-top: var\(--e-3\);/);
+  it('a fileira quebra em duas linhas quando não cabe, com as ferramentas sempre à direita', () => {
+    const linha = ler('src/visual/telas/linha.css');
+    const grande = linha.slice(linha.indexOf('.fileira {', linha.indexOf('@media (min-width: 62rem)', linha.indexOf('/* --- A fileira de controles'))));
+    expect(grande).toMatch(/\.fileira \{[^}]*flex-direction: row;[^}]*flex-wrap: wrap;/);
+    expect(grande).toMatch(/\.fileira__ferramentas \{[^}]*margin-left: auto;/);
+    // O painel dos filtros abre sobre a lista, embaixo da fileira, sem empurrar nada
+    expect(grande).toMatch(/\.fileira--com-filtros \.filtros__cartao \{[^}]*position: absolute;/);
   });
 
   it('"Filtros" fechado diz quantos estão ligados, e cada ligado vira uma ficha que se desliga', () => {

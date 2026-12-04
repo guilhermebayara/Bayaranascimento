@@ -24,17 +24,14 @@ describe('críticas C1 e C2: os pontos pequenos', () => {
     expect(tela('visual/pecas.css')).toMatch(/\.polaroid__titulo\s*\{[^}]*text-transform:\s*none/);
   });
 
-  it('Explorar no celular: as saídas ficam à vista numa linha própria, fora da fila das abas que rola', () => {
-    const css = tela('visual/telas/explorar.css');
-    const celular = css.slice(css.indexOf('@media (max-width: 61.99rem) {\n  .controles__formas {'));
-    const bloco = celular.slice(0, celular.indexOf('\n}\n'));
-    // O fio fica embaixo das abas, e só as abas rolam; as saídas ocupam a linha delas, uma linha só
-    expect(bloco).toMatch(/\.controles__formas \.controle__linha \{[^}]*flex-wrap: wrap[^}]*overflow: visible/);
-    expect(bloco).toMatch(/\.controles__formas \.abas \{[^}]*flex: 1 0 100%[^}]*border-bottom[^}]*overflow-x: auto/);
-    expect(bloco).toMatch(/\.controles__formas \.controle__saidas \{[^}]*flex: 1 0 100%/);
-    // Sem a segunda linha do esboço (escolha do Gui na E2): as saídas continuam só com o nome
-    // (os controles moram em controlesHtml, em src/lib/explorar-html.ts, desde a sessão D2)
-    expect(controlesDoExplorar()).toMatch(/<a class="acao acao--quieta saida"\$\{at\('href', enderecoDoExplorar\(filtros, f\)\)\}>\$\{texto\(NOMES_DAS_FORMAS\[f\]\)\}<\/a>/);
+  it('Explorar no celular sem script: a fileira empilhada, e só o segmento das formas rola para o lado (P32)', () => {
+    // Na linha C (MEM-51), as saídas soltas saíram: o modo TV fica nas ferramentas da fileira, e "Me mostre uma
+    // memória", na linha do título. Sem script, o segmento das formas e as famílias rolam dentro de .controle__linha
+    const comoVer = controlesDoExplorar();
+    expect(comoVer).not.toMatch(/class="acao acao--quieta saida"/);
+    const html = tela('lib/explorar-html.ts');
+    expect(html).toMatch(/<div class="fileira__formas"><p class="so-leitor" id="controle-forma">Forma de ver<\/p><div class="controle__linha"><nav class="segmento"/);
+    expect(tela('visual/telas/linha.css')).toMatch(/\.controle__linha \{[^}]*overflow-x: auto;/);
   });
 
   it('Explorar: no filtro "Quem estava junto", cada nome traz o parentesco de quem olha', () => {

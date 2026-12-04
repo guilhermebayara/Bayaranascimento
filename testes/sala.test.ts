@@ -323,8 +323,9 @@ describe('a carta e a voz na TV', () => {
     }
   });
   it('o tema e a pessoa abrem o modo TV com o filtro que o Explorar já aceita, como o capítulo, sem marcador da sala', () => {
-    expect(ler('src/pages/temas/[id].astro')).toMatch(/href=\{`\/explorar\?tema=\$\{tema\.id\}&ver=tv`\}>\s*Passar no modo TV/);
-    expect(ler('src/pages/pessoas/[id]/index.astro')).toMatch(/href=\{`\/explorar\?pessoa=\$\{pessoa\.id\}&ver=tv`\}>\s*Passar no modo TV/);
+    // Na linha C (MEM-51), o atalho é o "tv" dos controles da lista, que vira "Modo TV" e "Passar no modo TV"
+    expect(ler('src/pages/temas/[id].astro')).toMatch(/tv: publicadas > 0 \? `\/explorar\?tema=\$\{tema\.id\}&ver=tv`/);
+    expect(ler('src/pages/pessoas/[id]/index.astro')).toMatch(/tv: p\.publicadas\.length > 0 \? `\/explorar\?pessoa=\$\{pessoa\.id\}&ver=tv`/);
     for (const arquivo of ['src/pages/temas/[id].astro', 'src/pages/pessoas/[id]/index.astro']) expect(ler(arquivo), arquivo).not.toMatch(/sala=1/);
   });
   it('"Ouvir as vozes" só existe na carta da sala, e liga o mesmo som do símbolo da barra', () => {

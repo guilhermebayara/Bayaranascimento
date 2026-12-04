@@ -2,6 +2,7 @@
 // Conferências no código, para nenhuma delas voltar atrás sem querer.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { lerOrdemDaLista } from '../src/lib/explorar-html';
 import { textoEnviando } from '../src/lib/cliente/enviando';
 
 const fontes: Record<string, string> = Object.fromEntries(
@@ -103,13 +104,14 @@ describe('ação principal', () => {
     const acoesDaPessoa = pessoa.indexOf('verbete__acoes');
     expect(acoesDaPessoa).toBeGreaterThan(pessoa.indexOf('<h1'));
     expect(acoesDaPessoa).toBeLessThan(pessoa.indexOf('class="verbete__lacos miolo"'));
+    // Linha C (MEM-51): na coluna da pessoa, antes da frase de abertura
     expect(acoesDaPessoa).toBeLessThan(pessoa.indexOf('class="verbete__palavras"'));
-    // No capítulo (visual novo): depois do título, dentro da capa, antes dos capítulos de dentro e dos marcos
+    // No capítulo (linha C, MEM-51): depois do título, dentro do cabeçalho, antes dos índices e das memórias
     const capitulo = fonte('src/pages/capitulos/[id]/index.astro');
-    const acoesDoCapitulo = capitulo.indexOf('capitulo__acoes');
+    const acoesDoCapitulo = capitulo.indexOf('<p class="capitulo__acoes">');
     expect(acoesDoCapitulo).toBeGreaterThan(capitulo.indexOf('<h1'));
-    expect(acoesDoCapitulo).toBeLessThan(capitulo.indexOf('class="capitulo__corpo"'));
-    expect(acoesDoCapitulo).toBeLessThan(capitulo.indexOf('class="marcos"'));
+    expect(acoesDoCapitulo).toBeLessThan(capitulo.indexOf('<div class="capitulo__indices">'));
+    expect(acoesDoCapitulo).toBeLessThan(capitulo.indexOf('class="capitulo__memorias"'));
   });
 });
 
@@ -356,8 +358,10 @@ describe('linha do tempo', () => {
     // já na ordem: a pessoa e o tema entregam das mais recentes para as mais antigas, e os marcos do
     // capítulo seguem a mesma ordem
     expect((fonte('src/pages/pessoas/[id]/index.astro') + fonte('src/lib/servidor/pagina-da-pessoa.ts'))).toMatch(/listarMemorias\(usuario, \{ integrante: pessoa\.id(, comRascunhos: true)? \}\),[\s\S]*?todasComEla: Memoria\[\] = comEla\.reverse\(\)/);
-    expect(fonte('src/pages/temas/[id].astro')).toMatch(/listarMemorias\(usuario, \{ tema: tema\.id \}\)\)\.reverse\(\)/);
+    // Linha C (MEM-51): a ordem pode ser invertida em "Como ver e filtrar"; sem escolha, as mais recentes
+    expect(fonte('src/pages/temas/[id].astro')).toMatch(/const todasDoTema = ordem === 'antigas' \? doTema : \[\.\.\.doTema\]\.reverse\(\);/);
     expect(fonte('src/pages/capitulos/[id]/index.astro')).toContain('maisRecentesPrimeiro(memorias)');
+    expect(lerOrdemDaLista(new URLSearchParams(''))).toBe('recentes');
   });
 });
 

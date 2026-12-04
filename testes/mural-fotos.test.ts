@@ -91,7 +91,8 @@ describe('todo mural do site tem a escolha', () => {
   });
 
   it.each(paginas.slice(1))('%s mostra o seletor das fotos só no mural', (pagina) => {
-    expect(ler(pagina)).toMatch(/forma === 'mural' && <QuaisFotos/);
+    // Na linha C (MEM-51), o seletor entra nos controles da lista (controlesDaListaHtml), o mesmo do Explorar
+    expect(ler(pagina)).toMatch(/extra: forma === 'mural' \? quaisFotosHtml\(/);
   });
 
   it('no Explorar, o seletor fica nos controles do mural, e os filtros levam a escolha junto', () => {

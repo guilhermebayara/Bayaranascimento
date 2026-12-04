@@ -642,3 +642,14 @@ Brief em [`briefs/navegacao.md`](briefs/navegacao.md) ([GUI-235](https://linear.
 - **Correções do Gui olhando no iPhone (3/12, 20h).** A barra flutuante não ganhou a banda sólida do Safari, mas estava longe das barras dele: o pé caiu de 22 px para 8 px. O cartão aberto com o toque mostrava a marca do foco no primeiro item; agora o foco fica no próprio cartão e só o teclado leva ao primeiro item. “Como ver e filtrar” estava colado na faixa de décadas e ganhou o vão de um grupo para o outro. No alto do celular, o nome “Memórias” ao lado do monograma saiu: o monograma basta.
 - **O levantamento** do celular e do computador, com as capturas em `docs/visual/levantamento-celular/`, ficou no relatório da sessão, para o chat fazer os conceitos.
 
+
+## MEM-51: listas com “Como ver e filtrar”, Explorar e pessoa na tela grande (4/12)
+
+Brief em [`briefs/linha-c.md`](briefs/linha-c.md) ([GUI-246](https://linear.app/gui-bayara/issue/GUI-246/mem-51-listas-com-como-ver-e-filtrar-explorar-e-pessoa-na-tela-grande)), com a linha C do canvas da navegação, aprovada inteira pelo Gui em 4/12. Continua a MEM-50.
+
+- **As listas de dentro de outras páginas** ([`regras/capitulos.md`](../regras/capitulos.md)). O capítulo, a época, o tema e “Sua vida em memórias” trocaram as linhas de “Forma de ver” pelo botão e o cartão do Explorar no celular e pela fileira no computador, com a ordem (mais recentes ou mais antigas) e o modo TV. O que mudou: a capa do capítulo e a coluna do tema, paradas com o mouse desde 19/11, deixaram de ficar paradas e de rolar por dentro, porque as memórias saíram da coluna e ocupam a largura toda embaixo do cabeçalho; a versão de coluna da lista (`linha--coluna`) saiu. “Quem aparece” foi para o fim do capítulo, com o link “Ver quem aparece” no cabeçalho.
+- **O Explorar no computador** ([`regras/explorar.md`](../regras/explorar.md)): a fileira com o segmento, as famílias, a ordem, o modo TV e “Filtrar”; as abas (`.abas`) viraram o segmento (`.segmento`). “Me mostre uma memória” foi para a linha do título.
+- **Capítulos como forma de ver**: a fila de abas no alto de `/capitulos`, cortada na borda no celular, saiu.
+- **A página da pessoa** ([`regras/pessoa.md`](../regras/pessoa.md)): o quadro em sanfona (de 18/11) saiu. No lugar, a capa na cor da família, a faixa entre fios, os números numa linha e as ações; no computador, a coluna da esquerda parada com o mouse. O pedaço da árvore que o quadro abria saiu: a família de perto está inteira em “Família e laços”, e “Na árvore” leva até lá.
+- **Defeitos corrigidos junto:** o título do tema partia no meio da palavra em 1280 px (agora encolhe, `titulo-que-cabe`) e os números da pessoa encostavam em “Na árvore”.
+- **Fora do pedido:** o teste das páginas do histórico (`testes/mem7-paginas.test.ts`) dependia da data do dia no aviso de alterações; a data passou a ser trocada por um marcador antes da comparação.
