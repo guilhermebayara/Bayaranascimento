@@ -668,6 +668,13 @@ Brief em [`briefs/cuidar-do-acervo.md`](briefs/cuidar-do-acervo.md) ([GUI-257](h
 - **Na construção:** "Só na produção", fora da produção, quebrava em duas linhas no número grande; virou "Nenhuma", com "Só a produção faz a cópia mensal" embaixo.
 
 
+## MEM-55: a barra no site salvo na tela inicial do iPhone (4/12)
+
+- **O defeito** (Gui, 4/12, [GUI-266](https://linear.app/gui-bayara/issue/GUI-266/mem-55-a-barra-de-baixo-no-site-salvo-na-tela-inicial-do-iphone)): aberto pelo ícone salvo na tela inicial, os cantos de baixo da barra quase encostavam na borda curva da tela. No Safari estava certo.
+- **A causa:** o viewport não tinha `viewport-fit=cover`, e sem ele `env(safe-area-inset-bottom)` vale zero. Na tela inicial não há a barra do Safari para guardar o vão, e a barra ficava a 8 px do fim físico da tela.
+- **A correção:** o `cover` entra só no modo da tela inicial, por script, para o Safari continuar exatamente como estava; o `--barra-pe` desse modo vem da área segura. A soma da área segura saiu das regras da barra, dos cartões e dos formulários, porque no Safari ela já valia zero.
+- **As medidas:** a referência foi a barra do Instagram no iOS 26, numa captura do Gui (iPhone Pro Max): uns 24 pt dos lados, uns 26 pt do fim, uns 63 pt de alto, cápsula. A nossa passou de 12 px dos lados e canto de 28 px para 20 px (a margem da página no celular) e canto de 36 px, a metade da altura; o pé, na tela inicial, ficou em uns 22 px. A altura (72 px) ficou, porque cada item tem o ícone e a palavra.
+
 
 ## MEM-56: os filtros dentro de “Como ver e filtrar” e o vão abaixo dele (4/12)
 

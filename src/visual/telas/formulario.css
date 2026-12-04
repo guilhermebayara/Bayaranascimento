@@ -2944,10 +2944,10 @@
    script de Pagina.astro mede (antes dele, a de uma barra de uma linha) */
 html:has(.pagina-de-formulario .barra-de-acoes) {
   --barra-de-acoes: 4.5rem;
-  scroll-padding-bottom: calc(var(--barra-de-acoes) + var(--barra-pe) + env(safe-area-inset-bottom, 0px) + var(--e-5));
+  scroll-padding-bottom: calc(var(--barra-de-acoes) + var(--barra-pe) + var(--e-5));
 }
 html:has(.pagina-de-formulario .barra-de-acoes) .rodape {
-  padding-bottom: calc(var(--barra-de-acoes) + var(--barra-pe) + env(safe-area-inset-bottom, 0px) + var(--e-4));
+  padding-bottom: calc(var(--barra-de-acoes) + var(--barra-pe) + var(--e-4));
 }
 
 /* --- O bloco na cor do tipo de momento (MEM-43, e desde a MEM-50 também na memória nova e no rascunho) ----
