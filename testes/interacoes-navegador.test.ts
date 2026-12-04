@@ -27,6 +27,11 @@ describe.skipIf(!base)('interações no navegador', () => {
       await lupa.click();
       await folha.waitFor({ state: 'visible' });
 
+      await pagina.context().addCookies([{ name: 'como', value: 'giovanna', url: base }]);
+      await pagina.goto(new URL('/explorar?q=apartamento+novo', base).href);
+      expect(await pagina.locator('main a[href="/memorias/2024-ceia-so-nossa"]').count()).toBeGreaterThan(0);
+      expect(await pagina.locator('main a[href="/memorias/1992-chegada-do-gui"]').count()).toBe(0);
+
       for (const caminho of ['/explorar?ver=tv', '/explorar?ver=tv&sala=1']) {
         expect((await pagina.goto(new URL(caminho, base).href))?.status()).toBe(200);
         expect(await pagina.locator('[data-passo]').count()).toBeGreaterThan(0);
