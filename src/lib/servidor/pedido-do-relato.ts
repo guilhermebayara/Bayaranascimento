@@ -68,10 +68,10 @@ export async function pedidosDosRelatos(quemOlha: Usuario, pedidos: { relatoId: 
   const porId = new Map(relatos.map((r) => [r.id, r]));
   for (const { relatoId, publico } of pedidos) {
     const relato = porId.get(relatoId);
-    if (!relato) continue;
+    if (!relato?.soParaNucleos) continue;
     const texto = relato.texto.trim();
     const comeco = texto ? trechoDoRelato(texto) : primeiras.get(relato.id)!;
-    const paraQuem = paraQuemPassouAVer(comoPublicoAntigo(relato.publicoConhecido ?? relato.soParaNucleos!), publico, nucleos);
+    const paraQuem = paraQuemPassouAVer(comoPublicoAntigo(relato.publicoConhecido ?? relato.soParaNucleos), publico, nucleos);
     const ids = await quemPassaALer(relato, publico, quemOlha);
     const nomes = ids.map(nome).sort((a, b) => a.localeCompare(b, 'pt-BR'));
     saida.set(relatoId, { comeco, paraQuem, acao: `Liberar para ${paraQuem}`, leitores: nomes.length ? listaCurta(nomes) : '' });

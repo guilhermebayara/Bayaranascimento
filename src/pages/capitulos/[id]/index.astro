@@ -107,7 +107,7 @@ const cor = cores.get(capitulo.id);
 // A ordem (linha C, MEM-51): das mais recentes, o padrão, ou das mais antigas. O número não muda com ela.
 const ordem = lerOrdemDaLista(Astro.url.searchParams);
 const naOrdem = <T,>(lista: T[]) => (ordem === 'antigas' ? [...lista].reverse() : lista);
-const marcos = naOrdem(maisRecentesPrimeiro(daPagina.marcos).map((m, i, lista) => ({ m, numero: lista.length - i })));
+const marcos = naOrdem(maisRecentesPrimeiro(memorias).map((m, i, lista) => ({ m, numero: lista.length - i })));
 const digitos = Math.max(2, String(marcos.length).length);
 
 const fotosDoMural = lerFotosDoMural(Astro.url.searchParams);

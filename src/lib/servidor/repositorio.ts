@@ -1222,10 +1222,8 @@ async function agregadosDosCapitulos(usuario: Usuario, capitulos: Capitulo[]) {
     cs AS MATERIALIZED (SELECT json_extract(value, '$.capitulo') AS dados, json_extract(value, '$.capitulo.id') AS id,
       json_extract(value, '$.capitulo.modo') AS modo, json_extract(value, '$.filhos') AS filhos,
       json_extract(value, '$.dentro') AS dentro, json_extract(value, '$.epoca') AS epoca FROM json_each(?2)),
-    vistas AS MATERIALIZED (SELECT m.id, m.ano, m.mes, m.dia, m.criada_em, m.rowid, m.situacao
-      FROM memorias m WHERE ${FILTRO_VISIVEL}),
     visiveis AS MATERIALIZED (SELECT m.id, m.ano, m.mes, m.dia, m.criada_em, m.rowid AS desempate,
-      ROW_NUMBER() OVER (ORDER BY ${ORDEM_INVERSA}) - 1 AS posicao FROM vistas m WHERE m.situacao = 'publicada'),
+      ROW_NUMBER() OVER (ORDER BY ${ORDEM_INVERSA}) - 1 AS posicao FROM memorias m WHERE ${FILTRO_PUBLICADA}),
     vinculadas AS MATERIALIZED (
       SELECT DISTINCT c.id AS capitulo, m.id FROM cs c JOIN capitulo_memorias cm ON cm.capitulo_id = c.id
       JOIN visiveis m ON m.id = cm.memoria_id WHERE ${sqlMemoriaDoCapitulo('m','c.dados',"'[]'",'reunido','cm')}),
@@ -1247,9 +1245,9 @@ async function agregadosDosCapitulos(usuario: Usuario, capitulos: Capitulo[]) {
         AND ${sqlMemoriaDoCapitulo('m', `json_set(c.dados, '$.pessoas', json('[]'), '$.familias', json('[]'))`, "'[]'",'epoca')}),
     pontas AS (SELECT capitulo, MIN(posicao) AS primeira, MAX(posicao) AS ultima FROM faixas GROUP BY capitulo HAVING MAX(tem_trilho)),
     -- A conta do alto de /capitulos, a mesma da linha do tempo do Explorar sem filtro: na mesma leitura
-    conta AS (SELECT COUNT(*) AS total, MIN(ano) AS primeiro, MAX(ano) AS ultimo FROM vistas)
+    vistas AS (SELECT COUNT(*) AS total, MIN(m.ano) AS primeiro, MAX(m.ano) AS ultimo FROM memorias m WHERE ${FILTRO_VISIVEL})
     SELECT c.id AS capitulo, COALESCE(r.n,0) AS n, r.inicio, r.fim, p.primeira, p.ultima, t.total, t.primeiro, t.ultimo
-      FROM conta t LEFT JOIN cs c ON 1 LEFT JOIN resumos r ON r.capitulo = c.id LEFT JOIN pontas p ON p.capitulo = c.id`)
+      FROM vistas t LEFT JOIN cs c ON 1 LEFT JOIN resumos r ON r.capitulo = c.id LEFT JOIN pontas p ON p.capitulo = c.id`)
     .bind(...valores).all<{ capitulo: string | null; n: number; inicio: string | null; fim: string | null; primeira: number | null; ultima: number | null; total: number; primeiro: number | null; ultimo: number | null }>();
   const trechos = capitulos.flatMap((c) => {
     const r = results.find((r) => r.capitulo === c.id)!;
