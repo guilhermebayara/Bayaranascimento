@@ -147,6 +147,11 @@ describe.skipIf(!comSqlite)('a cópia do acervo em partes', async () => {
     expect((await pedir(`/api/copia?tabela=${encodeURIComponent('integrantes" --')}`)).status).toBe(404);
     expect((await pedir(`/api/copia?tabela=${encodeURIComponent('integrantes; DELETE FROM integrantes')}`)).status).toBe(404);
     expect((await pedir('/api/copia?tabela=sqlite_master')).status).toBe(404);
+    for (const tabela of ['marca_da_copia', 'reservas_das_copias', 'busca_indice', 'busca_indice_data', '_cf_mem58']) {
+      const resposta = await pedir(`/api/copia?tabela=${tabela}`);
+      expect(resposta.status, tabela).toBe(404);
+      expect(JSON.parse(resposta.texto)).toEqual({ erro: 'A parte pedida não existe.' });
+    }
     expect((await pedir('/api/copia?tabela=envios&depois=1 OR 1=1')).status).toBe(400);
     expect((await pedir('/api/copia?tabela=envios&depois=')).status).toBe(400);
     expect(banco.sqlite.prepare('SELECT COUNT(*) AS n FROM integrantes').get()).not.toEqual({ n: 0 });
