@@ -65,14 +65,17 @@ import { simbolo, type IdDoSimbolo } from '../visual/simbolos';
 
 // --- O texto do HTML ------------------------------------------------------------------------------------
 
+const entidadesHtml: Readonly<Record<string, string>> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' };
+const entidadeHtml = (caractere: string) => entidadesHtml[caractere];
+
 /** O texto como conteúdo de um elemento. */
-export const texto = (valor: unknown): string => String(valor ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const texto = (valor: unknown): string => String(valor ?? '').replace(/[&<>]/g, entidadeHtml);
 
 /** Um atributo: sem valor (undefined, null, false), não sai; com true, sai sem valor; senão, entre aspas. */
 export function at(nome: string, valor: unknown): string {
   if (valor === undefined || valor === null || valor === false) return '';
   if (valor === true) return ` ${nome}`;
-  return ` ${nome}="${String(valor).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}"`;
+  return ` ${nome}="${String(valor).replace(/[&"<>]/g, entidadeHtml)}"`;
 }
 
 const juntos = (partes: (string | false | null | undefined)[]) => partes.filter(Boolean).join('');

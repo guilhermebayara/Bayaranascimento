@@ -209,9 +209,11 @@ export function passa(m: MemoriaDoExplorar, f: Filtros, ctx: Contexto): boolean 
   return true;
 }
 
-const pelaData = (a: MemoriaDoExplorar, b: MemoriaDoExplorar) => a.ano - b.ano || (a.mes ?? 0) - (b.mes ?? 0) || (a.dia ?? 0) - (b.dia ?? 0) || a.criadaEm.localeCompare(b.criadaEm);
+type MemoriaParaOrdenar = Pick<MemoriaDoExplorar, 'ano' | 'mes' | 'dia' | 'criadaEm' | 'relatos'>;
 
-export function ordenar<M extends MemoriaDoExplorar>(memorias: M[], ordem: Ordem): M[] {
+const pelaData = (a: MemoriaParaOrdenar, b: MemoriaParaOrdenar) => a.ano - b.ano || (a.mes ?? 0) - (b.mes ?? 0) || (a.dia ?? 0) - (b.dia ?? 0) || a.criadaEm.localeCompare(b.criadaEm);
+
+export function ordenar<M extends MemoriaParaOrdenar>(memorias: M[], ordem: Ordem): M[] {
   const copia = [...memorias];
   switch (ordem) {
     case 'antigas':

@@ -6,9 +6,9 @@
 // Os nomes seguem a visibilidade de quem olha: quem está em pessoasQueONaoVe não entra nem no nome nem na
 // conta ("e mais N"), para a frase não denunciar quem a pessoa não vê.
 import { paraQuemPassouAVer, comoPublicoAntigo } from './avisos';
-import { estaNoPublicoDoRelato, type Publico, type Usuario } from './permissoes';
+import { estaNoPublicoDoRelato, podeLiberarRelato, type Publico, type Usuario } from './permissoes';
 import { alcanca } from './quem-ve';
-import { listarIntegrantes, listarMensagensDosRelatos, listarNucleos, obterMemoria, obterRelatoPorId, pessoasQueONaoVe } from './repositorio';
+import { listarIntegrantes, listarMensagensDosRelatos, listarNucleos, pessoasQueONaoVe, relatosDosPedidosDeLiberacao } from './repositorio';
 import { resumoDaMensagem } from '../conversa';
 import { jaFaleceu } from '../datas';
 import { listaCurta, trechoDoRelato } from '../visual';
@@ -47,20 +47,30 @@ export async function quemPassaALer(relato: { registradoPor: string; soParaNucle
 export async function pedidosDosRelatos(quemOlha: Usuario, pedidos: { relatoId: number; publico: Publico }[]): Promise<Map<number, PedidoDoRelato>> {
   const saida = new Map<number, PedidoDoRelato>();
   if (pedidos.length === 0) return saida;
+  // A própria leitura exige que a memória continue visível ao registrador, sem completar seus anexos.
+  const relatos = (await relatosDosPedidosDeLiberacao(quemOlha, pedidos.map((p) => p.relatoId)))
+    .filter((r) => !r.descartadoEm && podeLiberarRelato(quemOlha, r).ok);
+  if (relatos.length === 0) return saida;
+  const semTexto = relatos.filter((r) => !r.texto.trim());
   const [nucleos, integrantes] = await Promise.all([listarNucleos(), listarIntegrantes()]);
+  const primeiras = new Map<number, string>();
+  // A leitura de mensagens leva até 100 ids por vez, pelo limite de parâmetros do D1.
+  for (let i = 0; i < semTexto.length; i += 100) {
+    const mensagens = await listarMensagensDosRelatos(semTexto.slice(i, i + 100));
+    for (const [id, lista] of mensagens) {
+      primeiras.set(id, resumoDaMensagem(lista[0] ?? { tipo: 'texto', texto: '' }));
+    }
+  }
   const nome = (id: string) => {
     const i = integrantes.find((x) => x.id === id);
     return i?.apelido ?? i?.nome ?? id;
   };
+  const porId = new Map(relatos.map((r) => [r.id, r]));
   for (const { relatoId, publico } of pedidos) {
-    const relato = await obterRelatoPorId(relatoId);
-    // Só quem registrou lê o pedido do próprio relato, e só de relato que não foi descartado, numa memória que
-    // quem registrou ainda vê (fora da lixeira). A função confere sozinha, sem depender da tela que a chama
-    // (fila da revisão AA2, 23/11/2026)
-    if (!relato || relato.registradoPor !== quemOlha.pessoa || !relato.soParaNucleos || relato.descartadoEm) continue;
-    if (!(await obterMemoria(quemOlha, relato.memoriaId))) continue;
+    const relato = porId.get(relatoId);
+    if (!relato?.soParaNucleos) continue;
     const texto = relato.texto.trim();
-    const comeco = texto ? trechoDoRelato(texto) : resumoDaMensagem((await listarMensagensDosRelatos([relato])).get(relato.id)?.[0] ?? { tipo: 'texto', texto: '' });
+    const comeco = texto ? trechoDoRelato(texto) : primeiras.get(relato.id)!;
     const paraQuem = paraQuemPassouAVer(comoPublicoAntigo(relato.publicoConhecido ?? relato.soParaNucleos), publico, nucleos);
     const ids = await quemPassaALer(relato, publico, quemOlha);
     const nomes = ids.map(nome).sort((a, b) => a.localeCompare(b, 'pt-BR'));

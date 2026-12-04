@@ -689,3 +689,9 @@ Pedido do Gui em [GUI-267](https://linear.app/gui-bayara/issue/GUI-267/mem-56-fi
 ## MEM-58: guardas e testes que leem o código
 
 4/12/2026. A guarda da produção passa a compartilhar leituras e a árvore do código. Os casos de recusa continuam documentados por prova. A TV, a árvore e o histórico ganham provas de comportamento, e o histórico mantém a prova textual para revisão de outra família. A parte da cópia valida só a tabela pedida, e as rotas reais passam a provar a retirada e a disputa de áudio. [Relatório da MEM-58](qa/2026-12-04-mem58.md)
+
+## MEM-59 · Capítulos e CPU antes do dia 25 (4/12)
+
+- A referência da `homologa` foi medida antes do código, com as duas cargas AD e os quatro perfis. A lista, o capítulo e a época compartilham o sumário com o índice dos temas. Os marcos leem a primeira foto visível. Os pedidos para liberar relatos no sino leem em lote. A entrada da TV sem filtros completa só a memória do palco. O dia dos relatos, o HTML e a pontuação da busca passam pelo mesmo resultado com menos trabalho.
+- A forma anterior do SQL agregado foi preservada depois que a suíte reproduziu o limite de subconsultas no workerd do Astro. A prova dos marcos roda também nesse motor. As regras de acesso continuam nas funções existentes.
+- Em ambas as cargas, a maior contagem foi 45 consultas e o dia 25 ficou abaixo de 1,42 milhão de linhas. A repetição alternada baixou a mediana de CPU de Capítulos, e Natais, época, tema Natal, mural completo e busca de várias palavras ainda têm valores locais acima de 10 ms. A calibração de CPU e parede no Workers Observability continua pendente. [Relatório da MEM-59](../desempenho/2026-12-04-mem59.md)

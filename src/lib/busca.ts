@@ -94,23 +94,24 @@ export function acha(termo: string, palavra: string): boolean {
   return palavra.startsWith(termo) || singular(palavra).startsWith(singular(termo));
 }
 
+const TROCAS_DO_SINGULAR: [RegExp, string][] = [
+  [/ais$/, 'al'],
+  [/eis$/, 'el'],
+  [/ois$/, 'ol'],
+  [/uis$/, 'ul'],
+  [/(oes|aes)$/, 'ao'],
+  [/ns$/, 'm'],
+  [/([rsz])es$/, '$1'],
+  [/s$/, ''],
+];
+
 /**
  * O singular simples, para "natal" achar o capítulo "Natais" e "casamentos" achar "Casamento". Só as
  * terminações mais comuns do português; o que não reconhece fica como está.
  */
 export function singular(palavra: string): string {
   if (palavra.length <= 3) return palavra;
-  const trocas: [RegExp, string][] = [
-    [/ais$/, 'al'],
-    [/eis$/, 'el'],
-    [/ois$/, 'ol'],
-    [/uis$/, 'ul'],
-    [/(oes|aes)$/, 'ao'],
-    [/ns$/, 'm'],
-    [/([rsz])es$/, '$1'],
-    [/s$/, ''],
-  ];
-  for (const [de, para] of trocas) if (de.test(palavra)) return palavra.replace(de, para);
+  for (const [de, para] of TROCAS_DO_SINGULAR) if (de.test(palavra)) return palavra.replace(de, para);
   return palavra;
 }
 
@@ -183,27 +184,30 @@ export function acharNaMemoria(doc: DocumentoDaBusca, procurados: string[]): Ach
   if (procurados.length === 0) return undefined;
   let pontos = 0;
   const motivos = new Map<string, Motivo>();
+  let textosOrdenados: TextoDaBusca[] | undefined;
   for (const termo of procurados) {
     let melhor: { campo: Campo; motivo?: Motivo } | undefined;
-    const tentar = (campo: Campo, ok: boolean, motivo?: () => Motivo) => {
-      if (ok && (!melhor || PESOS[campo] > PESOS[melhor.campo])) melhor = { campo, motivo: motivo?.() };
+    const tentar = (campo: Campo, aceita: () => boolean, motivo?: () => Motivo) => {
+      if ((!melhor || PESOS[campo] > PESOS[melhor.campo]) && aceita()) melhor = { campo, motivo: motivo?.() };
     };
-    tentar('titulo', achaEmAlgum(termo, [doc.titulo]));
+    tentar('titulo', () => achaEmAlgum(termo, [doc.titulo]));
     for (const p of doc.pessoas) {
-      const pelaPessoa = achaEmAlgum(termo, [p.nome, ...p.outrosNomes]) || (p.parentesco !== undefined && palavrasDoParentesco(p.parentesco).some((w) => acha(termo, w)));
-      tentar('pessoa', pelaPessoa, () => ({ campo: 'pessoa', nome: p.nome, parentesco: p.parentesco }));
+      tentar('pessoa', () => achaEmAlgum(termo, [p.nome, ...p.outrosNomes])
+        || (p.parentesco !== undefined && palavrasDoParentesco(p.parentesco).some((w) => acha(termo, w))),
+      () => ({ campo: 'pessoa', nome: p.nome, parentesco: p.parentesco }));
     }
-    tentar('lugar', achaEmAlgum(termo, [doc.lugar]), () => ({ campo: 'lugar', texto: doc.lugar! }));
-    for (const c of doc.capitulos) tentar('capitulo', achaEmAlgum(termo, [c]), () => ({ campo: 'capitulo', texto: c }));
-    for (const t of doc.temas) tentar('tema', achaEmAlgum(termo, [t]), () => ({ campo: 'tema', texto: t }));
-    tentar('tipo', achaEmAlgum(termo, [doc.tipo]), () => ({ campo: 'tipo', texto: doc.tipo! }));
-    tentar('ano', /^\d{4}$/.test(termo) && String(doc.ano) === termo);
+    tentar('lugar', () => achaEmAlgum(termo, [doc.lugar]), () => ({ campo: 'lugar', texto: doc.lugar! }));
+    for (const c of doc.capitulos) tentar('capitulo', () => achaEmAlgum(termo, [c]), () => ({ campo: 'capitulo', texto: c }));
+    for (const t of doc.temas) tentar('tema', () => achaEmAlgum(termo, [t]), () => ({ campo: 'tema', texto: t }));
+    tentar('tipo', () => achaEmAlgum(termo, [doc.tipo]), () => ({ campo: 'tipo', texto: doc.tipo! }));
+    tentar('ano', () => /^\d{4}$/.test(termo) && String(doc.ano) === termo);
     if (!melhor || PESOS[melhor.campo] < PESOS.legenda) {
       // Só vale ler os textos quando nada de mais peso achou a palavra; a legenda pesa mais que o relato
-      for (const t of [...doc.textos].sort((a, b) => PESOS[b.campo] - PESOS[a.campo])) {
+      textosOrdenados ??= [...doc.textos].sort((a, b) => PESOS[b.campo] - PESOS[a.campo]);
+      for (const t of textosOrdenados) {
         const onde = achaNoTexto(termo, t.texto);
         if (onde) {
-          tentar(t.campo, true, () => ({ campo: t.campo, por: t.por, trecho: trechoEmVolta(t.texto, onde.inicio, onde.fim) }));
+          tentar(t.campo, () => true, () => ({ campo: t.campo, por: t.por, trecho: trechoEmVolta(t.texto, onde.inicio, onde.fim) }));
           break;
         }
       }
