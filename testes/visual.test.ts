@@ -314,7 +314,7 @@ describe('conceito', () => {
     expect(css).toMatch(/\.decadas\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--pastel\) \d+%, var\(--papel\)\)/);
     // Os filtros são um formulário comum e as outras escolhas, a ordem inclusive, são links: tudo
     // funciona sem script e fica no endereço
-    expect(controles).toMatch(/<form class="filtros__cartao" method="get" action="\/explorar"/);
+    expect(controles).toMatch(/<form class="\$\{classe\}" method="get" action="\/explorar" \$\{marca\}>/);
     expect(controles).toMatch(/href: para\(\{ \.\.\.filtros, ordem: o \}\)/);
     expect(controles).toMatch(/const opcaoHtml = [\s\S]*?<a\$\{at\('class', classe\)\}\$\{at\('href', o\.href\)\}/);
     expect(controles).not.toMatch(/<select/);

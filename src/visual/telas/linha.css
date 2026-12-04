@@ -82,7 +82,7 @@
    No Explorar, no capítulo, na época, no tema, na vida da pessoa e em /capitulos: o segmento das formas de ver à
    esquerda, as famílias (só no Explorar) e, à direita, a ordem, o modo TV e o filtro (só no Explorar). Quando não
    cabe numa linha (o Explorar a 1280 px), as famílias e as ferramentas descem juntas para a segunda. Sem script, aparece em toda largura, empilhada no celular. No celular com o script, ela dá lugar ao
-   botão "Como ver e filtrar" (telas/explorar.css), e o filtro só aparece aberto. */
+   botão "Como ver e filtrar" (telas/explorar.css), inteira: os filtros moram numa etapa do cartão (Gui, 4/12). */
 .fileira {
   display: flex;
   flex-direction: column;
@@ -114,9 +114,7 @@
   height: 1.25em;
 }
 @media (max-width: 61.99rem) {
-  html.com-troca .fileira > :not(.fileira__ferramentas),
-  html.com-troca .fileira__ferramentas > :not(.filtros),
-  html.com-troca .fileira__ferramentas:not(:has(> .filtros[open])) {
+  html.com-troca .fileira {
     display: none;
   }
 }

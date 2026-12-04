@@ -1647,7 +1647,7 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
     gap: var(--e-3);
     width: 100%;
     min-height: 4rem;
-    margin-block: var(--e-4) var(--e-6);
+    margin-block: var(--e-4) 0;
     padding: var(--e-2) var(--e-4) var(--e-2) var(--e-2);
     border: 1px solid var(--fio);
     border-radius: var(--raio-barra);
@@ -1661,6 +1661,31 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
   }
   html.com-troca .como-ver:active {
     scale: 0.99;
+  }
+  /* O vão abaixo do botão (Gui, 4/12: estava exagerado). A margem do botão somava com o respiro do alto da
+     página, com a fileira vazia e com o respiro de cima de cada forma de ver. Agora o grupo do botão (ele, as
+     fichas dos filtros ligados e o tamanho das fotos do mural, a --e-2) termina a --e-6 do que vem depois, igual
+     em toda lista que usa a peça; quem vem depois começa sem respiro próprio. */
+  html.com-troca :is(.linha__capa--explorar, .capitulo__memorias-abre, .vida__abre) > .controles {
+    gap: var(--e-2);
+    padding-bottom: var(--e-6);
+  }
+  html.com-troca :is(.linha__capa--explorar, .capitulo__memorias-abre, .vida__abre) > .controles > :not(.como-ver) {
+    margin-top: 0;
+  }
+  html.com-troca .linha__capa--explorar {
+    padding-bottom: 0;
+  }
+  html.com-troca .linha__capa--explorar ~ :is(.lista, .mural, .sumario),
+  html.com-troca .linha__capa--explorar ~ .linha__trilho:not(:has(.decadas)) > .ano:first-of-type,
+  html.com-troca .capitulo__memorias-abre ~ .capitulo__explorar > :is(.lista, .mural),
+  html.com-troca :is(.capitulo__memorias-abre, .vida__abre) ~ .linha > .linha__trilho > .ano:first-of-type,
+  html.com-troca .vida__abre ~ .linha > .mural {
+    padding-top: 0;
+  }
+  html.com-troca .capitulo__memorias-abre ~ .marcos,
+  html.com-troca .vida__abre ~ .vida {
+    margin-top: 0;
   }
 }
 .como-ver__icone,
@@ -1704,10 +1729,16 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
 /* O cartão: as partes, cada uma com o nome em mono colado nela. A escolha de agora tem a marca do item ativo
    da barra (a pílula amarela com o contorno de tinta), e não depende só da cor */
 .como-ver__corpo {
-  display: grid;
-  gap: var(--e-5);
   /* A primeira parte se afasta do título do cartão: o nome dela fica colado no que nomeia */
   margin-top: var(--e-5);
+}
+/* Duas etapas no mesmo cartão (Gui, 4/12): as formas de ver e, onde a lista tem filtro, os filtros. Uma por vez */
+.como-ver__etapa {
+  display: grid;
+  gap: var(--e-5);
+}
+.como-ver__etapa[hidden] {
+  display: none;
 }
 .como-ver__parte {
   display: grid;
@@ -1802,6 +1833,51 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
   font-family: var(--mono);
   font-size: var(--t-ficha);
   color: var(--tinta-suave);
+}
+/* A etapa dos filtros: "Voltar" no alto, na pílula do "Fechar", com o nome da etapa ao lado; depois o formulário
+   do painel "Filtrar", sem o papel dele, porque o papel é o do cartão; no fim, a ação que leva às memórias, com a
+   conta. Nada fica preso no toque além do combinado (testes/visual.test.ts): a ação vem depois dos grupos, e a barra
+   continua na base do cartão. */
+.como-ver__etapa-alto {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+}
+.como-ver__etapa-nome {
+  margin: 0;
+  font: 600 var(--t-corpo) / 1.2 var(--grotesca);
+  font-variation-settings: normal;
+  letter-spacing: normal;
+}
+.como-ver__etapa-nome:focus {
+  outline: none;
+}
+.como-ver__filtros.filtros__cartao {
+  gap: var(--e-5);
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+/* A ação na largura toda e "Limpar filtros" logo embaixo, no centro: ao lado, não caberia com uma conta de dois ou
+   três dígitos, e o lugar dela mudaria com o número */
+.como-ver__filtros .filtros__acoes {
+  justify-content: center;
+  gap: 0;
+}
+.como-ver__filtros .filtros__acoes > :is(.botao, span) {
+  flex: 1 0 100%;
+}
+.como-ver__filtros .filtros__acoes span.so-com-troca {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+}
+.como-ver__filtros .filtros__acoes .acao {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--toque);
 }
 /* O foco do teclado acompanha os cantos redondos (o foco de base, em base.css, quadra os cantos) */
 html .como-ver:focus-visible,

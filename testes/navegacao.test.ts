@@ -155,7 +155,9 @@ describe('o que o Gui corrigiu no iPhone', () => {
     expect(cartoes).toMatch(/if \(porToque\) \{[^}]*alvo\.tabIndex = -1;\s*alvo\.focus\(\{ preventScroll: true \}\);/);
     expect(cartoes).toContain('volta?.focus({ focusVisible: !quemAbriu?.porToque } as FocusOptions);');
     expect(css).toMatch(/\.cartao-nav:focus \{\s*outline: none;\s*\}/);
-    expect(troca).toContain('abrirOsFiltros(evento.detail > 0);');
+    // A etapa dos filtros também: o foco volta à linha sem marca quando a pessoa tocou (Gui, 4/12)
+    expect(troca).toContain('const porToque = evento.detail > 0;');
+    expect(troca).toContain('linha?.focus({ preventScroll: true, focusVisible: !porToque } as FocusOptions);');
   });
   it('no celular, o monograma sozinho; o nome volta no computador', () => {
     expect(css).toMatch(/\.topo__nome \{\s*display: none;/);
@@ -163,6 +165,8 @@ describe('o que o Gui corrigiu no iPhone', () => {
     expect(topo).toMatch(/<a class="topo__marca" href="\/" aria-label="Memórias Bayara e Bracarense, página inicial">/);
   });
   it('“Como ver e filtrar” fica no grupo do título, com o dobro do vão antes das décadas', () => {
-    expect(ler('src/visual/telas/explorar.css')).toMatch(/html\.com-troca \.como-ver \{[^}]*margin-block: var\(--e-4\) var\(--e-6\);/);
+    // O vão de baixo é do grupo do botão, e não do botão (Gui, 4/12): ver testes/como-ver.test.ts, "O vão abaixo"
+    expect(ler('src/visual/telas/explorar.css')).toMatch(/html\.com-troca \.como-ver \{[^}]*margin-block: var\(--e-4\) 0;/);
+    expect(ler('src/visual/telas/explorar.css')).toMatch(/html\.com-troca :is\(\.linha__capa--explorar, \.capitulo__memorias-abre, \.vida__abre\) > \.controles \{\s*gap: var\(--e-2\);\s*padding-bottom: var\(--e-6\);/);
   });
 });
