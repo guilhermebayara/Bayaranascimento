@@ -218,7 +218,7 @@
   position: fixed;
   left: var(--barra-lado);
   right: var(--barra-lado);
-  bottom: calc(var(--barra-pe) + env(safe-area-inset-bottom, 0px));
+  bottom: var(--barra-pe);
   z-index: 5;
   max-width: 32rem;
   margin-inline: auto;
@@ -233,10 +233,27 @@
   }
 }
 
+/* O site salvo na tela inicial do iPhone (MEM-55, Gui, 4/12). Lá não existe a barra do Safari guardando o
+   vão, e a página vai até o fim físico da tela: o esqueleto (Visual.astro) põe a classe tela-inicial e o
+   viewport-fit=cover só nesse modo, e a área segura passa a valer. O pé da barra fica igual aos lados, e
+   sobe junto com a área segura do aparelho, menos o espaço do traço do gesto de início: a barra fica acima
+   dele, a uns 22 px do fim, e o canto dela acompanha a curva da tela. No Safari, nada disso vale, e o pé
+   continua o de antes (Gui, 3/12). */
+html.tela-inicial {
+  --barra-pe: max(var(--barra-lado), calc(env(safe-area-inset-bottom, 0px) - var(--e-3)));
+}
+/* O relógio e os ícones do alto, e a câmera de lado, com o aparelho deitado, nunca cobrem a página */
+html.tela-inicial body {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+html.tela-inicial :is(.galeria, .folha-busca) {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 /* Os cartões da navegação: no celular, o Família nasce da barra, embaixo, e a barra fica na base dele;
    o sino e o Você descem do alto, do lado do retrato. Todos com as margens da barra. */
 .cartao-nav {
-  inset: auto var(--barra-lado) calc(var(--barra-pe) + env(safe-area-inset-bottom, 0px));
+  inset: auto var(--barra-lado) var(--barra-pe);
   max-height: calc(100dvh - var(--barra-pe) - var(--e-7));
 }
 /* Aberto com o toque, o foco fica no próprio cartão (cartoes.ts), sem marca */

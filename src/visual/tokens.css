@@ -254,13 +254,15 @@
 
   /* A barra que flutua embaixo, no celular e nos formulários (MEM-50, Gui, 3/12): não encosta nas bordas
      da tela. Sem encostar, o Safari do iPhone não desenha a banda sólida atrás dela (conferido pelo Gui, 3/12).
-     O pé é curto porque o Safari já guarda um vão acima da barra dele (Gui, 3/12: estava longe demais) */
-  --barra-lado: 0.75rem;
+     O pé é curto porque o Safari já guarda um vão acima da barra dele (Gui, 3/12: estava longe demais).
+     Os lados ficam na margem da página do celular, e o canto é a metade da altura: a barra de navegação é
+     uma cápsula, e o canto dela acompanha a curva da tela do iPhone (MEM-55, Gui, 4/12) */
+  --barra-lado: 1.25rem;
   --barra-pe: 0.5rem;
   --barra-altura: 4.5rem;
-  --raio-barra: 1.75rem;
+  --raio-barra: 2.25rem;
   /* O que a página guarda no fim para a barra não cobrir nada */
-  --barra-reserva: calc(var(--barra-altura) + var(--barra-pe) + env(safe-area-inset-bottom, 0px) + var(--e-4));
+  --barra-reserva: calc(var(--barra-altura) + var(--barra-pe) + var(--e-4));
 
   /* Sombra da foto pousada no papel: curta e quente, sem halo cinza */
   --sombra-foto: 0 1px 1px rgb(70 44 16 / 0.07), 0 6px 14px -4px rgb(70 44 16 / 0.16), 0 22px 44px -18px rgb(70 44 16 / 0.3);
