@@ -150,8 +150,8 @@ for (const problema of cascatasPerigosas(banco)) falhar(`src/lib/servidor/banco.
 // do pedido. As regras estão em scripts/simulador-de-data.mjs, com teste em testes/sala.test.ts.
 for (const problema of problemasDoSimuladorDeData(ler, versionados)) falhar(problema);
 
-// 15. A consulta da busca só usa as regras de quem vê de quem-ve.ts.
-somar(problemasDaBusca(ler));
+// 15. Os controles, a escolha de busca em cada chamada e a privacidade da consulta.
+somar(problemasDaBusca(ler, versionados));
 
 // 16. Os formulários que gravam a cada passo (MEM-24): nada do que era só da exploração (a troca de proposta, o
 // simulador da linha de estado, a tela sem script simulada, a linha do capítulo e do laço) chega ao site, e a

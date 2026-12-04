@@ -1,5 +1,5 @@
-// Regra 15 da guarda da produção: a privacidade na busca (testes/guarda-busca.test.ts).
-// A presença da busca e o efeito de q na TV são conferidos com o acervo e no navegador.
+// Regra 15 da guarda da produção: controles, filtros explícitos e privacidade na busca.
+// As verificações de fonte rodam sem servidor, com provas em testes/guarda-busca.test.ts.
 // - src/lib/servidor/busca.ts não escreve SQL de quem vê o quê à mão. Desde a AC3 (src/lib/servidor/quem-ve.ts,
 //   "consulta nova que precisa de quem vê o quê usa o fragmento de lá"), a regra entra no SQL só por um fragmento
 //   importado de quem-ve.ts (`${sqlVeMemoria(...)}`, `${sqlVeORelato(...)}`); qualquer outra interpolação sql…
@@ -10,9 +10,38 @@
 
 const SO_CODIGO = (texto) => texto.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-/** Os problemas da regra 15 no caminho de quem vê. */
-export function problemasDaBusca(ler) {
+/** As chamadas de soFiltrosConhecidos(...) de um texto, com o objeto dos conhecidos. */
+function chamadasDeSoFiltros(texto) {
+  const chamadas = [];
+  const re = /soFiltrosConhecidos\(/g;
+  let m;
+  while ((m = re.exec(texto))) {
+    // A chamada vai até o parêntese que fecha a de abertura
+    let nivel = 1;
+    let i = m.index + m[0].length;
+    for (; i < texto.length && nivel > 0; i++) {
+      if (texto[i] === '(') nivel++;
+      else if (texto[i] === ')') nivel--;
+    }
+    chamadas.push(texto.slice(m.index, i));
+  }
+  return chamadas.filter((c) => !/^soFiltrosConhecidos\(f: Filtros/.test(c));
+}
+
+/** Os problemas da regra 15 nas fontes do site. */
+export function problemasDaBusca(ler, arquivos) {
   const problemas = [];
+  const visual = SO_CODIGO(ler('src/layouts/Visual.astro'));
+  if (!/const comBusca = !palco;/.test(visual)) problemas.push('src/layouts/Visual.astro: a lupa e a folha só existem fora do modo TV (const comBusca = !palco).');
+  if (!/\bcomBusca && \(\s*<a class="topo__procurar"/.test(visual)) problemas.push('src/layouts/Visual.astro: a lupa do topo só aparece com comBusca.');
+  if (!/\bcomBusca && caminho !== '\/busca' && \(\s*<dialog class="folha-busca"/.test(visual)) problemas.push('src/layouts/Visual.astro: a folha da busca só existe com comBusca e fora de /busca.');
+
+  for (const arquivo of arquivos.filter((a) => /^src\/.*\.(ts|astro)$/.test(a) && a !== 'src/lib/explorar.ts')) {
+    for (const chamada of chamadasDeSoFiltros(SO_CODIGO(ler(arquivo)))) {
+      if (!/\bbusca:/.test(chamada)) problemas.push(`${arquivo}: soFiltrosConhecidos sem dizer se a busca existe ali (busca: true ou false).`);
+    }
+  }
+
   const busca = SO_CODIGO(ler('src/lib/servidor/busca.ts'));
   const sqls = [...busca.matchAll(/`([^`]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^`]*)`/g)].map((m) => m[1]);
   const VISIBILIDADE = /FILTRO_VISIVEL|FILTRO_SEM_LIXEIRA|\bvisibilidade\b|\bnucleo_membros\b|\bmemoria_nucleos\b|\bso_para_nucleos\b|\bregistrado_por\s*(?:=|<>|IN)|\bsituacao\s*(?:=|<>|IN)|\bexcluida_em\s+IS|\bremovid[ao]_em\s+IS|\bdescartado_em\b/i;

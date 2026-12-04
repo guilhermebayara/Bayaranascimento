@@ -1,17 +1,38 @@
-// A regra 15 da guarda da produção recusa SQL próprio de quem vê na busca.
+// A regra 15 vigia os controles, a escolha de busca dos filtros e quem vê os resultados.
 import { describe, expect, it } from 'vitest';
 import { problemasDaBusca } from '../scripts/busca.mjs';
 
 const fs = 'node:fs';
 const { readFileSync } = (await import(/* @vite-ignore */ fs)) as { readFileSync: (caminho: string, codificacao: string) => string };
-const BUSCA = 'src/lib/servidor/busca.ts';
-const deVerdade = { [BUSCA]: readFileSync(BUSCA, 'utf8') };
+const VISUAL = 'src/layouts/Visual.astro';
+const EXPLORAR = 'src/lib/explorar-tela.ts';
+const ARQUIVOS = [VISUAL, EXPLORAR, 'src/lib/servidor/tv.ts', 'src/lib/servidor/busca.ts'];
+const deVerdade = Object.fromEntries(ARQUIVOS.map((arquivo) => [arquivo, readFileSync(arquivo, 'utf8')]));
 const problemas = (troca: Record<string, (texto: string) => string> = {}) =>
-  problemasDaBusca(() => troca[BUSCA]?.(deVerdade[BUSCA]) ?? deVerdade[BUSCA]) as string[];
+  problemasDaBusca((arquivo: string) => troca[arquivo]?.(deVerdade[arquivo]!) ?? deVerdade[arquivo]!, ARQUIVOS) as string[];
 
 describe('a guarda da busca (regra 15)', () => {
   it('o site de hoje passa', () => {
     expect(problemas()).toEqual([]);
+  });
+
+  it('a guarda recusa mostrar os controles de busca no palco', () => {
+    expect(problemas({ [VISUAL]: (texto) => texto.replace('const comBusca = !palco;', 'const comBusca = true;') }).join()).toContain('fora do modo TV');
+  });
+
+  it('a guarda recusa a lupa fora da condição de busca', () => {
+    expect(problemas({ [VISUAL]: (texto) => texto.replace(/comBusca && \(\s*<a class="topo__procurar"/, '(\n<a class="topo__procurar"') }).join()).toContain('a lupa do topo');
+  });
+
+  it('a guarda recusa a folha fora da condição de busca ou repetida em /busca', () => {
+    expect(problemas({ [VISUAL]: (texto) => texto.replace("comBusca && caminho !== '/busca' && (", "caminho !== '/busca' && (") }).join()).toContain('a folha da busca');
+    expect(problemas({ [VISUAL]: (texto) => texto.replace("comBusca && caminho !== '/busca' && (", 'comBusca && (') }).join()).toContain('fora de /busca');
+  });
+
+  it('a guarda recusa chamada a soFiltrosConhecidos sem a escolha de busca', () => {
+    expect(problemas({ [EXPLORAR]: (texto) => texto.replace('    busca: true,\n', '') })).toEqual([
+      expect.stringContaining(`${EXPLORAR}: soFiltrosConhecidos sem dizer`),
+    ]);
   });
 
   it('SQL de quem vê o quê escrito à mão na consulta da busca é recusado; ler a coluna para o código decidir, não', () => {

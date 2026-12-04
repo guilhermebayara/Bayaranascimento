@@ -1,7 +1,7 @@
-# O GitHub roda só a gestalt, e só no PR para a main e por disparo manual (aba Actions, "Run workflow").
+# O GitHub roda a gestalt e as interações no navegador, no PR para a main e por disparo manual.
 # A guarda da produção e os testes já rodam no build do Cloudflare (npm run build chama o prebuild) em
 # todo push: se falharem, nada é publicado e a versão anterior continua no ar. O GitHub não repete esse
-# trabalho. Nos PRs para a homologa, a gestalt é a que a sessão roda na própria máquina antes de cada push.
+# trabalho. Nos PRs para a homologa, este workflow não dispara.
 # O motivo: o repositório vira privado depois de 10/12/2026, e no plano gratuito a cota mensal de Actions
 # é uma só para todos os repositórios privados da conta, sem proteção de branch. A estimativa era de 800 a
 # 1.300 minutos por mês antes e de 50 a 70 depois (decisão do Gui, 20/11/2026).
@@ -61,3 +61,7 @@ jobs:
           npm run fotos-de-exemplo -- http://localhost:4321
       - name: Gestalt em 390 e 1280 px
         run: npm run gestalt
+      - name: Interações no navegador
+        env:
+          INTERACOES_SERVIDOR: http://localhost:4321
+        run: npx vitest run testes/interacoes-navegador.test.ts
