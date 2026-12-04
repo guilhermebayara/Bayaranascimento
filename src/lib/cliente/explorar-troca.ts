@@ -422,26 +422,124 @@ function verOResultado(botao: HTMLElement) {
  * cada troca, o conteúdo do <template data-como-ver> dela, montado com os controles (controlesHtml). Uma escolha
  * no cartão fecha o cartão e troca a região no lugar, com o mesmo movimento dos controles: a entrada do histórico
  * que o cartão somou vira a da escolha nova, e o voltar do aparelho volta à escolha de antes num toque só.
- * "Filtrar por pessoa, tipo ou lugar" fecha o cartão e abre os filtros de sempre, no alto da página.
+ *
+ * Tudo o que o cartão oferece acontece dentro dele (Gui, 4/12). "Filtrar por pessoa, tipo ou lugar" troca o
+ * conteúdo do mesmo cartão pela etapa dos filtros, com "Voltar" no alto e, embaixo, a ação que leva às memórias,
+ * com a conta. Cada escolha vale na hora, como no painel "Filtrar" da fileira: a região troca atrás do cartão, e
+ * cada filtro soma uma entrada no histórico, com a do cartão sempre por cima. Assim o "Fechar", o Esc, o toque fora
+ * e o voltar do aparelho fecham o cartão sem desfazer nada e sem sair da página; depois, o voltar desfaz um filtro
+ * por vez. A etapa não soma entrada própria: o voltar do aparelho fecha o cartão, como em todo cartão.
  */
+type Etapa = 'ver' | 'filtros';
+
 function ligarComoVer(trocarAqui: (endereco: URL) => void, daRegiao: (endereco: URL) => boolean) {
   const cartao = document.querySelector<HTMLDialogElement>('dialog[data-cartao="como-ver"]');
   const corpo = cartao?.querySelector<HTMLElement>('[data-como-ver-corpo]');
   if (!cartao || !corpo) return;
+  // Com o cartão aberto, a página embaixo fica inerte, e a voz dela não chega ao leitor de tela: o cartão tem a dele
+  const voz = document.createElement('p');
+  voz.className = 'so-leitor';
+  voz.setAttribute('aria-live', 'polite');
+  corpo.after(voz);
+
+  let etapa: Etapa = 'ver';
+  // O que recebe o foco quando o conteúdo novo chega, depois de uma escolha na etapa dos filtros
+  let focoDepois: string | null = null;
+  const titulo = () => corpo.querySelector<HTMLElement>('#como-ver-filtros');
+  const mostrar = () => {
+    for (const parte of corpo.querySelectorAll<HTMLElement>('[data-etapa]')) parte.hidden = parte.dataset.etapa !== etapa;
+  };
+  const grupos = () => [...corpo.querySelectorAll<HTMLDetailsElement>('[data-etapa="filtros"] details')];
+
   const copiar = () => {
     // O modelo mora na região; em /capitulos, que não troca no lugar, mora na página
     const modelo = document.querySelector<HTMLTemplateElement>('template[data-como-ver]');
-    if (modelo) corpo.replaceChildren(modelo.content.cloneNode(true));
+    if (!modelo) return;
+    // Na etapa dos filtros, o cartão continua onde a pessoa estava: os grupos abertos e a rolagem
+    const abertos = grupos().map((d) => d.open);
+    const rolagem = cartao.scrollTop;
+    corpo.replaceChildren(modelo.content.cloneNode(true));
+    if (!cartao.open || !corpo.querySelector('[data-etapa="filtros"]')) etapa = 'ver';
+    mostrar();
+    if (!cartao.open || etapa !== 'filtros') return;
+    grupos().forEach((d, i) => {
+      if (abertos[i] !== undefined) d.open = abertos[i]!;
+    });
+    cartao.scrollTop = rolagem;
+    const foco = focoDepois ? corpo.querySelector<HTMLElement>(focoDepois) : null;
+    (foco ?? titulo())?.focus({ preventScroll: true });
+    focoDepois = null;
+    // A conta nova, a mesma do alto da lista ("12 memórias · de 1990 a 2025")
+    const conta = document.querySelector(`${REGIAO} .linha__conta`)?.textContent?.trim();
+    if (conta) voz.textContent = conta;
   };
   copiar();
   document.addEventListener('explorar:trocou', copiar);
 
-  const abrirOsFiltros = (porToque: boolean) => {
-    const filtros = document.querySelector<HTMLDetailsElement>(`${REGIAO} .controles details.filtros`);
-    if (!filtros) return;
-    filtros.open = true;
-    filtros.scrollIntoView({ block: 'start', behavior: calmo() ? 'instant' : 'smooth' });
-    filtros.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true, focusVisible: !porToque } as FocusOptions);
+  /** Troca a etapa no mesmo cartão. O foco vai ao título da etapa ou volta à linha que levou a ela. */
+  const irPara = (nova: Etapa, porToque: boolean) => {
+    etapa = nova;
+    mostrar();
+    voz.textContent = '';
+    if (nova === 'filtros') {
+      cartao.scrollTop = 0;
+      titulo()?.focus({ preventScroll: true });
+      return;
+    }
+    const linha = corpo.querySelector<HTMLElement>('[data-abrir-filtros]');
+    linha?.scrollIntoView({ block: 'nearest' });
+    linha?.focus({ preventScroll: true, focusVisible: !porToque } as FocusOptions);
+  };
+  // Aberto de novo, o cartão começa nas formas de ver
+  cartao.addEventListener('close', () => {
+    if (etapa === 'ver') return;
+    etapa = 'ver';
+    mostrar();
+  });
+
+  /** Uma escolha na etapa dos filtros: a entrada do cartão vira a da escolha, e uma nova, do cartão, vai por cima. */
+  const filtrarAqui = (endereco: URL, foco: string | null) => {
+    if (!daRegiao(endereco)) return location.assign(endereco);
+    const estado = (history.state as Record<string, unknown> | null) ?? {};
+    if (estado['cartao-da-navegacao'] === true) {
+      history.replaceState({ explorar: true }, '', endereco);
+      history.pushState({ ...estado, explorar: true }, '', endereco);
+    } else history.pushState({ explorar: true }, '', endereco);
+    focoDepois = foco;
+    trocarAqui(endereco);
+  };
+  const doFormulario = (alvo: EventTarget | null) => (alvo instanceof Element ? alvo.closest<HTMLFormElement>('[data-filtros-do-cartao]') : null);
+  corpo.addEventListener('change', (evento) => {
+    const formulario = doFormulario(evento.target);
+    const campo = evento.target;
+    if (!formulario || !(campo instanceof HTMLInputElement || campo instanceof HTMLSelectElement)) return;
+    // Ano escrito pela metade ainda não é filtro
+    if (campo instanceof HTMLInputElement && campo.type === 'text' && campo.value && !campo.checkValidity()) return;
+    const marcavel = campo instanceof HTMLInputElement && (campo.type === 'checkbox' || campo.type === 'radio');
+    filtrarAqui(enderecoDoFormulario(formulario), `[data-filtros-do-cartao] [name="${CSS.escape(campo.name)}"]${marcavel ? `[value="${CSS.escape(campo.value)}"]` : ''}`);
+  });
+  corpo.addEventListener('submit', (evento) => {
+    const formulario = doFormulario(evento.target);
+    if (!formulario) return;
+    evento.preventDefault();
+    const campo = document.activeElement instanceof HTMLInputElement && formulario.contains(document.activeElement) ? document.activeElement : null;
+    filtrarAqui(enderecoDoFormulario(formulario), campo ? `[data-filtros-do-cartao] [name="${CSS.escape(campo.name)}"]` : null);
+  });
+
+  /** "Ver as N memórias": fecha o cartão e leva ao começo do resultado, depois que o voltar do cartão terminar. */
+  const verAsMemorias = () => {
+    let feito = false;
+    const ir = () => {
+      if (feito) return;
+      feito = true;
+      const resultado = document.querySelector<HTMLElement>(`${REGIAO} [data-resultado]`);
+      if (!resultado) return;
+      resultado.scrollIntoView({ block: 'start' });
+      resultado.querySelector<HTMLElement>('.entrada__titulo a, .lista__linha, .mural__foto a')?.focus({ preventScroll: true });
+    };
+    addEventListener('popstate', ir, { once: true });
+    setTimeout(ir, 400);
+    cartao.close();
   };
 
   // Na captura: o cartão tem o comportamento próprio para os links dele (src/lib/cliente/cartoes.ts)
@@ -450,21 +548,23 @@ function ligarComoVer(trocarAqui: (endereco: URL) => void, daRegiao: (endereco: 
     (evento) => {
       if (!cartao.open || !(evento.target instanceof Element) || !cartao.contains(evento.target)) return;
       if (evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
-      if (evento.target.closest('[data-abrir-filtros]')) {
+      // detail 0 é o clique do teclado (Enter ou espaço); o toque e o mouse contam pelo menos 1
+      const porToque = evento.detail > 0;
+      const passo = evento.target.closest('[data-abrir-filtros], [data-voltar-ao-ver], [data-ver-resultado]');
+      if (passo) {
         evento.preventDefault();
         evento.stopPropagation();
-        // O cartão tira a entrada dele do histórico; os filtros abrem quando o voltar terminar, para a rolagem
-        // que o navegador devolve não passar por cima
-        let feito = false;
-        const abrir = () => {
-          if (feito) return;
-          feito = true;
-          abrirOsFiltros(evento.detail > 0);
-        };
-        addEventListener('popstate', abrir, { once: true });
-        setTimeout(abrir, 400);
-        cartao.close();
-        return;
+        if (passo.matches('[data-ver-resultado]')) return verAsMemorias();
+        return irPara(passo.matches('[data-abrir-filtros]') ? 'filtros' : 'ver', porToque);
+      }
+      // "Limpar filtros", na etapa dos filtros: mais uma escolha, que fica no cartão
+      const limpar = evento.target.closest<HTMLAnchorElement>('[data-etapa="filtros"] a[href]');
+      if (limpar) {
+        evento.preventDefault();
+        evento.stopPropagation();
+        const endereco = new URL(limpar.href);
+        endereco.hash = '';
+        return filtrarAqui(endereco, null);
       }
       const link = evento.target.closest<HTMLAnchorElement>('a[data-opcao][href]');
       if (!link) return;
@@ -486,6 +586,13 @@ function ligarComoVer(trocarAqui: (endereco: URL) => void, daRegiao: (endereco: 
     },
     { capture: true },
   );
+}
+
+/** O endereço que um formulário dos filtros pede: só com o que foi escolhido, porque campo vazio não vai junto. */
+function enderecoDoFormulario(formulario: HTMLFormElement): URL {
+  const endereco = new URL(formulario.action);
+  for (const [nome, valor] of new FormData(formulario)) if (nome !== 'tamanho' && typeof valor === 'string' && valor.trim()) endereco.searchParams.append(nome, valor.trim());
+  return endereco;
 }
 
 /** Liga a troca sem recarregar: os links dos controles, o formulário dos filtros e o histórico. */
@@ -567,12 +674,6 @@ export function ligarTroca() {
     if (dela.right > caixa.right) linha.scrollLeft += dela.right - caixa.right + 16;
     else if (dela.left < caixa.left) linha.scrollLeft -= caixa.left - dela.left + 16;
   });
-  const enderecoDoFormulario = (formulario: HTMLFormElement) => {
-    // O endereço fica só com o que foi escolhido: campo vazio não vai junto
-    const endereco = new URL(formulario.action);
-    for (const [nome, valor] of new FormData(formulario)) if (nome !== 'tamanho' && typeof valor === 'string' && valor.trim()) endereco.searchParams.append(nome, valor.trim());
-    return endereco;
-  };
   const doFormulario = (alvo: EventTarget | null) => (alvo instanceof Element ? alvo.closest<HTMLFormElement>(`${REGIAO} [data-filtros]`) : null);
 
   document.addEventListener('change', (evento) => {

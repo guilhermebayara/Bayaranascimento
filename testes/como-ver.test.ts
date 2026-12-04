@@ -44,10 +44,12 @@ describe('o botão “Como ver e filtrar”', () => {
     expect(html).toMatch(/recentes: 'Mais recentes', antigas: 'Mais antigas'/);
     expect(controles).toMatch(/'Família completa'/);
   });
-  it('só aparece no celular e com o script; no lugar dele sai a fileira, menos os filtros abertos', () => {
+  it('só aparece no celular e com o script; no lugar dele sai a fileira inteira, filtros inclusive (Gui, 4/12)', () => {
     expect(css).toMatch(/\.como-ver \{\s*display: none;/);
     expect(css).toMatch(/@media \(max-width: 61\.99rem\) \{[\s\S]*html\.com-troca \.como-ver \{\s*display: flex;/);
-    expect(linhaCss).toMatch(/html\.com-troca \.fileira > :not\(\.fileira__ferramentas\),\s*html\.com-troca \.fileira__ferramentas > :not\(\.filtros\),\s*html\.com-troca \.fileira__ferramentas:not\(:has\(> \.filtros\[open\]\)\) \{\s*display: none;/);
+    expect(linhaCss).toMatch(/@media \(max-width: 61\.99rem\) \{\s*html\.com-troca \.fileira \{\s*display: none;\s*\}\s*\}/);
+    // O painel da página não abre mais pelo cartão: os filtros moram numa etapa dele
+    expect(linhaCss).not.toMatch(/\.filtros\[open\]\)\)/);
   });
   it('fala a língua da barra: o branco, o fio, a sombra do bilhete e os cantos da barra', () => {
     const regra = css.slice(css.indexOf('html.com-troca .como-ver {'), css.indexOf('}', css.indexOf('html.com-troca .como-ver {')));
@@ -65,8 +67,8 @@ describe('o cartão “Como ver e filtrar”', () => {
     expect(barra).toMatch(/noCartao === 'memorias' \? \(\s*<ItemDaBarra href="\/explorar" simbolo="memorias" palavra="Memórias" atual="true" data-fechar-cartao \/>/);
   });
   it('as partes, nesta ordem: Como ver, De qual família, Em que ordem e, no fim, as linhas', () => {
-    const cartao = html.slice(html.indexOf('const cartao = `'), html.indexOf('\n', html.indexOf('const cartao = `')));
-    expect(cartao).toMatch(/\$\{texto\(rotulo\)\}<\/h3>[\s\S]*\$\{familiasNoCartao\}\$\{ordensNoCartao\}\$\{mais\}/);
+    const ver = html.slice(html.indexOf('const ver = `'), html.indexOf('\n', html.indexOf('const ver = `')));
+    expect(ver).toMatch(/\$\{texto\(rotulo\)\}<\/h3>[\s\S]*\$\{familiasNoCartao\}\$\{ordensNoCartao\}\$\{mais\}`;$/);
     expect(comoVer).toMatch(/De qual família<\/h3>/);
     expect(comoVer).toMatch(/Em que ordem<\/h3>/);
   });
@@ -96,9 +98,81 @@ describe('a troca pelo cartão', () => {
     expect(troca).toMatch(/history\.replaceState\(\{ explorar: true \}, '', endereco\)/);
     expect(troca).toMatch(/ligarComoVer\(\(endereco\) => trocar\(endereco, \{ empurrar: false, foco: '\.como-ver' \}\), daRegiao\);/);
   });
-  it('“Filtrar” fecha o cartão e abre os filtros de hoje, na página', () => {
-    expect(troca).toMatch(/evento\.target\.closest\('\[data-abrir-filtros\]'\)/);
-    expect(troca).toMatch(/details\.filtros`\);[\s\S]*filtros\.open = true;/);
+});
+
+// Tudo o que o cartão oferece acontece dentro dele (Gui, 4/12, MEM-56): "Filtrar por pessoa, tipo ou lugar" era a
+// única linha que fechava o cartão e abria outro painel na página. Agora troca o conteúdo do mesmo cartão.
+describe('a etapa dos filtros, dentro do cartão', () => {
+  const ligar = troca.slice(troca.indexOf('function ligarComoVer('), troca.indexOf('/** O endereço que um formulário dos filtros pede'));
+  it('o cartão tem duas etapas, uma por vez: as formas de ver e, onde a lista tem filtro, os filtros', () => {
+    expect(comoVer).toMatch(/const cartao = `<div class="como-ver__etapa" data-etapa="ver">\$\{ver\}<\/div>\$\{etapaDosFiltros\}`;/);
+    expect(comoVer).toMatch(/<section class="como-ver__etapa" data-etapa="filtros" aria-labelledby="como-ver-filtros" hidden>/);
+    expect(css).toMatch(/\.como-ver__etapa\[hidden\] \{\s*display: none;/);
+    // Onde o cartão não tem filtro (o capítulo, o tema, a pessoa e /capitulos), não há a segunda etapa
+    expect(comoVer).toMatch(/const etapaDosFiltros = filtrosNoCartao\s*\?/);
+    expect(html.slice(html.indexOf('export function controlesDaListaHtml('))).not.toMatch(/filtrosNoCartao/);
+  });
+  it('a linha troca a etapa; não fecha o cartão nem abre o painel da página', () => {
+    expect(comoVer).toMatch(/<button class="como-ver__linha" type="button" data-abrir-filtros>\$\{linha\(l\)\}<\/button>/);
+    expect(ligar).toMatch(/return irPara\(passo\.matches\('\[data-abrir-filtros\]'\) \? 'filtros' : 'ver', porToque\);/);
+    expect(troca).not.toMatch(/abrirOsFiltros|filtros\.open = true/);
+  });
+  it('"Voltar" no alto, na pílula do "Fechar", com o nome da etapa; o foco vai ao nome e volta à linha', () => {
+    expect(comoVer).toMatch(/<button class="cartao-nav__fechar" type="button" data-voltar-ao-ver>\$\{simboloHtml\('voltar'\)\}Voltar<\/button><h3 class="como-ver__etapa-nome" id="como-ver-filtros" tabindex="-1">Filtrar<\/h3>/);
+    expect(ligar).toMatch(/if \(nova === 'filtros'\) \{\s*cartao\.scrollTop = 0;\s*titulo\(\)\?\.focus\(\{ preventScroll: true \}\);/);
+    expect(ligar).toMatch(/const linha = corpo\.querySelector<HTMLElement>\('\[data-abrir-filtros\]'\);/);
+  });
+  it('os filtros são o mesmo formulário do painel da fileira, sem o papel dele, e a ação com a conta vem no fim', () => {
+    expect(controles).toMatch(/filtrosNoCartao: formulario\('filtros__cartao como-ver__filtros', 'data-filtros-do-cartao'\)/);
+    expect(css).toMatch(/\.como-ver__filtros\.filtros__cartao \{[^}]*padding: 0;[^}]*background: none;/);
+    expect(css).toMatch(/\.como-ver__filtros \.filtros__acoes > :is\(\.botao, span\) \{\s*flex: 1 0 100%;/);
+    // "Ver as N memórias" fecha o cartão e leva ao resultado, como no painel
+    expect(ligar).toMatch(/if \(passo\.matches\('\[data-ver-resultado\]'\)\) return verAsMemorias\(\);/);
+  });
+  it('cada escolha vale na hora, e a entrada do cartão fica por cima: fechar e voltar não desfazem nem saem da página', () => {
+    expect(ligar).toMatch(/history\.replaceState\(\{ explorar: true \}, '', endereco\);\s*history\.pushState\(\{ \.\.\.estado, explorar: true \}, '', endereco\);/);
+    expect(ligar).toMatch(/corpo\.addEventListener\('change'/);
+    expect(ligar).toMatch(/corpo\.addEventListener\('submit'/);
+    // "Limpar filtros" fica no cartão, como mais uma escolha
+    expect(ligar).toMatch(/closest<HTMLAnchorElement>\('\[data-etapa="filtros"\] a\[href\]'\)/);
+  });
+  it('o conteúdo novo chega com os grupos abertos, a rolagem e o foco de antes, e a conta vai ao leitor de tela', () => {
+    expect(ligar).toMatch(/const abertos = grupos\(\)\.map\(\(d\) => d\.open\);/);
+    expect(ligar).toMatch(/cartao\.scrollTop = rolagem;/);
+    expect(ligar).toMatch(/voz\.setAttribute\('aria-live', 'polite'\);/);
+    expect(ligar).toMatch(/if \(conta\) voz\.textContent = conta;/);
+  });
+  it('fechado, o cartão volta às formas de ver', () => {
+    expect(ligar).toMatch(/cartao\.addEventListener\('close', \(\) => \{\s*if \(etapa === 'ver'\) return;\s*etapa = 'ver';/);
+  });
+});
+
+// O vão abaixo do botão (Gui, 4/12): a margem dele somava com o respiro do alto, a fileira vazia e o respiro de
+// cima de cada forma de ver. Agora o grupo do botão termina a --e-6 do que vem depois, em toda lista.
+describe('o vão abaixo de “Como ver e filtrar”', () => {
+  const celular = css.slice(css.indexOf('html.com-troca .como-ver {'), css.indexOf('.como-ver__icone,'));
+  it('o botão não tem margem embaixo; o grupo dele termina a --e-6, com as fichas e o tamanho a --e-2', () => {
+    expect(celular).toMatch(/margin-block: var\(--e-4\) 0;/);
+    expect(celular).toMatch(/:is\(\.linha__capa--explorar, \.capitulo__memorias-abre, \.vida__abre\) > \.controles \{\s*gap: var\(--e-2\);\s*padding-bottom: var\(--e-6\);/);
+    expect(celular).toMatch(/> \.controles > :not\(\.como-ver\) \{\s*margin-top: 0;/);
+  });
+  it('quem vem depois começa sem respiro próprio, nas formas de ver do Explorar e das listas de dentro', () => {
+    expect(celular).toMatch(/html\.com-troca \.linha__capa--explorar \{\s*padding-bottom: 0;/);
+    for (const seletor of [
+      'html.com-troca .linha__capa--explorar ~ :is(.lista, .mural, .sumario)',
+      'html.com-troca .linha__capa--explorar ~ .linha__trilho:not(:has(.decadas)) > .ano:first-of-type',
+      'html.com-troca .capitulo__memorias-abre ~ .capitulo__explorar > :is(.lista, .mural)',
+      'html.com-troca :is(.capitulo__memorias-abre, .vida__abre) ~ .linha > .linha__trilho > .ano:first-of-type',
+      'html.com-troca .vida__abre ~ .linha > .mural',
+      'html.com-troca .capitulo__memorias-abre ~ .marcos',
+      'html.com-troca .vida__abre ~ .vida',
+    ])
+      expect(celular).toContain(seletor);
+  });
+  it('só no celular e com o script: o computador e quem está sem script ficam como estavam', () => {
+    const antes = css.slice(0, css.indexOf('html.com-troca .como-ver {'));
+    expect(antes.slice(antes.lastIndexOf('@media')).startsWith('@media (max-width: 61.99rem) {')).toBe(true);
+    expect(celular.slice(0, celular.indexOf('.como-ver__icone'))).not.toMatch(/@media/);
   });
 });
 

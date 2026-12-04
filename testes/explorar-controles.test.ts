@@ -26,7 +26,7 @@ describe('cada coisa no seu lugar', () => {
     expect(fileira).toMatch(/<nav class="linha__opcoes linha__opcoes--etiquetas" aria-labelledby="controle-familia">/);
     expect(fileira).toMatch(/\$\{segmento\}\$\{familiasNaFileira\}<div class="fileira__ferramentas">\$\{ordem\}\$\{tvHtml\}\$\{filtrar \?\? ''\}<\/div>/);
     // O Explorar passa as famílias e o painel dos filtros; o título grande da família e as abas saíram
-    expect(controles).toMatch(/comoVerHtml\(\{[\s\S]*familias,[\s\S]*filtrar,\s*\}\)/);
+    expect(controles).toMatch(/comoVerHtml\(\{[\s\S]*familias,[\s\S]*filtrar,\s*filtrosNoCartao: formulario\('filtros__cartao como-ver__filtros', 'data-filtros-do-cartao'\),\s*\}\)/);
     expect(controles).not.toMatch(/class="abas"|controles__formas|controles__familias/);
   });
 
@@ -47,7 +47,8 @@ describe('cada coisa no seu lugar', () => {
   });
 
   it('aberto, é um cartão com os grupos em linhas que abrem no lugar', () => {
-    expect(controles).toMatch(/<form class="filtros__cartao" method="get" action="\/explorar" data-filtros>/);
+    expect(controles).toMatch(/`<form class="\$\{classe\}" method="get" action="\/explorar" \$\{marca\}>\$\{ocultos\}\$\{rapidosHtml\}<div class="filtros__grupos">\$\{gruposHtml\}\$\{periodoHtml\}<\/div>\$\{acoes\}<\/form>`/);
+    expect(controles).toMatch(/<\/summary>\$\{formulario\('filtros__cartao', 'data-filtros'\)\}<\/details>/);
     expect(controles).toContain('<details class="filtros__grupo">');
     expect(css).toMatch(/\.filtros__cartao \{\s*display: grid;[^}]*background: var\(--branco\);/);
   });

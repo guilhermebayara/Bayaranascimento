@@ -812,9 +812,13 @@ export function controlesHtml(p: PropsDosControles): string {
   const acoes = `<p class="filtros__acoes"><button class="botao sem-troca" type="submit">Mostrar memórias</button>${
     verOResultado ? `<button class="botao so-com-troca" type="button" data-ver-resultado>${texto(verOResultado)}</button>` : '<span class="so-com-troca">Nenhuma memória passa nesses filtros.</span>'
   }${filtrando ? `<a class="acao acao--quieta"${at('href', para(semFiltros))}>Limpar filtros</a>` : ''}</p>`;
+  // O mesmo formulário em dois lugares: no painel "Filtrar" da fileira (o computador e quem está sem script) e na
+  // etapa dos filtros do cartão “Como ver e filtrar” (o celular com o script, Gui, 4/12)
+  const formulario = (classe: string, marca: string) =>
+    `<form class="${classe}" method="get" action="/explorar" ${marca}>${ocultos}${rapidosHtml}<div class="filtros__grupos">${gruposHtml}${periodoHtml}</div>${acoes}</form>`;
   const filtrar = `<details class="filtros"><summary${at('aria-describedby', ligados.length > 0 ? 'filtros-quantos' : undefined)}>${simboloHtml('filtrar')}<span>Filtrar</span>${
     ligados.length > 0 ? `<b class="filtros__quantos" id="filtros-quantos"${at('aria-label', ligados.length === 1 ? '1 ligado' : `${ligados.length} ligados`)}>${ligados.length}</b>` : ''
-  }</summary><form class="filtros__cartao" method="get" action="/explorar" data-filtros>${ocultos}${rapidosHtml}<div class="filtros__grupos">${gruposHtml}${periodoHtml}</div>${acoes}</form></details>`;
+  }</summary>${formulario('filtros__cartao', 'data-filtros')}</details>`;
   const ligadosHtml =
     ligados.length > 0
       ? `<ul class="controles__ligados" aria-label="Filtros ligados">${ligados.map((l) => `<li><a class="ficha-ligada"${at('href', para(l.sem))}${at('aria-label', `Tirar o filtro “${l.texto}”`)}>${texto(l.texto)}</a></li>`).join('')}<li class="controles__limpar"><a class="acao acao--quieta"${at('href', para(semFiltros))}>Limpar filtros</a></li></ul>`
@@ -843,6 +847,7 @@ export function controlesHtml(p: PropsDosControles): string {
     ],
     tv: enderecoDoExplorar(filtros, 'tv'),
     filtrar,
+    filtrosNoCartao: formulario('filtros__cartao como-ver__filtros', 'data-filtros-do-cartao'),
   });
   return `<div class="controles">${botao}${fileira}${ligadosHtml}${tamanhoHtml}${modelo}</div>`;
 }
@@ -870,7 +875,7 @@ export interface LinhaDoComoVer {
   nome: string;
   simbolo: IdDoSimbolo;
   href?: string;
-  /** a linha que fecha o cartão e abre os filtros da página (só no Explorar) */
+  /** a linha que troca o conteúdo do cartão pela etapa dos filtros (só onde a lista tem filtro, hoje o Explorar) */
   abrirFiltros?: boolean;
   extra?: string;
 }
@@ -891,6 +896,8 @@ export interface PropsDoComoVer {
   tv?: string;
   /** só no Explorar: o painel dos filtros, que a fileira mostra antes da ordem */
   filtrar?: string;
+  /** só no Explorar: o formulário dos filtros da etapa do cartão, a mesma peça do painel da fileira */
+  filtrosNoCartao?: string;
 }
 
 const opcaoHtml = (o: OpcaoDeVer, dentro: string, classe?: string) =>
@@ -906,10 +913,12 @@ const comTexto = (nome: string) => `<span class="opcao__texto"${at('data-texto',
  *   do sistema, "Modo TV" e o filtro (só no Explorar). Sem script, ela aparece em toda largura, e cada opção é
  *   um link comum, que guarda a escolha no endereço;
  * - o conteúdo do cartão, num <template data-como-ver> que acompanha cada troca (src/lib/cliente/explorar-troca.ts,
- *   ligarComoVer): as formas, as famílias, a ordem e as linhas do fim.
+ *   ligarComoVer): as formas, as famílias, a ordem e as linhas do fim. Onde a lista tem filtro, o cartão tem uma
+ *   segunda etapa, a dos filtros (Gui, 4/12: tudo o que o cartão oferece acontece dentro dele): "Voltar" no alto,
+ *   o formulário do painel "Filtrar" e, embaixo, a ação que leva às memórias, com a conta.
  */
 export function comoVerHtml(p: PropsDoComoVer): { botao: string; fileira: string; modelo: string } {
-  const { resumo, rotulo = 'Como ver', formas, familias = [], deQuem, ordens = [], linhas = [], tv, filtrar } = p;
+  const { resumo, rotulo = 'Como ver', formas, familias = [], deQuem, ordens = [], linhas = [], tv, filtrar, filtrosNoCartao } = p;
   const botao = `<button class="como-ver" type="button" data-abrir-cartao="como-ver" aria-haspopup="dialog"><span class="como-ver__icone">${simboloHtml('filtrar')}</span><span class="como-ver__texto"><span class="como-ver__nome">Como ver e filtrar</span><span class="como-ver__resumo">${texto(resumo)}</span></span><span class="como-ver__seta">${simboloHtml('seguir')}</span></button>`;
 
   // A fileira: o segmento, as famílias e as ferramentas da direita
@@ -957,7 +966,12 @@ export function comoVerHtml(p: PropsDoComoVer): { botao: string; fileira: string
           .map((l) => `<li>${l.abrirFiltros ? `<button class="como-ver__linha" type="button" data-abrir-filtros>${linha(l)}</button>` : `<a class="como-ver__linha"${at('href', l.href)}>${linha(l)}</a>`}</li>`)
           .join('')}</ul>`
       : '';
-  const cartao = `<section class="como-ver__parte" aria-labelledby="como-ver-forma"><h3 class="rotulo suave" id="como-ver-forma">${texto(rotulo)}</h3><nav class="como-ver__formas" aria-labelledby="como-ver-forma">${formasNoCartao}</nav></section>${familiasNoCartao}${ordensNoCartao}${mais}`;
+  const ver = `<section class="como-ver__parte" aria-labelledby="como-ver-forma"><h3 class="rotulo suave" id="como-ver-forma">${texto(rotulo)}</h3><nav class="como-ver__formas" aria-labelledby="como-ver-forma">${formasNoCartao}</nav></section>${familiasNoCartao}${ordensNoCartao}${mais}`;
+  // A etapa dos filtros: o mesmo cartão, com o conteúdo trocado. Nasce escondida; o script mostra uma etapa por vez
+  const etapaDosFiltros = filtrosNoCartao
+    ? `<section class="como-ver__etapa" data-etapa="filtros" aria-labelledby="como-ver-filtros" hidden><div class="como-ver__etapa-alto"><button class="cartao-nav__fechar" type="button" data-voltar-ao-ver>${simboloHtml('voltar')}Voltar</button><h3 class="como-ver__etapa-nome" id="como-ver-filtros" tabindex="-1">Filtrar</h3></div>${filtrosNoCartao}</section>`
+    : '';
+  const cartao = `<div class="como-ver__etapa" data-etapa="ver">${ver}</div>${etapaDosFiltros}`;
   return { botao, fileira, modelo: `<template data-como-ver>${cartao}</template>` };
 }
 

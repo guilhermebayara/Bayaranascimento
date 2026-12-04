@@ -674,3 +674,14 @@ Brief em [`briefs/cuidar-do-acervo.md`](briefs/cuidar-do-acervo.md) ([GUI-257](h
 - **A causa:** o viewport não tinha `viewport-fit=cover`, e sem ele `env(safe-area-inset-bottom)` vale zero. Na tela inicial não há a barra do Safari para guardar o vão, e a barra ficava a 8 px do fim físico da tela.
 - **A correção:** o `cover` entra só no modo da tela inicial, por script, para o Safari continuar exatamente como estava; o `--barra-pe` desse modo vem da área segura. A soma da área segura saiu das regras da barra, dos cartões e dos formulários, porque no Safari ela já valia zero.
 - **As medidas:** a referência foi a barra do Instagram no iOS 26, numa captura do Gui (iPhone Pro Max): uns 24 pt dos lados, uns 26 pt do fim, uns 63 pt de alto, cápsula. A nossa passou de 12 px dos lados e canto de 28 px para 20 px (a margem da página no celular) e canto de 36 px, a metade da altura; o pé, na tela inicial, ficou em uns 22 px. A altura (72 px) ficou, porque cada item tem o ícone e a palavra.
+
+
+## MEM-56: os filtros dentro de “Como ver e filtrar” e o vão abaixo dele (4/12)
+
+Pedido do Gui em [GUI-267](https://linear.app/gui-bayara/issue/GUI-267/mem-56-filtros-dentro-do-como-ver-e-filtrar-e-o-espaco-abaixo-dele). As regras ficaram em [`regras/explorar.md`](../regras/explorar.md) e em `visual.md` (“No celular: Como ver e filtrar”).
+
+- **O que mudou:** “Filtrar por pessoa, tipo ou lugar” era a única linha do cartão que levava para fora dele: fechava o cartão e abria o painel dos filtros no alto da página. Agora troca o conteúdo do mesmo cartão pelos filtros, com “Voltar” no alto e a ação com a conta no fim. O painel da página perdeu o caminho pelo toque no celular: com o script, a fileira inteira some, e o código que abria o painel pelo cartão saiu.
+- **O histórico:** cada filtro escolhido na etapa entra no histórico por baixo da entrada do cartão, que fica sempre por cima. Assim, fechar, o Esc e o voltar do aparelho fecham o cartão sem desfazer o filtro, e os voltar seguintes desfazem um filtro por vez. A etapa não tem entrada própria: o voltar do aparelho dentro dela fecha o cartão, e não volta às formas de ver.
+- **A ação no pé:** a primeira versão deixava “Ver as N memórias” parada no pé do cartão, mas a regra do toque (só a parada do ano e a cabeça do ano ficam presas, pela banda do Safari) não permite; a ação ficou no fim do fluxo da etapa.
+- **O vão:** no celular, entre o botão e a primeira memória havia de 56 a 88 px, a soma da margem de baixo do botão (`--e-6`) com o respiro de baixo do alto (`--e-5`) ou o vão da fileira escondida e o respiro de cima de cada forma de ver (de `--e-5` a `--e-7`). Ficou `--e-6` em toda lista, medido a partir do grupo do botão.
+- **O que o pedido citava e não existia:** a regra “Mesma coisa, mesmo lugar” não está em `docs/visual.md`; valeu o que ela diz pelo nome, e o cartão continua o mesmo, nascendo da barra.
