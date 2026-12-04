@@ -8,29 +8,44 @@
 
 /* --- O sumário: a lista de capítulos ----------------------------------------------------------- */
 
+/* O sumário vem logo abaixo da fileira, na largura toda, no ritmo da Lista (linha C, correção do Gui de 4/12):
+   no alto, a conta e as duas ações numa linha, sobre o fio de tinta; depois, um capítulo por linha. */
 .sumario {
-  row-gap: var(--e-7);
-  padding-block: var(--e-5) var(--e-9);
+  padding-block: var(--e-6) var(--e-9);
 }
-/* As formas de ver, no alto (linha C, MEM-51): o botão "Como ver e filtrar" no celular e o segmento no
-   computador, a mesma peça do Explorar. A fila antiga de abas, cortada na borda do celular, saiu. */
-.sumario__formas .como-ver {
-  margin-block: var(--e-2) 0;
+.sumario__cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--e-1) var(--e-4);
+  padding-bottom: var(--e-2);
+  border-bottom: 1px solid var(--tinta);
 }
-.sumario__abre h1 {
-  margin-top: var(--e-2);
-  margin-left: -0.04em;
-}
-.sumario__frase {
-  max-width: 22em;
-  margin-top: var(--e-4);
+.sumario__conta {
+  margin: 0;
+  font-size: var(--t-pequeno);
+  font-weight: 600;
 }
 .sumario__acoes {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--e-2) var(--e-5);
-  margin-top: var(--e-5);
+  gap: 0 var(--e-5);
+  margin: 0;
+  font-size: var(--t-pequeno);
+}
+.sumario .indice {
+  border-top: 0;
+}
+/* Cada capítulo no tamanho do título da Lista; no celular, o que ele é, o período e a conta embaixo */
+.sumario .entrada-de-capitulo {
+  gap: var(--e-1);
+  padding-block: var(--e-3);
+}
+.sumario .entrada-de-capitulo__titulo {
+  font-size: var(--t-leitura);
+  line-height: 1.25;
 }
 .indice {
   border-top: 1px solid var(--fio);
@@ -341,14 +356,14 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     column-gap: var(--calha);
   }
-  .sumario {
-    padding-block: var(--e-8) var(--e-9);
+  /* No computador, uma linha só: o título à esquerda e, à direita, o que ele é, o período e a conta */
+  .sumario .entrada-de-capitulo {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: var(--e-6);
   }
-  .sumario .sumario__abre {
-    grid-column: 1 / span 5;
-  }
-  .sumario .sumario__lista {
-    grid-column: 7 / -1;
+  .sumario .entrada-de-capitulo__dados {
+    justify-content: flex-end;
   }
   .capitulo,
   .tema {
@@ -382,23 +397,7 @@
   }
 }
 
-/* No computador com mouse, o alto do sumário fica parado enquanto a lista rola. No toque, nada novo
-   fica preso (docs/visual.md, "Safari do iPhone e peças paradas"). */
-@media (min-width: 62rem) and (hover: hover) and (pointer: fine) {
-  .sumario .sumario__abre {
-    position: sticky;
-    top: var(--e-6);
-    align-self: start;
-  }
-}
-
 @media (min-width: 100rem) {
-  .sumario .sumario__abre {
-    grid-column: 1 / span 4;
-  }
-  .sumario .sumario__lista {
-    grid-column: 6 / -1;
-  }
   .capitulo__abre {
     grid-column: 1 / span 6;
   }

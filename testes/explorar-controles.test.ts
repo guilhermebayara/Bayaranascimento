@@ -52,9 +52,27 @@ describe('cada coisa no seu lugar', () => {
     expect(css).toMatch(/\.filtros__cartao \{\s*display: grid;[^}]*background: var\(--branco\);/);
   });
 
+  // Correção do Gui antes do merge da linha C (4/12): a fileira numa linha só a 1280 px
+  it('as famílias são uma pílula só na fileira, que abre "De qual família" no mesmo seletor da ordem', () => {
+    const fileira = html.slice(html.indexOf('export function comoVerHtml('), html.indexOf('// O cartão', html.indexOf('export function comoVerHtml(')));
+    expect(fileira).not.toMatch(/linha__opcoes--etiquetas" aria-labelledby="controle-familia">\$\{familias\.map\(\(o\) => opcaoHtml\(o, comTexto\(o\.nome\)\)\)\.join\(''\)\}<\/nav><\/div><\/div>/);
+    expect(fileira).toMatch(/<details class="ordenar ordenar--familia" data-menu="familia"><summary><span class="so-leitor">Família: <\/span><span class="ordenar__atual ordenar__atual--pilula"\$\{at\('data-familia', familiaEscolhida\?\.familia \?\? 'tudo'\)\}>\$\{texto\(nomeDaEscolha\)\}<\/span><\/summary>/);
+    // O mesmo texto e as mesmas opções do cartão do celular, em links (sem script, o <details> abre igual)
+    expect(fileira).toMatch(/<div class="ordenar__menu"><p class="rotulo suave" id="controle-familia">De qual família<\/p><nav class="linha__opcoes linha__opcoes--etiquetas" aria-labelledby="controle-familia">\$\{familias\.map/);
+    // A pílula diz a escolha com o mesmo nome do resumo: "Família completa", "X e Y" ou "N famílias"
+    expect(controles).toMatch(/comoVerHtml\(\{[\s\S]*?familias,\s*deQuem,/);
+    // A escolha aceita mais de uma família: só o seletor da ordem fecha a cada escolha
+    expect(troca).toContain(`link.closest<HTMLDetailsElement>('details[data-menu="ordem"]')`);
+    const regras = ler('src/visual/telas/explorar.css');
+    expect(regras).toMatch(/\.ordenar__atual--pilula \{[^}]*border-radius: var\(--raio-pilula\);[^}]*background: var\(--pastel\);/);
+    expect(regras).toMatch(/\.ordenar__atual--pilula::before \{[^}]*background: var\(--vivo\);/);
+    // As regras dos links da ordem não pegam as etiquetas das famílias
+    expect(regras).not.toMatch(/\.ordenar__menu a[ \[:{]/);
+  });
+
   it('a ordem é um seletor do sistema, com links, e não o do navegador', () => {
     expect(controles).not.toMatch(/<select/);
-    expect(controles).toMatch(/<details class="ordenar" data-menu>/);
+    expect(controles).toMatch(/<details class="ordenar" data-menu="ordem">/);
     expect(controles).toMatch(/<nav class="ordenar__menu" aria-labelledby="controle-ordem">/);
     // O filtro não desfaz a ordem: ela vai junto no formulário
     expect(controles).toContain("filtros.ordem !== ORDEM_PADRAO && `<input type=\"hidden\" name=\"ordem\"${at('value', filtros.ordem)}>`");

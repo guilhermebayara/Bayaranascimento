@@ -4,6 +4,7 @@
 // Na linha C, a mesma peça vale em toda lista: o capítulo, a época, o tema, a vida da pessoa e /capitulos.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { contaDasMemorias, contaDoExplorar } from '../src/lib/explorar';
 
 const ler = (caminho: string) => readFileSync(new URL(`../${caminho}`, import.meta.url), 'utf8');
 const html = ler('src/lib/explorar-html.ts');
@@ -129,6 +130,24 @@ describe('“Como ver e filtrar” em toda lista', () => {
     expect(sumario).not.toMatch(/class="abas"/);
     expect(sumario).toMatch(/formasDoExplorar\(\(f\) => \(f === 'linha' \? '\/explorar' : `\/explorar\?ver=\$\{f\}`\), 'capitulos'\)/);
     expect(ler('src/visual/pecas.css')).not.toMatch(/^\.abas \{/m);
+  });
+  // Correção do Gui de 4/12: Capítulos é só mais uma forma de ver, com o alto das outras três
+  it('/capitulos tem o alto do Explorar: “Memórias”, a conta, “Me mostre uma memória” e a fileira com Capítulos marcada', () => {
+    const sumario = ler('src/pages/capitulos/index.astro');
+    expect(sumario).toMatch(/<header class="linha__capa linha__capa--explorar miolo">[\s\S]*?<div class="controles">\s*<Fragment set:html=\{comoVer\.botao \+ comoVer\.fileira\} \/>\s*<\/div>\s*<\/header>/);
+    // Sem regra de filtro por família nos capítulos: as pílulas, a ordem e “Filtrar” ficam fora só aqui
+    const chamada = sumario.slice(sumario.indexOf('comoVerHtml({'), sumario.indexOf('});', sumario.indexOf('comoVerHtml({')));
+    expect(chamada).not.toMatch(/familias|ordens|filtrar/);
+    expect(chamada).toMatch(/\{ nome: 'Me mostre uma memória', simbolo: 'ao-acaso', href: acaso \}/);
+    expect(chamada).toMatch(/\btv,/);
+  });
+  it('a conta do alto de /capitulos é a mesma do Explorar', () => {
+    expect(contaDasMemorias(49, 1958, 2026)).toBe(contaDoExplorar([1958, 2026, ...Array(47).fill(2000)]));
+    expect(contaDasMemorias(1, 1994, 1994)).toBe('1 memória · em 1994');
+    expect(contaDasMemorias(0, null, null)).toBe('Nenhuma memória');
+  });
+  it('no celular, o botão “Como ver e filtrar” vai na largura inteira, mesmo com um resumo curto', () => {
+    expect(css).toMatch(/@media \(max-width: 61\.99rem\) \{[\s\S]*?\.linha__capa--explorar \.controles \{\s*align-self: stretch;/);
   });
   it('a ordem escolhida vale em todas as formas de ver da lista, inclusive nos marcos e pela idade', () => {
     for (const caminho of listas) {

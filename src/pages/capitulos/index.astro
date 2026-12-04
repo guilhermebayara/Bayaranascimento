@@ -1,6 +1,8 @@
 ---
-// A lista de capítulos, como o sumário de um livro: cada capítulo numa linha, com o período e a
-// conta das memórias, e os capítulos de dentro recuados sob o maior. Os temas ficam no fim, quietos.
+// Capítulos, a quarta forma de ver das memórias (MEM-50; linha C, MEM-51; correção do Gui de 4/12): o alto é o
+// mesmo das outras três, "Memórias" com a conta, "Me mostre uma memória" e a mesma fileira, com Capítulos marcada.
+// Embaixo, na largura toda e no ritmo da Lista, os capítulos como o sumário de um livro: cada um numa linha, com o
+// que ele é, o período e a conta das memórias, e os de dentro recuados sob o maior. Os temas ficam no fim, quietos.
 import '../../visual/telas/linha.css';
 import '../../visual/telas/explorar.css';
 import '../../visual/telas/capitulo.css';
@@ -9,13 +11,15 @@ import CartaoDaNavegacao from '../../components/visual/CartaoDaNavegacao.astro';
 import BarraDeNavegacao from '../../components/navegacao/BarraDeNavegacao.astro';
 import Entrada from '../../components/capitulos/Entrada.astro';
 import Vazio from '../../components/visual/Vazio.astro';
-import { ehEpoca, nomeDoModo, type Capitulo } from '../../lib/capitulos';
-import { comoVerHtml, formasDoExplorar } from '../../lib/explorar-html';
-import { listarCapitulos, coresDosCapitulosNoBanco, resumosDosCapitulos, listarTemasVisiveis } from '../../lib/servidor/repositorio';
+import { nomeDoModo, type Capitulo } from '../../lib/capitulos';
+import { comoVerHtml, formasDoExplorar, simboloHtml } from '../../lib/explorar-html';
+import { contaDasMemorias, enderecoDoExplorar, SEM_FILTRO } from '../../lib/explorar';
+import { listarCapitulos, sumarioDosCapitulos, listarTemasVisiveis } from '../../lib/servidor/repositorio';
 
 const { usuario } = Astro.locals;
 const capitulos = await listarCapitulos(usuario);
-const [cores, resumos] = await Promise.all([coresDosCapitulosNoBanco(usuario, capitulos), resumosDosCapitulos(usuario, capitulos)]);
+// Uma leitura só: o período e a conta de cada capítulo, as cores e a conta das memórias do alto
+const [{ resumos, cores, memorias }, temas] = await Promise.all([sumarioDosCapitulos(usuario, capitulos), listarTemasVisiveis(usuario)]);
 // O período e a conta de cada linha: a mesma regra da página do tema
 const resumo = (c: Capitulo) => resumos.get(c.id)!;
 // Capítulos de dentro aparecem sob o maior. Os demais, do mais antigo para o mais recente.
@@ -23,43 +27,42 @@ const soltos = capitulos
   .filter((c) => !c.dentroDe || !capitulos.some((x) => x.id === c.dentroDe))
   .map((c) => ({ c, ...resumo(c), dentro: capitulos.filter((x) => x.dentroDe === c.id).map((d) => ({ c: d, ...resumo(d) })) }))
   .sort((a, b) => a.ordem - b.ordem);
-const temas = await listarTemasVisiveis(usuario);
 const contar = (n: number) => `${n} ${n === 1 ? 'memória' : 'memórias'}`;
 // A cor de cada capítulo é a do trilho dele na linha do tempo; a época é o chão e fica sem cor
 
-// Capítulos é uma forma de ver das memórias (MEM-50; linha C, MEM-51): a mesma peça "Como ver e filtrar" do
-// Explorar, só com as quatro formas. As outras três levam ao Explorar. Ordem e famílias não entram: o sumário
-// não tem uma nem outra
+// A conta do alto é a do Explorar sem filtro: todas as memórias que a pessoa vê
+const conta = contaDasMemorias(memorias.total, memorias.primeiro, memorias.ultimo);
+const acaso = enderecoDoExplorar(SEM_FILTRO, 'acaso');
+const tv = enderecoDoExplorar(SEM_FILTRO, 'tv');
+
+// A mesma peça "Como ver e filtrar" do Explorar, com as quatro formas (as outras três levam ao Explorar), "Modo TV"
+// e, no cartão, as mesmas linhas do fim. As famílias, a ordem e "Filtrar" ficam fora só aqui: a regra dos
+// capítulos não tem filtro por família, e o sumário tem uma ordem só, a do tempo
 const comoVer = comoVerHtml({
   resumo: 'Capítulos',
   formas: formasDoExplorar((f) => (f === 'linha' ? '/explorar' : `/explorar?ver=${f}`), 'capitulos'),
+  linhas: [
+    { nome: 'Me mostre uma memória', simbolo: 'ao-acaso', href: acaso },
+    { nome: 'Passar no modo TV', simbolo: 'tv', href: tv },
+  ],
+  tv,
 });
 ---
 
 <Visual titulo="Capítulos" secao="capitulos">
-  <div class="sumario miolo grade">
-    {/* Capítulos mora dentro de Memórias (MEM-50, Gui, 3/12): no celular, o botão "Como ver e filtrar", que
-        abre o cartão da barra; no computador, o segmento das formas, com "Capítulos" marcada */}
-    <div class="sumario__formas">
-      <div class="controles controles--lista">
+  <div class="linha linha--capitulos">
+    {/* O alto, igual ao do Explorar (src/lib/explorar-tela.ts): no celular com o script, o botão "Como ver e
+        filtrar", que abre o cartão da barra; no computador e sem script, a fileira */}
+    <header class="linha__capa linha__capa--explorar miolo">
+      <p class="linha__nome" aria-hidden="true">Memórias</p>
+      <h1 class="so-leitor">Capítulos</h1>
+      <p class="linha__conta">{conta}</p>
+      <a class="acao acao--quieta linha__acaso" href={acaso}><Fragment set:html={simboloHtml('ao-acaso')} /><span>Me mostre uma memória</span></a>
+      <div class="controles">
         <Fragment set:html={comoVer.botao + comoVer.fileira} />
       </div>
-    </div>
-    <header class="sumario__abre">
-      {capitulos.length > 0 && <p class="rotulo suave">{capitulos.length} {capitulos.length === 1 ? 'capítulo' : 'capítulos'}</p>}
-      <h1 class="serifa t-1">Capítulos</h1>
-      <p class="sumario__frase serifa t-abertura">Memórias reunidas em momentos maiores: um casamento, uma viagem, uma época da vida.</p>
-      <p class="sumario__acoes">
-        <a class="botao" href="/capitulos/novo">Novo capítulo</a>
-        {/* Os temas moram no fim da lista: o atalho desce até eles (P64 do QA de design de 17/11/2026) */}
-        {temas.length > 0 && (
-          <a class="acao acao--quieta" href="#temas">
-            Ver os temas
-          </a>
-        )}
-      </p>
     </header>
-    <div class="sumario__lista">
+    <div class="sumario miolo">
       {
         soltos.length === 0 ? (
           <Vazio frase="Ainda não há capítulos.">
@@ -68,22 +71,41 @@ const comoVer = comoVerHtml({
             </a>
           </Vazio>
         ) : (
-          <ol class="indice">
-            {soltos.map(({ c, periodo, memorias, dentro }) => (
-              <li>
-                <Entrada href={`/capitulos/${c.id}`} titulo={c.titulo} selo={nomeDoModo(c)} periodo={periodo} detalhe={contar(memorias)} cor={cores.get(c.id)} />
-                {dentro.length > 0 && (
-                  <ol class="indice indice--dentro">
-                    {dentro.map((d) => (
-                      <li>
-                        <Entrada href={`/capitulos/${d.c.id}`} titulo={d.c.titulo} periodo={d.periodo} detalhe={contar(d.memorias)} cor={cores.get(d.c.id)} dentro />
-                      </li>
-                    ))}
-                  </ol>
+          <Fragment>
+            {/* A conta e as duas ações, numa linha, no alto da lista (Gui, 4/12) */}
+            <div class="sumario__cabeca">
+              <p class="sumario__conta">
+                {capitulos.length} {capitulos.length === 1 ? 'capítulo' : 'capítulos'}
+              </p>
+              <p class="sumario__acoes">
+                <a class="acao acao--quieta" href="/capitulos/novo">
+                  Novo capítulo
+                </a>
+                {/* Os temas moram no fim da lista: o atalho desce até eles (P64 do QA de design de 17/11/2026) */}
+                {temas.length > 0 && (
+                  <a class="acao acao--quieta" href="#temas">
+                    Ver os temas
+                  </a>
                 )}
-              </li>
-            ))}
-          </ol>
+              </p>
+            </div>
+            <ol class="indice">
+              {soltos.map(({ c, periodo, memorias, dentro }) => (
+                <li>
+                  <Entrada href={`/capitulos/${c.id}`} titulo={c.titulo} selo={nomeDoModo(c)} periodo={periodo} detalhe={contar(memorias)} cor={cores.get(c.id)} />
+                  {dentro.length > 0 && (
+                    <ol class="indice indice--dentro">
+                      {dentro.map((d) => (
+                        <li>
+                          <Entrada href={`/capitulos/${d.c.id}`} titulo={d.c.titulo} periodo={d.periodo} detalhe={contar(d.memorias)} cor={cores.get(d.c.id)} dentro />
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </Fragment>
         )
       }
       {

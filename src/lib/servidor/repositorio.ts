@@ -1201,7 +1201,6 @@ export async function memoriasDoInicio(usuario: Usuario, desde: string | null, h
  * evita expandir outra vez a cadeia das memórias próprias em uma subconsulta.
  */
 async function agregadosDosCapitulos(usuario: Usuario, capitulos: Capitulo[]) {
-  if (!capitulos.length) return { resumos: new Map(), cores: new Map<string, number>() };
   const valores = [usuario.pessoa, JSON.stringify(capitulos.map(c => ({
     capitulo: { id:c.id, modo:c.modo, inicio:c.inicio, fim:c.fim, pessoas:c.pessoas, familias:c.familias },
     filhos:comFilhos(c,capitulos), dentro:c.dentroDe, epoca:ehEpoca(c),
@@ -1234,10 +1233,12 @@ async function agregadosDosCapitulos(usuario: Usuario, capitulos: Capitulo[]) {
       JOIN proprias p ON p.capitulo = fonte.id JOIN visiveis m ON m.id = p.id WHERE NOT c.epoca AND NOT fonte.epoca
       UNION ALL SELECT c.id, m.posicao, 0 FROM cs c JOIN visiveis m WHERE NOT c.epoca AND c.modo = 'epoca'
         AND ${sqlMemoriaDoCapitulo('m', `json_set(c.dados, '$.pessoas', json('[]'), '$.familias', json('[]'))`, "'[]'",'epoca')}),
-    pontas AS (SELECT capitulo, MIN(posicao) AS primeira, MAX(posicao) AS ultima FROM faixas GROUP BY capitulo HAVING MAX(tem_trilho))
-    SELECT c.id AS capitulo, COALESCE(r.n,0) AS n, r.inicio, r.fim, p.primeira, p.ultima
-      FROM cs c LEFT JOIN resumos r ON r.capitulo = c.id LEFT JOIN pontas p ON p.capitulo = c.id`)
-    .bind(...valores).all<{ capitulo: string; n: number; inicio: string | null; fim: string | null; primeira: number | null; ultima: number | null }>();
+    pontas AS (SELECT capitulo, MIN(posicao) AS primeira, MAX(posicao) AS ultima FROM faixas GROUP BY capitulo HAVING MAX(tem_trilho)),
+    -- A conta do alto de /capitulos, a mesma da linha do tempo do Explorar sem filtro: na mesma leitura
+    vistas AS (SELECT COUNT(*) AS total, MIN(m.ano) AS primeiro, MAX(m.ano) AS ultimo FROM memorias m WHERE ${FILTRO_VISIVEL})
+    SELECT c.id AS capitulo, COALESCE(r.n,0) AS n, r.inicio, r.fim, p.primeira, p.ultima, t.total, t.primeiro, t.ultimo
+      FROM vistas t LEFT JOIN cs c ON 1 LEFT JOIN resumos r ON r.capitulo = c.id LEFT JOIN pontas p ON p.capitulo = c.id`)
+    .bind(...valores).all<{ capitulo: string | null; n: number; inicio: string | null; fim: string | null; primeira: number | null; ultima: number | null; total: number; primeiro: number | null; ultimo: number | null }>();
   const trechos = capitulos.flatMap((c) => {
     const r = results.find((r) => r.capitulo === c.id)!;
     return r.primeira === null ? [] : [{ id: c.id, titulo: c.titulo, dentroDe: c.dentroDe, periodo: '', primeira: r.primeira, ultima: r.ultima! }];
@@ -1248,7 +1249,17 @@ async function agregadosDosCapitulos(usuario: Usuario, capitulos: Capitulo[]) {
     return [c.id, { memorias: r.n, datas: p, periodo: p ? formatarPeriodo(p.inicio, p.fim, c.modo === 'epoca', c.modo === 'epoca') : '',
       ordem: p ? p.inicio.ano * 100 + (p.inicio.mes ?? 0) + (c.modo === 'epoca' && p.inicio.mes ? (p.inicio.dia ?? 0) / 100 : 0) : 999999 }];
   }));
-  return { resumos, cores: coresDosTrilhos(trilhosDosTrechos(trechos), capitulos.map((c) => ({ ...c, deTodos: ehEpoca(c) }))) };
+  const vistas = results[0] ?? { total: 0, primeiro: null, ultimo: null };
+  return {
+    resumos,
+    cores: coresDosTrilhos(trilhosDosTrechos(trechos), capitulos.map((c) => ({ ...c, deTodos: ehEpoca(c) }))),
+    memorias: { total: vistas.total, primeiro: vistas.primeiro, ultimo: vistas.ultimo },
+  };
+}
+
+/** Tudo o que /capitulos lê dos capítulos numa leitura só: o período e a conta de cada um, as cores e a conta das memórias do alto. */
+export async function sumarioDosCapitulos(usuario: Usuario, capitulos: Capitulo[]) {
+  return agregadosDosCapitulos(usuario, capitulos);
 }
 
 export async function coresDosCapitulosNoBanco(usuario: Usuario, capitulos: Capitulo[]) {

@@ -20,7 +20,6 @@ const { readFileSync } = (await import(/* @vite-ignore */ fs)) as { readFileSync
 const ler = (caminho: string) => readFileSync(new URL(`../${caminho.replace(/\[/g, '%5B').replace(/\]/g, '%5D')}`, import.meta.url), 'utf8');
 
 const css = ler('src/visual/telas/capitulo.css');
-const comMouse = css.slice(css.indexOf('@media (min-width: 62rem) and (hover: hover) and (pointer: fine)'), css.indexOf('@media (min-width: 100rem)'));
 const telaGrande = css.slice(css.indexOf('@media (min-width: 100rem)'));
 const capitulo = (c: Partial<Capitulo>): Capitulo =>
   ({ id: 'c', titulo: 'C', modo: 'reunido', inicio: null, fim: null, dentroDe: null, temas: [], pessoas: [], familias: [], nucleos: [], visibilidade: 'todos', abertura: '', ...c }) as Capitulo;
@@ -34,9 +33,20 @@ describe('a lista de capítulos', () => {
     expect(css).toMatch(/\n\.entrada-de-capitulo__titulo \{\s*font-size: var\(--t-titulo-3\);/);
     expect(css).not.toMatch(/entrada-de-capitulo[^{]*\{[^}]*--t-titulo-2/);
   });
-  it('P62: o alto do sumário fica parado só onde há mouse', () => {
-    expect(comMouse).toMatch(/\.sumario \.sumario__abre \{\s*position: sticky;\s*top: var\(--e-6\);\s*align-self: start;/);
-    expect(css.slice(0, css.indexOf('@media (min-width: 62rem) and (hover: hover) and (pointer: fine)'))).not.toMatch(/position:\s*sticky/);
+  // P62 mudou na correção do Gui de 4/12 (linha C): Capítulos é só mais uma forma de ver. O alto é o do Explorar,
+  // e o cabeçalho próprio, que ficava parado com o mouse, saiu: nada do sumário fica parado
+  it('P62: o alto é o mesmo das outras formas de ver, e nada do sumário fica parado', () => {
+    expect(lista).toMatch(/<header class="linha__capa linha__capa--explorar miolo">\s*<p class="linha__nome" aria-hidden="true">Memórias<\/p>/);
+    expect(lista).toMatch(/<p class="linha__conta">\{conta\}<\/p>\s*<a class="acao acao--quieta linha__acaso" href=\{acaso\}>/);
+    expect(lista).not.toMatch(/sumario__abre|sumario__frase|class="serifa t-1"/);
+    expect(css).not.toMatch(/position:\s*sticky/);
+  });
+  it('a conta e as duas ações ficam numa linha no alto da lista, sem título grande', () => {
+    expect(lista).toMatch(/<div class="sumario__cabeca">\s*<p class="sumario__conta">[\s\S]*?<p class="sumario__acoes">\s*<a class="acao acao--quieta" href="\/capitulos\/novo">\s*Novo capítulo/);
+    expect(lista).toMatch(/<a class="acao acao--quieta" href="#temas">\s*Ver os temas/);
+    // A conta do alto é a do Explorar, na mesma leitura dos capítulos (nenhuma leitura nova)
+    expect(lista).toMatch(/const \[\{ resumos, cores, memorias \}, temas\] = await Promise\.all\(\[sumarioDosCapitulos\(usuario, capitulos\), listarTemasVisiveis\(usuario\)\]\);/);
+    expect(lista).not.toMatch(/coresDosCapitulosNoBanco|resumosDosCapitulos/);
   });
   it('P63: toda linha tem o ponto, e o da época é cinza, para os selos alinharem', () => {
     expect(css).toMatch(/\n\.entrada-de-capitulo__dados::before \{[^}]*border: 2px solid color-mix\(in srgb, var\(--tinta-suave\) 45%, transparent\);/);
@@ -76,9 +86,8 @@ describe('a página do capítulo', () => {
     expect(pagina).not.toMatch(/class="botao" href=\{`\/capitulos\/\$\{capitulo\.id\}\/editar`\}/);
   });
   it('P68: o cabeçalho fica na largura toda e rola com a página; as memórias vêm embaixo', () => {
-    // Linha C (MEM-51): nada do capítulo fica parado; só o alto do sumário, com o mouse
-    expect(comMouse).not.toMatch(/\.capitulo[^{]*\{\s*position: sticky/);
-    expect(comMouse).toMatch(/\.sumario \.sumario__abre \{\s*position: sticky;/);
+    // Linha C (MEM-51): nada do capítulo fica parado, nem o alto do sumário (correção do Gui de 4/12)
+    expect(css).not.toMatch(/position:\s*sticky/);
     expect(pagina.indexOf('</header>')).toBeLessThan(pagina.indexOf('class="capitulo__memorias"'));
     // No computador, o que o capítulo é à esquerda e os índices à direita
     expect(css).toMatch(/\.capitulo__abre \{\s*grid-column: 1 \/ span 7;/);
@@ -149,7 +158,7 @@ describe('a página do tema', () => {
   });
   it('P83: a linha de cada capítulo é igual à do sumário, com o período e a conta', () => {
     expect(tema).toMatch(/<Entrada href=\{`\/capitulos\/\$\{c\.id\}`\} titulo=\{c\.titulo\} selo=\{nomeDoModo\(c\)\} periodo=\{r\.periodo\} detalhe=\{contar\(r\.memorias\)\}/);
-    expect(ler('src/pages/capitulos/index.astro')).toContain('resumosDosCapitulos(usuario, capitulos)');
+    expect(ler('src/pages/capitulos/index.astro')).toContain('sumarioDosCapitulos(usuario, capitulos)');
     const natais = capitulo({ id: 'natais' });
     const dentro = capitulo({ id: 'na-vo', dentroDe: 'natais' });
     const memorias = [

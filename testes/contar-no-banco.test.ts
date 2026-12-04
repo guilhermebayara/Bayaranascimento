@@ -85,6 +85,13 @@ describe.skipIf(!(await temSqlite()))('MEM-6: contar e escolher preserva a regra
       expect(await repo.fotosDaCarta(u), u.pessoa).toEqual(memorias.filter((m) => m.integrantes.includes(u.pessoa) && m.fotos.length).reverse().slice(0, 3));
       const capitulos = await repo.listarCapitulos(u), resumos = await repo.resumosDosCapitulos(u, capitulos);
       expect(await repo.coresDosCapitulosNoBanco(u, capitulos)).toEqual(coresDosCapitulos([...memorias].reverse(), capitulos.map((c) => ({ ...c, deTodos: ehEpoca(c) }))));
+      // A conta do alto de /capitulos vem na mesma leitura e é a da linha do tempo do Explorar sem filtro (com o
+      // rascunho de quem está vendo), com capítulos ou sem
+      const daLinha = await repo.listarMemorias(u, { comRascunhos: true });
+      const anos = daLinha.map((m) => m.ano);
+      const vistas = { total: daLinha.length, primeiro: anos.length ? Math.min(...anos) : null, ultimo: anos.length ? Math.max(...anos) : null };
+      expect((await repo.sumarioDosCapitulos(u, capitulos)).memorias, u.pessoa).toEqual(vistas);
+      expect((await repo.sumarioDosCapitulos(u, [])).memorias, u.pessoa).toEqual(vistas);
       for (const c of capitulos) {
         const { datas, ...resumo } = resumos.get(c.id)!;
         expect(resumo, `${u.pessoa} ${c.id}`).toEqual(resumoDoCapitulo(c, capitulos, memorias));

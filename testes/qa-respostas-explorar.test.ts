@@ -49,7 +49,8 @@ describe('o alto do Explorar (P32, P34, P35, P37)', () => {
   });
   it('no celular, as opções de um controle ficam numa linha que rola para o lado', () => {
     expect(cssDaLinha).toMatch(/\n\.controle__linha \{[^}]*overflow-x: auto/);
-    expect(controles.match(/class="controle__linha"/g)).toHaveLength(2);
+    // As formas de ver; as famílias, desde a correção do Gui de 4/12, são uma pílula só, que abre um seletor
+    expect(controles.match(/class="controle__linha"/g)).toHaveLength(1);
   });
   it('no computador, a assinatura do Explorar tem dois terços do tamanho, e só ela', () => {
     expect(cssDaLinha).toMatch(/\.linha__capa--explorar \.assinatura \{\s*width: 66\.667%/);

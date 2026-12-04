@@ -834,6 +834,7 @@ export function controlesHtml(p: PropsDosControles): string {
     resumo,
     formas,
     familias,
+    deQuem,
     ordens,
     linhas: [
       { nome: 'Filtrar por pessoa, tipo ou lugar', simbolo: 'filtrar', abrirFiltros: true, extra: quantosLigados },
@@ -882,6 +883,8 @@ export interface PropsDoComoVer {
   formas: OpcaoDeVer[];
   /** só no Explorar: de qual família */
   familias?: OpcaoDeVer[];
+  /** o nome da escolha na pílula da fileira: "Família completa", "Bayara e Nascimento" ou "3 famílias" */
+  deQuem?: string;
   ordens?: OpcaoDeVer[];
   linhas?: LinhaDoComoVer[];
   /** o "Modo TV" da fileira do computador */
@@ -906,18 +909,24 @@ const comTexto = (nome: string) => `<span class="opcao__texto"${at('data-texto',
  *   ligarComoVer): as formas, as famílias, a ordem e as linhas do fim.
  */
 export function comoVerHtml(p: PropsDoComoVer): { botao: string; fileira: string; modelo: string } {
-  const { resumo, rotulo = 'Como ver', formas, familias = [], ordens = [], linhas = [], tv, filtrar } = p;
+  const { resumo, rotulo = 'Como ver', formas, familias = [], deQuem, ordens = [], linhas = [], tv, filtrar } = p;
   const botao = `<button class="como-ver" type="button" data-abrir-cartao="como-ver" aria-haspopup="dialog"><span class="como-ver__icone">${simboloHtml('filtrar')}</span><span class="como-ver__texto"><span class="como-ver__nome">Como ver e filtrar</span><span class="como-ver__resumo">${texto(resumo)}</span></span><span class="como-ver__seta">${simboloHtml('seguir')}</span></button>`;
 
   // A fileira: o segmento, as famílias e as ferramentas da direita
   const segmento = `<div class="fileira__formas"><p class="so-leitor" id="controle-forma">Forma de ver</p><div class="controle__linha"><nav class="segmento" aria-labelledby="controle-forma">${formas.map((o) => opcaoHtml(o, comTexto(o.nome))).join('')}</nav></div></div>`;
+  // As famílias, numa pílula só com a escolhida e o ponto da cor dela: o seletor do sistema (o mesmo da ordem)
+  // abre "De qual família", com as opções do cartão do celular. Sem script, o <details> abre igual, e cada
+  // opção é um link. A escolha aceita mais de uma família: o seletor fica aberto entre um toque e outro.
+  const escolhidas = familias.filter((o) => o.atual);
+  const familiaEscolhida = escolhidas.length === 1 ? escolhidas[0]! : null;
+  const nomeDaEscolha = deQuem ?? familiaEscolhida?.nome ?? 'Família completa';
   const familiasNaFileira =
     familias.length > 0
-      ? `<div class="fileira__familias"><p class="so-leitor" id="controle-familia">Famílias</p><div class="controle__linha"><nav class="linha__opcoes linha__opcoes--etiquetas" aria-labelledby="controle-familia">${familias.map((o) => opcaoHtml(o, comTexto(o.nome))).join('')}</nav></div></div>`
+      ? `<div class="fileira__familias"><details class="ordenar ordenar--familia" data-menu="familia"><summary><span class="so-leitor">Família: </span><span class="ordenar__atual ordenar__atual--pilula"${at('data-familia', familiaEscolhida?.familia ?? 'tudo')}>${texto(nomeDaEscolha)}</span></summary><div class="ordenar__menu"><p class="rotulo suave" id="controle-familia">De qual família</p><nav class="linha__opcoes linha__opcoes--etiquetas" aria-labelledby="controle-familia">${familias.map((o) => opcaoHtml(o, comTexto(o.nome))).join('')}</nav></div></details></div>`
       : '';
   const atual = ordens.find((o) => o.atual);
   const ordem = atual
-    ? `<details class="ordenar" data-menu><summary><span class="so-leitor" id="controle-ordem">Ordem</span><span class="ordenar__atual">${texto(atual.nome)}</span></summary><nav class="ordenar__menu" aria-labelledby="controle-ordem">${ordens.map((o) => opcaoHtml({ ...o, marca: 'true' }, texto(o.nome))).join('')}</nav></details>`
+    ? `<details class="ordenar" data-menu="ordem"><summary><span class="so-leitor" id="controle-ordem">Ordem</span><span class="ordenar__atual">${texto(atual.nome)}</span></summary><nav class="ordenar__menu" aria-labelledby="controle-ordem">${ordens.map((o) => opcaoHtml({ ...o, marca: 'true' }, texto(o.nome))).join('')}</nav></details>`
     : '';
   const tvHtml = tv ? `<a class="acao acao--quieta fileira__tv"${at('href', tv)}>${simboloHtml('tv')}<span>Modo TV</span></a>` : '';
   const fileira = `<div${at('class', filtrar ? 'fileira fileira--com-filtros' : 'fileira')}>${segmento}${familiasNaFileira}<div class="fileira__ferramentas">${ordem}${tvHtml}${filtrar ?? ''}</div></div>`;

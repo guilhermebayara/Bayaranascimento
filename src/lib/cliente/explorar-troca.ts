@@ -508,8 +508,9 @@ export function ligarTroca() {
       evento.preventDefault();
       return trocarTamanho(link);
     }
-    // Num seletor do sistema (a ordem), a escolha fecha o seletor, e o foco volta para ele
-    const menu = link.closest<HTMLDetailsElement>('details[data-menu]');
+    // Num seletor do sistema de uma escolha só (a ordem), a escolha fecha o seletor, e o foco volta para ele.
+    // O das famílias aceita mais de uma: ele fica aberto, e o foco fica na opção tocada.
+    const menu = link.closest<HTMLDetailsElement>('details[data-menu="ordem"]');
     const endereco = new URL(link.href);
     endereco.searchParams.delete('tamanho');
     // A âncora do link é de quem está sem script: aqui a rolagem já fica no lugar
@@ -523,7 +524,7 @@ export function ligarTroca() {
     if (montaAqui(endereco)) marcarEscolha(link, endereco);
     if (menu) {
       menu.open = false;
-      return trocar(endereco, { empurrar: true, foco: '.controles details[data-menu] > summary' });
+      return trocar(endereco, { empurrar: true, foco: '.controles details[data-menu="ordem"] > summary' });
     }
     trocar(endereco, { empurrar: true, foco: `.controles nav[aria-labelledby="${CSS.escape(controle)}"] a[data-opcao="${CSS.escape(opcao)}"]` });
   });

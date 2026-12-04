@@ -300,7 +300,8 @@ describe('conceito', () => {
     // famílias quebravam a linha
     const controles = desenhoDosControles;
     const css = ler('telas/linha.css');
-    for (const nome of ['Forma de ver', 'Famílias']) expect(controles).toMatch(new RegExp(`class="so-leitor"[^>]*>\\s*${nome}\\s*<`));
+    expect(controles).toMatch(/class="so-leitor"[^>]*>\s*Forma de ver\s*</);
+    expect(controles).toMatch(/<span class="so-leitor">Família: <\/span>/);
     // Linha C (MEM-51): "Filtrar" é o último da fileira, depois da ordem e do modo TV
     expect(controles).toMatch(/<span>Filtrar<\/span>/);
     expect(controles).toMatch(/<span class="so-leitor" id="controle-ordem">Ordem<\/span>/);
@@ -613,9 +614,8 @@ describe('grupo familia', () => {
     // A cor do capítulo é a do trilho dele na linha do tempo
     expect(pagina).toMatch(/style=\{cor === undefined \? undefined : estiloDoCapitulo\(cor\)\}/);
     const css = ler('telas/capitulo.css');
-    // Só o alto do sumário (resposta do Gui à P62 do QA de design de 17/11/2026)
-    expect(css).toMatch(/@media \(min-width: 62rem\) and \(hover: hover\) and \(pointer: fine\) \{\s*\.sumario \.sumario__abre \{\s*position: sticky;/);
-    expect(css.match(/position:\s*sticky/g)).toHaveLength(1);
+    // O alto do sumário deixou de ficar parado na correção do Gui de 4/12 (linha C): é o alto do Explorar
+    expect(css).not.toMatch(/position:\s*sticky/);
   });
 
   it('na tela é "família", e não "núcleo"', () => {
@@ -946,8 +946,8 @@ describe('o tema e o capítulo, na linha C', () => {
       expect(pagina).not.toContain('rolagem.tabIndex');
       expect(pagina).not.toContain('data-rolagem');
     }
-    // Só o alto do sumário fica parado, e só com mouse
-    expect(regras.match(/position:\s*sticky/g)).toHaveLength(1);
+    // Nada fica parado, nem o alto do sumário (correção do Gui de 4/12)
+    expect(regras).not.toMatch(/position:\s*sticky/);
   });
   it('nenhuma regra de coluna depende da forma de ver (nada de :has com a lista ou o mural)', () => {
     const regras = semComentarios(css);
