@@ -5,8 +5,8 @@
  * depois rascunhos e laços lado a lado (os avisos foram para o sino na MEM-50). Papel tingido na cor
  * da família de quem vê; o cartão vem de painel.css.
  *
- * Também a página da Administração (/admin), que saiu daqui (decisão do Gui, 18/11/2026): o cartão dos
- * atalhos continua com as classes conta__, e a página tem o título à esquerda e o cartão à direita.
+ * A página Cuidar do acervo (/admin), que saiu daqui (decisão do Gui, 18/11/2026), tem o CSS próprio, em
+ * telas/acervo.css.
  */
 
 .conta {
@@ -247,287 +247,20 @@
   gap: var(--e-2) var(--e-5);
 }
 
-/* --- O cartão da administração ------------------------------------------------------------------
-   Proposta A do conceito da sessão H (escolha do Gui, 18/11/2026): cada grupo é uma linha com o nome em
-   serifa e um resumo à direita, que abre e fecha, uma por vez, como no painel da árvore. O espaço e as
-   cópias são o quarto grupo. No alto, "Tudo em dia" ou o sinal das pendências, que abre um balão por cima. */
-
-.conta__admin-alto {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--e-1) var(--e-4);
-  min-height: var(--toque);
-  margin-bottom: var(--e-3);
-  color: var(--tinta-suave);
-}
-/* A marca do que pede ação: um ponto na cor de alerta e o texto na tinta dela */
-.conta__pendencias,
-.conta__pendente,
-.conta__atalho--pendente .ficha {
+/* As pendências de quem administra, ao lado do atalho "Cuidar do acervo": um ponto na cor de alerta e o texto na tinta dela */
+.conta__pendente {
   display: inline-flex;
   align-items: baseline;
   gap: 0.5em;
   color: var(--alerta-tinta);
 }
-.conta__pendencias::before,
-.conta__pendente::before,
-.conta__atalho--pendente .ficha::before {
+.conta__pendente::before {
   content: '';
   flex: none;
   width: 0.6em;
   height: 0.6em;
   border-radius: 50%;
   background: var(--alerta);
-}
-/* O sinal das pendências: um botão que abre o balão por cima do cartão */
-.conta__sinal {
-  position: relative;
-}
-.conta__sinal > summary {
-  align-items: center;
-  min-height: var(--toque);
-  margin-right: calc(var(--e-3) * -1);
-  padding-inline: var(--e-3);
-  border-radius: var(--raio-pilula);
-  list-style: none;
-  cursor: pointer;
-}
-.conta__sinal > summary::-webkit-details-marker {
-  display: none;
-}
-.conta__sinal > summary::after {
-  content: '';
-  width: 0.45em;
-  height: 0.45em;
-  margin-left: 0.2em;
-  border-right: var(--traco) solid currentColor;
-  border-bottom: var(--traco) solid currentColor;
-  rotate: 45deg;
-  translate: 0 -0.15em;
-}
-.conta__sinal[open] > summary {
-  background: var(--papel-recuo);
-}
-@media (hover: hover) {
-  .conta__sinal > summary:hover {
-    background: var(--papel-recuo);
-  }
-}
-.conta__sinal > summary:focus-visible {
-  outline: var(--traco) solid var(--tinta);
-  outline-offset: 2px;
-}
-.conta__balao {
-  position: absolute;
-  top: calc(100% + var(--e-2));
-  right: calc(var(--e-3) * -1);
-  z-index: 6;
-  display: grid;
-  gap: var(--e-2);
-  width: min(22rem, 80vw);
-  padding: var(--e-4) var(--e-5);
-  border-radius: var(--raio-bloco);
-  background: var(--branco);
-  box-shadow: var(--sombra-bilhete);
-  color: var(--tinta);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .conta__sinal[open] .conta__balao {
-    animation: reacoes-aparece var(--tempo-curto) var(--curva);
-  }
-}
-.conta__balao li + li {
-  border-top: 1px solid var(--fio);
-}
-.conta__balao .menu-acoes__item {
-  display: grid;
-  gap: var(--e-1);
-  padding: var(--e-3) 0;
-  border-radius: 0;
-  white-space: normal;
-}
-.conta__balao strong {
-  font-weight: 550;
-  line-height: 1.25;
-}
-@media (hover: hover) {
-  .conta__balao .menu-acoes__item:hover {
-    background: none;
-  }
-  .conta__balao .menu-acoes__item:hover strong {
-    text-decoration: underline;
-    text-decoration-thickness: var(--traco);
-    text-underline-offset: 0.2em;
-  }
-}
-/* Cada grupo: uma linha que abre e fecha, entre fios */
-.conta__grupo {
-  border-top: 1px solid var(--fio);
-}
-.conta__grupo:last-child {
-  border-bottom: 1px solid var(--fio);
-}
-.conta__grupo > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--e-3);
-  min-height: calc(var(--toque) + var(--e-3));
-  list-style: none;
-  cursor: pointer;
-}
-.conta__grupo > summary::-webkit-details-marker {
-  display: none;
-}
-.conta__grupo-nome {
-  flex: 1;
-  font-family: var(--serifa);
-  font-size: var(--t-abertura);
-  font-variation-settings: var(--serifa-ajustes);
-  font-weight: var(--serifa-peso);
-  line-height: 1.15;
-}
-.conta__grupo > summary .ficha.suave {
-  color: var(--tinta-suave);
-}
-.conta__grupo > summary::after {
-  content: '';
-  flex: none;
-  width: 0.7em;
-  height: 0.7em;
-  background:
-    linear-gradient(currentColor, currentColor) center / 100% var(--traco) no-repeat,
-    linear-gradient(currentColor, currentColor) center / var(--traco) 100% no-repeat;
-  transition: rotate var(--tempo-medio) var(--curva);
-}
-.conta__grupo[open] > summary::after {
-  rotate: 45deg;
-}
-.conta__grupo > summary:focus-visible {
-  outline: var(--traco) solid var(--tinta);
-  outline-offset: -3px;
-}
-.conta__grupo > ul,
-.conta__grupo > .conta__banco {
-  padding-bottom: var(--e-5);
-}
-.conta__atalho {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 var(--e-3);
-  min-height: var(--toque);
-  padding-block: var(--e-2);
-  border-top: 1px solid var(--fio);
-  text-decoration: none;
-}
-.conta__atalho strong {
-  font-weight: 550;
-  line-height: 1.25;
-}
-.conta__atalho .ficha {
-  color: var(--tinta-suave);
-}
-@media (hover: hover) {
-  .conta__atalho:hover strong {
-    text-decoration: underline;
-    text-decoration-thickness: var(--traco);
-    text-underline-offset: 0.2em;
-  }
-}
-.conta__atalho:focus-visible {
-  outline: var(--traco) solid var(--tinta);
-  outline-offset: 2px;
-}
-/* O banco como medida, a cópia mensal e "Baixar cópia do acervo" junto (P153). As duas medidas ficam
-   lado a lado a partir de 40rem; a cópia mensal e os links de baixar, numa linha embaixo. */
-.conta__banco {
-  display: grid;
-  gap: var(--e-4);
-}
-.conta__medidores {
-  display: grid;
-  /* Cada medida é um grupo (o nome, a barra e a nota juntos, a --e-2); entre um grupo e outro, o dobro */
-  gap: var(--e-4) var(--e-6);
-}
-@media (min-width: 40rem) {
-  .conta__medidores {
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  }
-  /* Lado a lado, as duas medidas têm a mesma cara: o nome e, embaixo, o valor */
-  .conta__medidores .conta__banco-linha {
-    flex-direction: column;
-  }
-}
-.conta__copias {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--e-5);
-}
-.conta__medidor {
-  display: grid;
-  gap: var(--e-2);
-}
-.conta__banco-linha {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 var(--e-4);
-}
-.conta__banco-linha strong {
-  font-weight: 550;
-}
-.conta__banco-linha .ficha {
-  color: var(--tinta-suave);
-}
-.conta__medida {
-  height: var(--e-2);
-  overflow: hidden;
-  border-radius: var(--raio-pilula);
-  background: var(--papel-recuo);
-}
-.conta__medida span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--vivo);
-}
-.conta__medidor--aviso .conta__medida span {
-  background: var(--alerta);
-}
-.conta__medidor--aviso .conta__banco-linha .ficha {
-  color: var(--alerta-tinta);
-}
-.conta__nota {
-  font-size: var(--t-pequeno);
-}
-.conta__nota.ficha {
-  color: var(--tinta-suave);
-}
-.conta__nota.conta__pendente {
-  color: var(--alerta-tinta);
-}
-.conta__copias .acao {
-  min-height: var(--toque);
-}
-/* Cada cópia é um grupo: o botão, o andamento ao lado ("Baixando 3 de 14") e a frase dela embaixo, colada.
-   Entre uma cópia e outra, o espaço maior (proximidade) */
-.conta__copia {
-  flex: 1 1 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--e-3);
-}
-.conta__copia + .conta__copia {
-  margin-top: var(--e-4);
-}
-.conta__copia-frase {
-  flex-basis: 100%;
 }
 
 @media (min-width: 62rem) {
@@ -628,39 +361,5 @@
   }
   .criado__lista .conta__lista li:nth-child(n + 3) {
     border-top: 1px solid var(--fio);
-  }
-}
-
-/* --- A página da Administração (/admin) ----------------------------------------------------------
-   No celular, o título e, embaixo, o cartão. No computador, o título à esquerda, em cinco das doze
-   colunas, e o cartão à direita, nas outras sete. */
-
-.admin {
-  display: grid;
-  gap: var(--e-6);
-  padding-block: var(--e-6) var(--e-8);
-}
-.admin__abre {
-  container-type: inline-size;
-}
-/* O título cabe na coluna, como o nome em "Sua conta": o tamanho de título é o teto, e as 13 letras de
-   "Administração" mandam abaixo dele. Cada letra da serifa de capa ocupa perto de meia altura de letra. */
-.admin__abre h1 {
-  margin-top: var(--e-2);
-  margin-left: -0.04em;
-  font-size: min(var(--t-titulo-1), calc(100cqi / (13 * 0.52)));
-}
-@media (min-width: 62rem) {
-  .admin {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: var(--calha);
-    align-items: start;
-    padding-top: var(--e-8);
-  }
-  .admin__abre {
-    grid-column: 1 / span 5;
-  }
-  .admin__cartao {
-    grid-column: 6 / -1;
   }
 }

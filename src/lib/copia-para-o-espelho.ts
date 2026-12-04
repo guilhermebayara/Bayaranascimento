@@ -69,8 +69,8 @@ export function nomeDoArquivoParaOEspelho(geradaEm: string): string {
 }
 
 export const RECADO_DA_COPIA_INTEIRA =
-  'Este arquivo é a cópia inteira do acervo. Para o espelho, use “Baixar cópia para o espelho”, na Administração do site de verdade, e envie o arquivo que ele baixar.';
-export const RECADO_DE_OUTRO_ARQUIVO = 'Este arquivo não é a cópia para o espelho. Use “Baixar cópia para o espelho”, na Administração do site de verdade.';
+  'Este arquivo é a cópia inteira do acervo. Para o espelho, use “Baixar cópia para o espelho”, em “Cuidar do acervo” no site de verdade, e envie o arquivo que ele baixar.';
+export const RECADO_DE_OUTRO_ARQUIVO = 'Este arquivo não é a cópia para o espelho. Use “Baixar cópia para o espelho”, em “Cuidar do acervo” no site de verdade.';
 
 /**
  * Confere que o arquivo é a cópia para o espelho: a marca do acervo, a marca de conteúdo e só as tabelas da

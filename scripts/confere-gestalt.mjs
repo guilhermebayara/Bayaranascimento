@@ -191,9 +191,10 @@ const TELAS = [
   { nome: 'conta', url: '/conta', como: 'giovanna' },
   { nome: 'conta-admin', url: '/conta' },
   { nome: 'conta-sem-admin', url: '/conta', como: 'elizete' },
-  // A Administração em página própria, fechada e com o grupo do espaço aberto pelo endereço
+  // Cuidar do acervo (MEM-52): a página, a chegada pelo endereço do cartão do espaço e o cartão "Já entraram" aberto
   { nome: 'admin', url: '/admin' },
   { nome: 'admin-espaco', url: '/admin#administracao-espaco-e-copias' },
+  { nome: 'admin-ja-entraram', url: '/admin', antes: (p) => p.locator('[data-abrir-cartao="ja-entraram"]').click() },
   { nome: 'lixeira', url: '/lixeira' },
   { nome: 'circulo', url: '/circulo', como: 'giovanna' },
   { nome: 'arvore', url: '/arvore' },

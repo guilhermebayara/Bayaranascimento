@@ -265,6 +265,9 @@ const PAGINAS = [
   { nome: 'tipos-1-admin-editando', url: '/admin/tipos', larguras: TODAS, antes: abrirTipo, desde: 'details.tipo-da-lista[open]', corte: 1900 },
   { nome: 'tipos-2-sistema-paleta', url: '/sistema', larguras: TODAS, desde: '#paleta-ampliada', corte: 1900 },
   { nome: 'tipos-2-sistema-rabiscos', url: '/sistema', larguras: TODAS, desde: '#todos-os-rabiscos', corte: 900 },
+  // Cuidar do acervo (MEM-52): a página e o cartão "Já entraram"
+  { nome: 'acervo-1-cuidar', url: '/admin', larguras: TODAS },
+  { nome: 'acervo-2-ja-entraram', url: '/admin', larguras: TODAS, antes: (pagina) => pagina.locator('[data-abrir-cartao="ja-entraram"]').click() },
   { nome: 'formularios-7-admin-familias', url: '/admin/familias', larguras: TODAS },
   { nome: 'formularios-7-admin-carta', url: '/admin/carta', larguras: TODAS },
   { nome: 'formularios-7-admin-espelho', url: '/admin/espelho', larguras: TODAS },

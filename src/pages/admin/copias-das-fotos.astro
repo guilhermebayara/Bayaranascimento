@@ -18,11 +18,11 @@ const partes = [faltamFotos === 0 ? '' : faltamFotos === 1 ? 'uma foto' : `${fal
 const frase = () => (faltam === 0 ? 'Todas as fotos e retratos que você vê já têm as cópias.' : `${faltam === 1 ? 'Falta' : 'Faltam'} ${partes.join(' e ')}.`);
 ---
 
-<Pagina titulo="Cópias menores das fotos" rotulo="Administração" secao="administracao">
+<Pagina titulo="Cópias menores das fotos" rotulo="Cuidar do acervo" secao="administracao">
   <Fragment slot="abertura">
     <p>Cada foto ganha duas cópias menores, e cada retrato, uma, que deixam o mural, a linha do tempo, a memória e a lista de pessoas mais rápidos no celular. As fotos e os retratos novos já sobem com elas. Os de antes ganham as cópias aqui, um por vez, feitas neste aparelho. A foto guardada não muda.</p>
     <p class="acoes">
-      <a class="acao" href="/admin">Voltar para a Administração</a>
+      <a class="acao" href="/admin">Voltar</a>
     </p>
   </Fragment>
 

@@ -59,7 +59,8 @@ describe('sua conta', () => {
     // A Administração tem página própria desde 18/11/2026; a cópia continua no pé do cartão, junto da medida do banco
     const admin = ler('src/pages/admin/index.astro');
     expect(admin).toContain('adm.administracao.filter((item) => !item.baixar)');
-    expect(admin).toMatch(/class="conta__banco"[\s\S]*?\{adm\.banco\}[\s\S]*?download/);
+    // Desde MEM-52 (Cuidar do acervo), a cópia fica no cartão "Espaço e cópias", embaixo das medidas
+    expect(admin).toMatch(/class="acervo__cartao acervo__espaco"[\s\S]*?\{adm\.banco\}[\s\S]*?download/);
   });
 });
 
