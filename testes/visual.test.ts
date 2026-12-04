@@ -143,7 +143,7 @@ describe('CSS do visual novo', () => {
         expect(`${arquivo}: ${seletor}`).toBe('estrutura.css: .barra--flutuante');
         expect(regra).toMatch(/left:\s*var\(--barra-lado\);/);
         expect(regra).toMatch(/right:\s*var\(--barra-lado\);/);
-        expect(regra).toMatch(/bottom:\s*calc\(var\(--barra-pe\) \+ env\(safe-area-inset-bottom, 0px\)\);/);
+        expect(regra).toMatch(/bottom:\s*var\(--barra-pe\);/);
         expect(regra).not.toMatch(/\btop\s*:|inset\s*:/);
       }
       const presos = [...css.matchAll(/position\s*:\s*sticky/g)].map((m) => m.index!);

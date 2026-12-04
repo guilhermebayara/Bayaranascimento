@@ -35,9 +35,28 @@ describe('a barra do celular', () => {
     expect(css).toMatch(/\.topo__nav,\s*\.topo__contar \{\s*display: none;/);
   });
   it('flutua sem encostar nas bordas, acima da área segura do aparelho', () => {
-    expect(tokens).toMatch(/--barra-lado: 0\.75rem;/);
+    expect(tokens).toMatch(/--barra-lado: 1\.25rem;/);
     expect(tokens).toMatch(/--barra-pe: 0\.5rem;/);
-    expect(css).toMatch(/\.barra--flutuante \{\s*position: fixed;\s*left: var\(--barra-lado\);\s*right: var\(--barra-lado\);\s*bottom: calc\(var\(--barra-pe\) \+ env\(safe-area-inset-bottom, 0px\)\);/);
+    expect(css).toMatch(/\.barra--flutuante \{\s*position: fixed;\s*left: var\(--barra-lado\);\s*right: var\(--barra-lado\);\s*bottom: var\(--barra-pe\);/);
+  });
+  it('a barra de navegação é uma cápsula: o canto é a metade da altura (MEM-55)', () => {
+    expect(tokens).toMatch(/--barra-altura: 4\.5rem;/);
+    expect(tokens).toMatch(/--raio-barra: 2\.25rem;/);
+  });
+  it('salvo na tela inicial do iPhone, a área segura vale, e no Safari o viewport fica como era (MEM-55)', () => {
+    const esqueleto = ler('src/layouts/Visual.astro');
+    // O viewport parado no HTML não cobre a tela: no Safari, nada muda (Gui, 3/12)
+    expect(esqueleto).toMatch(/<meta name="viewport" content="width=device-width, initial-scale=1" \/>/);
+    // Só o modo da tela inicial liga a área segura
+    expect(esqueleto).toMatch(/if \(navigator\.standalone \|\| window\.matchMedia\('\(display-mode: standalone\)'\)\.matches\) \{\s*raiz\.classList\.add\('tela-inicial'\);[\s\S]*?viewport-fit=cover/);
+    // O pé sobe com a área segura, acima do traço do gesto de início, e nunca fica menor que os lados
+    expect(css).toMatch(/html\.tela-inicial \{\s*--barra-pe: max\(var\(--barra-lado\), calc\(env\(safe-area-inset-bottom, 0px\) - var\(--e-3\)\)\);/);
+    // O relógio do alto não cobre a página
+    expect(css).toMatch(/html\.tela-inicial body \{\s*padding: env\(safe-area-inset-top, 0px\)/);
+    // Fora desse modo, nenhuma medida da barra soma a área segura
+    for (const arquivo of ['src/visual/estrutura.css', 'src/visual/tokens.css', 'src/visual/telas/formulario.css']) {
+      expect(ler(arquivo), arquivo).not.toMatch(/var\(--barra-pe\) \+ env\(safe-area-inset-bottom/);
+    }
   });
   it('o item ativo tem a pílula com contorno e a palavra mais forte, sem depender só da cor', () => {
     expect(pecas).toMatch(/\.barra__item\[aria-current\] \{[^}]*font-weight: 700;/);

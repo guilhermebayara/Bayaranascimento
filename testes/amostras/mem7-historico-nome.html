@@ -20,6 +20,14 @@
       (function () {
         var raiz = document.documentElement;
         if (window.matchMedia('(hover: none) and (pointer: coarse)').matches && window.CSS && CSS.supports('animation-timeline: view()')) raiz.classList.add('pino-novo');
+        // O site aberto pelo ícone salvo na tela inicial (MEM-55): só aí a página cobre a tela inteira e a
+        // área segura do aparelho passa a valer (estrutura.css, "tela-inicial"). No Safari, o viewport
+        // continua como sempre, e a barra guarda a distância que já tinha (Gui, 3/12).
+        if (navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) {
+          raiz.classList.add('tela-inicial');
+          var vista = document.querySelector('meta[name="viewport"]');
+          if (vista) vista.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
+        }
       })();
     </script>
   </head>
