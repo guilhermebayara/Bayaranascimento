@@ -1563,16 +1563,15 @@ export async function listarTemas(): Promise<Tema[]> {
  * tema usado só numa memória restrita ou num rascunho de outra pessoa entregaria que ela existe.
  */
 export async function listarTemasVisiveis(usuario: Usuario): Promise<Tema[]> {
-  const [{ results: dasMemorias }, capitulos, todos] = await Promise.all([
-    db()
-      .prepare(`SELECT DISTINCT tm.tema_id AS id FROM tema_memorias tm JOIN memorias m ON m.id = tm.memoria_id WHERE ${FILTRO_VISIVEL}`)
-      .bind(usuario.pessoa)
-      .all<{ id: string }>(),
+  const [{ results }, capitulos] = await Promise.all([
+    db().prepare(`SELECT t.id, t.nome, EXISTS (
+      SELECT 1 FROM tema_memorias tm JOIN memorias m ON m.id = tm.memoria_id
+      WHERE tm.tema_id = t.id AND ${FILTRO_VISIVEL}
+    ) AS de_memoria FROM temas t ORDER BY t.nome`).bind(usuario.pessoa).all<Tema & { de_memoria: number }>(),
     listarCapitulos(usuario),
-    listarTemas(),
   ]);
-  const visiveis = new Set<string>([...dasMemorias.map((t: { id: string }) => t.id), ...capitulos.flatMap((c: Capitulo) => c.temas)]);
-  return todos.filter((t: Tema) => visiveis.has(t.id));
+  const dosCapitulos = new Set(capitulos.flatMap((c) => c.temas));
+  return results.filter((t) => t.de_memoria || dosCapitulos.has(t.id)).map(({ id, nome }) => ({ id, nome }));
 }
 
 /**
