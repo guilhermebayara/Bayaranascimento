@@ -3192,6 +3192,14 @@ export async function obterRelatoPorId(id: number): Promise<Relato | undefined> 
   return linha ? lerRelato(linha) : undefined;
 }
 
+/** Relatos dos pedidos de liberação em memórias que seu registrador ainda pode abrir. */
+export async function relatosDosPedidosDeLiberacao(usuario: Usuario, ids: readonly number[]): Promise<Relato[]> {
+  const { results } = await db().prepare(`SELECT r.* FROM relatos r JOIN memorias m ON m.id = r.memoria_id
+    WHERE r.registrado_por = ?1 AND ${FILTRO_VISIVEL} AND r.id IN (SELECT value FROM json_each(?2))`)
+    .bind(usuario.pessoa, JSON.stringify(ids)).all<Record<string, unknown>>();
+  return results.map(lerRelato);
+}
+
 export async function obterAviso(id: number, usuario: Usuario): Promise<{ id: number; tipo: TipoDeAviso; relatoId: number | null; memoriaId: string } | undefined> {
   const a = await db().prepare('SELECT id, tipo, relato_id, memoria_id FROM avisos WHERE id = ? AND para = ?').bind(id, usuario.pessoa).first<Record<string, unknown>>();
   return a ? { id: a.id as number, tipo: a.tipo as TipoDeAviso, relatoId: (a.relato_id as number | null) ?? null, memoriaId: a.memoria_id as string } : undefined;
