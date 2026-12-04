@@ -1046,6 +1046,15 @@ export async function listarMemorias(usuario: Usuario, filtro: FiltroDeMemorias 
   return completar(results.map(lerMemoria), usuario);
 }
 
+/** Os dados da ordem da TV sem filtros de conteúdo, na mesma ordem inicial de listarMemorias. */
+export async function dadosDaOrdemDaTv(usuario: Usuario) {
+  const { results } = await db().prepare(`SELECT m.id, m.ano, m.mes, m.dia, m.criada_em, m.situacao, m.visibilidade
+    FROM memorias m WHERE ${FILTRO_PUBLICADA} ORDER BY ${ORDEM_DA_LINHA}`)
+    .bind(usuario.pessoa).all<{ id: string; ano: number; mes: number | null; dia: number | null;
+      criada_em: string | null; situacao: 'publicada'; visibilidade: 'todos' | 'nucleos' }>();
+  return results.map(({ criada_em, ...m }) => ({ ...m, criadaEm: criada_em ?? '', relatos: 0 }));
+}
+
 /**
  * A ordem da linha do tempo: pela data e, na mesma data, por quando entrou no acervo. O rowid desempata o
  * que entrou no mesmo instante (as memórias de exemplo), para a ordem ser sempre a mesma: a da linha do

@@ -9,14 +9,14 @@
 // (VISITANTE_DA_SALA): as mesmas regras de quem vê o quê de todo o site, para alguém que não é membro de
 // núcleo nenhum, não escreveu nada e não tem laço privado. O que ele vê é sempre parte do que quem está
 // logado vê. E, por cima, cada memória da sala ainda passa por entraNaSala e cada relato por relatoNaTv.
-import { ancoraDaMemoria, enderecoDoExplorar, explorar, lerFiltros, lerMovimento, lerPassar, MOVIMENTOS, movimentoNoEndereco, passarNoEndereco, SEM_FILTRO, soFiltrosConhecidos, temFiltro, TEMPOS_DE_PASSAR, type Filtros, type Passar } from '../explorar';
+import { ancoraDaMemoria, enderecoDoExplorar, explorar, lerFiltros, lerMovimento, lerPassar, MOVIMENTOS, movimentoNoEndereco, passarNoEndereco, ordenar, SEM_FILTRO, soFiltrosConhecidos, temFiltro, TEMPOS_DE_PASSAR, type Filtros, type Passar } from '../explorar';
 import { naListaDeQuemOlha } from '../ex-casal';
 import { entraNaSala, ID_DO_VISITANTE_DA_SALA, idValido, parteDaLeitura, partesDaLeitura, type TrechoDaLeitura, linhaDoAlto, naSala, nomeDeNatal, ordemDaTv, SAUDACAO_DA_SALA, paragrafosDaCarta, passoDaCarta, quemAssina, relatoDaVez, relatoNaTv, segundosDoParagrafo } from '../sala';
 import { carimboDaData, legendaLugarAno, trechoDoRelato } from '../visual';
 import { contextoDoExplorar } from './explorar';
 import { buscarNoAcervo } from './busca';
 import type { Usuario } from './permissoes';
-import { comoOsExesAparecem, memoriasComAudioNaTv, relatosQueVaoATv, listarAudiosDosRelatos, listarCapitulos, listarIntegrantesQueVe, listarMemorias, listarNucleos, listarRelatos, listarTemasVisiveis, obterCarta, obterMemoria, type Integrante, type Memoria } from './repositorio';
+import { comoOsExesAparecem, dadosDaOrdemDaTv, memoriasComAudioNaTv, relatosQueVaoATv, listarAudiosDosRelatos, listarCapitulos, listarIntegrantesQueVe, listarMemorias, listarNucleos, listarRelatos, listarTemasVisiveis, obterCarta, obterMemoria, type Integrante, type Memoria } from './repositorio';
 import type { Tipo } from '../tipos';
 
 /**
@@ -74,6 +74,22 @@ export interface OrdemDoModoTv {
 /** O tema de Natal, pelo nome, entre os que todo mundo vê: o da porta "A carta e os Natais". */
 export async function temaDeNatal(): Promise<string | undefined> {
   return (await listarTemasVisiveis(VISITANTE_DA_SALA as Usuario)).find((t) => nomeDeNatal(t.nome))?.id;
+}
+
+/** Sem filtro de conteúdo, a entrada só precisa da ordem. O palco lê a memória escolhida do mesmo modo
+ * que nas passagens seguintes. Filtros e “Mais contadas” continuam usando a montagem completa. */
+export async function ordemDaTvSemFiltros(usuario: Usuario, parametros: URLSearchParams) {
+  const filtros = lerFiltros(parametros);
+  if (temFiltro(filtros) || filtros.ordem === 'contadas') return undefined;
+  const sala = naSala(parametros);
+  const quem = quemOlhaNaTv(usuario, sala);
+  const [vistas, carta] = await Promise.all([
+    dadosDaOrdemDaTv(quem),
+    sala && parametros.get('carta') === '1' ? obterCarta() : undefined,
+  ]);
+  const memorias = ordenar(sala ? vistas.filter(entraNaSala) : vistas, filtros.ordem);
+  const paragrafos = carta ? paragrafosDaCarta(carta.texto) : [];
+  return { filtros, ordem: ordemDaTv(memorias.map((m) => m.id), paragrafos.length), paragrafos };
 }
 
 /**

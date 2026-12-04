@@ -21,7 +21,7 @@ import { palcoAoAcaso } from '../lib/servidor/ao-acaso';
 import { buscaDoPacote, pacoteDoExplorar, textoParaOCelular } from '../lib/servidor/lista-leve';
 import { listarRelatos } from '../lib/servidor/repositorio';
 import { trechoDoRelato } from '../lib/visual';
-import { ordemDoModoTv, palcoDaTv, saidasDoModoTv } from '../lib/servidor/tv';
+import { ordemDaTvSemFiltros, ordemDoModoTv, palcoDaTv, saidasDoModoTv } from '../lib/servidor/tv';
 import { naSala, posicaoNaOrdem, vizinhasNaOrdem } from '../lib/sala';
 
 const { usuario, tipos } = Astro.locals;
@@ -35,14 +35,15 @@ const forma = lerForma(parametros);
 const modoTv =
   forma === 'tv'
     ? await (async () => {
-        const { filtros, memorias, ordem } = await ordemDoModoTv(usuario, parametros, tipos);
+        const entrada = (await ordemDaTvSemFiltros(usuario, parametros)) ?? await ordemDoModoTv(usuario, parametros, tipos);
+        const { filtros, ordem } = entrada;
         // Sem "m" no endereço, ou com um que não está na ordem, a página abre no primeiro passo (o primeiro
         // parágrafo da carta, na porta "A carta e os Natais"), e o palco põe o "m" no endereço
         const pedida = parametros.get('m');
         const id = pedida && ordem.includes(pedida) ? pedida : ordem[0];
         const vizinhas = id ? vizinhasNaOrdem(ordem, id, lerPassar(parametros).tempo !== null) : undefined;
         const palco = id
-          ? await palcoDaTv({ usuario, parametros, filtros, id, memoria: memorias.find((m) => m.id === id), antes: vizinhas?.antes, depois: vizinhas?.depois, posicao: posicaoNaOrdem(ordem, id) })
+          ? await palcoDaTv({ usuario, parametros, filtros, id, memoria: 'memorias' in entrada ? entrada.memorias.find((m) => m.id === id) : undefined, antes: vizinhas?.antes, depois: vizinhas?.depois, posicao: posicaoNaOrdem(ordem, id) })
           : undefined;
         const { sair, limpar } = saidasDoModoTv(filtros, naSala(parametros));
         return { ordem, palco, voltar: sair, limpar };
