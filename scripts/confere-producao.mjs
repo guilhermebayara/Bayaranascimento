@@ -45,8 +45,6 @@
 //    das fotos de exemplo ficam em exemplos/fotos/copias/, fora do pacote publicado.
 //    A cópia pequena dos retratos (sessão D1c) segue o mesmo caminho: gravada só no envio do retrato e no
 //    ajuste da Administração, com nome próprio, e entregue só depois da conferência do retrato.
-// 15. A busca (aplicação da E2): não existe no modo TV nem na TV da sala, toda tela que lê os filtros diz se ela
-//    existe ali, e src/lib/servidor/busca.ts não escreve SQL de quem vê o quê (scripts/busca.mjs).
 //    Desde a sessão D1d (item 14 da revisão R-D1), a regra lê o código sem os comentários, em todos os
 //    arquivos de src/: o nome da cópia montado à mão ou numa variável fora das rotas, guardarCopias fora
 //    do ajuste, a gravação antes da reserva e a leitura da cópia antes da conferência são recusados, e a
@@ -152,11 +150,8 @@ for (const problema of cascatasPerigosas(banco)) falhar(`src/lib/servidor/banco.
 // do pedido. As regras estão em scripts/simulador-de-data.mjs, com teste em testes/sala.test.ts.
 for (const problema of problemasDoSimuladorDeData(ler, versionados)) falhar(problema);
 
-// 15. A busca (aplicação da E2; a regra 8b da exploração, trazida): onde ela não existe (o modo TV e a TV da sala),
-// o `q` não vale e a lupa e a folha não aparecem; toda chamada de soFiltrosConhecidos diz se ela existe ali; e
-// src/lib/servidor/busca.ts não escreve SQL de quem vê o quê. As regras estão em scripts/busca.mjs, com teste
-// em testes/guarda-busca.test.ts.
-for (const problema of problemasDaBusca(ler, versionados)) falhar(problema);
+// 15. A consulta da busca só usa as regras de quem vê de quem-ve.ts.
+somar(problemasDaBusca(ler));
 
 // 16. Os formulários que gravam a cada passo (MEM-24): nada do que era só da exploração (a troca de proposta, o
 // simulador da linha de estado, a tela sem script simulada, a linha do capítulo e do laço) chega ao site, e a

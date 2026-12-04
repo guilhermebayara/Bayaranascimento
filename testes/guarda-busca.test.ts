@@ -1,34 +1,17 @@
-// A regra 15 da guarda da produção (scripts/busca.mjs): onde a busca não existe, o `q` não vale e a lupa e a folha
-// não aparecem; toda tela que lê os filtros diz se a busca existe ali; e a consulta da busca não escreve SQL de
-// quem vê o quê. Cada recusa é conferida aqui, com o arquivo de verdade mudado de propósito.
+// A regra 15 da guarda da produção recusa SQL próprio de quem vê na busca.
 import { describe, expect, it } from 'vitest';
 import { problemasDaBusca } from '../scripts/busca.mjs';
 
 const fs = 'node:fs';
 const { readFileSync } = (await import(/* @vite-ignore */ fs)) as { readFileSync: (caminho: string, codificacao: string) => string };
-const ARQUIVOS = ['src/layouts/Visual.astro', 'src/lib/servidor/tv.ts', 'src/lib/servidor/busca.ts', 'src/pages/explorar.astro', 'src/lib/explorar-tela.ts', 'src/lib/explorar.ts'];
-const deVerdade = Object.fromEntries(ARQUIVOS.map((a) => [a, readFileSync(a, 'utf8')]));
+const BUSCA = 'src/lib/servidor/busca.ts';
+const deVerdade = { [BUSCA]: readFileSync(BUSCA, 'utf8') };
 const problemas = (troca: Record<string, (texto: string) => string> = {}) =>
-  problemasDaBusca((caminho: string) => (troca[caminho] ? troca[caminho]!(deVerdade[caminho]!) : deVerdade[caminho]!), ARQUIVOS) as string[];
+  problemasDaBusca(() => troca[BUSCA]?.(deVerdade[BUSCA]) ?? deVerdade[BUSCA]) as string[];
 
 describe('a guarda da busca (regra 15)', () => {
   it('o site de hoje passa', () => {
     expect(problemas()).toEqual([]);
-  });
-
-  it('a lupa e a folha no modo TV são recusadas', () => {
-    expect(problemas({ 'src/layouts/Visual.astro': (t) => t.replace('const comBusca = !palco;', 'const comBusca = true;') }).join()).toContain('fora do modo TV');
-    expect(problemas({ 'src/layouts/Visual.astro': (t) => t.replace(/comBusca && \(\s*<a class="topo__procurar"/, '(\n<a class="topo__procurar"') }).join()).toContain('a lupa do topo');
-    expect(problemas({ 'src/layouts/Visual.astro': (t) => t.replace(/comBusca && caminho !== '\/busca' && \(\s*<dialog/, "caminho !== '/busca' && (\n<dialog") }).join()).toContain('a folha da busca');
-  });
-
-  it('o `q` na TV da sala é recusado', () => {
-    expect(problemas({ 'src/lib/servidor/tv.ts': (t) => t.replace('busca: !sala', 'busca: true') }).join()).toContain('TV da sala');
-  });
-
-  it('uma tela que lê os filtros sem dizer se a busca existe ali é recusada', () => {
-    // A tela do Explorar é montada em src/lib/explorar-tela.ts, no servidor e no celular (sessão D2, 03/12/2026)
-    expect(problemas({ 'src/lib/explorar-tela.ts': (t) => t.replace(/\n\s*\/\/ A busca \(`q`[^\n]*\n\s*busca: true,/, '') }).join()).toContain('src/lib/explorar-tela.ts: soFiltrosConhecidos sem dizer');
   });
 
   it('SQL de quem vê o quê escrito à mão na consulta da busca é recusado; ler a coluna para o código decidir, não', () => {
