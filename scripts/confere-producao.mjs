@@ -126,7 +126,7 @@ if (existsSync('src/pages/conceito')) {
 if (existsSync('src/pages/sistema.astro')) somar(problemasDaPaginaDoSistema(ler('src/pages/sistema.astro'), ambiente));
 
 somar(problemasDaEscolhaDoBancoEBucket(fontes));
-somar(apagamentosProibidosNoProjeto(fontes, projeto));
+for (const mensagem of apagamentosProibidosNoProjeto(fontes, projeto)) falhar(mensagem);
 somar(problemasDaFotoSolta(ler('src/lib/servidor/repositorio.ts')));
 somar(copiasApagadasErradas(ler('src/lib/copias-das-fotos.ts')));
 
