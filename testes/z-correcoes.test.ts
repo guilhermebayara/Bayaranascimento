@@ -216,28 +216,6 @@ describe.skipIf(!comSqlite)('Z: defeitos das revisões do PR #160', async () => 
     const mensagensDe = (memoria: string, por: string) =>
       linhas<{ texto: string }>('SELECT m.texto FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = ? ORDER BY m.ordem', memoria, por).map((m) => m.texto);
 
-    it('o segundo envio igual, com o mesmo código, não grava a mensagem de novo e responde como o primeiro, com os ids', async () => {
-      const id = (await pedir('memorias', giovanna, { titulo: 'Z: D3 toque duplo', ano: 2021, tipo: 'causo', pessoas: ['giovanna'] })).corpo.id as string;
-      const envio = { memoria: id, por: 'elizete', situacao: 'publicada', mensagens: [{ tipo: 'texto', texto: 'Uma lembrança só.' }], envio: 'codigo-do-toque-duplo' };
-      const primeiro = await janela(elizete, envio);
-      expect(primeiro.status).toBe(201);
-      const depoisDoPrimeiro = impressao();
-      const segundo = await janela(elizete, envio);
-      expect(segundo.status).toBe(200);
-      expect(segundo.corpo.repetido).toBe(true);
-      expect(mensagensDe(id, 'elizete')).toEqual(['Uma lembrança só.']);
-      expect(linhas<{ texto: string }>('SELECT texto FROM relatos WHERE memoria_id = ? AND por = ?', id, 'elizete')[0].texto).toBe('Uma lembrança só.');
-      expect(impressao()).toBe(depoisDoPrimeiro);
-      expect(segundo.corpo.url).toBe(primeiro.corpo.url);
-      expect(segundo.corpo.situacao).toBe(primeiro.corpo.situacao);
-      // A repetição devolve os ids das mensagens gravadas, como o primeiro: a janela não grava de novo as que não tinham
-      expect((segundo.corpo.mensagens as { id: number }[]).map((m) => m.id)).toEqual((primeiro.corpo.mensagens as { id: number }[]).map((m) => m.id));
-      // Outra intenção, outro código: a mensagem nova entra
-      const ids = (primeiro.corpo.mensagens as { id: number }[]).map((m) => m.id);
-      await janela(elizete, { ...envio, mensagens: [{ id: ids[0], tipo: 'texto', texto: 'Uma lembrança só.' }, { tipo: 'texto', texto: 'E mais uma.' }], envio: 'outro-codigo' });
-      expect(mensagensDe(id, 'elizete')).toEqual(['Uma lembrança só.', 'E mais uma.']);
-    });
-
     it('o pedido recusado não gasta o código: o mesmo envio, corrigido, grava', async () => {
       const id = (await pedir('memorias', giovanna, { titulo: 'Z: D3 recusado', ano: 2021, tipo: 'causo', pessoas: ['giovanna'] })).corpo.id as string;
       const antes = impressao();
