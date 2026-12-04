@@ -686,6 +686,10 @@ Pedido do Gui em [GUI-267](https://linear.app/gui-bayara/issue/GUI-267/mem-56-fi
 - **O vão:** no celular, entre o botão e a primeira memória havia de 56 a 88 px, a soma da margem de baixo do botão (`--e-6`) com o respiro de baixo do alto (`--e-5`) ou o vão da fileira escondida e o respiro de cima de cada forma de ver (de `--e-5` a `--e-7`). Ficou `--e-6` em toda lista, medido a partir do grupo do botão.
 - **O que o pedido citava e não existia:** a regra “Mesma coisa, mesmo lugar” não está em `docs/visual.md`; valeu o que ela diz pelo nome, e o cartão continua o mesmo, nascendo da barra.
 
+## MEM-58: guardas e testes que leem o código
+
+4/12/2026. A guarda da produção passa a compartilhar leituras e a árvore do código. Os casos de recusa continuam documentados por prova. A TV, a árvore e o histórico ganham provas de comportamento, e o histórico mantém a prova textual para revisão de outra família. A parte da cópia valida só a tabela pedida, e as rotas reais passam a provar a retirada e a disputa de áudio. [Relatório da MEM-58](qa/2026-12-04-mem58.md)
+
 ## MEM-59 · Capítulos e CPU antes do dia 25 (4/12)
 
 - A referência da `homologa` foi medida antes do código, com as duas cargas AD e os quatro perfis. A lista, o capítulo e a época compartilham o sumário com o índice dos temas. Os marcos leem a primeira foto visível. Os pedidos para liberar relatos no sino leem em lote. A entrada da TV sem filtros completa só a memória do palco. O dia dos relatos, o HTML e a pontuação da busca passam pelo mesmo resultado com menos trabalho.

@@ -21,6 +21,7 @@ describe('vazamentos já corrigidos', () => {
   });
 
   it('histórico e restauração de versões passam por podeVerVersao', () => {
+    // Prova de comportamento em testes/interacoes-navegador.test.ts.
     // Achado do QA de 15/11/2026: o histórico mostrava a ficha de quando a memória era rascunho
     let usos = 0;
     for (const { caminho, texto } of paginas) {

@@ -12,21 +12,8 @@
 // enviadas (npm run fotos-de-exemplo). Fica fora do build: o build do Cloudflare não tem servidor
 // nem navegador. A medida e o julgamento ficam em scripts/gestalt.mjs, testados em testes/gestalt.test.ts.
 
-import { createRequire } from 'node:module';
-import { execSync } from 'node:child_process';
-import { join } from 'node:path';
 import { conferir, julgar } from './gestalt.mjs';
-
-const require = createRequire(import.meta.url);
-function carregarPlaywright() {
-  try {
-    return require('playwright');
-  } catch {
-    // Nas sessões do Claude Code o Playwright vem instalado globalmente
-    const global = execSync('npm root -g').toString().trim();
-    return require(join(global, 'playwright'));
-  }
-}
+import { carregarPlaywright } from './carregar-playwright.mjs';
 
 const ENDERECO = (process.argv[2] ?? process.env.GESTALT_BASE ?? 'http://localhost:4321').replace(/\/$/, '');
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(ENDERECO)) {

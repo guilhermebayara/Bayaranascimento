@@ -84,10 +84,9 @@ export function copiaParaOEspelhoErrada(fontes) {
     if ((codigo.match(/\.prepare\(/g) ?? []).length !== 1 || /\.exec\(|\.raw\(|\.first\(/.test(codigo)) falhar(`${MONTAGEM}: a cópia para o espelho tem uma leitura só, a da lista.`);
     if (/bucket|\.put\(|\.get\(/i.test(codigo)) falhar(`${MONTAGEM}: a cópia para o espelho leva só o banco; ela não lê nem grava arquivo.`);
     const PERMITIDOS = ['./ambiente', '../copia-em-partes', '../copia-para-o-espelho'];
-    // Pelo texto, como antes, e pela árvore do código
     const pelaArvore = importacoesDe(MONTAGEM, montagem);
     if (!pelaArvore.lido) falhar(`${MONTAGEM}: não consegui ler o código para conferir as importações.`);
-    const imports = [...new Set([...[...codigo.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]), ...pelaArvore.importacoes])];
+    const imports = new Set(pelaArvore.importacoes);
     for (const modulo of imports) {
       if (modulo === null) falhar(`${MONTAGEM}: importa um módulo que só se sabe na hora (import() ou require com um nome calculado); a cópia para o espelho só usa o banco e a lista.`);
       else if (!PERMITIDOS.includes(modulo)) falhar(`${MONTAGEM}: importa "${modulo}"; a cópia para o espelho só usa o banco e a lista.`);

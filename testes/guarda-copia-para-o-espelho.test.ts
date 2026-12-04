@@ -4,6 +4,7 @@
 // precisa ser recusada.
 import { describe, expect, it } from 'vitest';
 import { GRAVAR_O_ESPELHO, LISTA, MONTAGEM, ROTA, ROTA_DO_ESPELHO, TABELAS_DA_FAMILIA, copiaParaOEspelhoErrada } from '../scripts/copia-para-o-espelho.mjs';
+import { importacoesDe } from '../scripts/codigo-lido.mjs';
 import { TABELAS_PARA_O_ESPELHO } from '../src/lib/copia-para-o-espelho';
 
 // O nome do módulo fica numa variável porque o projeto não tem os tipos do Node
@@ -63,6 +64,34 @@ describe('a regra 11 da guarda: a cópia para o espelho', () => {
     expect(recusa(trocar(MONTAGEM, base, 'import { banco } from "./ambiente";\nimport { listarMemorias } from "./repositorio";'))).toBe(true);
     // A mesma importação permitida, com aspas duplas, continua aceita
     expect(recusa(trocar(MONTAGEM, base, 'import { banco } from "./ambiente";'))).toBe(false);
+  });
+
+  const dependencia = './dados-privados';
+  it.each([
+    `import { ler } from '${dependencia}';`,
+    `import { ler } from "${dependencia}";`,
+    `import * as dados from '${dependencia}';`,
+    `import '${dependencia}';`,
+    `export { ler } from '${dependencia}';`,
+    `export * from '${dependencia}';`,
+    `await import('${dependencia}');`,
+    `require('${dependencia}');`,
+  ])('a árvore e a guarda identificam a mesma dependência em %s', (trecho) => {
+    const montagem = fontes[MONTAGEM] + '\n' + trecho;
+    expect(importacoesDe(MONTAGEM, montagem)).toEqual({
+      lido: true,
+      importacoes: ['./ambiente', '../copia-em-partes', '../copia-para-o-espelho', dependencia],
+    });
+    expect(copiaParaOEspelhoErrada({ ...fontes, [MONTAGEM]: montagem })).toContainEqual(expect.stringContaining(`importa "${dependencia}"`));
+  });
+
+  it('a árvore identifica importação calculada e código ilegível antes de permitir a montagem', () => {
+    const calculada = fontes[MONTAGEM] + "\nconst modulo = './dados'; await import(modulo);";
+    const ilegivel = fontes[MONTAGEM] + '\nconst =';
+    expect(importacoesDe(MONTAGEM, calculada).importacoes).toContain(null);
+    expect(importacoesDe(MONTAGEM, ilegivel).lido).toBe(false);
+    expect(copiaParaOEspelhoErrada({ ...fontes, [MONTAGEM]: calculada })).toEqual([expect.stringContaining('só se sabe na hora')]);
+    expect(copiaParaOEspelhoErrada({ ...fontes, [MONTAGEM]: ilegivel })).toEqual([expect.stringContaining('não consegui ler')]);
   });
 
   it('um comentário não engana a guarda', () => {

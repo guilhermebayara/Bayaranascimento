@@ -108,10 +108,31 @@ describe.skipIf(!comSqlite)('Z: defeitos das revisões do PR #160', async () => 
       expect(lotes[0]).toEqual(expect.arrayContaining(['INSERT INTO memorias', 'INSERT INTO relatos', 'UPDATE audios SET', 'INSERT INTO relato_mensagens']));
     });
 
-    it('ligarAudios e a rota da memória conferem os áudios do mesmo jeito', () => {
-      const repositorio = readFileSync('src/lib/servidor/repositorio.ts', 'utf-8');
-      expect(repositorio.slice(repositorio.indexOf('export async function ligarAudios'))).toContain('await audiosQueEntram(relatoId, memoriaId, itens, usuario)');
-      expect(readFileSync('src/pages/api/memorias.ts', 'utf-8')).toContain('await audiosQueEntram(relatoId, id, audiosDoRelato, usuario)');
+    it.each(['memorias', 'relatos'] as const)('/api/%s só liga áudio da própria pessoa para esta memória', async (rota) => {
+      const ficha = { titulo: `MEM-58: áudio em ${rota}`, ano: 2021, tipo: 'causo', pessoas: ['giovanna'] };
+      const id = rota === 'relatos' ? (await pedir('memorias', giovanna, ficha)).corpo.id as string : null;
+      const outra = (await pedir('memorias', giovanna, { ...ficha, titulo: 'MEM-58: outra memória' })).corpo.id as string;
+      const gravar = (sufixo: string, quem: Usuario, memoriaId: string | null) =>
+        repo.registrarAudio({ chave: `teste/mem58-${rota}-${sufixo}.m4a`, tipo: 'audio/mp4', tamanho: 10, duracao: 3, memoriaId }, quem);
+      const aceito = await gravar('valido', giovanna, id);
+      const outroAutor = await gravar('outro-autor', elizete, id);
+      const outraMemoria = await gravar('outra-memoria', giovanna, outra);
+      const removido = await gravar('removido', giovanna, id);
+      banco.sqlite.prepare("UPDATE audios SET removido_em = datetime('now') WHERE id = ?").run(removido);
+
+      const ids = [aceito, outroAutor, outraMemoria, removido];
+      const relato = {
+        por: 'giovanna', texto: 'Lembrança com áudio.',
+        audios: ids.map((audio) => ({ id: audio })),
+        mensagens: [{ tipo: 'texto', texto: 'Lembrança com áudio.' }, ...ids.map((audioId) => ({ tipo: 'audio', audioId }))],
+      };
+      const resposta = rota === 'memorias'
+        ? await pedir(rota, giovanna, { ...ficha, relato })
+        : await pedir(rota, giovanna, { memoria: id, ...relato });
+      expect(resposta.status, String(resposta.corpo.erro ?? '')).toBe(201);
+      const [salvo] = linhas<{ id: number }>('SELECT id FROM relatos WHERE memoria_id = ?', id ?? resposta.corpo.id as string);
+      expect(linhas('SELECT id FROM audios WHERE relato_id = ?', salvo.id)).toEqual([{ id: aceito }]);
+      expect(linhas("SELECT audio_id FROM relato_mensagens WHERE relato_id = ? AND tipo = 'audio'", salvo.id)).toEqual([{ audio_id: aceito }]);
     });
   });
 
@@ -215,28 +236,6 @@ describe.skipIf(!comSqlite)('Z: defeitos das revisões do PR #160', async () => 
     const janela = (quem: Usuario, corpo: Record<string, unknown>) => pedir('relatos', quem, corpo);
     const mensagensDe = (memoria: string, por: string) =>
       linhas<{ texto: string }>('SELECT m.texto FROM relato_mensagens m JOIN relatos r ON r.id = m.relato_id WHERE r.memoria_id = ? AND r.por = ? ORDER BY m.ordem', memoria, por).map((m) => m.texto);
-
-    it('o segundo envio igual, com o mesmo código, não grava a mensagem de novo e responde como o primeiro, com os ids', async () => {
-      const id = (await pedir('memorias', giovanna, { titulo: 'Z: D3 toque duplo', ano: 2021, tipo: 'causo', pessoas: ['giovanna'] })).corpo.id as string;
-      const envio = { memoria: id, por: 'elizete', situacao: 'publicada', mensagens: [{ tipo: 'texto', texto: 'Uma lembrança só.' }], envio: 'codigo-do-toque-duplo' };
-      const primeiro = await janela(elizete, envio);
-      expect(primeiro.status).toBe(201);
-      const depoisDoPrimeiro = impressao();
-      const segundo = await janela(elizete, envio);
-      expect(segundo.status).toBe(200);
-      expect(segundo.corpo.repetido).toBe(true);
-      expect(mensagensDe(id, 'elizete')).toEqual(['Uma lembrança só.']);
-      expect(linhas<{ texto: string }>('SELECT texto FROM relatos WHERE memoria_id = ? AND por = ?', id, 'elizete')[0].texto).toBe('Uma lembrança só.');
-      expect(impressao()).toBe(depoisDoPrimeiro);
-      expect(segundo.corpo.url).toBe(primeiro.corpo.url);
-      expect(segundo.corpo.situacao).toBe(primeiro.corpo.situacao);
-      // A repetição devolve os ids das mensagens gravadas, como o primeiro: a janela não grava de novo as que não tinham
-      expect((segundo.corpo.mensagens as { id: number }[]).map((m) => m.id)).toEqual((primeiro.corpo.mensagens as { id: number }[]).map((m) => m.id));
-      // Outra intenção, outro código: a mensagem nova entra
-      const ids = (primeiro.corpo.mensagens as { id: number }[]).map((m) => m.id);
-      await janela(elizete, { ...envio, mensagens: [{ id: ids[0], tipo: 'texto', texto: 'Uma lembrança só.' }, { tipo: 'texto', texto: 'E mais uma.' }], envio: 'outro-codigo' });
-      expect(mensagensDe(id, 'elizete')).toEqual(['Uma lembrança só.', 'E mais uma.']);
-    });
 
     it('o pedido recusado não gasta o código: o mesmo envio, corrigido, grava', async () => {
       const id = (await pedir('memorias', giovanna, { titulo: 'Z: D3 recusado', ano: 2021, tipo: 'causo', pessoas: ['giovanna'] })).corpo.id as string;

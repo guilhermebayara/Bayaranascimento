@@ -79,7 +79,7 @@ describe('as telas da conversa', () => {
 });
 
 const comSqlite = await temSqlite();
-const env = vi.hoisted(() => ({ AMBIENTE: 'previa' as string, DB: undefined as unknown, FOTOS: undefined as unknown }));
+const env = vi.hoisted(() => ({ AMBIENTE: 'previa' as string, DB: undefined as unknown, FOTOS: undefined as unknown, AI: undefined as unknown }));
 vi.mock('cloudflare:workers', () => ({ env }));
 env.FOTOS = { list: async () => ({ objects: [], truncated: false }), delete: async () => undefined, put: async () => undefined, get: async () => null, head: async () => null };
 
@@ -119,14 +119,47 @@ describe.skipIf(!comSqlite)('a conversa no banco', async () => {
     expect(daVoBela.map((m) => m.tipo)).toEqual(['audio', 'texto']);
   });
 
-  it('apagar o único áudio de um relato tira o áudio (QA de 18/11/2026: "NOT IN (NULL)" nunca tirava)', async () => {
-    const r = linha<{ id: number; memoria_id: string; registrado_por: string }>(
-      `SELECT r.id, r.memoria_id, r.registrado_por FROM relatos r WHERE (SELECT COUNT(*) FROM audios a WHERE a.relato_id = r.id AND a.removido_em IS NULL) = 1 LIMIT 1`,
-    );
-    expect(r).toBeDefined();
-    await repo.ligarAudios(r.id, r.memoria_id, [], usuarioDe(r.registrado_por));
-    expect(linha<{ n: number }>('SELECT COUNT(*) AS n FROM audios WHERE relato_id = ? AND removido_em IS NULL', r.id).n).toBe(0);
-    banco.sqlite.prepare('UPDATE audios SET removido_em = NULL WHERE relato_id = ?').run(r.id);
+  it('ao editar pela rota do relato, apagar o único áudio tira o áudio e conserva a mensagem de texto', async () => {
+    const id = 'mem58-audio-que-sai';
+    banco.sqlite.prepare("INSERT INTO memorias (id, titulo, ano, tipo, visibilidade, situacao, criada_por) VALUES (?, 'Áudio que sai', 2021, 'causo', 'todos', 'publicada', 'gui')").run(id);
+    const audio = await repo.registrarAudio({ chave: 'teste/mem58-audio.m4a', tipo: 'audio/mp4', tamanho: 10, duracao: 3, memoriaId: id }, gui);
+    const texto = { tipo: 'texto', texto: 'Esta mensagem fica.' };
+    const criado = await enviar(gui, { memoria: id, mensagens: [texto, { tipo: 'audio', audioId: audio }] });
+    expect(criado.status).toBe(201);
+    const relato = linha<{ id: number }>("SELECT id FROM relatos WHERE memoria_id = ? AND por = 'gui'", id).id;
+    const ativos = () => todas<{ id: number }>('SELECT id FROM audios WHERE relato_id = ? AND removido_em IS NULL', relato);
+    expect(ativos()).toEqual([{ id: audio }]);
+
+    const editado = await enviar(gui, { memoria: id, mensagens: [{ ...texto, id: criado.corpo.mensagens![0]!.id }] });
+    expect(editado.status).toBe(200);
+    expect(ativos()).toEqual([]);
+    expect(editado.corpo.mensagens).toEqual(expect.arrayContaining([expect.objectContaining(texto)]));
+    expect(todas<{ apagada_em: string }>('SELECT apagada_em FROM relato_mensagens WHERE relato_id = ? AND audio_id = ?', relato, audio)).toEqual([{ apagada_em: expect.any(String) }]);
+  });
+
+  it('a rota de transcrição devolve o rascunho sem gravá-lo no áudio', async () => {
+    const { POST: transcrever } = await import('../src/pages/api/transcricao');
+    const { AJUSTE_DA_TRANSCRICAO } = await import('../src/lib/transcricao');
+    const audio = await repo.registrarAudio({ chave: 'teste/mem58-transcricao.m4a', tipo: 'audio/mp4', tamanho: 10, duracao: 3, memoriaId: null }, gui);
+    const estado = () => linha('SELECT * FROM audios WHERE id = ?', audio);
+    const antes = estado();
+    const bucket = env.FOTOS;
+    try {
+      env.AI = { run: async () => ({ text: 'Rascunho ouvido.' }) };
+      env.FOTOS = { get: async () => ({ arrayBuffer: async () => new ArrayBuffer(1) }) };
+      await repo.salvarAjuste(AJUSTE_DA_TRANSCRICAO, true, gui);
+      const request = new Request('http://localhost/api/transcricao', {
+        method: 'POST', headers: { Origin: 'http://localhost', 'Content-Type': 'application/json' }, body: JSON.stringify({ audio }),
+      });
+      const resposta = await transcrever({ request, locals: { usuario: gui } } as never);
+      expect(resposta.status).toBe(200);
+      expect(await resposta.json()).toEqual({ texto: 'Rascunho ouvido.' });
+      expect(estado()).toEqual(antes);
+    } finally {
+      env.AI = undefined;
+      env.FOTOS = bucket;
+      await repo.salvarAjuste(AJUSTE_DA_TRANSCRICAO, false, gui);
+    }
   });
 
   it('envio direto (MEM-36): a primeira mensagem já entra na memória, e cada mensagem nova entra na hora, sem versão', async () => {

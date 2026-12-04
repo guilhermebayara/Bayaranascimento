@@ -13,7 +13,7 @@
 // mesma consulta das linhas. Quem junta só aceita a sequência em que ela não mudou, e a refaz se mudou.
 import { banco, esquecerAsLeiturasDoPedido } from './ambiente';
 import { tamanhoDoBanco } from './repositorio';
-import { TABELAS_DA_COPIA, TABELA_DA_MARCA, garantirGatilhosDaMarca, nomeDoGatilho, precisaDosGatilhos } from './marca-da-copia';
+import { TABELAS_DA_COPIA, TABELA_DA_MARCA, TABELA_PEDIDA_DA_COPIA, garantirGatilhosDaMarca, nomeDoGatilho, precisaDosGatilhos } from './marca-da-copia';
 import { AVISO_A_PARTIR_DE, LIMITE_DO_PLANO, situacaoDoBanco } from '../tamanho-do-banco';
 import { MARCA_DO_ACERVO, baixarCopiaEmPartes, linhasPorParte, type CopiaDoAcervoInteira, type EsquemaDaCopia, type IndiceDaCopia, type ParteDaCopia } from '../copia-em-partes';
 
@@ -171,7 +171,10 @@ export async function montarIndice(): Promise<IndiceDaCopia> {
 /** Uma página de uma tabela, a partir da linha seguinte a `depois` (o rowid da última linha da página anterior). */
 export async function montarParte(tabela: string, depois: number | null, nomes?: string[]): Promise<ParteDaCopia | null> {
   // O nome entra no SQL: só vale o de uma tabela que está no índice
-  if (!(nomes ?? (await nomesDasTabelas())).includes(tabela)) return null;
+  const existe = nomes
+    ? nomes.includes(tabela)
+    : await banco().prepare(TABELA_PEDIDA_DA_COPIA).bind(tabela).first();
+  if (!existe) return null;
   const tamanho = linhasPorParte(tabela);
   // Uma consulta só, para a marca e as linhas serem do mesmo instante: a página (com uma linha a mais, só para
   // saber se a tabela continua) e, no fim, uma linha a mais com a marca no lugar do rowid ("marca:<n>") e as

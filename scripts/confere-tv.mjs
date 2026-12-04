@@ -30,18 +30,7 @@
 //
 // TV_MAIS=id1,id2 soma memórias; TV_JANELAS=1280x720 limita as janelas; TV_SO=id1,id2 limita as memórias;
 // TV_SALA=0 pula a rodada da sala.
-import { execSync } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { join } from 'node:path';
-
-const require = createRequire(import.meta.url);
-function playwright() {
-  try {
-    return require('playwright');
-  } catch {
-    return require(join(execSync('npm root -g').toString().trim(), 'playwright'));
-  }
-}
+import { carregarPlaywright } from './carregar-playwright.mjs';
 
 const base = (process.argv[2] ?? 'http://localhost:4400').replace(/\/$/, '');
 // Nunca na produção nem na homologação: só o computador e as prévias de teste (a conferência abre todas as
@@ -251,7 +240,7 @@ function estadoDaTv() {
   };
 }
 
-const { chromium } = playwright();
+const { chromium } = carregarPlaywright();
 const navegador = await chromium.launch();
 const ids = SO.length ? SO : [...(await memoriasDaTv()), ...MAIS];
 const idsDaSala = process.env.TV_SALA === '0' ? [] : SO.length ? SO : await memoriasDaTv(true);

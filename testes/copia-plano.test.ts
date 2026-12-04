@@ -18,6 +18,23 @@ describe.skipIf(!(await temSqlite()))('o plano da parte da cópia', async () => 
   type Passo = { id: number; parent: number; detail: string };
   type Instrucao = { addr: number; opcode: string; p1: number; p2: number };
 
+  it('a parte aceita as tabelas do índice e recusa as exclusões, inclusive depois de trocar o esquema', async () => {
+    banco.sqlite.exec('CREATE TABLE "_cf_mem58" (valor TEXT); CREATE TABLE "sqlitezinho" (valor TEXT)');
+    try {
+      const parte = await montarParte('sqlitezinho', null);
+      expect(parte?.tabela).toBe('sqlitezinho');
+      expect(parte?.colunas).toEqual(['valor']);
+      expect(await montarParte('_cf_mem58', null)).toBeNull();
+      banco.sqlite.exec('ALTER TABLE "sqlitezinho" RENAME TO "acfb_x"');
+      expect(await montarParte('sqlitezinho', null)).toBeNull();
+      const depois = await montarParte('acfb_x', null);
+      expect(depois?.tabela).toBe('acfb_x');
+      expect(depois?.marca_do_esquema).not.toBe(parte?.marca_do_esquema);
+    } finally {
+      banco.sqlite.exec('DROP TABLE IF EXISTS "_cf_mem58"; DROP TABLE IF EXISTS "sqlitezinho"; DROP TABLE IF EXISTS "acfb_x"');
+    }
+  });
+
   it.each([null, 10])('não percorre a tabela fora da página (depois = %s)', async (depois) => {
     let consulta = '';
     const espia = vi.spyOn(banco, 'prepare').mockImplementation((texto) => {

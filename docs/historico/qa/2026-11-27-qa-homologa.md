@@ -76,5 +76,4 @@ node scripts/qa-homologa-2026-11-27.mjs http://127.0.0.1:43815 espelho
 ```sh
 SALA_SERVIDOR=http://127.0.0.1:43815 Z2_SERVIDOR=http://127.0.0.1:43815 npx vitest run testes/sala-navegador.test.ts testes/revisao-z2-navegador.test.ts --maxWorkers=1
 TV_SO=1999-chegada-da-giovanna,2025-natal,2012-casamento-carol-davi npm run tv -- http://127.0.0.1:43815
-node scripts/qa-homologa-navegador-2026-11-27.mjs http://127.0.0.1:43815
 ```

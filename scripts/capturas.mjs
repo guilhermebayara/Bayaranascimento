@@ -16,21 +16,9 @@
 // "comparar" abre as duas capturas de cada página no navegador e compara os pixels.
 // Termina com erro se alguma página mudou, e grava a diferença em <depois>/diferencas.
 
-import { createRequire } from 'node:module';
-import { execSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-const require = createRequire(import.meta.url);
-function carregarPlaywright() {
-  try {
-    return require('playwright');
-  } catch {
-    // Nas sessões do Claude Code o Playwright vem instalado globalmente
-    const global = execSync('npm root -g').toString().trim();
-    return require(join(global, 'playwright'));
-  }
-}
+import { carregarPlaywright } from './carregar-playwright.mjs';
 
 const BASE = process.env.CAPTURAS_BASE ?? 'http://localhost:4321';
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) {
