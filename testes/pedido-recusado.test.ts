@@ -1524,6 +1524,39 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     }
   });
 
+  it('/api/fotos e /api/audios (revisão MEM-63, achados 1 e 2): dois envios iguais disparados juntos deixam uma linha só, e o que perde devolve a que ganhou', async () => {
+    const fotos = await import('../src/pages/api/fotos');
+    const audios = await import('../src/pages/api/audios');
+    const bucket = env.FOTOS as { put: (chave: string) => Promise<unknown> };
+    const put = bucket.put;
+    // O bucket demora um pouco: os dois pedidos leem o banco antes de qualquer um gravar a linha
+    bucket.put = async () => new Promise((ok) => setTimeout(ok, 5));
+    const mandar = async (rota: typeof fotos | typeof audios, caminho: string, campo: string, bytes: Uint8Array, envio: string) => {
+      const corpo = new FormData();
+      corpo.set(campo, new Blob([bytes]), campo);
+      corpo.set('envio', envio);
+      const request = new Request(`http://localhost${caminho}`, { method: 'POST', headers: { Origin: 'http://localhost' }, body: corpo });
+      const r = await rota.POST({ request, locals: { usuario: elizete, tipos } } as never);
+      return { status: r.status, corpo: (await r.json()) as { id?: number; src?: string } };
+    };
+    try {
+      for (const [rota, caminho, campo, tabela, bytes] of [
+        [fotos, '/api/fotos', 'foto', 'fotos', new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9, 9])],
+        [audios, '/api/audios', 'audio', 'audios', new TextEncoder().encode('OggS dois ao mesmo tempo')],
+      ] as const) {
+        const envio = crypto.randomUUID();
+        const [a, b] = await Promise.all([mandar(rota, caminho, campo, bytes, envio), mandar(rota, caminho, campo, bytes, envio)]);
+        expect([a.status, b.status].sort()).toEqual([200, 201]);
+        expect(a.corpo.id).toBe(b.corpo.id);
+        expect(a.corpo.src).toBe(b.corpo.src);
+        const linhas = banco.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${tabela} WHERE chave LIKE ?`).get(`%${envio}%`) as { n: number };
+        expect(linhas.n).toBe(1);
+      }
+    } finally {
+      bucket.put = put;
+    }
+  });
+
   it('/api/copias-das-fotos: quem não administra, a foto que não se vê, a que já tem cópia e a cópia errada são recusados sem mudar nada (sessão D1b)', async () => {
     const copias = await import('../src/pages/api/copias-das-fotos');
     const gui = usuarioDe('gui');

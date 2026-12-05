@@ -8,7 +8,7 @@
 import type { APIRoute } from 'astro';
 import { bucketDeFotos } from '../../lib/servidor/ambiente';
 import { erro, json, mesmaOrigem } from '../../lib/servidor/http';
-import { chavesDoEnvio, codigoDoEnvio, envioJaRecebido, registrarFoto } from '../../lib/servidor/repositorio';
+import { chavesDoEnvio, codigoDoEnvio, envioJaRecebido, registrarFotoDoEnvio } from '../../lib/servidor/repositorio';
 import { LIMITE_DA_COPIA, chaveDaCopia, conferirCopias, enderecoDaFoto, type Copias } from '../../lib/copias-das-fotos';
 
 const LIMITE = 15 * 1024 * 1024;
@@ -82,6 +82,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
       console.error('Não consegui guardar as cópias da foto:', e);
     }
   }
-  const id = await registrarFoto(chave, locals.usuario, dados.byteLength, copias);
-  return json({ id, src: enderecoDaFoto(chave), copias: Boolean(copias) }, 201);
+  // A linha só nasce se a chave ainda está livre (revisão MEM-63): dois envios iguais ao mesmo tempo deixam
+  // uma, e o que perde devolve a que ganhou a quem enviou
+  const gravada = await registrarFotoDoEnvio(chave, locals.usuario, dados.byteLength, copias);
+  if ('ja' in gravada) {
+    if (gravada.ja.quem === locals.usuario.pessoa) return json({ id: gravada.ja.id, src: enderecoDaFoto(gravada.ja.chave), copias: Boolean(gravada.ja.copias) }, 200);
+    return erro(409, 'Não deu para guardar esta foto. Tente enviar de novo.');
+  }
+  return json({ id: gravada.id, src: enderecoDaFoto(chave), copias: Boolean(copias) }, 201);
 };

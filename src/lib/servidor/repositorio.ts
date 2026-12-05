@@ -1884,11 +1884,22 @@ export async function restaurarFoto(id: number, memoria: Pick<Memoria, 'id' | 'v
 
 /** A foto nasce solta, com o tamanho do arquivo, que entra na conta do espaço (migração 070). */
 export async function registrarFoto(chave: string, usuario: Usuario, tamanho: number | null = null, copias: Copias | null = null): Promise<number> {
+  const gravada = await registrarFotoDoEnvio(chave, usuario, tamanho, copias);
+  return 'id' in gravada ? gravada.id : gravada.ja.id;
+}
+
+/**
+ * A foto gravada só se ainda não há linha com a chave, numa instrução só (revisão MEM-63, achados 1 e 2): dois
+ * envios iguais ao mesmo tempo deixam uma linha, e o que perde recebe a que ganhou. Sem migração: o índice da
+ * chave não é único, e quem garante é o INSERT condicional, que o SQLite faz de uma vez.
+ */
+export async function registrarFotoDoEnvio(chave: string, usuario: Usuario, tamanho: number | null = null, copias: Copias | null = null): Promise<{ id: number } | { ja: LinhaDoEnvio }> {
   const resultado = await db()
-    .prepare('INSERT INTO fotos (chave, enviada_por, tamanho, copias) VALUES (?, ?, ?, ?)')
-    .bind(chave, usuario.pessoa, tamanho, copias ? gravarCopias(copias) : null)
+    .prepare('INSERT INTO fotos (chave, enviada_por, tamanho, copias) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM fotos WHERE chave = ?)')
+    .bind(chave, usuario.pessoa, tamanho, copias ? gravarCopias(copias) : null, chave)
     .run();
-  return resultado.meta.last_row_id;
+  if ((resultado.meta.changes ?? 0) > 0) return { id: resultado.meta.last_row_id };
+  return { ja: (await envioJaRecebido('fotos', [chave]))! };
 }
 
 /**
@@ -1907,8 +1918,11 @@ export function codigoDoEnvio(valor: unknown): string | null {
   return typeof valor === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(valor) ? valor : null;
 }
 
+/** A linha de um envio já gravado, com quem enviou. */
+export type LinhaDoEnvio = { id: number; chave: string; quem: string; copias: unknown; duracao: unknown };
+
 /** A linha que um envio já gravou (a mais antiga), com quem enviou; nenhuma quando é a primeira vez. */
-export async function envioJaRecebido(tabela: 'fotos' | 'audios', chaves: string[]): Promise<{ id: number; chave: string; quem: string; copias: unknown; duracao: unknown } | null> {
+export async function envioJaRecebido(tabela: 'fotos' | 'audios', chaves: string[]): Promise<LinhaDoEnvio | null> {
   const quem = tabela === 'fotos' ? 'enviada_por' : 'enviado_por';
   const extra = tabela === 'fotos' ? 'copias, NULL AS duracao' : 'NULL AS copias, duracao';
   const linha = await db()
@@ -2812,12 +2826,21 @@ export async function espacoDosAudios(): Promise<number> {
   return linha?.total ?? 0;
 }
 
-export async function registrarAudio(dados: { chave: string; tipo: string; tamanho: number; duracao: number | null; memoriaId: string | null }, usuario: Usuario): Promise<number> {
+type DadosDoAudio = { chave: string; tipo: string; tamanho: number; duracao: number | null; memoriaId: string | null };
+
+export async function registrarAudio(dados: DadosDoAudio, usuario: Usuario): Promise<number> {
+  const gravado = await registrarAudioDoEnvio(dados, usuario);
+  return 'id' in gravado ? gravado.id : gravado.ja.id;
+}
+
+/** O áudio gravado só se ainda não há linha com a chave, numa instrução só (como registrarFotoDoEnvio). */
+export async function registrarAudioDoEnvio(dados: DadosDoAudio, usuario: Usuario): Promise<{ id: number } | { ja: LinhaDoEnvio }> {
   const resultado = await db()
-    .prepare('INSERT INTO audios (chave, tipo, tamanho, duracao, memoria_id, enviado_por) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(dados.chave, dados.tipo, dados.tamanho, dados.duracao, dados.memoriaId, usuario.pessoa)
+    .prepare('INSERT INTO audios (chave, tipo, tamanho, duracao, memoria_id, enviado_por) SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM audios WHERE chave = ?)')
+    .bind(dados.chave, dados.tipo, dados.tamanho, dados.duracao, dados.memoriaId, usuario.pessoa, dados.chave)
     .run();
-  return resultado.meta.last_row_id;
+  if ((resultado.meta.changes ?? 0) > 0) return { id: resultado.meta.last_row_id };
+  return { ja: (await envioJaRecebido('audios', [dados.chave]))! };
 }
 
 /** Os áudios ainda em uso de vários relatos de uma vez, na ordem. */
