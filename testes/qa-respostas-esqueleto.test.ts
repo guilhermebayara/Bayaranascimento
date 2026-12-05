@@ -144,7 +144,7 @@ describe('"Sua conta" pelo retrato (P12, refeito na MEM-50)', () => {
 describe('o rodapé some nas telas de mapa', () => {
   it('o esqueleto só deixa de desenhar o rodapé quando a tela pede, e o padrão é desenhar', () => {
     expect(esqueleto).toMatch(/mapa\?: boolean;/);
-    expect(esqueleto).toMatch(/palco = false, mapa = false, barra = true, rascunho \} = Astro\.props;/);
+    expect(esqueleto).toMatch(/palco = false, mapa = false, formulario = false, rascunho \} = Astro\.props;\nconst barra = Astro\.props\.barra \?\? !formulario;/);
     expect(esqueleto).toMatch(/!palco && !mapa && \(\s*<footer class="rodape"/);
     expect(esqueleto).toMatch(/data-tela-de-mapa=\{mapa \? '' : undefined\}/);
   });

@@ -1549,7 +1549,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
 
     it('o recado de erro que vai para um formulário dentro de um bloco fechado abre o bloco', () => {
       expect(noLugar).toMatch(/onde\.prepend\([^\n]+\n(?:\s*\/\/[^\n]*\n)*\s*const bloco = onde\.closest\('details'\);\n\s*if \(bloco\) bloco\.open = true;/);
-      expect(readFileSync('src/pages/pessoas/[id]/index.astro', 'utf-8')).toMatch(/<details class="como-chama" id="como-voce-chama">\s*<summary[^\n]+\n\s*<form class="como-chama__form"[^>]+data-chave="como-chama">/);
+      expect(readFileSync('src/pages/pessoas/[id]/index.astro', 'utf-8')).toMatch(/<details class="como-chama" id="como-voce-chama">\s*<summary[^\n]+\n\s*<form class="como-chama__form"[^>]+data-chave="como-chama"[^>]*>/);
     });
 
     it('os avisos do formulário da memória vão para a linha do próprio formulário, e não para a da janela do relato', () => {

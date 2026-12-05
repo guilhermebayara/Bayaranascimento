@@ -280,7 +280,7 @@ const letrasDoParentesco = (t: string) => Math.max(letrasDaMaiorPalavra(t), Math
             <div class="regiao" data-regiao="abertura">
               <details class="como-chama" id="como-voce-chama">
                 <summary class="acao acao--quieta">{p.meuApelido ? `Você chama de ${p.meuApelido}` : `Como você chama ${pessoa.nome}?`}</summary>
-                <form class="como-chama__form" method="post" action="/api/apelidos" data-no-lugar="abertura" data-chave="como-chama">
+                <form class="como-chama__form" method="post" action="/api/apelidos" data-no-lugar="abertura" data-chave="como-chama" data-leve data-guardar>
                   <input type="hidden" name="pessoa" value={pessoa.id} />
                   <label class="campo">
                     <span class="so-leitor">Como você chama {pessoa.nome}?</span>

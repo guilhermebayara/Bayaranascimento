@@ -254,6 +254,9 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
             <Retrato nome={usuario.nome} foto={meuRetrato ? enderecoDoRetrato(meuRetrato) : null} redondo cedo />
             <span class="topo__voce-nome" aria-hidden="true">{usuario.nome}</span>
           </a>
+          {/* O aviso de rede da página (peça de estado, E4): pousado logo abaixo do topo, por cima do começo
+              da página, sem empurrar nada (Gui, 24/11). Quem o mostra é src/lib/cliente/estado.ts */}
+          <p class="rede" data-rede hidden></p>
         </header>
       )
     }
@@ -332,7 +335,9 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
               </button>
             </div>
             <p class="busca-estado" data-estado-da-busca hidden></p>
-            <p class="so-leitor" data-voz-da-busca aria-live="polite"></p>
+            {/* A voz da folha: com ela aberta, a página embaixo fica inerte, e a voz da página não chega ao
+                leitor de tela (dizer, em estado.ts, usa a do que está aberto por cima) */}
+            <p class="so-leitor" data-voz aria-live="polite"></p>
             <ResultadoDaBusca />
           </div>
         </dialog>
@@ -411,6 +416,11 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
           import { ligarNoLugar } from '../lib/cliente/no-lugar';
           import { ligarFolhaDeBusca } from '../lib/cliente/busca';
           import { ligarCartoes } from '../lib/cliente/cartoes';
+          import { ligarLinksQueEsperam, ligarRede } from '../lib/cliente/estado';
+          // A rede da página: o aviso no alto quando o aparelho cai, e o que é leve espera a rede voltar
+          ligarRede();
+          // O link que demora a abrir a página nova ("Me mostre outra", data-espera)
+          ligarLinksQueEsperam();
           // Os formulários do dia a dia que mudam a tela no lugar, sem recarregar (data-no-lugar)
           ligarNoLugar();
           // Os cartões Família, Você e o sino abrem por cima da página. Vêm antes da busca: "Procurar", dentro

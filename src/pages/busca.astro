@@ -25,7 +25,6 @@ const folha = busca ? await folhaDaBusca(usuario, tipos, busca) : undefined;
     </header>
     <CaixaDeBusca id="busca-na-pagina" onde="pagina" valor={busca} />
     <p class="busca-estado" data-estado-da-busca hidden></p>
-    <p class="so-leitor" data-voz-da-busca aria-live="polite"></p>
     <ResultadoDaBusca folha={folha} />
   </div>
 </Visual>

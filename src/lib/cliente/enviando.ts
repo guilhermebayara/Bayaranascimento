@@ -20,6 +20,10 @@ const VERBOS: [RegExp, string][] = [
   [/^juntar/i, 'Juntando…'],
   [/^trocar/i, 'Trocando…'],
   [/^refazer/i, 'Refazendo…'],
+  // Os gerúndios novos da peça de estado (E4): a resposta ao pedido e "Voltar a…" de "Como você chama"
+  [/^liberar/i, 'Liberando…'],
+  [/^manter/i, 'Respondendo…'],
+  [/^voltar a/i, 'Voltando…'],
 ];
 
 export function textoEnviando(rotulo: string): string {

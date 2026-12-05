@@ -158,3 +158,84 @@
   outline: 3px solid var(--tinta);
   outline-offset: 3px;
 }
+
+/* --- A espera longa ao lado do controle tocado ---------------------------------------------------------
+   O ponto aparece ao lado do controle e respira, fora da caixa dele: nada muda de lugar. */
+[data-demorando] {
+  position: relative;
+}
+[data-demorando]::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--e-2));
+  width: 0.5rem;
+  height: 0.5rem;
+  translate: 0 -50%;
+  pointer-events: none;
+  border-radius: var(--raio-pilula);
+  background: var(--vivo);
+  animation: estado-respira var(--tempo-lento) ease-in-out infinite alternate;
+}
+
+/* --- A conta do Explorar é a linha de estado dele: a mesma altura, nada salta --------------------------- */
+.linha__conta.estado {
+  display: flex;
+}
+.linha__conta .estado__texto {
+  flex: 0 1 auto;
+}
+.linha__conta.estado[data-estado='demorando'] .estado__texto {
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+/* A falha na conta se escreve por extenso, na letra do texto */
+.linha__conta.estado:is([data-estado='falhou'], [data-estado='recusado'], [data-estado='sem-rede']) {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.linha__conta.estado:is([data-estado='falhou'], [data-estado='recusado'], [data-estado='sem-rede']) .estado__texto {
+  flex: 1 1 6rem;
+  text-transform: none;
+}
+.linha__conta .estado__tentar {
+  font-family: var(--grotesca);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* --- A rede, num lugar só da página -------------------------------------------------------------------
+   Pousada logo abaixo do topo, por cima do começo da página (Gui, 24/11): não empurra nada e anda com a
+   página, sem ficar presa na borda da tela (a banda do Safari). No celular, longe da barra de baixo. */
+.topo {
+  position: relative;
+  z-index: 4;
+}
+.rede {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + var(--e-2));
+  left: var(--margem);
+  max-width: min(calc(100% - 2 * var(--margem)), var(--medida));
+  padding: var(--e-3) var(--e-5);
+  border-radius: var(--raio-moldura);
+  background: var(--branco);
+  box-shadow: var(--sombra-bilhete);
+}
+.rede .estado__texto {
+  font-family: var(--grotesca);
+  font-size: var(--t-pequeno);
+  letter-spacing: 0;
+  color: var(--tinta);
+}
+
+/* --- As linhas de estado de um lugar (o formulário no lugar, a foto que sobe, o resumo da fila) --------- */
+[data-linha-de-estado]:not(.estado--fixa) {
+  min-height: 1.5rem;
+  margin-top: var(--e-2);
+}
+/* A linha de cada foto, no alto dos campos dela, na largura da coluna */
+.foto-enviada [data-linha-de-estado] {
+  justify-self: stretch;
+  margin-top: 0;
+}
