@@ -9,7 +9,7 @@ import { apagada } from '../../lib/conversa';
 import { ehAlvo, ehSimbolo, ofereceEntrar, resumoDasReacoes } from '../../lib/reacoes';
 import { veORelato, type Usuario } from '../../lib/servidor/permissoes';
 import { campo, mesmaOrigem, responder } from '../../lib/servidor/http';
-import { alternarReacao, atualizarMemoria, disseQueEstava, fichaComoEsta, listarIntegrantes, listarIntegrantesQueVe, listarReacoes, obterMemoria, obterMensagem, pessoasQueONaoVe } from '../../lib/servidor/repositorio';
+import { alternarReacao, atualizarMemoria, quererReacao, disseQueEstava, fichaComoEsta, listarIntegrantes, listarIntegrantesQueVe, listarReacoes, obterMemoria, obterMensagem, pessoasQueONaoVe } from '../../lib/servidor/repositorio';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   if (!mesmaOrigem(request)) return new Response('Pedido recusado.', { status: 403 });
@@ -42,7 +42,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
     alvo === 'memoria' ||
     (alvo === 'mensagem' ? await mensagemQueVe(alvoId, memoria.id, usuario) : memoria.fotos.some((f) => f.id === alvoId));
   if (!existe) return responder(request, pagina, { erro: alvo === 'mensagem' ? 'Mensagem não encontrada.' : 'Foto não encontrada.' });
-  const marcou = await alternarReacao(memoria.id, alvo, alvoId, simbolo, usuario);
+  // O script diz o estado que quer ("marcar" ou "desmarcar"): o mesmo toque mandado de novo não desfaz o primeiro
+  // (MEM-62). Sem script, o formulário comum alterna
+  const quero = campo(dados, 'quero', 10);
+  const marcou = quero === 'marcar' || quero === 'desmarcar' ? await quererReacao(memoria.id, alvo, alvoId, simbolo, usuario, quero === 'marcar') : await alternarReacao(memoria.id, alvo, alvoId, simbolo, usuario);
 
   // Para o script: o resumo novo do item, para redesenhar no lugar, e se a oferta de entrar em Quem estava aparece
   const chave = `${alvo}:${alvoId}`;

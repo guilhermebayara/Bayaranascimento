@@ -31,6 +31,14 @@ const TELAS_DO_BRIEF = [
   'src/lib/cliente/conversa.ts',
   'src/components/memoria/ConversaEmGrupo.astro',
   'src/lib/cliente/grupo.ts',
+  // Parte 3: o Explorar (a troca, a conta, o modo TV, "Me mostre outra"), as reações e a página da memória
+  'src/pages/explorar.astro',
+  'src/lib/explorar-tela.ts',
+  'src/lib/cliente/explorar-leve.ts',
+  'src/components/explorar/Palco.astro',
+  'src/lib/cliente/reacoes.ts',
+  'src/components/visual/Reacoes.astro',
+  'src/pages/memorias/[id].astro',
 ];
 
 describe('uma região viva por página (MEM-62)', () => {
@@ -50,6 +58,12 @@ describe('uma região viva por página (MEM-62)', () => {
   it('o módulo fala pela voz do cartão aberto, senão pela da página', () => {
     const estado = ler('src/lib/cliente/estado.ts');
     expect(estado).toContain("document.querySelector<HTMLElement>('dialog[open] [data-voz][aria-live]') ?? document.querySelector<HTMLElement>('body > [data-voz][aria-live]')");
+  });
+
+  it('a troca do Explorar só cria a voz do cartão “Como ver”, que mora dentro dele (a página embaixo fica inerte)', () => {
+    const troca = ler('src/lib/cliente/explorar-troca.ts');
+    expect(regioesVivas(troca)).toBe(1);
+    expect(troca).toMatch(/voz\.setAttribute\('aria-live', 'polite'\);\s*corpo\.after\(voz\);/);
   });
 
   for (const tela of TELAS_DO_BRIEF) {

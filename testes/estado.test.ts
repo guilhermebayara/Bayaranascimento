@@ -223,6 +223,25 @@ describe('o que é leve vai sozinho quando a rede volta', () => {
   });
 });
 
+describe('o que prova que a rede voltou', () => {
+  it('a ação montada no aparelho, sem pedido (semEspera), não tira o aviso de rede', async () => {
+    await agir({ linha: linhaFalsa(), fazer: async () => Promise.reject(new TypeError('Failed to fetch')) });
+    expect(estaSemRede()).toBe(true);
+    await agir({ linha: linhaFalsa(), semEspera: true, fazer: async () => 'montada' });
+    expect(estaSemRede()).toBe(true);
+  });
+
+  it('nem um pedido que deu certo enquanto o aparelho ainda diz que está fora do ar', async () => {
+    await agir({ linha: linhaFalsa(), fazer: async () => Promise.reject(new TypeError('Failed to fetch')) });
+    rede.onLine = false;
+    await agir({ linha: linhaFalsa(), fazer: async () => 'ok' });
+    expect(estaSemRede()).toBe(true);
+    rede.onLine = true;
+    await agir({ linha: linhaFalsa(), fazer: async () => 'ok' });
+    expect(estaSemRede()).toBe(false);
+  });
+});
+
 describe('a fila dos envios', () => {
   const FOTO = { um: 'foto', artigo: 'a', plural: 'fotos' } as const;
 

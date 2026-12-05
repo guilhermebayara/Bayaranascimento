@@ -533,8 +533,9 @@ export async function agir<T>(acao: Acao<T>, jaMarcado?: (() => void) | null): P
   try {
     const resultado = await acao.fazer();
     parar();
-    // Um pedido que deu certo é a melhor prova de que a rede voltou
-    if (foraDoAr) redeVoltou();
+    // Um pedido que deu certo é a melhor prova de que a rede voltou; a ação montada no aparelho (semEspera), sem
+    // pedido nenhum, não prova nada, nem quando o aparelho ainda diz que está fora do ar
+    if (foraDoAr && !acao.semEspera && !semRedeAgora()) redeVoltou();
     if (!vale()) return resultado;
     const feito = typeof acao.feito === 'function' ? acao.feito(resultado) : acao.feito;
     if (feito) linha?.mostrar('feito', feito);

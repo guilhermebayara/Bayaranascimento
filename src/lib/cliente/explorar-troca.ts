@@ -12,6 +12,7 @@
 // Com movimento reduzido, a troca é direta: só a rolagem é devolvida.
 import { ligarFotoAoPassar } from './foto-ao-passar';
 import { anoMaisProximo } from '../explorar';
+import { agir, linhaDe, pedir } from './estado';
 
 const REGIAO = '[data-explorar]';
 /** Abaixo disto, no alto da tela, ficam a faixa de décadas e o ano parados */
@@ -161,6 +162,8 @@ export interface Troca {
   foco?: string;
   /** o endereço entra no histórico (não, quando a troca veio do voltar ou do avançar) */
   empurrar: boolean;
+  /** o tocado: marca a opção na hora e devolve como desfazer (a recusa desfaz) */
+  marcar?: () => () => void;
 }
 
 let pedido = 0;
@@ -195,10 +198,17 @@ const quadroSeguinte = () => new Promise<void>((pronto) => requestAnimationFrame
  * A opção tocada aparece escolhida já, como vai ficar na região nova: nas opções de uma escolha só, ela e mais
  * nenhuma; nas famílias, as do endereço novo (ou "Família completa", sem nenhuma).
  */
-function marcarEscolha(link: HTMLAnchorElement, endereco: URL) {
+function marcarEscolha(link: HTMLAnchorElement, endereco: URL): () => void {
   const nav = link.closest('nav');
-  if (!nav) return;
+  if (!nav) return () => {};
   const opcoes = [...nav.querySelectorAll<HTMLAnchorElement>('a[data-opcao]')];
+  // Como estava, para a recusa desfazer a marca (o que veio do servidor troca a região inteira)
+  const antes = opcoes.map((a) => a.getAttribute('aria-current'));
+  const desfazer = () =>
+    opcoes.forEach((a, i) => {
+      if (antes[i]) a.setAttribute('aria-current', antes[i]!);
+      else a.removeAttribute('aria-current');
+    });
   if (nav.classList.contains('linha__opcoes--etiquetas')) {
     const familias = endereco.searchParams.getAll('nucleo');
     for (const a of opcoes) {
@@ -206,11 +216,12 @@ function marcarEscolha(link: HTMLAnchorElement, endereco: URL) {
       if (escolhida) a.setAttribute('aria-current', a.dataset.opcao ? 'true' : 'page');
       else a.removeAttribute('aria-current');
     }
-    return;
+    return desfazer;
   }
   const valor = opcoes.map((a) => a.getAttribute('aria-current')).find(Boolean) ?? 'true';
   for (const a of opcoes) a.removeAttribute('aria-current');
   link.setAttribute('aria-current', valor);
+  return desfazer;
 }
 
 /** Cabeçalho do pedido da página pela troca: o servidor manda a região inteira, sem partes (o celular não as desenharia). */
@@ -254,21 +265,44 @@ async function buscarPagina(endereco: URL): Promise<string> {
       // A adiantada falhou: busca de novo
     }
   }
-  const resposta = await fetch(endereco, { headers: PEDIDO_DA_TROCA });
-  if (!resposta.ok) throw new Error(String(resposta.status));
+  const resposta = await pedir(endereco, { headers: PEDIDO_DA_TROCA });
   return resposta.text();
 }
 
 /**
- * Busca a página do endereço e troca só a região do Explorar, com o movimento. Qualquer problema
- * cai na navegação comum.
+ * Busca a página do endereço e troca só a região do Explorar, com o movimento. Os estados são os da peça de
+ * estado (estado.ts, MEM-62): a opção tocada aparece escolhida na hora; a espera só aparece quando a página vem
+ * do servidor de reserva (a montada no aparelho não espera); a falha fica no alto da lista, no lugar da conta,
+ * sem sair do site, e a escolha fica de pé. Sem rede, ela vai sozinha quando a rede volta, uma vez; outra escolha
+ * no meio tempo desiste dela.
  */
-export async function trocar(endereco: URL, { foco, empurrar }: Troca) {
+export async function trocar(endereco: URL, { foco, empurrar, marcar }: Troca) {
   const regiao = document.querySelector<HTMLElement>(REGIAO);
   if (!regiao) return location.assign(endereco);
   const meu = ++pedido;
+  const conta = regiao.querySelector<HTMLElement>('.linha__conta');
+  await agir({
+    linha: conta ? linhaDe(conta) : null,
+    marcar,
+    semEspera: Boolean(montarAqui && montaAqui(endereco)),
+    demorando: 'Buscando as memórias…',
+    leve: true,
+    chave: 'explorar',
+    // Uma escolha mais nova já saiu: o que acontecer com esta não aparece (achado do QA de código de 17/11/2026)
+    vale: () => meu === pedido,
+    fazer: () => montarETrocar(endereco, meu, foco, empurrar),
+    // A conta nova ("12 memórias · de 1990 a 2025") vai pela voz: a do cartão "Como ver", quando ele está
+    // aberto por cima, senão a da página
+    dizerFeito: () => document.querySelector(`${REGIAO} .linha__conta`)?.textContent?.trim() || null,
+    aoFalhar: () => document.querySelector(REGIAO)?.removeAttribute('aria-busy'),
+  });
+}
+
+async function montarETrocar(endereco: URL, meu: number, foco: string | undefined, empurrar: boolean): Promise<void> {
+  const regiao = document.querySelector<HTMLElement>(REGIAO);
+  if (!regiao) return location.assign(endereco);
   regiao.setAttribute('aria-busy', 'true');
-  try {
+  {
     // Quem usou um controle fica com ele no mesmo ponto da tela. Sem controle (o voltar e o avançar
     // do navegador), a rolagem fica presa à memória que estava no alto.
     const controle = foco ? regiao.querySelector<HTMLElement>(foco) : null;
@@ -296,7 +330,7 @@ export async function trocar(endereco: URL, { foco, empurrar }: Troca) {
       rodape = pagina.querySelector('footer.rodape');
       titulo = pagina.title;
     }
-    if (!nova) throw new Error('sem a região');
+    if (!nova) throw new Error('A página veio sem a região do Explorar.');
     // Uma escolha mais nova já saiu: esta resposta chegou atrasada
     if (meu !== pedido) return;
 
@@ -332,11 +366,6 @@ export async function trocar(endereco: URL, { foco, empurrar }: Troca) {
     document.dispatchEvent(new CustomEvent('explorar:trocou', { detail: { pagina } }));
     if (!calmo()) animar(antes, nova);
     controleNovo?.focus({ preventScroll: true });
-  } catch {
-    // Uma escolha mais nova já saiu: o erro desta não pode levar a pessoa de volta ao endereço antigo
-    // (achado do QA de código de 17/11/2026, testes/explorar-troca.test.ts)
-    if (meu !== pedido) return;
-    location.assign(endereco);
   }
 }
 
@@ -439,6 +468,7 @@ function ligarComoVer(trocarAqui: (endereco: URL) => void, daRegiao: (endereco: 
   // Com o cartão aberto, a página embaixo fica inerte, e a voz dela não chega ao leitor de tela: o cartão tem a dele
   const voz = document.createElement('p');
   voz.className = 'so-leitor';
+  voz.dataset.voz = '';
   voz.setAttribute('aria-live', 'polite');
   corpo.after(voz);
 
@@ -469,9 +499,7 @@ function ligarComoVer(trocarAqui: (endereco: URL) => void, daRegiao: (endereco: 
     const foco = focoDepois ? corpo.querySelector<HTMLElement>(focoDepois) : null;
     (foco ?? titulo())?.focus({ preventScroll: true });
     focoDepois = null;
-    // A conta nova, a mesma do alto da lista ("12 memórias · de 1990 a 2025")
-    const conta = document.querySelector(`${REGIAO} .linha__conta`)?.textContent?.trim();
-    if (conta) voz.textContent = conta;
+    // A conta nova, a mesma do alto da lista, a troca diz pela voz deste cartão (estado.ts, dizer)
   };
   copiar();
   document.addEventListener('explorar:trocou', copiar);
@@ -627,13 +655,13 @@ export function ligarTroca() {
     // A mesma opção, no mesmo controle: é o nome dela que não muda de uma página para a outra
     const controle = link.closest('nav')?.getAttribute('aria-labelledby') ?? '';
     const opcao = link.dataset.opcao ?? '';
-    // Montada aqui, a opção tocada já aparece escolhida no quadro seguinte, antes da região nova
-    if (montaAqui(endereco)) marcarEscolha(link, endereco);
+    // O tocado: a opção aparece escolhida já, antes da região nova, venha ela do aparelho ou do servidor
+    const marcar = () => marcarEscolha(link, endereco);
     if (menu) {
       menu.open = false;
-      return trocar(endereco, { empurrar: true, foco: '.controles details[data-menu="ordem"] > summary' });
+      return trocar(endereco, { empurrar: true, foco: '.controles details[data-menu="ordem"] > summary', marcar });
     }
-    trocar(endereco, { empurrar: true, foco: `.controles nav[aria-labelledby="${CSS.escape(controle)}"] a[data-opcao="${CSS.escape(opcao)}"]` });
+    trocar(endereco, { empurrar: true, foco: `.controles nav[aria-labelledby="${CSS.escape(controle)}"] a[data-opcao="${CSS.escape(opcao)}"]`, marcar });
   });
 
   // A página de uma opção é buscada antes do toque, para a troca ser imediata

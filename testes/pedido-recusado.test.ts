@@ -1322,6 +1322,27 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(impressao()).toBe(antes);
   });
 
+  it('/api/reacoes (MEM-62): com o estado que o script quer, o toque repetido não desfaz o primeiro; a reação recusada não muda nada', async () => {
+    const lucio = usuarioDe('lucio');
+    const reacao = (quero: string, extra: Record<string, string> = {}) => formulario(reacoes, '/api/reacoes', lucio, { memoria: 'recusas', acao: 'reagir', alvo: 'memoria', simbolo: 'coracao', quero, ...extra });
+    const marcadas = () => conta(`SELECT COUNT(*) AS n FROM reacoes WHERE memoria_id = 'recusas' AND pessoa = 'lucio' AND simbolo = 'coracao'`);
+    // A recusa (o símbolo que não existe), com o estado querido, não muda nada
+    const antesDaRecusa = impressao();
+    expect((await reacao('marcar', { simbolo: 'nada' })).erro).toBe('Reação desconhecida.');
+    expect(impressao()).toBe(antesDaRecusa);
+    await reacao('marcar');
+    expect(marcadas()).toBe(1);
+    // O mesmo toque de novo (a resposta perdida, a volta da rede): nada muda
+    const marcado = impressao();
+    await reacao('marcar');
+    expect(impressao()).toBe(marcado);
+    await reacao('desmarcar');
+    expect(marcadas()).toBe(0);
+    const desmarcado = impressao();
+    await reacao('desmarcar');
+    expect(impressao()).toBe(desmarcado);
+  });
+
   it('/api/relatos (MEM-36): o rascunho pedido numa memória publicada, a lista vazia de quem ainda não contou e o registro por quem já foi registrado por outra pessoa são recusados sem mudar nada', async () => {
     const antes = impressao();
     // Relato nenhum nasce rascunho numa memória publicada

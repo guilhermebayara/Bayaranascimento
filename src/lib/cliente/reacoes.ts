@@ -1,8 +1,12 @@
 // As reações no lugar, sem recarregar (src/components/visual/Reacoes.astro; observação do Gui, 18/11/2026).
 // - O toque marca na hora (a tela muda antes da resposta) e a resposta da rota acerta a conta e os nomes.
 // - Segurar o coração (no toque) ou parar o mouse em cima abre os quatro símbolos. Esc fecha.
-// - Se o pedido falhar, o formulário segue como formulário comum, que recarrega: é a reserva de sempre.
+// - O pedido passa pela peça de estado (estado.ts, MEM-62): a marca fica de pé na falha, com a frase e "Tentar de
+//   novo" logo abaixo das reações; sem rede, vai sozinha quando a rede volta, uma vez. Ela diz o estado que quer
+//   (quero), e a rota não desfaz o toque mandado duas vezes. A recusa da rota desfaz a marca. Sem script, o
+//   formulário comum continua alternando.
 import type { ResumoDasReacoes } from '../reacoes';
+import { agir, linhaDepois, pedirJson } from './estado';
 
 const SEGURAR = 450;
 const MOUSE_ABRE = 350;
@@ -12,7 +16,6 @@ interface Resposta {
   marcou?: boolean;
   resumo?: ResumoDasReacoes;
   ofereceEntrar?: boolean;
-  erro?: string;
 }
 
 const calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,7 +26,6 @@ function ligar(caixa: HTMLElement): void {
   const principal = form.querySelector<HTMLButtonElement>('[data-reacao-principal]')!;
   const mais = form.querySelector<HTMLDetailsElement>('[data-reacoes-mais]')!;
   const recebidas = caixa.querySelector<HTMLDetailsElement>('[data-reacoes-recebidas]')!;
-  const anuncio = caixa.querySelector<HTMLElement>('[data-reacoes-anuncio]')!;
   const botoes = (simbolo: string) => [...form.querySelectorAll<HTMLButtonElement>(`[data-reacao="${simbolo}"]`)];
   const desenho = (simbolo: string) => form.querySelector(`.reacao--paleta[data-reacao="${simbolo}"] svg`)?.innerHTML ?? '';
   const nomeDe = (simbolo: string) => form.querySelector(`.reacao--paleta[data-reacao="${simbolo}"] .reacao__nome`)?.textContent ?? simbolo;
@@ -82,25 +84,29 @@ function ligar(caixa: HTMLElement): void {
     segurou = false;
     const simbolo = botao.dataset.reacao;
     const estava = botao.getAttribute('aria-pressed') === 'true';
-    marcar(simbolo, !estava);
     fecharMais(botao !== principal);
     const dados = new FormData(form);
     dados.set('simbolo', simbolo);
-    try {
-      const r = await fetch(form.action, { method: 'POST', body: dados, headers: { Accept: 'application/json' } });
-      const json = (await r.json()) as Resposta;
-      if (!r.ok || !json.resumo) throw new Error(json.erro ?? 'falhou');
-      desenhar(json.resumo);
-      anuncio.textContent = `${json.marcou ? 'Você marcou' : 'Você desmarcou'} ${nomeDe(simbolo)}.`;
-      // Depois de "eu estava lá": a oferta de entrar em Quem estava aparece no lugar
-      if (json.ofereceEntrar) document.querySelector<HTMLElement>('[data-entrar-em-quem-estava]')?.removeAttribute('hidden');
-    } catch {
-      // A reserva: o formulário comum, que recarrega e volta para o mesmo ponto da página
-      marcar(simbolo, estava);
-      const escondido = Object.assign(document.createElement('input'), { type: 'hidden', name: 'simbolo', value: simbolo });
-      form.append(escondido);
-      form.submit();
-    }
+    dados.set('quero', estava ? 'desmarcar' : 'marcar');
+    void agir({
+      linha: linhaDepois(caixa, 'reacoes'),
+      marcar: () => {
+        marcar(simbolo, !estava);
+        return () => marcar(simbolo, estava);
+      },
+      leve: true,
+      // O toque seguinte no mesmo símbolo deste item substitui o que esperava a rede
+      chave: `reacao:${form.action}:${dados.get('alvo')}:${dados.get('alvoId') ?? ''}:${simbolo}`,
+      fazer: async () => {
+        const json = await pedirJson<Resposta>(form.action, { method: 'POST', body: dados, headers: { Accept: 'application/json' } });
+        if (!json.resumo) throw new Error('A rota respondeu sem o resumo das reações.');
+        desenhar(json.resumo);
+        // Depois de "eu estava lá": a oferta de entrar em Quem estava aparece no lugar
+        if (json.ofereceEntrar) document.querySelector<HTMLElement>('[data-entrar-em-quem-estava]')?.removeAttribute('hidden');
+        return json;
+      },
+      dizerFeito: (json) => `${json.marcou ? 'Você marcou' : 'Você desmarcou'} ${nomeDe(simbolo)}.`,
+    });
   });
 
   // Segurar o coração, no toque, abre os quatro (e o toque não marca)

@@ -10,10 +10,10 @@ import {
   acaoDeVerOResultado,
   ancoraDaMemoria,
   contaDoExplorar,
-  falhaDeRede,
   nomeCurto,
   terminaNoComecoDoAcervo,
 } from '../src/lib/explorar';
+import { paraFalha } from '../src/lib/cliente/estado';
 
 // A leitura de arquivos segue o jeito de testes/visual.test.ts, que não pede os tipos do Node
 const fs = 'node:fs';
@@ -178,16 +178,17 @@ describe('o modo TV sem rede (C3)', () => {
   it('o aviso é o texto combinado', () => {
     expect(AVISO_SEM_REDE).toBe('Sem conexão. Tentando de novo…');
   });
-  it('falta de rede é o fetch que não saiu ou o navegador fora do ar', () => {
-    expect(falhaDeRede(new TypeError('Failed to fetch'), true)).toBe(true);
-    expect(falhaDeRede(new Error('500'), false)).toBe(true);
+  it('falta de rede é o fetch que não saiu ou o navegador fora do ar (a Falha do módulo, MEM-62)', () => {
+    expect(paraFalha(new TypeError('Failed to fetch')).tipo).toBe('sem-rede');
     // Erro do servidor, com rede, continua caindo na navegação comum
-    expect(falhaDeRede(new Error('500'), true)).toBe(false);
-    expect(falhaDeRede(new Error('sem o palco'), true)).toBe(false);
+    expect(paraFalha(new Error('500')).tipo).toBe('servidor');
+    expect(paraFalha(new Error('sem o palco')).tipo).toBe('servidor');
   });
   it('sem rede a passagem espera, em vez de ir para o endereço, e volta com a rede', () => {
-    expect(palco).toMatch(/role="status" data-palco-aviso/);
-    expect(palco).toMatch(/if \(falhaDeRede\(erro, navigator\.onLine\)\) return esperarARede\(a, deTras\);\s*location\.assign\(href\);/);
+    // O aviso fica à vista no palco e fala pela voz da página (uma região viva por página, MEM-62)
+    expect(palco).toMatch(/<p class="palco__aviso ficha" data-palco-aviso \/>/);
+    expect(palco).toMatch(/dizer\(AVISO_SEM_REDE\)/);
+    expect(palco).toMatch(/if \(paraFalha\(erro\)\.tipo === 'sem-rede'\) return esperarARede\(a, deTras\);\s*location\.assign\(href\);/);
     expect(palco).toMatch(/addEventListener\('online', tentarDeNovo\)/);
     expect(palco).toMatch(/aviso\.textContent = AVISO_SEM_REDE/);
   });

@@ -196,7 +196,7 @@ export function montarTelaDoExplorar({ pacote, tipos, parametros, busca, primeir
   // O alto é só "Memórias" e a conta, colada (MEM-50, B4 no celular; linha C, MEM-51, no computador): a assinatura
   // continua como o título da página para o leitor de tela. "Me mostre uma memória" fica na linha do título, à
   // direita, no computador e sem script; no celular com o script, ela mora no cartão "Como ver e filtrar"
-  const capa = `<header class="linha__capa linha__capa--explorar miolo"><p class="linha__nome" aria-hidden="true">Memórias</p>${assinaturaHtml(sobrenomes, true)}<p class="linha__conta" aria-live="polite">${conta}</p><a class="acao acao--quieta linha__acaso"${at('href', enderecoDoExplorar(filtros, 'acaso'))}>${simboloHtml('ao-acaso')}<span>Me mostre uma memória</span></a>${controles}</header>`;
+  const capa = `<header class="linha__capa linha__capa--explorar miolo"><p class="linha__nome" aria-hidden="true">Memórias</p>${assinaturaHtml(sobrenomes, true)}<p class="linha__conta">${conta}</p><a class="acao acao--quieta linha__acaso"${at('href', enderecoDoExplorar(filtros, 'acaso'))}>${simboloHtml('ao-acaso')}<span>Me mostre uma memória</span></a>${controles}</header>`;
   const ids = memorias.map((m) => m.id);
   const anos = memorias.map((m) => m.ano);
   const parte = { ate: typeof primeira === 'function' ? primeira(ids, anos) : primeira };

@@ -3775,6 +3775,20 @@ export async function alternarReacao(memoriaId: string, alvo: 'memoria' | 'mensa
   return true;
 }
 
+/**
+ * A reação no estado que a pessoa quer (MEM-62): marcar o que já está marcado, ou desmarcar o que já saiu, não
+ * grava nada. É o caminho do script, que pode mandar o mesmo toque duas vezes (a resposta perdida, a volta da
+ * rede); o formulário sem script continua alternando. Devolve se a reação ficou marcada.
+ */
+export async function quererReacao(memoriaId: string, alvo: 'memoria' | 'mensagem' | 'foto', alvoId: number, simbolo: SimboloDaReacao, usuario: Usuario, marcada: boolean): Promise<boolean> {
+  const ja = await db()
+    .prepare('SELECT 1 AS ok FROM reacoes WHERE memoria_id = ? AND alvo = ? AND alvo_id = ? AND pessoa = ? AND simbolo = ? LIMIT 1')
+    .bind(memoriaId, alvo, alvoId, usuario.pessoa, simbolo)
+    .first();
+  if (Boolean(ja) === marcada) return marcada;
+  return alternarReacao(memoriaId, alvo, alvoId, simbolo, usuario);
+}
+
 /** A pessoa marcou "eu estava lá" em algo desta memória? */
 export async function disseQueEstava(memoriaId: string, usuario: Usuario): Promise<boolean> {
   return Boolean(await db().prepare(`SELECT 1 AS ok FROM reacoes WHERE memoria_id = ? AND pessoa = ? AND simbolo = 'estava' LIMIT 1`).bind(memoriaId, usuario.pessoa).first());

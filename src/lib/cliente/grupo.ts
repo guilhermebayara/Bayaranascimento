@@ -1033,13 +1033,15 @@ export function ligarConversaEmGrupo(): void {
       }),
     );
   };
-  const reagir = async (li: HTMLElement, simbolo: string): Promise<ResumoDasReacoes | undefined> => {
+  // Diz o estado que quer (quero): a rota não desfaz o toque mandado duas vezes (MEM-62)
+  const reagir = async (li: HTMLElement, simbolo: string, quero: 'marcar' | 'desmarcar'): Promise<ResumoDasReacoes | undefined> => {
     const dados = new FormData();
     dados.set('acao', 'reagir');
     dados.set('memoria', memoria);
     dados.set('alvo', 'mensagem');
     dados.set('alvoId', li.dataset.id ?? '');
     dados.set('simbolo', simbolo);
+    dados.set('quero', quero);
     const r = await pedirJson<{ resumo?: ResumoDasReacoes }>('/api/reacoes', { method: 'POST', headers: { Accept: 'application/json' }, body: dados });
     if (!r.resumo) throw new Falha('servidor', FRASES.servidor);
     return r.resumo;
@@ -1054,8 +1056,8 @@ export function ligarConversaEmGrupo(): void {
       try {
         // A que a pessoa tinha sai, e a nova entra; a mesma, só sai
         let resumo: ResumoDasReacoes | undefined;
-        for (const antiga of minhas) resumo = await reagir(li, antiga);
-        if (!minhas.includes(simbolo)) resumo = await reagir(li, simbolo);
+        for (const antiga of minhas) resumo = await reagir(li, antiga, 'desmarcar');
+        if (!minhas.includes(simbolo)) resumo = await reagir(li, simbolo, 'marcar');
         if (resumo) desenharReacoes(li, resumo);
       } catch (e) {
         avisar(paraFalha(e).frase, 'erro');

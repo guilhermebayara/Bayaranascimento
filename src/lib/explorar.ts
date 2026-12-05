@@ -432,15 +432,6 @@ export const AVISO_SEM_REDE = 'Sem conexão. Tentando de novo…';
 export const SEGUNDOS_ATE_TENTAR_DE_NOVO = 5;
 
 /**
- * A passagem falhou por falta de rede? Sem rede, o `fetch` rejeita com um TypeError, e o navegador
- * pode já saber que está fora do ar (`online`). Uma resposta com erro do servidor (500, 404) não é
- * falta de rede: essa continua caindo na navegação comum.
- */
-export function falhaDeRede(erro: unknown, online: boolean): boolean {
-  return !online || erro instanceof TypeError;
-}
-
-/**
  * A linha da conta, abaixo da assinatura, que o leitor de tela anuncia a cada troca: "46 memórias ·
  * de 1958 a 2026". Sem resultado, diz "Nenhuma memória" (resposta do Gui à P38, 17/11/2026).
  */
