@@ -1159,6 +1159,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
   import { ligarCamposDeAno } from '../../../lib/cliente/etapas';
   import { ligarDatas } from '../../../lib/cliente/datas';
   import { camposDo, devolver, type Guardado } from '../../../lib/cliente/guardar-formulario';
+  import { apagarDaAba, chaveDaAba, gravarNaAba, lerDaAba } from '../../../lib/cliente/aba';
   import { ligarProximidades } from '../../../lib/cliente/proximidade';
   import { LINHA } from '../../../lib/linha-de-estado';
   import { linhaFixa } from '../../../lib/cliente/estado-envios';
@@ -1283,7 +1284,8 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
   const ficha = document.querySelector<HTMLFormElement>('[data-ficha]');
   const aviso = document.querySelector<HTMLElement>('[data-ficha-pendente]');
   if (ficha && aviso) {
-    const CHAVE = `ficha-pendente:${location.pathname}`;
+    // Com quem está logado na chave (revisão MEM-63)
+    const CHAVE = chaveDaAba('ficha-pendente', location.pathname);
     const VALIDADE = 30 * 60 * 1000;
     // Como a ficha veio do servidor, antes de qualquer devolução
     const comoVeio = JSON.stringify(camposDo(ficha));
@@ -1291,9 +1293,9 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
     const devolverPendente = () => {
       let pendente: (Guardado & { foto?: boolean }) | undefined;
       try {
-        const bruto = sessionStorage.getItem(CHAVE);
+        const bruto = lerDaAba(CHAVE);
         pendente = bruto ? JSON.parse(bruto) : undefined;
-        sessionStorage.removeItem(CHAVE);
+        apagarDaAba(CHAVE);
       } catch {
         pendente = undefined;
       }
@@ -1313,20 +1315,10 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
         const campos = camposDo(ficha);
         const foto = fotoMexida();
         if (JSON.stringify(campos) === comoVeio && !foto) return;
-        try {
-          sessionStorage.setItem(CHAVE, JSON.stringify({ quando: Date.now(), campos, foto }));
-        } catch {
-          // Sem sessionStorage, a ficha só não é refeita
-        }
+        gravarNaAba(CHAVE, JSON.stringify({ quando: Date.now(), campos, foto }));
       });
     }
-    ficha.addEventListener('submit', () => {
-      try {
-        sessionStorage.removeItem(CHAVE);
-      } catch {
-        // nada a apagar
-      }
-    });
+    ficha.addEventListener('submit', () => apagarDaAba(CHAVE));
   }
 
   // Ex-casal: a dica de cada escolha acompanha o que está marcado. Sem script, aparece a da escolha

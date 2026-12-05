@@ -56,7 +56,7 @@ describe('editar página e laços', () => {
     expect(editar).toContain("import { camposDo, devolver, type Guardado } from '../../../lib/cliente/guardar-formulario';");
     expect(editar).toContain('if (JSON.stringify(campos) === comoVeio && !foto) return;');
     // Salvar a ficha apaga o que estava guardado
-    expect(editar).toMatch(/ficha\.addEventListener\('submit', \(\) => \{\s*try \{\s*sessionStorage\.removeItem\(CHAVE\);/);
+    expect(editar).toContain("ficha.addEventListener('submit', () => apagarDaAba(CHAVE));");
   });
   it('P115: todo editor de laço tem "Cancelar" ao lado de "Salvar", que só aparece com script', () => {
     const editores = editar.match(/<div class="editar__caixa">/g)?.length ?? 0;

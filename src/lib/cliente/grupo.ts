@@ -13,6 +13,7 @@ import { horaDe } from '../conversa-em-grupo';
 import type { ResumoDasReacoes } from '../reacoes';
 import { AUDIO, audioParaEnviar } from './audios';
 import { FRASES, Falha, dizer, linhaDe, paraFalha, pedirJson, quandoVoltar, semRede, type Linha } from './estado';
+import { apagarDaAba, chaveDaAba, descartarAlheias, gravarNaAba, lerDaAba } from './aba';
 import { criarFila, type Envio, type Fila } from './estado-envios';
 import { FOTO, fotoParaEnviar } from './fotos';
 import { scriptCarregou } from './sem-script';
@@ -171,6 +172,7 @@ export function ligarConversaEmGrupo(): void {
 
   // --- Por quem quem olha escreve: ela mesma, ou alguém que não acessa o site ---
   let por = eu;
+  const escrevendoPor = () => por;
   const porFaixa = q('[data-por-faixa]', pe);
   const escreverPor = (id: string) => {
     const dele = id !== eu ? q<HTMLTemplateElement>(`template[data-retrato-de="${CSS.escape(id)}"]`) : null;
@@ -217,11 +219,33 @@ export function ligarConversaEmGrupo(): void {
   interface Intencao { quem: string; vazia: boolean; publicar: boolean; avisados: ((ok: boolean) => void)[] }
   const filaDeEnvios: Intencao[] = [];
   let gravando = false;
-  let pendente: { corpo: string; envio: string } | undefined;
+  // O código do envio de cada pessoa em cujo nome se escreve, para a repetição da mesma intenção não gravar em dobro
+  const pendentes = new Map<string, { corpo: string; envio: string }>();
   // A intenção que ficou sem rede vai sozinha quando a internet voltar, uma vez, pelo aviso de rede da página
-  // (estado.ts, MEM-62). A gravação que sai antes, porque a pessoa mandou outra mensagem ou tocou em "Tentar de
-  // novo", desiste da espera
-  let desistirDaRede: (() => void) | null = null;
+  // (estado.ts, MEM-62). Uma espera por pessoa (revisão MEM-63): a gravação que sai antes pela mesma pessoa, porque
+  // ela mandou outra mensagem ou tocou em "Tentar de novo", desiste da espera; a de outra pessoa não mexe nela
+  const desistirDaRede = new Map<string, () => void>();
+  const pararDeEsperar = (quem: string) => {
+    desistirDaRede.get(quem)?.();
+    desistirDaRede.delete(quem);
+  };
+
+  // --- O texto que ainda não foi gravado, guardado na aba (revisão MEM-63, achados 5 e 8) ---
+  // Por quem registra (a chave leva quem está logado), memória e pessoa em cujo nome se escreve, com o código do envio.
+  // Entra na aba quando a mensagem sai da caixa e só sai quando a gravação confirma ou a pessoa apaga o balão
+  const chaveDoPendente = (quem: string) => chaveDaAba('conversa-pendente', `${memoria}:${quem}:${location.pathname}`);
+  type Pendente = { textos: { texto: string; citaId: number | null }[]; envio?: string };
+  const regravarAba = (quem: string) => {
+    const textos = daPessoa(quem)
+      .filter((li) => !li.dataset.id && li.dataset.tipo === 'texto')
+      .map((li) => ({ texto: q('[data-texto]', li)?.textContent?.trim() ?? '', citaId: Number(li.dataset.citaId) || null }))
+      .filter((t) => t.texto);
+    if (!textos.length) return apagarDaAba(chaveDoPendente(quem));
+    const envio = pendentes.get(quem)?.envio;
+    gravarNaAba(chaveDoPendente(quem), JSON.stringify({ textos, ...(envio ? { envio } : {}) } satisfies Pendente));
+  };
+  /** O código guardado na aba volta ao primeiro envio depois de recarregar: a repetição não grava em dobro. */
+  const envioDaAba = new Map<string, string>();
   const temGuardadas = (quem: string) => daPessoa(quem).some((li) => li.hasAttribute('data-guardada'));
   const gravar = (quem: string, { vazia = false, publicar = true }: { vazia?: boolean; publicar?: boolean } = {}): Promise<boolean> =>
     new Promise((avisar) => {
@@ -238,8 +262,7 @@ export function ligarConversaEmGrupo(): void {
     const intencao = filaDeEnvios.shift();
     if (!intencao) return;
     gravando = true;
-    desistirDaRede?.();
-    desistirDaRede = null;
+    pararDeEsperar(intencao.quem);
     let ok = false;
     try {
       ok = await mandar(intencao);
@@ -257,15 +280,17 @@ export function ligarConversaEmGrupo(): void {
     const marca = marcas[quem] ?? '';
     const situacao = publicar || !temGuardadas(quem) ? 'publicada' : 'rascunho';
     const corpo = JSON.stringify({ memoria, por: quem, publico, situacao, mensagens: lidas, marca });
-    if (pendente?.corpo !== corpo) pendente = { corpo, envio: crypto.randomUUID() };
-    const envio = pendente;
+    if (pendentes.get(quem)?.corpo !== corpo) pendentes.set(quem, { corpo, envio: envioDaAba.get(quem) ?? crypto.randomUUID() });
+    envioDaAba.delete(quem);
+    const envio = pendentes.get(quem)!;
+    regravarAba(quem);
     try {
       const resposta = await fetch('/api/relatos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...JSON.parse(corpo), envio: envio.envio }) });
       const r = (await resposta.json()) as { erro?: string; mensagens?: MensagemGravada[]; marca?: string };
       if (resposta.status >= 500) throw new Falha('servidor', r.erro ?? '');
       if (resposta.status === 409) throw new Conflito(r.erro ?? 'Esta memória mudou enquanto você editava.');
       if (!resposta.ok) throw new Falha('recusa', r.erro ?? 'Não consegui enviar.');
-      if (pendente === envio) pendente = undefined;
+      if (pendentes.get(quem) === envio) pendentes.delete(quem);
       if (r.marca !== undefined) marcas[quem] = r.marca;
       // Os ids e a hora que a gravação devolveu, na ordem: cada balão fica com os da mensagem gravada do mesmo tipo.
       // As apagadas, que a resposta também traz, ficam de fora
@@ -293,6 +318,7 @@ export function ligarConversaEmGrupo(): void {
         gravadas.splice(0, i + 1);
       }
       if (situacao === 'publicada') q('[data-aviso-guardadas]', pe)?.remove();
+      regravarAba(quem);
       arrumar();
       atualizarAlto();
       avisar('');
@@ -300,7 +326,8 @@ export function ligarConversaEmGrupo(): void {
     } catch (e) {
       const conflito = e instanceof Conflito;
       const falha = conflito ? new Falha('recusa', e.frase) : e instanceof Falha ? e : e instanceof SyntaxError ? new Falha('servidor', '') : paraFalha(e);
-      if (falha.tipo === 'recusa' && pendente === envio) pendente = undefined;
+      if (falha.tipo === 'recusa' && pendentes.get(quem) === envio) pendentes.delete(quem);
+      regravarAba(quem);
       // A conversa que outra aba mudou (409, achado O): "Tentar de novo" relê a conversa e manda de novo, sem perder o
       // que a pessoa escreveu. Sem rede ou com o servidor fora, manda a mesma intenção de novo
       const tentar = () => {
@@ -319,10 +346,14 @@ export function ligarConversaEmGrupo(): void {
       else if (falha.tipo === 'recusa') avisar(falha.frase, 'erro');
       else if (falha.tipo === 'sem-rede') {
         semRede();
-        desistirDaRede = quandoVoltar(() => {
-          desistirDaRede = null;
-          void gravar(intencao.quem, intencao);
-        });
+        pararDeEsperar(quem);
+        desistirDaRede.set(
+          quem,
+          quandoVoltar(() => {
+            desistirDaRede.delete(quem);
+            void gravar(quem, intencao);
+          }),
+        );
         avisar('A mensagem não foi enviada. Sem conexão. Vai sozinha quando a internet voltar.', 'erro', tentar);
       } else avisar('A mensagem não foi enviada. O site não respondeu agora.', 'erro', tentar);
       return false;
@@ -394,7 +425,7 @@ export function ligarConversaEmGrupo(): void {
   };
 
   // --- O balão novo, clonado do molde ---
-  const novoBalao = (tipo: TipoDeMensagem): HTMLElement => {
+  const novoBalao = (tipo: TipoDeMensagem, por = escrevendoPor()): HTMLElement => {
     const deOutro = por !== eu;
     const molde = q<HTMLTemplateElement>(`template[data-molde="${deOutro ? 'deles' : 'meu'}-${tipo}"]`)!;
     const li = (molde.content.cloneNode(true) as DocumentFragment).querySelector<HTMLElement>('[data-msg]')!;
@@ -470,6 +501,7 @@ export function ligarConversaEmGrupo(): void {
     const li = novoBalao('texto');
     q('[data-texto]', li)!.textContent = texto;
     citarEm(li);
+    regravarAba(li.dataset.por!);
     campo.value = '';
     atualizarBotao();
     mostrar(li);
@@ -1096,6 +1128,14 @@ export function ligarConversaEmGrupo(): void {
       q<HTMLFormElement>('form[data-aviso-guardadas]', pe)?.requestSubmit();
       return;
     }
+    // A mensagem que não foi enviada (e não está indo agora) não chegou ao banco: apagar é descartar, aqui mesmo, sem
+    // rede, e a cópia da aba sai junto (revisão MEM-63)
+    if (!li.dataset.id && q('[data-sinal]', li)?.dataset.sinal === 'falhou') {
+      li.remove();
+      regravarAba(quem);
+      arrumar();
+      return;
+    }
     li.querySelector('audio')?.pause();
     li.dataset.apagada = '';
     sinal(li, 'indo');
@@ -1161,6 +1201,45 @@ export function ligarConversaEmGrupo(): void {
   if ((location.hash === '#contar' || raiz.dataset.porDeSaida) && campo) {
     pe.scrollIntoView({ block: 'end', behavior: 'instant' });
     campo.focus({ preventScroll: true });
+  }
+  // O que ficou guardado na aba volta para a conversa, nos balões de quem o escreveu, como "Não foi enviada", com
+  // "Tentar de novo". O texto que a página já traz gravado (a resposta que se perdeu) não volta em dobro
+  descartarAlheias();
+  const quemTem = new Set<string>([eu, ...[...raiz.querySelectorAll<HTMLTemplateElement>('template[data-retrato-de]')].map((t) => t.dataset.retratoDe!)]);
+  for (const quem of quemTem) {
+    let guardado: Pendente | undefined;
+    try {
+      guardado = JSON.parse(lerDaAba(chaveDoPendente(quem)) ?? 'null') ?? undefined;
+    } catch {
+      guardado = undefined;
+    }
+    if (!guardado || !Array.isArray(guardado.textos)) continue;
+    const jaGravados = new Set(daPessoa(quem).filter((li) => li.dataset.id).map((li) => q('[data-texto]', li)?.textContent?.trim()));
+    const voltam = guardado.textos.filter((t) => typeof t?.texto === 'string' && t.texto.trim() && !jaGravados.has(t.texto.trim()));
+    if (!voltam.length) {
+      apagarDaAba(chaveDoPendente(quem));
+      continue;
+    }
+    if (guardado.envio) envioDaAba.set(quem, guardado.envio);
+    const lis = voltam.map((t) => {
+      const li = novoBalao('texto', quem);
+      q('[data-texto]', li)!.textContent = t.texto.trim();
+      if (t.citaId) li.dataset.citaId = String(t.citaId);
+      return li;
+    });
+    const tentar = () => {
+      for (const li of lis) {
+        if (li.hasAttribute('data-indo')) sinal(li, 'indo');
+        tentarAqui(li, false);
+      }
+      avisar('');
+      void gravar(quem);
+    };
+    for (const li of lis) {
+      sinal(li, 'falhou');
+      tentarAqui(li, true, tentar);
+    }
+    avisar(FRASES.naoEnviado, 'erro', tentar);
   }
   // Sair com um envio no meio: o navegador pergunta antes
   addEventListener('beforeunload', (e) => {

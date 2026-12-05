@@ -3,12 +3,14 @@
 // e volta para os campos se a página chegar com erro. Com sucesso, é apagado.
 // Fica só neste navegador e nesta aba (sessionStorage), e some quando a aba fecha.
 
+import { apagarDaAba, chaveDaAba, gravarNaAba, lerDaAba } from './aba';
+
 export type Guardado = { quando: number; campos: { nome: string; valor?: string; marcado?: boolean; valores?: string[] }[] };
 
-const PREFIXO = 'formulario:';
 const VALIDADE = 30 * 60 * 1000;
 
-const chaveDo = (form: HTMLFormElement, indice: number) => `${PREFIXO}${location.pathname}:${form.getAttribute('action') ?? ''}:${indice}`;
+// Com quem está logado na chave (revisão MEM-63)
+const chaveDo = (form: HTMLFormElement, indice: number) => chaveDaAba('formulario', `${location.pathname}:${form.getAttribute('action') ?? ''}:${indice}`);
 
 /** O que está nos campos de um formulário agora, no formato em que é guardado. */
 export function camposDo(form: HTMLFormElement): Guardado['campos'] {
@@ -27,13 +29,8 @@ export function camposDo(form: HTMLFormElement): Guardado['campos'] {
   return campos;
 }
 
-function guardar(form: HTMLFormElement, chave: string): void {
-  const campos = camposDo(form);
-  try {
-    sessionStorage.setItem(chave, JSON.stringify({ quando: Date.now(), campos } satisfies Guardado));
-  } catch {
-    // Sem sessionStorage (navegação privada em alguns aparelhos), o formulário só não é refeito
-  }
+function guardar(form: HTMLFormElement, chave: string | null): void {
+  gravarNaAba(chave, JSON.stringify({ quando: Date.now(), campos: camposDo(form) } satisfies Guardado));
 }
 
 export function devolver(form: HTMLFormElement, guardado: Guardado): void {
@@ -68,9 +65,9 @@ export function guardarFormularios(): void {
     const chave = chaveDo(form, indice);
     let guardado: Guardado | undefined;
     try {
-      const bruto = sessionStorage.getItem(chave);
+      const bruto = lerDaAba(chave);
       guardado = bruto ? (JSON.parse(bruto) as Guardado) : undefined;
-      sessionStorage.removeItem(chave);
+      apagarDaAba(chave);
     } catch {
       guardado = undefined;
     }

@@ -20,6 +20,7 @@ import { FRASES, Falha, dizer, linhaDe, linhaPassageira, paraFalha, pedirJson, q
 import { criarFila, type LinhaFixa } from './estado-envios';
 import { FOTO, fotoParaEnviar } from './fotos';
 import { ligarMenus } from './menus';
+import { apagarDaAba, chaveDaAba, gravarNaAba, lerDaAba } from './aba';
 
 /** O que vai para /api/relatos (e, na memória nova, para /api/memorias) */
 export interface MensagemParaEnviar {
@@ -135,21 +136,27 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
   // A mensagem que ainda não foi guardada fica com o contorno tracejado até ir (E4)
   // O texto das mensagens que não foram guardadas fica também na aba (sessionStorage): quem fecha ou recarrega a
   // página antes da internet voltar o encontra de novo na caixa de escrever, com o aviso (MEM-62)
-  const naAba = `relato-nao-enviado:${memoria}:${por}:${location.pathname}`;
-  const marcarNaoGuardadas = (falhou: boolean) => {
+  // A chave leva quem está logado, além da memória e da pessoa em cujo nome se escreve (revisão MEM-63). A cópia só
+  // sai da aba quando a gravação confirma ou quando a pessoa apaga o texto devolvido à caixa
+  const naAba = chaveDaAba('relato-nao-enviado', `${memoria}:${por}:${location.pathname}`);
+  /** O texto que voltou da aba para a caixa de escrever e ainda não foi enviado. */
+  let devolvido: string | null = null;
+  const regravarAba = () => {
     const textos: string[] = [];
-    for (const li of lista.querySelectorAll<HTMLElement>('[data-msg]')) {
-      const fica = falhou && !li.dataset.id;
-      li.toggleAttribute('data-nao-guardada', fica);
-      const texto = fica ? li.querySelector<HTMLElement>('[data-texto]')?.textContent?.trim() : '';
+    for (const li of lista.querySelectorAll<HTMLElement>('[data-msg][data-nao-guardada]')) {
+      const texto = li.querySelector<HTMLElement>('[data-texto]')?.textContent?.trim();
       if (texto) textos.push(texto);
     }
-    try {
-      if (textos.length) sessionStorage.setItem(naAba, JSON.stringify(textos));
-      else sessionStorage.removeItem(naAba);
-    } catch {
-      // sem a aba (navegação privada cheia): o texto fica só na tela
+    if (devolvido) textos.push(devolvido);
+    if (textos.length) gravarNaAba(naAba, JSON.stringify(textos));
+    else apagarDaAba(naAba);
+  };
+  const marcarNaoGuardadas = (falhou: boolean) => {
+    for (const li of lista.querySelectorAll<HTMLElement>('[data-msg]')) {
+      const fica = falhou && !li.dataset.id && Boolean(li.querySelector<HTMLElement>('[data-texto]')?.textContent?.trim());
+      li.toggleAttribute('data-nao-guardada', fica);
     }
+    regravarAba();
   };
 
   // --- A citação: a mensagem nova de texto cita a mensagem escolhida ---
@@ -485,6 +492,8 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
     }
     corpo.append(p);
     nova('texto', corpo, extra);
+    // O texto devolvido da aba agora está no balão; a cópia continua na aba até a gravação confirmar
+    devolvido = null;
     campo.value = '';
     atualizarBotao();
     mudou();
@@ -524,6 +533,12 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
     }
   };
   campo.addEventListener('input', atualizarBotao);
+  // Mexer no texto devolvido atualiza a cópia da aba; apagar tudo descarta a cópia
+  campo.addEventListener('input', () => {
+    if (devolvido === null) return;
+    devolvido = campo.value.trim() || null;
+    regravarAba();
+  });
   campo.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
@@ -633,13 +648,13 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
   }
   // O texto que não foi guardado da outra vez volta para a caixa de escrever, com o aviso
   try {
-    const guardados = JSON.parse(sessionStorage.getItem(naAba) ?? '[]') as unknown;
+    const guardados = JSON.parse(lerDaAba(naAba) ?? '[]') as unknown;
     if (Array.isArray(guardados) && guardados.length && !campo.value.trim()) {
-      campo.value = guardados.filter((t): t is string => typeof t === 'string').join('\n\n');
+      devolvido = guardados.filter((t): t is string => typeof t === 'string').join('\n\n') || null;
+      campo.value = devolvido ?? '';
       if (linha) linha.mostrar('falhou', FRASES.naoEnviado);
       else avisar(FRASES.naoEnviado, 'erro');
     }
-    sessionStorage.removeItem(naAba);
   } catch {
     // nada guardado
   }
