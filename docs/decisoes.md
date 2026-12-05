@@ -62,6 +62,9 @@ O que o Gui decidiu no chat e ainda não existe no site. É daqui que uma sessã
     4. **Movimento e detalhes,** só os de `docs/visual.md`: a frase que acende palavra por palavra e a foto que amplia no lugar ("O que ficou de fora do sistema, de propósito"). O tocador de áudio próprio já está no site.
     5. **QA visual no celular de verdade:** o que `docs/visual.md` lista em "O que falta", "Da fase 5".
   A polaroid em toda foto-chave fica para o Gui confirmar vendo a linha do tempo.
+- **Reação com resposta antiga desfazendo o último toque** (revisão MEM-63, achado 4; espera pela regra da gestão de 5/12): precisa de toque rápido com resposta perdida no meio; a pessoa vê o coração e toca de novo. Entra quando as reações forem mexidas de novo. [O achado](historico/qa/2026-12-05-revisao-mem62.md)
+- **Diagnóstico do servidor na barra da memória, e a guarda que deixa passar texto bruto e script em linha** (revisão MEM-63, achado 7; espera pela regra da gestão de 5/12): já existia antes da MEM-62, e a rota manda frase própria. [O achado](historico/qa/2026-12-05-revisao-mem62.md)
+- **O endereço que revela que um código de envio está ocupado, e a chave sem dono no bucket** (revisão MEM-63, achados 1 e 3; espera pela regra da gestão de 5/12): o código é um UUID aleatório do aparelho; não acontece no uso. [O achado](historico/qa/2026-12-05-revisao-mem62.md)
 
 Origem: [histórico, "Decidido, a construir"](historico/decisoes-ate-2026-11-17.md#decidido-a-construir); [depois de 17/11](historico/decisoes-depois-de-2026-11-17.md#decidido-a-construir).
 
