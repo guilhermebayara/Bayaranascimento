@@ -16,7 +16,8 @@ import { BITS_POR_SEGUNDO, duracaoEmTexto, LIMITE_POR_ARQUIVO, MINUTOS_POR_GRAVA
 import { resumoDaMensagem, type TipoDeMensagem } from '../conversa';
 import { LINHA } from '../linha-de-estado';
 import { AUDIO, audioParaEnviar } from './audios';
-import { FRASES, Falha, criarFila, dizer, linhaDe, linhaPassageira, paraFalha, pedirJson, quandoVoltar, semRede, type LinhaFixa } from './estado';
+import { FRASES, Falha, dizer, linhaDe, linhaPassageira, paraFalha, pedirJson, quandoVoltar, semRede } from './estado';
+import { criarFila, type LinhaFixa } from './estado-envios';
 import { FOTO, fotoParaEnviar } from './fotos';
 import { ligarMenus } from './menus';
 

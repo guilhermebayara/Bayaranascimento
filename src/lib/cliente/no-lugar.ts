@@ -13,7 +13,7 @@
 // Sem script, o mesmo formulário é um formulário comum, que recarrega: é a reserva. Depois de trocar, as
 // regiões novas são ligadas de novo (reações, menus e os próprios formulários no lugar), e o recado é dito ao
 // leitor de tela.
-import { textoEnviando } from './enviando';
+import { textoEnviando } from './texto-enviando';
 import { FRASES, agir, dizer, linhaDe, pedir, type Linha } from './estado';
 import { camposDo, devolver, type Guardado } from './guardar-formulario';
 import { ligarMenus } from './menus';

@@ -1,5 +1,5 @@
 /* A peça de feedback de estado, no desenho que o Gui escolheu na exploração E4 (24/11/2026; brief em
-   docs/briefs/feedback-de-estado.md): o ponto de cor e o texto em mono, como o carimbo do verso da foto,
+   docs/historico/briefs/feedback-de-estado.md; regra em docs/regras/site.md): o ponto de cor e o texto em mono, como o carimbo do verso da foto,
    com o fio do progresso e "Tentar de novo". O que deu errado se escreve por extenso, na letra do texto.
    A marcação é a de src/components/visual/LinhaDeEstado.astro, e quem a move é src/lib/cliente/estado.ts.
 

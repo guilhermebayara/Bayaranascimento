@@ -1,7 +1,7 @@
 // Roda no navegador. O envio de um áudio do relato para /api/audios, pronto para ir quantas vezes precisar: o
 // código do envio é o mesmo em toda tentativa, e a rota responde com o áudio que já gravou quando a fila manda
 // de novo o que ficou sem resposta (MEM-62). A falha sai como Falha (estado.ts), em português.
-import { enviarArquivo, type NomeDoEnvio } from './estado';
+import { enviarArquivo, type NomeDoEnvio } from './estado-envios';
 
 export interface AudioEnviado {
   id: number;

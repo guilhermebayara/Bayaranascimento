@@ -6,7 +6,8 @@
 // pequena e a média, em WebP onde o navegador sabe gerar e em JPEG onde não sabe (o Safari do iPhone).
 // Elas sobem junto com a foto. Se algo der errado com as cópias, a foto sobe sozinha e a tela usa a original.
 import { QUALIDADE_DA_COPIA, TAMANHOS, medidaDaCopia, type FormatoDaCopia, type Tamanho } from '../copias-das-fotos';
-import { criarFila, enviarArquivo, linhaDe, type Fila, type Linha, type NomeDoEnvio } from './estado';
+import { linhaDe, type Linha } from './estado';
+import { criarFila, enviarArquivo, type Fila, type NomeDoEnvio } from './estado-envios';
 
 const LADO_MAXIMO = 2400;
 const QUALIDADE = 0.85;

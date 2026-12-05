@@ -12,7 +12,8 @@ import { diaDe, resumoDaMensagem, type TipoDeMensagem } from '../conversa';
 import { horaDe } from '../conversa-em-grupo';
 import type { ResumoDasReacoes } from '../reacoes';
 import { AUDIO, audioParaEnviar } from './audios';
-import { FRASES, Falha, criarFila, dizer, linhaDe, paraFalha, pedirJson, quandoVoltar, semRede, type Envio, type Fila, type Linha } from './estado';
+import { FRASES, Falha, dizer, linhaDe, paraFalha, pedirJson, quandoVoltar, semRede, type Linha } from './estado';
+import { criarFila, type Envio, type Fila } from './estado-envios';
 import { FOTO, fotoParaEnviar } from './fotos';
 import { scriptCarregou } from './sem-script';
 

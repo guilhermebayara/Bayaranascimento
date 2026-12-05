@@ -3,7 +3,8 @@
 // na recusa, a fila dos envios e o que vai sozinho quando a rede volta. Sem navegador: o document e o navigator
 // são simulados, como em explorar-troca.test.ts, e as linhas são falsas (gravam o que mostraram).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ESPERA_CURTA_MS, FRASES, Falha, _recomecarRede, agir, criarFila, estaSemRede, falhaDaResposta, paraFalha, pedir, redeVoltou, type Envio, type Linha } from '../src/lib/cliente/estado';
+import { ESPERA_CURTA_MS, FRASES, Falha, _recomecarRede, agir, estaSemRede, falhaDaResposta, paraFalha, pedir, redeVoltou, type Linha } from '../src/lib/cliente/estado';
+import { criarFila, type Envio } from '../src/lib/cliente/estado-envios';
 
 type Mostrado = { estado: string; texto: string; tentar?: () => void };
 
