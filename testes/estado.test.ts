@@ -321,6 +321,39 @@ describe('a fila dos envios', () => {
   });
 });
 
+describe('a fila, quando a rede volta', () => {
+  const FOTO = { um: 'foto', artigo: 'a', plural: 'fotos' } as const;
+  it('a que caiu duas vezes espera a pessoa; só as que pararam com a rede voltam sozinhas', async () => {
+    const resumo = linhaFalsa();
+    const fila = criarFila(resumo, FOTO);
+    const feitos: string[] = [];
+    const mandar = (respostas: ('ok' | Falha)[], nome: string) => {
+      const linha = linhaFalsa();
+      fila.por({
+        linha,
+        async enviar() {
+          feitos.push(nome);
+          const r = respostas.shift() ?? 'ok';
+          if (r !== 'ok') throw r;
+        },
+      });
+      return linha;
+    };
+    const teimosa = mandar([new Falha('servidor', FRASES.servidor), new Falha('servidor', FRASES.servidor)], 'teimosa');
+    await vi.waitFor(() => expect(fila.ocupada()).toBe(false));
+    expect(teimosa.ultimo()?.estado).toBe('falhou');
+    rede.onLine = false;
+    mandar([new Falha('sem-rede', FRASES.semRede)], 'parada');
+    await vi.waitFor(() => expect(resumo.ultimo()?.estado).toBe('sem-rede'));
+    rede.onLine = true;
+    redeVoltou();
+    await vi.waitFor(() => expect(fila.ocupada()).toBe(false));
+    expect(feitos).toEqual(['teimosa', 'teimosa', 'parada', 'parada']);
+    expect(teimosa.ultimo()?.estado).toBe('falhou');
+    expect(fila.faltam()).toBe(1);
+  });
+});
+
 describe('a voz', () => {
   it('a falha sem linha é dita pela voz da página', async () => {
     vi.useFakeTimers();

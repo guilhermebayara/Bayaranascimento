@@ -1100,7 +1100,7 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       expect(nova).toContain(`const relatoPor = form.querySelector<HTMLSelectElement>('[data-relato-por]');`);
       expect(nova).toMatch(/relato:\s*relatoPor && por && \(relato\.trim\(\) \|\| mensagensDoRelato\.length\)/);
       // "Acrescentar fotos" tem rota própria, que não passa pela da memória
-      expect(readFileSync('src/pages/memorias/[id]/fotos.astro', 'utf-8')).toContain(`fetch('/api/acrescentar-fotos'`);
+      expect(readFileSync('src/pages/memorias/[id]/fotos.astro', 'utf-8')).toContain(`pedirJson<{ quantas: number; url: string }>('/api/acrescentar-fotos'`);
     });
 
     it('o relato forjado numa memória publicada é recusado para todo mundo, com o banco igual, também com o código de envio', async () => {
@@ -1554,10 +1554,11 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
 
     it('os avisos do formulário da memória vão para a linha do próprio formulário, e não para a da janela do relato', () => {
       // A janela do relato tem a linha dela, e vem antes na página, dentro da etapa "Relato"
-      expect(readFileSync('src/components/conversa/Janela.astro', 'utf-8')).toContain('<p class="situacao" data-situacao role="status" aria-live="polite"></p>');
-      expect(nova.indexOf('<Janela modo="formulario"')).toBeLessThan(nova.indexOf('<p class="situacao" data-situacao role="status" aria-live="polite"></p>'));
+      // (MEM-62: o que as duas dizem vai pela voz da página, e elas deixaram de ser regiões vivas)
+      expect(readFileSync('src/components/conversa/Janela.astro', 'utf-8')).toContain('<p class="situacao" data-situacao></p>');
+      expect(nova.indexOf('<Janela modo="formulario"')).toBeLessThan(nova.indexOf('<p class="situacao" data-situacao hidden></p>'));
       // A do formulário é filha direta dele, logo depois da última etapa
-      expect(nova).toMatch(/\n    <\/section>\n\n    <p class="situacao" data-situacao role="status" aria-live="polite"><\/p>/);
+      expect(nova).toMatch(/\n    <\/section>\n\n    <p class="situacao" data-situacao hidden><\/p>/);
       expect(nova).toContain(`const situacaoEl = form.querySelector<HTMLElement>(':scope > [data-situacao]')!;`);
       expect(nova).not.toContain(`form.querySelector<HTMLElement>('[data-situacao]')`);
     });

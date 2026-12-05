@@ -7,8 +7,12 @@ import { describe, expect, it } from 'vitest';
 
 const ler = (caminho: string) => readFileSync(new URL(`../${caminho}`, import.meta.url), 'utf8');
 const semComentarios = (codigo: string) => codigo.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/<!--[\s\S]*?-->/g, '');
-/** Quantas regiões vivas o código põe: aria-live, role="status" ou role="alert", no HTML ou por script */
-const regioesVivas = (codigo: string) => (semComentarios(codigo).match(/aria-live=|role="(status|alert)"|setAttribute\('aria-live'/g) ?? []).length;
+/**
+ * Quantas regiões vivas de recado o código põe fora dos cartões e folhas modais (a página embaixo deles fica
+ * inerte, e cada um pode ter a sua): aria-live ou role="status", no HTML ou por script. O role="alert" do erro de
+ * um campo, que aparece junto dele, não é recado de estado e fica de fora.
+ */
+const regioesVivas = (codigo: string) => (semComentarios(codigo).replace(/<dialog[\s\S]*?<\/dialog>/g, '').match(/aria-live=|role="status"|setAttribute\('aria-live'/g) ?? []).length;
 
 /** As telas do brief, já com a peça: cada parte da aplicação acrescenta as suas */
 const TELAS_DO_BRIEF = [
@@ -18,6 +22,15 @@ const TELAS_DO_BRIEF = [
   'src/lib/cliente/no-lugar.ts',
   'src/components/Avisos.astro',
   'src/pages/pessoas/[id]/index.astro',
+  // Parte 2: a fila das fotos (a nova memória, "Acrescentar fotos") e o relato (a janela e a conversa da memória)
+  'src/pages/nova.astro',
+  'src/pages/memorias/[id]/fotos.astro',
+  'src/lib/cliente/fotos.ts',
+  'src/lib/cliente/audios.ts',
+  'src/components/conversa/Janela.astro',
+  'src/lib/cliente/conversa.ts',
+  'src/components/memoria/ConversaEmGrupo.astro',
+  'src/lib/cliente/grupo.ts',
 ];
 
 describe('uma região viva por página (MEM-62)', () => {
@@ -29,9 +42,9 @@ describe('uma região viva por página (MEM-62)', () => {
 
   it('fora da voz da página, o esqueleto só tem a voz da folha da busca, que é modal (a página embaixo fica inerte)', () => {
     const dialogo = visual.slice(visual.indexOf('<dialog class="folha-busca"'), visual.indexOf('</dialog>'));
-    expect(regioesVivas(dialogo)).toBe(1);
+    expect((dialogo.match(/aria-live=/g) ?? []).length).toBe(1);
     expect(dialogo).toContain('data-voz aria-live="polite"');
-    expect(regioesVivas(visual)).toBe(2);
+    expect(regioesVivas(visual)).toBe(1);
   });
 
   it('o módulo fala pela voz do cartão aberto, senão pela da página', () => {
@@ -70,5 +83,25 @@ describe('o aviso de rede (MEM-62)', () => {
     const estado = ler('src/lib/cliente/estado.ts');
     expect(estado).not.toMatch(/serviceWorker/);
     expect(ler('src/layouts/Visual.astro')).not.toMatch(/serviceWorker/);
+  });
+});
+
+describe('nenhum recado técnico na tela (MEM-62)', () => {
+  // Os scripts que rodam no navegador: o que chega à pessoa é a frase da Falha (estado.ts), nunca o e.message
+  // de um erro do navegador ("Failed to fetch", "Unexpected token <")
+  const fs = 'node:fs';
+  it('nenhum script do navegador mostra o .message de um erro', async () => {
+    const { readdirSync } = (await import(/* @vite-ignore */ fs)) as { readdirSync: (caminho: URL, opcoes: { recursive: boolean }) => string[] };
+    const achados: string[] = [];
+    for (const pasta of ['src/lib/cliente/', 'src/pages/', 'src/components/', 'src/layouts/']) {
+      for (const arquivo of readdirSync(new URL(`../${pasta}`, import.meta.url), { recursive: true })) {
+        if (!/\.(ts|astro)$/.test(arquivo) || arquivo.startsWith('api/') || arquivo.startsWith('api\\')) continue;
+        let codigo = ler(pasta + arquivo);
+        // Nas páginas e peças, só o que roda no navegador: os <script>
+        if (arquivo.endsWith('.astro')) codigo = (codigo.match(/<script(?![^>]*is:inline)[^>]*>[\s\S]*?<\/script>/g) ?? []).join('\n');
+        if (/\.message\b/.test(codigo)) achados.push(pasta + arquivo);
+      }
+    }
+    expect(achados).toEqual([]);
   });
 });

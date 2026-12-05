@@ -400,7 +400,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       </div>
     </section>
 
-    <p class="situacao" data-situacao role="status" aria-live="polite"></p>
+    <p class="situacao" data-situacao hidden></p>
     {/* Publicar com alguém que só você vê (docs/regras/integrantes.md): o servidor recusa e a pessoa escolhe aqui.
         O texto e os botões são preenchidos pelo script com o nome de quem é só dela. */}
     <div class="privada" data-privada role="alert" hidden>
@@ -458,7 +458,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
   import { ligarDatas } from '../lib/cliente/datas';
   import { MESES } from '../lib/datas';
   import { PARTES_DA_FRASE, fraseDaMemoria, oQueFicouSem, type ParteDaFrase, type PreenchidoDaMemoria } from '../lib/frase-da-memoria';
-  import { enviarFoto } from '../lib/cliente/fotos';
+  import { filaDeFotos, porNaFila } from '../lib/cliente/fotos';
   import { buscaDePessoa } from '../lib/cliente/busca-pessoa';
   import { ligarQuemEstava } from '../lib/cliente/quem-estava';
   import { ligarFamiliasDaMemoria } from '../lib/cliente/familias-da-memoria';
@@ -886,8 +886,14 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       form.dispatchEvent(new Event('change'));
     });
 
-    // Fotos: reduz no aparelho e envia uma a uma
-    form.querySelector<HTMLInputElement>('[data-escolher-fotos]')!.addEventListener('change', async (evento) => {
+    // Fotos: reduz no aparelho e envia uma por vez, pela fila do módulo de estado (MEM-62): cada foto tem a
+    // linha dela, e o resumo logo abaixo da lista conta quanto falta. A que cai no meio volta sozinha para o fim
+    // da fila, uma vez; sem rede, a fila espera inteira e volta quando a rede volta
+    const resumoDasFotos = Object.assign(document.createElement('p'), { hidden: true });
+    resumoDasFotos.dataset.linhaDeEstado = 'fotos';
+    listaFotos.after(resumoDasFotos);
+    const filaDasFotos = filaDeFotos(resumoDasFotos, () => form.dispatchEvent(new Event('change')));
+    form.querySelector<HTMLInputElement>('[data-escolher-fotos]')!.addEventListener('change', (evento) => {
       const entrada = evento.target as HTMLInputElement;
       const arquivos = [...(entrada.files ?? [])];
       entrada.value = '';
@@ -895,32 +901,26 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         const marca = `nova-${proximaFoto++}`;
         const item = document.createElement('li');
         item.className = 'foto-enviada foto-em-fila';
-        item.dataset.estado = 'enviando';
         item.innerHTML = `
-          <div class="foto-em-fila__foto"><div class="foto__papel"><div class="foto__reserva">Enviando…</div></div></div>
+          <div class="foto-em-fila__foto"><div class="foto__papel"><div class="foto__reserva"></div></div></div>
           <div class="foto-em-fila__campos">
             <label class="campo"><span>Legenda</span><input type="text" data-legenda maxlength="200" /></label>
             <label class="marcar"><input type="radio" name="fotoPrincipal" value="${marca}" /><span>Usar na linha do tempo</span></label>
           </div>
           <div class="foto-em-fila__acoes"><button type="button" class="acao acao--quieta" data-remover>Tirar foto</button></div>`;
         listaFotos.append(item);
-        form.dispatchEvent(new Event('change'));
         if (!form.querySelector('input[name="fotoPrincipal"]:checked')) {
           item.querySelector<HTMLInputElement>('input[type="radio"]')!.checked = true;
         }
-        try {
-          const { id, pronta } = await enviarFoto(arquivo);
+        porNaFila(filaDasFotos, item, arquivo, ({ id, pronta }) => {
           item.dataset.fotoId = String(id);
-          item.dataset.estado = 'pronta';
           const imagem = new Image();
           imagem.alt = '';
           imagem.src = URL.createObjectURL(pronta);
           item.querySelector('.foto__reserva')!.replaceWith(imagem);
-        } catch (e) {
-          item.dataset.estado = 'erro';
-          item.querySelector('.foto__reserva')!.textContent = `Não foi possível enviar. ${e instanceof Error ? e.message : ''}`;
-        }
+        });
       }
+      form.dispatchEvent(new Event('change'));
     });
 
     // --- Gravar a cada passo (respostas 1A e 5 do Gui, 30/11/2026; MEM-24) -----------------------------
@@ -956,7 +956,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       const ano = anoEscrito && Number.isInteger(Number(anoEscrito)) ? Number(anoEscrito) : undefined;
       const itens = [...listaFotos.querySelectorAll<HTMLElement>('.foto-enviada')];
       if (!passo) {
-        if (itens.some((i) => i.dataset.estado === 'enviando')) return { erro: 'Espere as fotos terminarem de enviar.' };
+        if (itens.some((i) => i.dataset.estado === 'enviando')) return { erro: `Espere as fotos terminarem de enviar. ${filaDasFotos.resumo()}`.trim() };
         if (conversa?.ocupado()) return { erro: 'Espere o áudio ou a foto terminar de gravar e de enviar.' };
         if (itens.some((i) => i.dataset.estado === 'erro')) return { erro: 'Uma foto não foi enviada. Remova ou escolha de novo.' };
       }

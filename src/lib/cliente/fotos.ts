@@ -6,6 +6,7 @@
 // pequena e a média, em WebP onde o navegador sabe gerar e em JPEG onde não sabe (o Safari do iPhone).
 // Elas sobem junto com a foto. Se algo der errado com as cópias, a foto sobe sozinha e a tela usa a original.
 import { QUALIDADE_DA_COPIA, TAMANHOS, medidaDaCopia, type FormatoDaCopia, type Tamanho } from '../copias-das-fotos';
+import { criarFila, enviarArquivo, linhaDe, type Fila, type Linha, type NomeDoEnvio } from './estado';
 
 const LADO_MAXIMO = 2400;
 const QUALIDADE = 0.85;
@@ -68,23 +69,85 @@ export async function prepararFotoComCopias(arquivo: Blob): Promise<{ foto: Blob
   return { foto: arquivo, copias: null };
 }
 
+export interface FotoEnviada {
+  id: number;
+  src: string;
+  /** a foto reduzida, para a tela mostrar sem baixar de novo */
+  pronta: Blob;
+}
+
 /**
- * Reduz a foto, faz as cópias e manda tudo para /api/fotos. Usada por todo lugar que envia foto: a nova
- * memória, "Acrescentar fotos" e a foto no relato. Devolve o que o site respondeu e a foto reduzida, para a
- * tela mostrar sem baixar de novo.
+ * O envio de uma foto, pronto para ir quantas vezes precisar: a redução e as cópias são feitas uma vez, e o
+ * código do envio é o mesmo em toda tentativa. Quando a resposta da primeira se perde e a fila manda de novo, a
+ * rota acha a foto que já gravou e responde com ela (MEM-62). A falha sai como Falha (estado.ts), em português.
  */
-export async function enviarFoto(arquivo: File, recadoDaFalha = 'Falha no envio'): Promise<{ id: number; src: string; pronta: Blob }> {
-  const { foto, copias } = await prepararFotoComCopias(arquivo);
-  const corpo = new FormData();
-  corpo.set('foto', foto, 'foto');
-  if (copias) {
-    corpo.set('pequena', copias.pequena, `pequena.${copias.formato}`);
-    corpo.set('media', copias.media, `media.${copias.formato}`);
-  }
-  const resposta = await fetch('/api/fotos', { method: 'POST', body: corpo });
-  const dados = (await resposta.json()) as { id: number; src: string; erro?: string };
-  if (!resposta.ok) throw new Error(dados.erro ?? recadoDaFalha);
-  return { id: dados.id, src: dados.src, pronta: foto };
+export function fotoParaEnviar(arquivo: File): (aoAndar?: (fracao: number) => void) => Promise<FotoEnviada> {
+  const envio = crypto.randomUUID();
+  let preparada: ReturnType<typeof prepararFotoComCopias> | null = null;
+  return async (aoAndar) => {
+    preparada ??= prepararFotoComCopias(arquivo);
+    const { foto, copias } = await preparada;
+    const corpo = new FormData();
+    corpo.set('foto', foto, 'foto');
+    if (copias) {
+      corpo.set('pequena', copias.pequena, `pequena.${copias.formato}`);
+      corpo.set('media', copias.media, `media.${copias.formato}`);
+    }
+    corpo.set('envio', envio);
+    const dados = await enviarArquivo<{ id: number; src: string }>('/api/fotos', corpo, aoAndar);
+    return { id: dados.id, src: dados.src, pronta: foto };
+  };
+}
+
+/**
+ * Reduz a foto, faz as cópias e manda tudo para /api/fotos, uma vez. Para quem envia fora da fila ("Editar
+ * memória"); a nova memória, "Acrescentar fotos" e a foto do relato usam a fila (porNaFila).
+ */
+export function enviarFoto(arquivo: File, aoAndar?: (fracao: number) => void): Promise<FotoEnviada> {
+  return fotoParaEnviar(arquivo)(aoAndar);
+}
+
+export const FOTO: NomeDoEnvio = { um: 'foto', artigo: 'a', plural: 'fotos' };
+
+/** A fila das fotos de uma tela: uma por vez, com o resumo na linha dada ("Enviando a foto 3 de 10"). */
+export function filaDeFotos(resumo: HTMLElement | null, aoMudar: () => void = () => {}): Fila {
+  return criarFila(resumo ? linhaDe(resumo) : null, FOTO, aoMudar);
+}
+
+/**
+ * Põe a foto escolhida na fila, com a linha dela no alto dos campos do item (.foto-em-fila__campos). O item
+ * guarda em data-estado o que a tela confere antes de salvar: "enviando" enquanto vai ou espera (a rede, a vez),
+ * "erro" quando falhou e espera a pessoa, "pronta" quando subiu.
+ */
+export function porNaFila(fila: Fila, item: HTMLElement, arquivo: File, aoFicarPronta: (foto: FotoEnviada) => void): void {
+  const subir = fotoParaEnviar(arquivo);
+  const lugar = item.querySelector<HTMLElement>('.foto-em-fila__campos') ?? item;
+  const el = Object.assign(document.createElement('p'), { hidden: true });
+  el.dataset.linhaDeEstado = 'foto';
+  lugar.prepend(el);
+  const base = linhaDe(el);
+  item.dataset.estado = 'enviando';
+  const linha: Linha = {
+    el,
+    get estado() {
+      return base.estado;
+    },
+    mostrar(estado, texto, opcoes) {
+      base.mostrar(estado, texto, opcoes);
+      if (item.dataset.estado !== 'pronta') item.dataset.estado = estado === 'falhou' || estado === 'recusado' ? 'erro' : 'enviando';
+    },
+    limpar: () => base.limpar(),
+  };
+  fila.por({
+    linha,
+    async enviar(aoAndar) {
+      // O item tirado da lista antes da vez dele não sobe
+      if (!item.isConnected) return;
+      const foto = await subir(aoAndar);
+      item.dataset.estado = 'pronta';
+      aoFicarPronta(foto);
+    },
+  });
 }
 
 /** Uma foto na lista do formulário: o id dela no banco, a legenda e o endereço para mostrar. */
@@ -103,13 +166,14 @@ export function ligarFotos(caixa: HTMLElement, aoMudar: () => void = () => {}) {
   const lista = caixa.querySelector<HTMLUListElement>('[data-fotos]')!;
   const entrada = caixa.querySelector<HTMLInputElement>('[data-escolher-fotos]')!;
   const situacao = caixa.querySelector<HTMLElement>('[data-situacao-fotos]');
+  const fila = filaDeFotos(situacao, aoMudar);
 
   const item = (legenda: string | null) => {
     const li = document.createElement('li');
     // A mesma peça das fotos de "Editar memória" (MEM-50, parte 2), com o mesmo verbo: "Tirar foto"
     li.className = 'foto-enviada foto-em-fila';
     li.innerHTML = `
-      <div class="foto-em-fila__foto"><div class="foto__papel"><div class="foto__reserva">Enviando…</div></div></div>
+      <div class="foto-em-fila__foto"><div class="foto__papel"><div class="foto__reserva"></div></div></div>
       <div class="foto-em-fila__campos">
         <label class="campo"><span>Legenda</span><input type="text" data-legenda maxlength="200" /></label>
       </div>
@@ -128,29 +192,22 @@ export function ligarFotos(caixa: HTMLElement, aoMudar: () => void = () => {}) {
     const alvo = (evento.target as HTMLElement).closest('[data-remover]');
     if (!alvo) return;
     alvo.closest('.foto-enviada')?.remove();
-    if (situacao) situacao.textContent = 'Foto tirada. Ela sai da memória quando você salvar.';
+    if (situacao) linhaDe(situacao).mostrar('feito', 'Foto tirada. Ela sai da memória quando você salvar.');
     aoMudar();
   });
 
-  entrada.addEventListener('change', async () => {
+  entrada.addEventListener('change', () => {
     const arquivos = [...(entrada.files ?? [])];
     entrada.value = '';
     for (const arquivo of arquivos) {
       const li = item(null);
-      li.dataset.estado = 'enviando';
       lista.append(li);
-      aoMudar();
-      try {
-        const { id, pronta } = await enviarFoto(arquivo);
+      porNaFila(fila, li, arquivo, ({ id, pronta }) => {
         li.dataset.fotoId = String(id);
-        li.dataset.estado = 'pronta';
         mostrar(li, URL.createObjectURL(pronta));
-      } catch (e) {
-        li.dataset.estado = 'erro';
-        li.querySelector('.foto__reserva')!.textContent = `Não foi possível enviar. ${e instanceof Error ? e.message : ''}`;
-      }
-      aoMudar();
+      });
     }
+    aoMudar();
   });
 
   return {
@@ -165,7 +222,7 @@ export function ligarFotos(caixa: HTMLElement, aoMudar: () => void = () => {}) {
           return li;
         }),
       );
-      if (situacao) situacao.textContent = '';
+      if (situacao) linhaDe(situacao).limpar();
     },
     /** As fotos prontas, na ordem, com a legenda: o que vai para /api/relatos. */
     lista() {
@@ -174,10 +231,12 @@ export function ligarFotos(caixa: HTMLElement, aoMudar: () => void = () => {}) {
         legenda: li.querySelector<HTMLInputElement>('[data-legenda]')!.value.trim() || undefined,
       }));
     },
-    /** Alguma foto ainda subindo. */
+    /** Alguma foto ainda subindo ou esperando a vez (ou a rede). */
     ocupado() {
       return Boolean(lista.querySelector('.foto-enviada[data-estado="enviando"]'));
     },
+    /** "Enviando a foto 3 de 10.", para o recado de quem quer salvar antes de terminar */
+    resumo: () => fila.resumo(),
     /** Para guardar no rascunho: as fotos com o endereço que a tela já mostra. */
     atuais(): FotoNoFormulario[] {
       return [...lista.querySelectorAll<HTMLElement>('.foto-enviada[data-estado="pronta"]')].map((li) => ({

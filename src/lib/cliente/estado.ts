@@ -245,6 +245,32 @@ export function linhaDepois(de: Element, chave = 'estado'): Linha {
   return linhaDe(el);
 }
 
+/**
+ * Uma linha que nasce no fim de um lugar e sai quando é limpa: a do envio de uma foto ou de um áudio do relato,
+ * que só existe enquanto ele sobe ou espera a pessoa.
+ */
+export function linhaPassageira(dentro: Element, chave = 'envio'): Linha {
+  const el = document.createElement('p');
+  el.dataset.linhaDeEstado = chave;
+  el.hidden = true;
+  dentro.append(el);
+  const base = linhaDe(el);
+  return {
+    el,
+    get estado() {
+      return base.estado;
+    },
+    mostrar(estado, texto, opcoes) {
+      if (!el.isConnected) dentro.append(el);
+      base.mostrar(estado, texto, opcoes);
+    },
+    limpar() {
+      base.limpar();
+      el.remove();
+    },
+  };
+}
+
 // --- A linha parada num lugar da tela (a linha de estado dos formulários, MEM-22 e MEM-24) -------------
 
 /**
@@ -343,6 +369,30 @@ export function linhaFixa(el: HTMLElement): LinhaFixa {
   };
   LINHAS.set(el, linha);
   return linha;
+}
+
+/**
+ * A linha fixa da barra de ações usada por uma ação (agir): a falha de um envio de formulário aparece no mesmo
+ * lugar em toda tela de formulário, colada nos botões ("Mesma coisa, mesmo lugar", Gui 4/12). A linha que nasce
+ * escondida volta a se esconder quando não tem o que dizer.
+ */
+export function linhaDaBarra(fixa: LinhaFixa): Linha {
+  const escondidaNoRepouso = fixa.el.hidden;
+  return {
+    el: fixa.el,
+    get estado() {
+      return fixa.estado;
+    },
+    mostrar(estado, texto = '', opcoes) {
+      if (estado === 'esperando' && !texto) return;
+      fixa.el.hidden = false;
+      fixa.mostrar(estado, texto, opcoes);
+    },
+    limpar() {
+      if (escondidaNoRepouso) fixa.el.hidden = true;
+      else fixa.voltar();
+    },
+  };
 }
 
 // --- A rede, para a página inteira ------------------------------------------------------------------
@@ -572,6 +622,9 @@ export interface NomeDoEnvio {
 export function criarFila(resumo: Linha | null, nome: NomeDoEnvio, aoMudar: () => void = () => {}): Fila {
   const fila: Envio[] = [];
   const falharam = new Set<Envio>();
+  // as que pararam porque a rede caiu: só elas voltam sozinhas quando a rede volta (a que caiu duas vezes espera
+  // a pessoa tocar em "Tentar de novo")
+  const paradas = new Set<Envio>();
   const jaVoltou = new WeakSet<Envio>();
   let atual: Envio | null = null;
   let total = 0;
@@ -588,7 +641,7 @@ export function criarFila(resumo: Linha | null, nome: NomeDoEnvio, aoMudar: () =
   const terminar = () => {
     if (falharam.size) {
       const quantas = falharam.size === 1 ? `Um${nome.artigo === 'a' ? 'a' : ''} não foi.` : `${falharam.size} não foram.`;
-      resumo?.mostrar('falhou', `${enviadas(prontas)} ${quantas}`, { tentar: tentarTodas });
+      resumo?.mostrar('falhou', `${enviadas(prontas)} ${quantas}`, { tentar: () => tentarTodas() });
     } else if (total) {
       resumo?.mostrar('feito', total === 1 ? `${nome.um.charAt(0).toUpperCase()}${nome.um.slice(1)} enviad${nome.artigo}.` : `${total} ${nome.plural} enviad${nome.artigo}s.`);
     }
@@ -599,12 +652,14 @@ export function criarFila(resumo: Linha | null, nome: NomeDoEnvio, aoMudar: () =
     aoMudar();
   };
 
-  const tentarTodas = () => {
+  /** Volta para a fila as que pararam com a rede (sozinho, quando a rede volta) ou todas (o toque da pessoa) */
+  const tentarTodas = (soAsParadas = false) => {
     desistirDaRede?.();
     desistirDaRede = null;
     parada = false;
-    const todas = [...falharam];
-    falharam.clear();
+    const todas = soAsParadas ? [...paradas] : [...falharam];
+    for (const envio of todas) falharam.delete(envio);
+    paradas.clear();
     for (const envio of todas) fila.push(envio);
     for (const envio of todas) envio.linha.mostrar('esperando', 'Na fila');
     if (!atual) void proximo();
@@ -613,6 +668,7 @@ export function criarFila(resumo: Linha | null, nome: NomeDoEnvio, aoMudar: () =
 
   const recolocar = (envio: Envio) => {
     falharam.delete(envio);
+    paradas.delete(envio);
     fila.push(envio);
     envio.linha.mostrar('esperando', 'Na fila');
     if (!atual && !parada) void proximo();
@@ -646,12 +702,14 @@ export function criarFila(resumo: Linha | null, nome: NomeDoEnvio, aoMudar: () =
         // Sem rede no aparelho: a fila para inteira, e volta sozinha quando a rede volta
         semRede();
         parada = true;
-        falharam.add(envio);
-        for (const resto of fila.splice(0)) falharam.add(resto);
-        for (const parado of falharam) parado.linha.mostrar('sem-rede', 'Espera a internet', { dizer: false });
-        resumo?.mostrar('sem-rede', `${FRASES.semRedeEspera} ${enviadas(prontas)}`, { tentar: tentarTodas });
+        for (const parado of [envio, ...fila.splice(0)]) {
+          falharam.add(parado);
+          paradas.add(parado);
+          parado.linha.mostrar('sem-rede', 'Espera a internet', { dizer: false });
+        }
+        resumo?.mostrar('sem-rede', `${FRASES.semRedeEspera} ${enviadas(prontas)}`, { tentar: () => tentarTodas() });
         desistirDaRede?.();
-        desistirDaRede = quandoVoltar(tentarTodas);
+        desistirDaRede = quandoVoltar(() => tentarTodas(true));
         atual = null;
         aoMudar();
         return;
@@ -674,7 +732,7 @@ export function criarFila(resumo: Linha | null, nome: NomeDoEnvio, aoMudar: () =
   return {
     por(envio) {
       // Envio novo com a fila parada e a rede de volta: os que esperavam vão junto
-      if (parada && !estaSemRede()) tentarTodas();
+      if (parada && !estaSemRede()) tentarTodas(true);
       if (!atual && !fila.length && !falharam.size) {
         total = 0;
         prontas = 0;
@@ -686,6 +744,7 @@ export function criarFila(resumo: Linha | null, nome: NomeDoEnvio, aoMudar: () =
         envio.linha.mostrar('sem-rede', 'Espera a internet', { dizer: false });
         fila.pop();
         falharam.add(envio);
+        paradas.add(envio);
       } else if (!atual) void proximo();
       else contar();
       aoMudar();

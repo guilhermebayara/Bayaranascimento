@@ -1451,6 +1451,58 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     }
   });
 
+  it('/api/fotos e /api/audios (MEM-62): o mesmo arquivo mandado de novo pela fila responde como o primeiro, sem gravar nada; o recusado com o código do envio não grava nada', async () => {
+    const fotos = await import('../src/pages/api/fotos');
+    const audios = await import('../src/pages/api/audios');
+    const gravadas: string[] = [];
+    const bucket = env.FOTOS as { put: (chave: string) => Promise<unknown> };
+    const put = bucket.put;
+    bucket.put = async (chave: string) => void gravadas.push(chave);
+    const mandar = async (rota: typeof fotos | typeof audios, caminho: string, campo: string, bytes: Uint8Array, envio: string, quem = elizete) => {
+      const corpo = new FormData();
+      corpo.set(campo, new Blob([bytes]), campo);
+      corpo.set('envio', envio);
+      const request = new Request(`http://localhost${caminho}`, { method: 'POST', headers: { Origin: 'http://localhost' }, body: corpo });
+      const r = await rota.POST({ request, locals: { usuario: quem, tipos } } as never);
+      return { status: r.status, corpo: (await r.json()) as { id?: number; src?: string } };
+    };
+    const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+    const ogg = new TextEncoder().encode('OggS e um pouco de som');
+    try {
+      for (const [rota, caminho, campo, bytes] of [
+        [fotos, '/api/fotos', 'foto', jpg],
+        [audios, '/api/audios', 'audio', ogg],
+      ] as const) {
+        const envio = crypto.randomUUID();
+        // O recusado (o arquivo que não é foto nem áudio), com o código do envio, não grava nada
+        const antesDaRecusa = impressao();
+        expect((await mandar(rota, caminho, campo, new TextEncoder().encode('texto'), envio)).status).toBe(415);
+        expect(impressao()).toBe(antesDaRecusa);
+        expect(gravadas).toEqual([]);
+        // O primeiro grava, com a chave que nasce do código
+        const primeiro = await mandar(rota, caminho, campo, bytes, envio);
+        expect(primeiro.status).toBe(201);
+        expect(primeiro.corpo.src).toContain(envio);
+        expect(gravadas).toHaveLength(1);
+        // A repetição responde como o primeiro, e o banco e o bucket ficam como estavam
+        const antes = impressao();
+        const repetido = await mandar(rota, caminho, campo, bytes, envio);
+        expect(repetido.status).toBe(200);
+        expect(repetido.corpo).toMatchObject({ id: primeiro.corpo.id, src: primeiro.corpo.src });
+        expect(impressao()).toBe(antes);
+        expect(gravadas).toHaveLength(1);
+        // O mesmo código vindo de outra pessoa não acha o arquivo de ninguém: grava com uma chave nova
+        const outro = await mandar(rota, caminho, campo, bytes, envio, usuarioDe('gui'));
+        expect(outro.status).toBe(201);
+        expect(outro.corpo.id).not.toBe(primeiro.corpo.id);
+        expect(outro.corpo.src).not.toContain(envio);
+        gravadas.length = 0;
+      }
+    } finally {
+      bucket.put = put;
+    }
+  });
+
   it('/api/copias-das-fotos: quem não administra, a foto que não se vê, a que já tem cópia e a cópia errada são recusados sem mudar nada (sessão D1b)', async () => {
     const copias = await import('../src/pages/api/copias-das-fotos');
     const gui = usuarioDe('gui');

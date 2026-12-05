@@ -1891,6 +1891,33 @@ export async function registrarFoto(chave: string, usuario: Usuario, tamanho: nu
   return resultado.meta.last_row_id;
 }
 
+/**
+ * O envio repetido de uma foto ou de um áudio (MEM-62): a página manda um código próprio de cada arquivo
+ * (envio), e a chave do arquivo nasce dele. Quando o mesmo arquivo volta sozinho para a fila, porque a resposta
+ * da primeira vez se perdeu, a rota acha a linha que a primeira gravou e responde com ela, sem gravar de novo.
+ * Procura no ano de agora e no anterior (o envio que atravessou a virada do ano). Usa os índices das chaves.
+ */
+export function chavesDoEnvio(envio: string, extensao: string, agora = new Date()): string[] {
+  const ano = agora.getUTCFullYear();
+  return [`${ano}/${envio}.${extensao}`, `${ano - 1}/${envio}.${extensao}`];
+}
+
+/** O código do envio, quando a página manda um e ele tem o formato de um UUID; senão, nenhum. */
+export function codigoDoEnvio(valor: unknown): string | null {
+  return typeof valor === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(valor) ? valor : null;
+}
+
+/** A linha que um envio já gravou (a mais antiga), com quem enviou; nenhuma quando é a primeira vez. */
+export async function envioJaRecebido(tabela: 'fotos' | 'audios', chaves: string[]): Promise<{ id: number; chave: string; quem: string; copias: unknown; duracao: unknown } | null> {
+  const quem = tabela === 'fotos' ? 'enviada_por' : 'enviado_por';
+  const extra = tabela === 'fotos' ? 'copias, NULL AS duracao' : 'NULL AS copias, duracao';
+  const linha = await db()
+    .prepare(`SELECT id, chave, ${quem} AS quem, ${extra} FROM ${tabela} WHERE chave IN (${chaves.map(() => '?').join(', ')}) ORDER BY id LIMIT 1`)
+    .bind(...chaves)
+    .first<{ id: number; chave: string; quem: string; copias: unknown; duracao: unknown }>();
+  return linha ?? null;
+}
+
 // --- Espaço das fotos e áudios (migração 070; regras em src/lib/espaco-dos-arquivos.ts) ---
 
 /** Anota o retrato enviado, com o tamanho. A chave é a de integrantes.retrato, sem "retratos/". */
