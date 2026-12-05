@@ -3266,32 +3266,42 @@ export async function relatosDosPedidosDeLiberacao(usuario: Usuario, ids: readon
   return results.map(lerRelato);
 }
 
-export async function obterAviso(id: number, usuario: Usuario): Promise<{ id: number; tipo: TipoDeAviso; relatoId: number | null; memoriaId: string } | undefined> {
-  const a = await db().prepare('SELECT id, tipo, relato_id, memoria_id FROM avisos WHERE id = ? AND para = ?').bind(id, usuario.pessoa).first<Record<string, unknown>>();
-  return a ? { id: a.id as number, tipo: a.tipo as TipoDeAviso, relatoId: (a.relato_id as number | null) ?? null, memoriaId: a.memoria_id as string } : undefined;
+export async function obterAviso(id: number, usuario: Usuario): Promise<{ id: number; tipo: TipoDeAviso; relatoId: number | null; memoriaId: string; resolvido: boolean } | undefined> {
+  const a = await db().prepare('SELECT id, tipo, relato_id, memoria_id, resolvido_em FROM avisos WHERE id = ? AND para = ?').bind(id, usuario.pessoa).first<Record<string, unknown>>();
+  return a ? { id: a.id as number, tipo: a.tipo as TipoDeAviso, relatoId: (a.relato_id as number | null) ?? null, memoriaId: a.memoria_id as string, resolvido: a.resolvido_em != null } : undefined;
 }
 
 /**
  * A resposta de quem registrou o relato. "liberar": o relato volta a acompanhar a memória. "manter": ele
  * continua só para quem via antes, e a linha no próprio relato deixa liberar depois. Os dois tiram o
  * pedido da lista, com a resposta no histórico.
+ *
+ * Respondida pelo aviso (avisoId), a resposta só vale se aquele aviso ainda está aberto, conferido no mesmo lote
+ * (revisão MEM-63, achado 5): a resposta atrasada a um aviso já resolvido ("Liberar" depois de "Manter") não muda
+ * o acesso nem o histórico. Sem aviso, a liberação pelo próprio relato fica como era. Devolve se valeu.
  */
-export async function responderPedidoDoRelato(relato: Relato, resposta: 'liberar' | 'manter', memoria: Publico & { versao: number }): Promise<void> {
+export async function responderPedidoDoRelato(relato: Relato, resposta: 'liberar' | 'manter', memoria: Publico & { versao: number }, avisoId?: number): Promise<boolean> {
   const relatoId = relato.id;
   // Liberar: quem vê a memória agora passa a ter visto o relato (publicoConhecidoAoLiberar)
   const conhecido = gravarPublicoConhecido(publicoConhecidoAoLiberar(relato, memoria));
-  await loteDaMemoria([
+  const comAviso = avisoId !== undefined;
+  const avisoAberto = comAviso ? ' AND EXISTS (SELECT 1 FROM avisos WHERE id = ? AND resolvido_em IS NULL)' : '';
+  const doAviso = comAviso ? ' AND id = ?' : '';
+  const doAvisoBind = comAviso ? [avisoId] : [];
+  const resultados = await loteDaMemoria([
     // A resposta conta com o público que leu: se a memória mudou no meio tempo, o lote volta
     conferirVersao(relato.memoriaId, memoria.versao),
-    ...(resposta === 'liberar' ? [db().prepare('UPDATE relatos SET so_para_nucleos = NULL, publico_conhecido = ? WHERE id = ?').bind(conhecido, relatoId)] : []),
+    ...(resposta === 'liberar' ? [db().prepare(`UPDATE relatos SET so_para_nucleos = NULL, publico_conhecido = ? WHERE id = ?${avisoAberto}`).bind(conhecido, relatoId, ...doAvisoBind)] : []),
     // A resposta guarda o público que o pedido mostrava: "Manter" vale para ele (jaRecusouEstePublico)
     db()
       .prepare(
         `UPDATE avisos SET resolvido_em = datetime('now'), resposta = ?, dados = json_set(COALESCE(dados, '{}'), '$.publico', json(?))
-         WHERE relato_id = ? AND tipo = 'liberar-relato' AND resolvido_em IS NULL`,
+         WHERE relato_id = ? AND tipo = 'liberar-relato' AND resolvido_em IS NULL${doAviso}`,
       )
-      .bind(resposta, JSON.stringify({ visibilidade: memoria.visibilidade, nucleos: [...memoria.nucleos].sort() }), relatoId),
+      .bind(resposta, JSON.stringify({ visibilidade: memoria.visibilidade, nucleos: [...memoria.nucleos].sort() }), relatoId, ...doAvisoBind),
   ]);
+  if (!comAviso) return true;
+  return ((resultados.at(-1) as { meta?: { changes?: number } } | undefined)?.meta?.changes ?? 0) > 0;
 }
 
 // --- Memória com alguém que só você vê (documento de estrutura; decisão do Gui de 17/11/2026) ---

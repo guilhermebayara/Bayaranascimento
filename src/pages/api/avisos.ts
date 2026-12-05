@@ -16,6 +16,8 @@ const RECADOS = {
   manter: 'Seu relato continua só para quem via antes. Dá para liberar depois, no próprio relato.',
 };
 
+const JA_RESPONDIDO = 'Este pedido já tinha sido respondido.';
+
 export const POST: APIRoute = async ({ request, locals }) => {
   if (!mesmaOrigem(request)) return erro(403, 'Pedido recusado.');
   const { usuario } = locals;
@@ -42,7 +44,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
     if (campo(dados, 'publico', 400) !== chaveDoPublico(memoria)) return { volta, erro: RECADO_PEDIDO_MUDOU };
     // O relato já acompanha a memória (liberado antes, ou a memória foi restringida): o pedido só sai da lista
     const jaAcompanha = !podeLiberarRelato(usuario, relato).ok;
-    await responderPedidoDoRelato(relato, resposta, memoria);
+    // Pelo aviso, a resposta só vale com o aviso ainda aberto (revisão MEM-63): a atrasada não muda nada. A
+    // conferência daqui poupa o lote; a do lote vale para duas respostas ao mesmo tempo
+    if (aviso?.resolvido) return { volta, ok: JA_RESPONDIDO };
+    if (!(await responderPedidoDoRelato(relato, resposta, memoria, aviso?.id))) return { volta, ok: JA_RESPONDIDO };
     return { volta, ok: jaAcompanha ? 'Este relato já aparece para todos que veem a memória.' : RECADOS[resposta] };
   });
   if (feito instanceof MemoriaMudou) return voltar(request, campo(dados, 'volta', 300) || '/', { erro: RECADO_MEMORIA_MUDOU });

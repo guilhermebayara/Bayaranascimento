@@ -1401,6 +1401,31 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(linha<{ situacao: string; d: number }>('SELECT situacao, descartado_em IS NOT NULL AS d FROM relatos WHERE id = ?', id)).toEqual({ situacao: 'rascunho', d: 1 });
   });
 
+  it('/api/avisos (revisão MEM-63, achado 5): o “Liberar” atrasado a um aviso já respondido com “Manter” não muda nada; a liberação pelo próprio relato continua valendo', async () => {
+    banco.sqlite.prepare(`INSERT INTO memorias (id, titulo, ano, tipo, visibilidade, situacao, criada_por) VALUES ('mem63-aviso', 'Aviso atrasado', 1992, ?, 'todos', 'publicada', 'gui')`).run(tipo);
+    banco.sqlite.prepare(`INSERT INTO relatos (memoria_id, por, registrado_por, texto, situacao, so_para_nucleos) VALUES ('mem63-aviso', 'elizete', 'elizete', 'Da Elizete, só para a família.', 'publicada', '["bayara-nascimento"]')`).run();
+    const relato = linha<{ id: number }>(`SELECT id FROM relatos WHERE memoria_id = 'mem63-aviso'`).id;
+    banco.sqlite.prepare(`INSERT INTO avisos (para, tipo, memoria_id, relato_id, de) VALUES ('elizete', 'liberar-relato', 'mem63-aviso', ?, 'gui')`).run(relato);
+    const aviso = linha<{ id: number }>(`SELECT id FROM avisos WHERE relato_id = ?`, relato).id;
+    // “Manter” vale
+    expect((await formulario(avisos, '/api/avisos', elizete, { aviso: String(aviso), resposta: 'manter', publico: 'todos' })).erro).toBeNull();
+    expect(linha<{ resposta: string }>('SELECT resposta FROM avisos WHERE id = ?', aviso).resposta).toBe('manter');
+    // O “Liberar” atrasado, da página de antes, não libera o relato nem reescreve o histórico
+    const antes = impressao();
+    await formulario(avisos, '/api/avisos', elizete, { aviso: String(aviso), resposta: 'liberar', publico: 'todos' });
+    expect(impressao()).toBe(antes);
+    expect(linha<{ s: string | null }>('SELECT so_para_nucleos AS s FROM relatos WHERE id = ?', relato).s).toBe('["bayara-nascimento"]');
+    // Duas respostas ao mesmo tempo: a que chega ao lote com o aviso já resolvido também não libera nem reescreve
+    const repo = await import('../src/lib/servidor/repositorio');
+    const lido = (await repo.obterRelatoPorId(relato))!;
+    const memoria = (await repo.obterMemoria(elizete, 'mem63-aviso'))!;
+    expect(await repo.responderPedidoDoRelato(lido, 'liberar', memoria, aviso)).toBe(false);
+    expect(linha<{ s: string | null; r: string }>('SELECT so_para_nucleos AS s, (SELECT resposta FROM avisos WHERE id = ?) AS r FROM relatos WHERE id = ?', aviso, relato)).toEqual({ s: '["bayara-nascimento"]', r: 'manter' });
+    // A liberação escolhida depois, no próprio relato, continua valendo
+    expect((await formulario(avisos, '/api/avisos', elizete, { relato: String(relato), resposta: 'liberar', publico: 'todos' })).erro).toBeNull();
+    expect(linha<{ s: string | null }>('SELECT so_para_nucleos AS s FROM relatos WHERE id = ?', relato).s).toBeNull();
+  });
+
   it('/api/avisos: responder com o público de antes de a memória mudar é recusado sem mudar nada', async () => {
     // O pedido da Elizete na memória "recusas" foi lido com a memória só da Bayara Nascimento; hoje ela está aberta a todos
     const antes = impressao();
