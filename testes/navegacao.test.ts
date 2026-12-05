@@ -160,6 +160,15 @@ describe('o rodapé "Para você continuar"', () => {
     expect(rodape).toMatch(/Sua página/);
     expect(rodape).toMatch(/Contar uma memória/);
   });
+  // Mesma coisa, mesmo lugar (Gui, 5/12): na tela de formulário, "Contar uma memória" abria outro formulário de
+  // nova memória por cima do que a pessoa estava preenchendo
+  it('nas telas de formulário, sem "Contar uma memória": o resto do rodapé fica', () => {
+    expect(rodape).toMatch(/\{!formulario && \(\s*<a class="botao" href="\/nova">\s*Contar uma memória/);
+    expect(rodape).toMatch(/\{temPagina && \(\s*<a class="acao" href=\{`\/pessoas\/\$\{usuario\.pessoa\}`\}>\s*Sua página/);
+    expect(ler('src/components/formularios/Pagina.astro')).toMatch(/<Visual [^>]*\bformulario>/);
+    // A tela de formulário também não tem a barra do celular: no lugar dela, a barra de ações
+    expect(esqueleto).toContain('const barra = Astro.props.barra ?? !formulario;');
+  });
   it('o Início e Sua conta mandam o rascunho', () => {
     for (const tela of ['src/pages/index.astro', 'src/pages/conta.astro']) expect(ler(tela), tela).toMatch(/rascunho=\{rascunhoDoRodape\}/);
   });

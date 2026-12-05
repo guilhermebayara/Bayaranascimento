@@ -32,7 +32,7 @@ const recadoOk = Astro.url.searchParams.get('ok');
 const recadoErro = Astro.url.searchParams.get('erro');
 ---
 
-<Visual titulo={aba ?? titulo} nucleos={nucleos} secao={secao} rodape="metade" barra={false}>
+<Visual titulo={aba ?? titulo} nucleos={nucleos} secao={secao} rodape="metade" formulario>
   <noscript>
     {/* Sem JavaScript: some o que só funciona com ele, e aparecem os blocos que ele mostraria conforme a escolha */}
     <style is:inline>

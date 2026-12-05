@@ -140,7 +140,9 @@ describe('a etapa dos filtros, dentro do cartão', () => {
     expect(ligar).toMatch(/const abertos = grupos\(\)\.map\(\(d\) => d\.open\);/);
     expect(ligar).toMatch(/cartao\.scrollTop = rolagem;/);
     expect(ligar).toMatch(/voz\.setAttribute\('aria-live', 'polite'\);/);
-    expect(ligar).toMatch(/if \(conta\) voz\.textContent = conta;/);
+    // A conta vai pela voz do cartão, que é a voz do módulo de estado quando ele está aberto (MEM-62)
+    expect(ligar).toMatch(/voz\.dataset\.voz = '';/);
+    expect(troca).toMatch(/dizerFeito: \(\) => document\.querySelector\(`\$\{REGIAO\} \.linha__conta`\)\?\.textContent\?\.trim\(\) \|\| null,/);
   });
   it('fechado, o cartão volta às formas de ver', () => {
     expect(ligar).toMatch(/cartao\.addEventListener\('close', \(\) => \{\s*if \(etapa === 'ver'\) return;\s*etapa = 'ver';/);

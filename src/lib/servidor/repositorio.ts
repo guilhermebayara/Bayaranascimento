@@ -1891,6 +1891,33 @@ export async function registrarFoto(chave: string, usuario: Usuario, tamanho: nu
   return resultado.meta.last_row_id;
 }
 
+/**
+ * O envio repetido de uma foto ou de um áudio (MEM-62): a página manda um código próprio de cada arquivo
+ * (envio), e a chave do arquivo nasce dele. Quando o mesmo arquivo volta sozinho para a fila, porque a resposta
+ * da primeira vez se perdeu, a rota acha a linha que a primeira gravou e responde com ela, sem gravar de novo.
+ * Procura no ano de agora e no anterior (o envio que atravessou a virada do ano). Usa os índices das chaves.
+ */
+export function chavesDoEnvio(envio: string, extensao: string, agora = new Date()): string[] {
+  const ano = agora.getUTCFullYear();
+  return [`${ano}/${envio}.${extensao}`, `${ano - 1}/${envio}.${extensao}`];
+}
+
+/** O código do envio, quando a página manda um e ele tem o formato de um UUID; senão, nenhum. */
+export function codigoDoEnvio(valor: unknown): string | null {
+  return typeof valor === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(valor) ? valor : null;
+}
+
+/** A linha que um envio já gravou (a mais antiga), com quem enviou; nenhuma quando é a primeira vez. */
+export async function envioJaRecebido(tabela: 'fotos' | 'audios', chaves: string[]): Promise<{ id: number; chave: string; quem: string; copias: unknown; duracao: unknown } | null> {
+  const quem = tabela === 'fotos' ? 'enviada_por' : 'enviado_por';
+  const extra = tabela === 'fotos' ? 'copias, NULL AS duracao' : 'NULL AS copias, duracao';
+  const linha = await db()
+    .prepare(`SELECT id, chave, ${quem} AS quem, ${extra} FROM ${tabela} WHERE chave IN (${chaves.map(() => '?').join(', ')}) ORDER BY id LIMIT 1`)
+    .bind(...chaves)
+    .first<{ id: number; chave: string; quem: string; copias: unknown; duracao: unknown }>();
+  return linha ?? null;
+}
+
 // --- Espaço das fotos e áudios (migração 070; regras em src/lib/espaco-dos-arquivos.ts) ---
 
 /** Anota o retrato enviado, com o tamanho. A chave é a de integrantes.retrato, sem "retratos/". */
@@ -3746,6 +3773,20 @@ export async function alternarReacao(memoriaId: string, alvo: 'memoria' | 'mensa
     await db().batch([db().prepare('DELETE FROM reacoes WHERE memoria_id = ? AND alvo = ? AND alvo_id = ? AND pessoa = ?').bind(memoriaId, alvo, alvoId, usuario.pessoa), marcar]);
   } else await marcar.run();
   return true;
+}
+
+/**
+ * A reação no estado que a pessoa quer (MEM-62): marcar o que já está marcado, ou desmarcar o que já saiu, não
+ * grava nada. É o caminho do script, que pode mandar o mesmo toque duas vezes (a resposta perdida, a volta da
+ * rede); o formulário sem script continua alternando. Devolve se a reação ficou marcada.
+ */
+export async function quererReacao(memoriaId: string, alvo: 'memoria' | 'mensagem' | 'foto', alvoId: number, simbolo: SimboloDaReacao, usuario: Usuario, marcada: boolean): Promise<boolean> {
+  const ja = await db()
+    .prepare('SELECT 1 AS ok FROM reacoes WHERE memoria_id = ? AND alvo = ? AND alvo_id = ? AND pessoa = ? AND simbolo = ? LIMIT 1')
+    .bind(memoriaId, alvo, alvoId, usuario.pessoa, simbolo)
+    .first();
+  if (Boolean(ja) === marcada) return marcada;
+  return alternarReacao(memoriaId, alvo, alvoId, simbolo, usuario);
 }
 
 /** A pessoa marcou "eu estava lá" em algo desta memória? */

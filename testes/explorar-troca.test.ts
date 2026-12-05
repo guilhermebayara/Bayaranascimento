@@ -11,42 +11,52 @@ function pedidoPendente() {
 }
 
 function prepararNavegador(pedidos: Promise<Response>[]) {
-  const regiao = { setAttribute: vi.fn() };
+  const conta = { innerHTML: '12 memórias', hidden: false, dataset: {} as Record<string, string>, style: { setProperty() {}, removeProperty() {} }, classList: { contains: () => false, add() {}, remove() {} }, querySelector: () => ({ textContent: '' }), append() {}, contains: () => false };
+  const regiao = { setAttribute: vi.fn(), removeAttribute: vi.fn(), querySelector: () => conta };
   const assign = vi.fn();
-  vi.stubGlobal('document', { querySelector: () => regiao });
+  const voz = { textContent: '' };
+  vi.stubGlobal('document', {
+    querySelector: (seletor: string) => (seletor.includes('data-voz') ? (seletor.startsWith('dialog') ? null : voz) : seletor.includes('data-rede') ? null : regiao),
+    documentElement: { dataset: {} },
+    createElement: () => ({ addEventListener() {}, append() {} }),
+    activeElement: null,
+  });
   vi.stubGlobal('location', { assign });
+  vi.stubGlobal('navigator', { onLine: true });
   vi.stubGlobal('fetch', vi.fn(() => pedidos.shift()!));
-  return { assign };
+  return { assign, conta };
 }
 
 const esperar = () => new Promise((r) => setTimeout(r, 0));
 
-describe('troca sem recarregar com erro de rede', () => {
+describe('troca sem recarregar com erro de rede (MEM-62: a falha fica no site)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('erro de uma escolha antiga não leva de volta ao endereço antigo', async () => {
+  it('erro de uma escolha antiga não aparece nem leva de volta ao endereço antigo', async () => {
     const antigo = pedidoPendente();
     const novo = pedidoPendente();
-    const { assign } = prepararNavegador([antigo.promessa, novo.promessa]);
+    const { assign, conta } = prepararNavegador([antigo.promessa, novo.promessa]);
     const a = trocar(new URL('http://site/explorar?tipo=festa'), { empurrar: true });
     const b = trocar(new URL('http://site/explorar?tipo=viagem'), { empurrar: true });
-    antigo.falhar(new Error('rede'));
+    antigo.falhar(new TypeError('Failed to fetch'));
     await a;
     await esperar();
     expect(assign).not.toHaveBeenCalled();
-    // O erro da escolha mais nova cai na navegação comum, como antes
-    novo.falhar(new Error('rede'));
+    expect(['sem-rede', 'falhou']).not.toContain(conta.dataset.estado);
+    // O erro da escolha mais nova fica no alto da lista, no lugar da conta, sem sair do site
+    novo.falhar(new TypeError('Failed to fetch'));
     await b;
-    expect(assign).toHaveBeenCalledTimes(1);
-    expect(String(assign.mock.calls[0]![0])).toBe('http://site/explorar?tipo=viagem');
+    expect(assign).not.toHaveBeenCalled();
+    expect(conta.dataset.estado).toBe('sem-rede');
   });
 
-  it('erro na única escolha cai na navegação comum', async () => {
+  it('o site fora do ar também fica no site, com a falha no alto da lista', async () => {
     const unico = pedidoPendente();
-    const { assign } = prepararNavegador([unico.promessa]);
+    const { assign, conta } = prepararNavegador([unico.promessa]);
     const a = trocar(new URL('http://site/explorar?ver=mural'), { empurrar: true });
-    unico.falhar(new Error('rede'));
+    unico.falhar(new Error('qualquer'));
     await a;
-    expect(String(assign.mock.calls[0]![0])).toBe('http://site/explorar?ver=mural');
+    expect(assign).not.toHaveBeenCalled();
+    expect(conta.dataset.estado).toBe('falhou');
   });
 });

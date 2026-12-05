@@ -3,22 +3,65 @@
 // responde como sempre (volta para a página, com o recado no endereço), o script lê a página que voltou e
 // troca só as regiões nomeadas (os elementos com data-regiao), sem recarregar e sem perder a rolagem.
 //
-// Sem script, o mesmo formulário é um formulário comum, que recarrega: é a reserva. Se o pedido falhar, o
-// formulário segue como comum. Depois de trocar, as regiões novas são ligadas de novo (reações, menus e
-// os próprios formulários no lugar), e o recado é dito ao leitor de tela.
+// Os estados são os da peça de estado (src/lib/cliente/estado.ts): o botão tocado diz na hora o que acontece
+// ("Salvando…", "Liberando…"), a espera longa ganha o ponto ao lado dele, e a falha fica numa linha no fim do
+// formulário, em português, com "Tentar de novo". A pessoa não sai do site por falha. O formulário leve
+// (data-leve: "Como você chama" e a resposta a um pedido) vai sozinho quando a rede volta; os outros pedem a
+// pessoa. Com data-guardar, o que estava nos campos fica guardado na aba quando falha, e volta com o
+// formulário aberto se a pessoa sair e voltar à página.
+//
+// Sem script, o mesmo formulário é um formulário comum, que recarrega: é a reserva. Depois de trocar, as
+// regiões novas são ligadas de novo (reações, menus e os próprios formulários no lugar), e o recado é dito ao
+// leitor de tela.
+import { textoEnviando } from './texto-enviando';
+import { FRASES, agir, dizer, linhaDe, pedir, type Linha } from './estado';
+import { camposDo, devolver, type Guardado } from './guardar-formulario';
 import { ligarMenus } from './menus';
 import { ligarReacoes } from './reacoes';
 
-let anuncio: HTMLElement | null = null;
-function anunciar(texto: string): void {
-  if (!anuncio) {
-    anuncio = Object.assign(document.createElement('p'), { className: 'so-leitor' });
-    anuncio.setAttribute('aria-live', 'polite');
-    document.body.append(anuncio);
+const anunciar = dizer;
+
+// --- O que foi escrito e não foi salvo, guardado na aba ---------------------------------------------------
+const GUARDA = 'no-lugar:';
+const chaveDaGuarda = (form: HTMLFormElement) => `${GUARDA}${location.pathname}:${form.dataset.chave ?? form.getAttribute('action') ?? ''}`;
+function guardarNaAba(form: HTMLFormElement): void {
+  try {
+    sessionStorage.setItem(chaveDaGuarda(form), JSON.stringify({ quando: Date.now(), campos: camposDo(form) } satisfies Guardado));
+  } catch {
+    // Sem sessionStorage (navegação privada em alguns aparelhos), o texto só não volta
   }
-  anuncio.textContent = '';
-  // Um respiro, para o leitor de tela perceber a mudança mesmo com o mesmo texto
-  window.setTimeout(() => (anuncio!.textContent = texto), 50);
+}
+function esquecerDaAba(form: HTMLFormElement): void {
+  try {
+    sessionStorage.removeItem(chaveDaGuarda(form));
+  } catch {
+    // Nada a esquecer
+  }
+}
+/** A linha de estado de um formulário no lugar: no fim dele, a mesma em todo formulário no lugar. */
+const linhaDoFormulario = (form: HTMLFormElement): Linha => {
+  const ja = form.querySelector<HTMLElement>(':scope > [data-linha-de-estado="no-lugar"]');
+  if (ja) return linhaDe(ja);
+  const el = document.createElement('p');
+  el.dataset.linhaDeEstado = 'no-lugar';
+  el.hidden = true;
+  form.append(el);
+  return linhaDe(el);
+};
+/** Ao voltar à página: o texto que não foi salvo volta aos campos, o bloco abre, e a linha diz. */
+function devolverDaAba(form: HTMLFormElement): void {
+  let guardado: Guardado | undefined;
+  try {
+    const bruto = sessionStorage.getItem(chaveDaGuarda(form));
+    guardado = bruto ? (JSON.parse(bruto) as Guardado) : undefined;
+  } catch {
+    guardado = undefined;
+  }
+  if (!guardado) return;
+  devolver(form, guardado);
+  const bloco = form.closest('details');
+  if (bloco) bloco.open = true;
+  linhaDoFormulario(form).mostrar('falhou', FRASES.naoSalvo, { dizer: false });
 }
 
 /** Troca cada região nomeada pela da página nova. A que sumiu da página nova sai; a que é nova não entra. */
@@ -77,80 +120,96 @@ function ligar(form: HTMLFormElement): void {
   // o pedido duas vezes e dizia o recado duas vezes (a marca vazia contava como "não ligado"; revisão Z2)
   if (form.dataset.noLugarLigado !== undefined) return;
   form.dataset.noLugarLigado = '';
-  form.addEventListener('submit', async (evento) => {
-    if (form.dataset.reserva) return;
+  if (form.dataset.guardar !== undefined) devolverDaAba(form);
+  form.addEventListener('submit', (evento) => {
     evento.preventDefault();
     const botao = (evento as SubmitEvent).submitter as HTMLButtonElement | null;
     const dados = new FormData(form);
     if (botao?.name) dados.set(botao.name, botao.value);
-    // Enquanto envia: os botões travados e o texto do que acontece, como em todo formulário (enviando.ts)
     const botoes = [...form.querySelectorAll<HTMLButtonElement>('button')];
-    for (const b of botoes) b.disabled = true;
-    form.setAttribute('aria-busy', 'true');
-    try {
-      const resposta = await fetch(form.action, { method: 'POST', body: dados, headers: { Accept: 'text/html' } });
-      if (!resposta.ok) throw new Error(String(resposta.status));
-      const endereco = new URL(resposta.url);
-      const erro = endereco.searchParams.get('erro');
-      const ok = endereco.searchParams.get('ok');
-      const nova = new DOMParser().parseFromString(await resposta.text(), 'text/html');
-      // O foco volta para a região que mudou: o botão tocado pode ter saído da tela
-      const regiaoDoForm = form.closest('[data-regiao]');
-      const nomeDaRegiao = regiaoDoForm?.getAttribute('data-regiao');
-      // O título da seção onde a região estava, guardado antes da troca: se a região inteira sair, o foco vai
-      // para ele (ou para o recado no alto, abaixo)
-      const titulo = tituloDaSecao(regiaoDoForm ?? form);
-      const trocadas = trocar((form.dataset.noLugar ?? '').split(/\s+/).filter(Boolean), nova);
-      for (const regiao of trocadas) {
-        ligarNoLugar(regiao);
-        ligarReacoes(regiao);
-        ligarMenus(regiao);
-      }
-      let regiaoSumiu = false;
-      if (nomeDaRegiao && !document.contains(form)) {
-        const regiao = document.querySelector<HTMLElement>(`[data-regiao="${nomeDaRegiao}"]`);
-        // A região sem caixa (.regiao, display: contents) não recebe foco: ele vai para o que ela embrulha
-        const alvo = regiao && getComputedStyle(regiao).display === 'contents' ? regiao.querySelector<HTMLElement>(':scope > *') : regiao;
-        if (alvo) focar(alvo);
-        else regiaoSumiu = true;
-      }
-      anunciar(erro ?? ok ?? 'Pronto.');
-      // O recado de erro fica à vista no formulário. Se a troca levou o formulário embora (a resposta ao
-      // pedido para liberar, que volta com o pedido de agora), vai para o mesmo formulário na página nova,
-      // achado pela chave dele (data-chave)
-      const chave = form.dataset.chave;
-      const onde = document.contains(form) ? form : chave ? document.querySelector<HTMLFormElement>(`form[data-chave="${CSS.escape(chave)}"]`) : null;
-      if (erro && onde) {
-        onde.querySelector('.recado-no-lugar')?.remove();
-        onde.prepend(Object.assign(document.createElement('p'), { className: 'recado-no-lugar campo__erro', textContent: erro }));
-        // O formulário que mora num bloco que abre e fecha ("Como você chama") volta fechado na página nova:
-        // o bloco abre, para o recado ficar à vista (revisão Z2)
-        const bloco = onde.closest('details');
-        if (bloco) bloco.open = true;
-      }
-      // Sem formulário onde mostrar (o pedido respondido saiu da lista, a sugestão aceita sumiu), o recado vai
-      // para a faixa de recados do alto, o mesmo lugar onde a página o mostra depois de recarregar (decisão do
-      // Gui, 22/11/2026)
-      if ((erro || ok) && !onde) trocarRecados(nova);
-      // A troca levou embora a região inteira em que estava o botão tocado (o "Liberar" no bilhete): o foco não
-      // fica perdido no corpo da página. Vai para o recado no alto, quando há recado; senão, para o título da
-      // seção onde a região estava ("Sem recarregar", em docs/regras/formularios.md; sessão AA)
-      if (regiaoSumiu) {
-        const recado = [...document.querySelectorAll<HTMLElement>('[data-recados]')].find((r) => !r.hidden && r.textContent?.trim());
-        const alvo = recado ?? (titulo && document.contains(titulo) ? titulo : null);
-        if (alvo) focar(alvo);
-      }
-    } catch {
-      // A reserva: o formulário comum, que recarrega
-      form.dataset.reserva = '';
-      if (botao?.name) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: botao.name, value: botao.value }));
-      form.submit();
-      return;
-    } finally {
-      for (const b of botoes) b.disabled = false;
-      form.removeAttribute('aria-busy');
-    }
+    // Um segundo toque durante a espera não manda de novo
+    if (form.getAttribute('aria-busy') === 'true') return;
+    const rotulo = botao?.textContent ?? '';
+    void agir({
+      linha: linhaDoFormulario(form),
+      controle: botao,
+      leve: form.dataset.leve !== undefined,
+      chave: form.dataset.chave ? `no-lugar:${form.dataset.chave}` : undefined,
+      vale: () => document.contains(form),
+      fazer: async () => {
+        // O tocado: os botões travados, e o botão diz o que está acontecendo, como em todo formulário (enviando.ts)
+        for (const b of botoes) b.disabled = true;
+        form.setAttribute('aria-busy', 'true');
+        if (botao) botao.textContent = textoEnviando(rotulo);
+        try {
+          const resposta = await pedir(form.action, { method: 'POST', body: dados, headers: { Accept: 'text/html' } });
+          const pagina = await resposta.text();
+          esquecerDaAba(form);
+          aplicar(form, new URL(resposta.url), new DOMParser().parseFromString(pagina, 'text/html'));
+        } finally {
+          for (const b of botoes) b.disabled = false;
+          form.removeAttribute('aria-busy');
+          if (botao && document.contains(botao)) botao.textContent = rotulo;
+        }
+      },
+      // O que estava nos campos fica guardado na aba, para não se perder se a pessoa sair
+      aoFalhar: () => {
+        if (form.dataset.guardar !== undefined) guardarNaAba(form);
+      },
+    });
   });
+}
+
+/** A resposta chegou: troca as regiões, acerta o foco e diz o recado. */
+function aplicar(form: HTMLFormElement, endereco: URL, nova: Document): void {
+  const erro = endereco.searchParams.get('erro');
+  const ok = endereco.searchParams.get('ok');
+  // O foco volta para a região que mudou: o botão tocado pode ter saído da tela
+  const regiaoDoForm = form.closest('[data-regiao]');
+  const nomeDaRegiao = regiaoDoForm?.getAttribute('data-regiao');
+  // O título da seção onde a região estava, guardado antes da troca: se a região inteira sair, o foco vai
+  // para ele (ou para o recado no alto, abaixo)
+  const titulo = tituloDaSecao(regiaoDoForm ?? form);
+  const trocadas = trocar((form.dataset.noLugar ?? '').split(/\s+/).filter(Boolean), nova);
+  for (const regiao of trocadas) {
+    ligarNoLugar(regiao);
+    ligarReacoes(regiao);
+    ligarMenus(regiao);
+  }
+  let regiaoSumiu = false;
+  if (nomeDaRegiao && !document.contains(form)) {
+    const regiao = document.querySelector<HTMLElement>(`[data-regiao="${nomeDaRegiao}"]`);
+    // A região sem caixa (.regiao, display: contents) não recebe foco: ele vai para o que ela embrulha
+    const alvo = regiao && getComputedStyle(regiao).display === 'contents' ? regiao.querySelector<HTMLElement>(':scope > *') : regiao;
+    if (alvo) focar(alvo);
+    else regiaoSumiu = true;
+  }
+  anunciar(erro ?? ok ?? 'Pronto.');
+  // O recado de erro fica à vista no formulário. Se a troca levou o formulário embora (a resposta ao
+  // pedido para liberar, que volta com o pedido de agora), vai para o mesmo formulário na página nova,
+  // achado pela chave dele (data-chave)
+  const chave = form.dataset.chave;
+  const onde = document.contains(form) ? form : chave ? document.querySelector<HTMLFormElement>(`form[data-chave="${CSS.escape(chave)}"]`) : null;
+  if (erro && onde) {
+    onde.querySelector('.recado-no-lugar')?.remove();
+    onde.prepend(Object.assign(document.createElement('p'), { className: 'recado-no-lugar campo__erro', textContent: erro }));
+    // O formulário que mora num bloco que abre e fecha ("Como você chama") volta fechado na página nova:
+    // o bloco abre, para o recado ficar à vista (revisão Z2)
+    const bloco = onde.closest('details');
+    if (bloco) bloco.open = true;
+  }
+  // Sem formulário onde mostrar (o pedido respondido saiu da lista, a sugestão aceita sumiu), o recado vai
+  // para a faixa de recados do alto, o mesmo lugar onde a página o mostra depois de recarregar (decisão do
+  // Gui, 22/11/2026)
+  if ((erro || ok) && !onde) trocarRecados(nova);
+  // A troca levou embora a região inteira em que estava o botão tocado (o "Liberar" no bilhete): o foco não
+  // fica perdido no corpo da página. Vai para o recado no alto, quando há recado; senão, para o título da
+  // seção onde a região estava ("Sem recarregar", em docs/regras/formularios.md; sessão AA)
+  if (regiaoSumiu) {
+    const recado = [...document.querySelectorAll<HTMLElement>('[data-recados]')].find((r) => !r.hidden && r.textContent?.trim());
+    const alvo = recado ?? (titulo && document.contains(titulo) ? titulo : null);
+    if (alvo) focar(alvo);
+  }
 }
 
 export function ligarNoLugar(raiz: ParentNode = document): void {
