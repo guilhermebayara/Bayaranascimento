@@ -285,14 +285,14 @@ export function criarFila(resumo: Linha | null, nome: NomeDoEnvio, aoMudar: () =
         atual = null;
         aoMudar();
         return;
-      } else if (!jaVoltou.has(envio)) {
-        // Caiu no meio, mas o aparelho segue com rede (ou o site não respondeu): volta sozinho para o fim da
-        // fila, uma vez
+      } else if (falha.tipo === 'sem-rede' && !jaVoltou.has(envio)) {
+        // A conexão caiu no meio, mas o aparelho segue com rede: volta sozinho para o fim da fila, uma vez. O site
+        // fora (5xx) pede a pessoa, e não volta sozinho (Gui, 24/11; revisão MEM-63, achado 6)
         jaVoltou.add(envio);
         fila.push(envio);
-        envio.linha.mostrar('esperando', `${falha.tipo === 'servidor' ? 'O site não respondeu.' : 'A conexão caiu.'} Vai de novo no fim da fila.`, { dizer: false });
+        envio.linha.mostrar('esperando', 'A conexão caiu. Vai de novo no fim da fila.', { dizer: false });
       } else {
-        // Caiu de novo: as outras seguem, e esta fica com "Tentar de novo"
+        // O site fora, ou a conexão caiu de novo: as outras seguem, e esta fica com "Tentar de novo"
         falharam.add(envio);
         envio.linha.mostrar('falhou', falha.tipo === 'servidor' ? FRASES.servidor : FRASES.caiuNoMeio, { tentar: () => recolocar(envio), dizer: false });
       }

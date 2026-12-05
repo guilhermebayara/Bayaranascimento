@@ -359,7 +359,7 @@ describe('a fila, quando a rede volta', () => {
       });
       return linha;
     };
-    const teimosa = mandar([new Falha('servidor', FRASES.servidor), new Falha('servidor', FRASES.servidor)], 'teimosa');
+    const teimosa = mandar([new Falha('sem-rede', FRASES.caiuNoMeio), new Falha('sem-rede', FRASES.caiuNoMeio)], 'teimosa');
     await vi.waitFor(() => expect(fila.ocupada()).toBe(false));
     expect(teimosa.ultimo()?.estado).toBe('falhou');
     rede.onLine = false;
@@ -371,6 +371,42 @@ describe('a fila, quando a rede volta', () => {
     expect(feitos).toEqual(['teimosa', 'teimosa', 'parada', 'parada']);
     expect(teimosa.ultimo()?.estado).toBe('falhou');
     expect(fila.faltam()).toBe(1);
+  });
+
+  it('o site fora (502) pede a pessoa: um pedido só, também depois de a rede voltar (revisão MEM-63, achado 6)', async () => {
+    const resumo = linhaFalsa();
+    const fila = criarFila(resumo, FOTO);
+    const feitos: string[] = [];
+    const mandar = (respostas: ('ok' | Falha)[], nome: string) => {
+      const linha = linhaFalsa();
+      fila.por({
+        linha,
+        async enviar() {
+          feitos.push(nome);
+          const r = respostas.shift() ?? 'ok';
+          if (r !== 'ok') throw r;
+        },
+      });
+      return linha;
+    };
+    const fora = mandar([new Falha('servidor', FRASES.servidor)], 'fora');
+    await vi.waitFor(() => expect(fila.ocupada()).toBe(false));
+    expect(feitos).toEqual(['fora']);
+    expect(fora.ultimo()).toMatchObject({ estado: 'falhou', texto: FRASES.servidor });
+    expect(fora.ultimo()?.tentar).toBeTypeOf('function');
+    // A rede cai e volta: o 502 continua esperando a pessoa
+    rede.onLine = false;
+    mandar([new Falha('sem-rede', FRASES.semRede)], 'parada');
+    await vi.waitFor(() => expect(resumo.ultimo()?.estado).toBe('sem-rede'));
+    rede.onLine = true;
+    redeVoltou();
+    await vi.waitFor(() => expect(fila.ocupada()).toBe(false));
+    expect(feitos.filter((f) => f === 'fora')).toHaveLength(1);
+    expect(fora.ultimo()?.estado).toBe('falhou');
+    // Quando a pessoa toca em “Tentar de novo”, vai
+    fora.ultimo()!.tentar!();
+    await vi.waitFor(() => expect(fila.ocupada()).toBe(false));
+    expect(feitos.filter((f) => f === 'fora')).toHaveLength(2);
   });
 });
 
