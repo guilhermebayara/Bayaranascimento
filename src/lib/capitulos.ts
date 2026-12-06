@@ -313,7 +313,15 @@ export function ordemDeMarcar<M extends { capitulos: string[] }>(memorias: M[], 
 
 const semAcento = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-/** A busca de memória acha por qualquer pedaço do título ou da data, sem ligar para acento nem maiúscula. Cada palavra do termo precisa aparecer. */
+/**
+ * O que a linha da busca leva fora da vista, além do título e da data: os nomes de quem estava e o lugar (T4 da QA
+ * de UX de 6/12/2026, MEM-67). O nome de quem quem olha não vê chega vazio e fica de fora.
+ */
+export function textoDaBusca(nomes: (string | undefined)[], lugar: string | null): string {
+  return [...nomes, lugar].filter(Boolean).join(' · ');
+}
+
+/** A busca de memória acha por qualquer pedaço do título, da data, de quem estava ou do lugar, sem ligar para acento nem maiúscula. Cada palavra do termo precisa aparecer. */
 export function achaNaBusca(texto: string, termo: string): boolean {
   const onde = semAcento(texto);
   const palavras = semAcento(termo).split(/\s+/).filter(Boolean);
