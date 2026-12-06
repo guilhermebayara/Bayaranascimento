@@ -705,3 +705,11 @@ Pedido do Gui em [GUI-219](https://linear.app/gui-bayara/issue/GUI-219/mem-62-re
 - **Os ajustes que a sessão decidiu:** os dois `estado.ts` viraram um; a busca, os formulários no lugar e o reenvio sozinho do relato passaram pelo módulo; no Explorar, a espera só aparece quando o servidor de reserva responde, e o tocado vale sempre; o modo TV usa a falha do módulo, com a frase de antes; “Me mostre outra” ganhou a espera do link; o recado de “Acrescentar fotos” foi para dentro da barra de ações, porque embaixo dela ficava escondido no computador.
 - **Sem gravação dobrada:** as fotos e os áudios passaram a levar o código do envio, e a rota devolve o que já recebeu com ele (sem migração: a chave do arquivo nasce do código). As reações passaram a dizer o que a pessoa quer (`quero`), para a repetição não desfazer a marca. Cada rota mexida ganhou o caso em `testes/pedido-recusado.test.ts`.
 - **Achado no navegador:** a troca do Explorar montada no próprio celular dava a rede por voltada e tirava o aviso; agora só um pedido de verdade tira.
+
+## MEM-65: o topo do computador com só o monograma (6/12)
+
+Pedido do Gui em GUI-361. A regra ficou em [`regras/site.md`](../regras/site.md), no item “No computador e na TV”.
+
+- **A decisão** (Gui, 6/12): no computador e na TV, a palavra “Memórias” saiu do lado do M, como já tinha saído do celular em 3/12, e Início, Memórias e Família encostaram no M, à esquerda. Antes, a navegação ficava solta entre a marca e a busca, com um vão próprio de até 2,5rem. Agora o M lê como o primeiro elemento da fileira.
+- **A medida:** do M ao ícone de Início vão os mesmos 32 px que vão do fim de “Início” ao ícone de Memórias (`--e-4` do fim do item, `--e-1` da fileira e `--e-3` do começo do outro). O M ficou do tamanho de antes e na mesma altura dos itens. O nome do site continua no `aria-label` do link, para o leitor de tela, e a peça `.topo__nome` saiu do código.
+- **O cartão Família** continua nascendo embaixo do item, porque a posição dele é lida do item na hora de abrir (`cartoes.ts`).

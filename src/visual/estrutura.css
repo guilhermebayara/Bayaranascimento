@@ -95,7 +95,7 @@
 }
 
 /* --- O topo (MEM-50, conceito B3 escolhido pelo Gui em 3/12) -----------------------------------------
-   No celular: o monograma e o nome à esquerda; à direita, o sino dos avisos e o retrato. A navegação mora
+   No celular: o monograma à esquerda; à direita, o sino dos avisos e o retrato. A navegação mora
    na barra que flutua embaixo. No computador e na TV: Início, Memórias e Família, a pílula "Procurar", o
    botão "Contar uma memória", o sino e o retrato. Nada de menu escondido. */
 .topo {
@@ -117,18 +117,11 @@
   font-variation-settings: var(--serifa-ajustes);
   text-decoration: none;
 }
-/* O monograma, o M desenhado, na altura da letra */
+/* O monograma, o M desenhado, na altura da letra. Ele é a marca inteira, no celular (Gui, 3/12) e no
+   computador (Gui, 6/12): o nome por extenso fica só no aria-label do link, para o leitor de tela */
 .topo__monograma {
   display: flex;
   font-size: 1.5rem;
-}
-/* No celular, o monograma basta (Gui, 3/12); o nome por extenso volta no computador. Para o leitor de tela,
-   o link continua com o nome inteiro no aria-label */
-.topo__nome {
-  display: none;
-  font-size: calc(1.125rem * var(--escala-serifa));
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .topo__nav,
 .topo__contar {
@@ -274,20 +267,21 @@ html:has(dialog[open]) {
 @media (min-width: 62rem) {
   .topo {
     --topo-h: 4.75rem;
-    gap: clamp(0.75rem, 1.4vw, 2rem);
+    --topo-vao: clamp(0.75rem, 1.4vw, 2rem);
+    gap: var(--topo-vao);
   }
+  /* O M lê como o primeiro item da fileira (Gui, 6/12): do M ao ícone de Início vai o mesmo espaço que vai
+     do fim de uma palavra ao ícone do item seguinte (o fim do item, o vão da fileira e o começo do outro) */
   .topo__marca {
+    min-width: 0;
     margin-right: 0;
-  }
-  .topo__nome {
-    display: inline;
-    font-size: calc(1.25rem * var(--escala-serifa));
+    padding-inline-end: var(--e-4);
   }
   .topo__nav {
     display: flex;
     align-items: center;
     gap: var(--e-1);
-    margin-inline: clamp(0.5rem, 2vw, 2.5rem) auto;
+    margin-inline: calc(var(--e-1) - var(--topo-vao)) auto;
   }
   .topo__item {
     display: inline-flex;

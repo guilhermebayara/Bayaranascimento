@@ -187,10 +187,15 @@ describe('o que o Gui corrigiu no iPhone', () => {
     expect(troca).toContain('const porToque = evento.detail > 0;');
     expect(troca).toContain('linha?.focus({ preventScroll: true, focusVisible: !porToque } as FocusOptions);');
   });
-  it('no celular, o monograma sozinho; o nome volta no computador', () => {
-    expect(css).toMatch(/\.topo__nome \{\s*display: none;/);
-    expect(css).toMatch(/@media \(min-width: 62rem\) \{[\s\S]*?\.topo__nome \{\s*display: inline;/);
+  it('o monograma sozinho, no celular e no computador; o nome fica só para o leitor de tela', () => {
+    expect(topo).not.toContain('topo__nome');
+    expect(css).not.toContain('.topo__nome');
     expect(topo).toMatch(/<a class="topo__marca" href="\/" aria-label="Memórias Bayara e Bracarense, página inicial">/);
+  });
+  it('no computador, Início, Memórias e Família colados ao M, com o vão de um item para o outro (Gui, 6/12)', () => {
+    expect(css).toMatch(/@media \(min-width: 62rem\) \{[\s\S]*?\.topo__marca \{\s*min-width: 0;\s*margin-right: 0;\s*padding-inline-end: var\(--e-4\);/);
+    expect(css).toMatch(/\.topo__nav \{[^}]*margin-inline: calc\(var\(--e-1\) - var\(--topo-vao\)\) auto;/);
+    expect(css).toMatch(/\.topo__item \{[^}]*padding-inline: var\(--e-3\) var\(--e-4\);/);
   });
   it('“Como ver e filtrar” fica no grupo do título, com o dobro do vão antes das décadas', () => {
     // O vão de baixo é do grupo do botão, e não do botão (Gui, 4/12): ver testes/como-ver.test.ts, "O vão abaixo"
