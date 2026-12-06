@@ -273,6 +273,15 @@ const letrasDoParentesco = (t: string) => Math.max(letrasDaMaiorPalavra(t), Math
               </li>
             )}
           </ul>
+          {/* O id da pessoa, só para quem administra (MEM-68, decisão D1 do Gui, 6/12/2026): é o valor que vai no
+              segredo ACESSOS. Um toque seleciona o id inteiro; com script, "Copiar o id" copia */}
+          {usuario.admin && (
+            <p class="verbete__id">
+              <span class="rotulo suave">Id no acervo</span>
+              <span class="ficha verbete__id-valor" data-id-da-pessoa>{pessoa.id}</span>
+              <button type="button" class="acao acao--quieta" data-copiar-id hidden>Copiar o id</button>
+            </p>
+          )}
           {/* "Como você chama", só seu (src/lib/apelidos.ts): o apelido que quem olha dá à pessoa. Salva no
               lugar, sem recarregar; sem script, é o formulário comum. Fica na região da abertura, que o
               nome novo troca junto */}
@@ -436,6 +445,19 @@ const letrasDoParentesco = (t: string) => Math.max(letrasDaMaiorPalavra(t), Math
 </Visual>
 
 <script>
+  // "Copiar o id", para quem administra montar o segredo ACESSOS (D1): só aparece onde o navegador copia
+  const copiar = document.querySelector<HTMLButtonElement>('[data-copiar-id]');
+  const id = document.querySelector<HTMLElement>('[data-id-da-pessoa]')?.textContent ?? '';
+  if (copiar && id && navigator.clipboard) {
+    copiar.hidden = false;
+    copiar.addEventListener('click', () => {
+      void navigator.clipboard.writeText(id).then(() => {
+        copiar.textContent = 'Id copiado';
+        setTimeout(() => (copiar.textContent = 'Copiar o id'), 2000);
+      });
+    });
+  }
+
   // Quem chega pela ficha da árvore ("Como você chama") encontra a pergunta aberta, com o foco nela
   const comoChama = document.querySelector<HTMLDetailsElement>('#como-voce-chama');
   if (comoChama && location.hash === '#como-voce-chama') {

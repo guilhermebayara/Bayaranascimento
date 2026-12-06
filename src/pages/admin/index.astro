@@ -7,7 +7,10 @@
 // - os atalhos em quatro cartões, todos à vista, sem nada que abre e fecha.
 // "Já entraram" é só o controle de quem já fez a conta (Gui, 4/12): sem datas, sem e-mails, fora do sino. Ao tocar,
 // abre um cartão da navegação; sem script, o número leva à seção do fim da página, com as mesmas listas.
-// As regras estão em src/lib/conta.ts; os dados, em montarAdministracao (src/lib/servidor/conta.ts).
+// "Acessos" confere o segredo ACESSOS (MEM-68, decisão D1 do Gui, 6/12/2026): quantos e-mails ele tem, quantos
+// estão ligados a alguém do acervo e quais ids não existem. Confere a configuração, e não mostra uso: nenhum
+// e-mail, nenhuma data. Abre um cartão como "Já entraram"; sem script, leva à seção do fim da página.
+// As regras estão em src/lib/conta.ts e src/lib/acessos.ts; os dados, em montarAdministracao (src/lib/servidor/conta.ts).
 import '../../visual/telas/acervo.css';
 import Visual from '../../layouts/Visual.astro';
 import CartaoDaNavegacao from '../../components/visual/CartaoDaNavegacao.astro';
@@ -28,6 +31,7 @@ import {
   type NumeroDoAcervo,
 } from '../../lib/conta';
 import { LIMITE_DO_PLANO, emMegabytes } from '../../lib/tamanho-do-banco';
+import { fraseDosAcessos, numeroDosAcessos } from '../../lib/acessos';
 import { comArtigo, juntarNomes } from '../../lib/servidor/conteudo';
 import { montarAdministracao } from '../../lib/servidor/conta';
 import { listarIntegrantes } from '../../lib/servidor/repositorio';
@@ -53,10 +57,13 @@ const numeroDoBanco: NumeroDoAcervo = adm.banco
   ? { valor: `${bancoPorcento}%`, linha: `de ${emMegabytes(LIMITE_DO_PLANO)}${adm.espaco ? ` · fotos e áudios em ${adm.espaco.porcento}%` : ''}`, alerta: adm.bancoEmAviso || Boolean(adm.espaco?.emAviso) }
   : { valor: 'Sem medida', linha: adm.espaco ? `Fotos e áudios em ${adm.espaco.porcento}%` : 'O banco não disse o tamanho', alerta: Boolean(adm.espaco?.emAviso) };
 const entrou = numeroDeQuemEntrou(jaEntraram);
+// A conferência do segredo ACESSOS: contas e ids, nunca e-mails
+const acessos = situacao.acessos ?? { estado: 'fora' as const, emails: 0, ligados: 0, idsQueNaoExistem: [] };
 const numeros: (NumeroDoAcervo & { rotulo: string; href: string; cartao?: string; quieto?: boolean })[] = [
   { rotulo: 'Pede sua atenção', href: '#pede-sua-atencao', ...numeroDasPendencias(pendencias) },
   { rotulo: 'Banco', href: `#${ESPACO}`, ...numeroDoBanco },
   { rotulo: 'Cópia mensal', href: `#${ESPACO}`, ...numeroDaCopiaMensal(situacao.copiaMensal, adm.hoje) },
+  { rotulo: 'Acessos', href: '#acessos', cartao: 'acessos', ...numeroDosAcessos(acessos) },
   ...(entrou.valor === '0 de 0' ? [] : [{ rotulo: 'Já entraram', href: '#ja-entraram', cartao: 'ja-entraram', quieto: entrou.todos, ...entrou }]),
 ];
 const comAcesso = jaEntraram.entraram.length + jaEntraram.faltam.length;
@@ -97,7 +104,7 @@ const comAcesso = jaEntraram.entraram.length + jaEntraram.faltam.length;
               <li class="acervo__pendencia">
                 <strong class="acervo__pendencia-titulo">{p.titulo}</strong>
                 <span class="acervo__pendencia-situacao">{p.situacao}</span>
-                <a class="acervo__pendencia-acao" href={p.href ?? `#${ESPACO}`}>
+                <a class="acervo__pendencia-acao" href={p.href ?? `#${ESPACO}`} data-abrir-cartao={p.tipo === 'acessos' ? 'acessos' : undefined}>
                   {p.acao}
                   <Simbolo id="seguir" />
                 </a>
@@ -193,6 +200,26 @@ const comAcesso = jaEntraram.entraram.length + jaEntraram.faltam.length;
       </section>
     </div>
 
+    {/* "Acessos" (D1, 6/12/2026): sem script, esta seção é o que o número mostra; com o script, o conteúdo dela vai
+        para o cartão que o número abre, e ela some. Contas e ids: nenhum e-mail */}
+    <section class="acervo__entraram acervo__acessos" id="acessos" aria-labelledby="acessos-titulo" data-acessos>
+      <h2 class="t-3" id="acessos-titulo">Acessos</h2>
+      <div class="acervo__quem" data-acessos-corpo>
+        <p>{fraseDosAcessos(acessos)}</p>
+        {acessos.idsQueNaoExistem.length > 0 && (
+          <div class="acervo__quem-grupo">
+            <p class="rotulo suave">Ids sem ninguém no acervo</p>
+            <ul class="acervo__ids">
+              {acessos.idsQueNaoExistem.map((id) => (
+                <li class="ficha">{id}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {acessos.estado !== 'fora' && <p class="acervo__nota">O id de cada pessoa aparece na página dela, só para quem administra. Depois de editar o segredo no Cloudflare, volte aqui para conferir.</p>}
+      </div>
+    </section>
+
     {/* "Já entraram" (Gui, 4/12/2026): sem script, esta seção é o que o número mostra; com o script, o conteúdo dela
         vai para o cartão que o número abre, e ela some. Só nomes e a cor da família: nenhuma data, nenhum e-mail */}
     {
@@ -231,6 +258,9 @@ const comAcesso = jaEntraram.entraram.length + jaEntraram.faltam.length;
       )
     }
   </div>
+  <CartaoDaNavegacao id="acessos" titulo="Acessos" subtitulo="O segredo ACESSOS, conferido." nasce="alto">
+    <div data-acessos-cartao />
+  </CartaoDaNavegacao>
   {
     comAcesso > 0 && (
       <CartaoDaNavegacao id="ja-entraram" titulo="Já entraram" subtitulo={`${entrou.linha}.`} nasce="alto">
@@ -243,13 +273,15 @@ const comAcesso = jaEntraram.entraram.length + jaEntraram.faltam.length;
 <script>
   import { AcervoMudouNaCopia, baixarCopiaEmPartes, nomeDoArquivoDaCopia } from '../../lib/copia-em-partes';
 
-  // "Já entraram": com o script, as listas vão para o cartão que o número abre, e a seção do fim some
-  const secao = document.querySelector<HTMLElement>('[data-ja-entraram]');
-  const corpo = secao?.querySelector('[data-ja-entraram-corpo]');
-  const noCartao = document.querySelector('[data-ja-entraram-cartao]');
-  if (secao && corpo && noCartao) {
-    noCartao.replaceWith(corpo);
-    secao.hidden = true;
+  // "Já entraram" e "Acessos": com o script, o conteúdo vai para o cartão que o número abre, e a seção do fim some
+  for (const nome of ['ja-entraram', 'acessos']) {
+    const secao = document.querySelector<HTMLElement>(`[data-${nome}]`);
+    const corpo = secao?.querySelector(`[data-${nome}-corpo]`);
+    const noCartao = document.querySelector(`[data-${nome}-cartao]`);
+    if (secao && corpo && noCartao) {
+      noCartao.replaceWith(corpo);
+      secao.hidden = true;
+    }
   }
 
   // "Baixar cópia do acervo": o navegador pede o índice e cada parte, com o andamento à vista, e monta o

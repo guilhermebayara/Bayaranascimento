@@ -21,6 +21,8 @@ No projeto `bayaranascimento` → Settings:
 
   Os e-mails precisam ser os mesmos da política do Cloudflare Access. Os valores são os ids dos integrantes no banco.
 
+  A linha "Acessos" de "Cuidar do acervo" (`/admin`) confere o segredo depois de cada edição: quantos e-mails ele tem, quantos estão ligados a alguém do acervo e quais ids não existem, ou que o JSON não lê. O id de cada pessoa aparece na página dela para quem administra, com "Copiar o id".
+
 Para dar acesso a mais alguém: acrescentar o e-mail na política do Access e no segredo `ACESSOS`.
 
 O build ignora commit que só muda `docs/**`, `CLAUDE.md` ou `README.md` (Build watch paths, Exclude paths, na produção, na base das prévias e na homologa; Gui, 30/11). Os testes de documentos rodam no próximo commit com código e em toda sessão.

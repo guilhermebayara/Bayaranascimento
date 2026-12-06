@@ -316,6 +316,7 @@ describe('Cuidar do acervo: a mesa com os números no alto', () => {
       ['Pede sua atenção', "'#pede-sua-atencao'"],
       ['Banco', '`#${ESPACO}`'],
       ['Cópia mensal', '`#${ESPACO}`'],
+      ['Acessos', "'#acessos'"],
       ['Já entraram', "'#ja-entraram'"],
     ]);
     expect(pagina).toContain('data-abrir-cartao={n.cartao}');

@@ -1,6 +1,8 @@
 ---
 // A primeira pergunta no cadastro do casal (guiado e "Adicionar casal", decisão do Gui, 2/12):
-// "Estão juntos hoje?" no seletor segmentado (Sim e Não).
+// "Estão juntos hoje?" no seletor segmentado (Sim e Não). Nada vem marcado, nem a resposta nem a fase: com "Sim" e
+// "Casamento" de saída, quem cadastrava um namoro sem olhar as pílulas gravava um casamento (D4 da MEM-68, Gui,
+// 6/12/2026). As duas perguntas são obrigatórias: "Adicionar" e o "Continuar" do guiado pedem a resposta.
 // - Sim: "Como estão hoje?" (as quatro fases de estar junto, em pílulas), "Começou em" e, no namoro
 //   de hoje sem fase depois, "Já é da família".
 // - Não: "Como estavam?" com "Começou em", o <slot /> para "Adicionar o que aconteceu depois" (fases
@@ -35,8 +37,9 @@ const DE_FIM: [string, string][] = FASES_DE_FIM.map((tipo) => [tipo, FASES[tipo]
     <Segmentado
       rotulo="Estão juntos hoje?"
       nome="estaoJuntos"
+      obrigatorio
       opcoes={[
-        { valor: 'sim', texto: 'Sim', atual: true },
+        { valor: 'sim', texto: 'Sim' },
         { valor: 'nao', texto: 'Não' },
       ]}
     />
@@ -46,7 +49,7 @@ const DE_FIM: [string, string][] = FASES_DE_FIM.map((tipo) => [tipo, FASES[tipo]
   </div>
 
   <div class="primeira-fase__inicio">
-    <Opcoes nome="faseTipo" rotulo="Como estão hoje?" opcoes={DE_HOJE} valor="casamento" id={`rotulo-fase-${id}`} />
+    <Opcoes nome="faseTipo" rotulo="Como estão hoje?" opcoes={DE_HOJE} obrigatorio id={`rotulo-fase-${id}`} />
     <CampoData prefixo="faseInicio" id={`${id}-fase-inicio`} rotuloAno="Começou em" />
     <JaDaFamilia id={`ja-da-familia-${id}`} />
   </div>

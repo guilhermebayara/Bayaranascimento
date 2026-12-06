@@ -1,0 +1,16 @@
+---
+// O recado de ?ok= e ?erro= onde a página para, e não no alto (T2 da MEM-68, 6/12/2026): a página que volta parada
+// num grupo ou numa pergunta mostra ali o que aconteceu. A página avisa Pagina.astro (recadosNoLugar) para o alto
+// ficar só com a faixa vazia.
+import Recado from '../visual/Recado.astro';
+
+interface Props {
+  ok?: string | null;
+  erro?: string | null;
+}
+
+const { ok, erro } = Astro.props;
+---
+
+{erro && <Recado erro>{erro}</Recado>}
+{ok && <Recado>{ok}</Recado>}

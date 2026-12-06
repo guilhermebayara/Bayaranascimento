@@ -315,8 +315,22 @@
   gap: var(--e-2);
 }
 /* No cartão, o primeiro rótulo se afasta do título do cartão: é outro grupo (gestalt) */
-.cartao-nav--ja-entraram .acervo__quem {
+.cartao-nav--ja-entraram .acervo__quem,
+.cartao-nav--acessos .acervo__quem {
   padding-block: var(--e-4) var(--e-3);
+}
+/* "Acessos" (D1, 6/12/2026): os ids sem ninguém no acervo, em mono, um ao lado do outro */
+.acervo__ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2) var(--e-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--alerta-tinta);
+}
+.acervo__ids li {
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 62rem) {

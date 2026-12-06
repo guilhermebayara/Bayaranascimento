@@ -15,16 +15,18 @@ interface Props {
   /** id do texto que explica a escolha, lido junto do grupo */
   explicacao?: string;
   opcoes: { valor: string; texto: string; atual?: boolean }[];
+  /** a escolha é obrigatória: sem nenhuma opção marcada, o envio pede a resposta (o casal no cadastro, D4 da MEM-68) */
+  obrigatorio?: boolean;
 }
 
-const { rotulo, nome, travado = false, explicacao, opcoes } = Astro.props;
+const { rotulo, nome, travado = false, explicacao, opcoes, obrigatorio = false } = Astro.props;
 ---
 
 <div class="segmentado" role="radiogroup" aria-label={rotulo} aria-describedby={explicacao}>
   {
     opcoes.map((o) => (
       <label>
-        <input type="radio" name={nome} value={o.valor} checked={o.atual} disabled={travado} />
+        <input type="radio" name={nome} value={o.valor} checked={o.atual} disabled={travado} required={obrigatorio} />
         <span>{o.texto}</span>
       </label>
     ))

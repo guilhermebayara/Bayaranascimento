@@ -4,6 +4,7 @@
 // algum caminho que não passe pelo login.
 import { env } from 'cloudflare:workers';
 import { ambiente } from './ambiente';
+import { conferirAcessos, lerSegredoDeAcessos, type ConferenciaDosAcessos, type LeituraDosAcessos } from '../acessos';
 import type { Usuario } from './permissoes';
 import { listarIntegrantes } from './repositorio';
 
@@ -84,14 +85,39 @@ export async function ehServicoDeCopia(request: Request): Promise<boolean> {
   return dados?.common_name === env.COPIA_CLIENT_ID;
 }
 
-/** Mapa e-mail → integrante, vindo do segredo ACESSOS. */
-export function lerAcessos(): Map<string, string> {
-  try {
-    const bruto = JSON.parse(env.ACESSOS || '{}') as Record<string, string>;
-    return new Map(Object.entries(bruto).map(([email, pessoa]) => [email.toLowerCase(), pessoa]));
-  } catch {
-    return new Map();
+/**
+ * O segredo ACESSOS lido (src/lib/acessos.ts). Quando o JSON não lê, o mapa fica vazio e ninguém entra: o login
+ * nunca abre por erro. A falha vai para o log do Worker, só com a posição do erro, sem nada do segredo, e aparece
+ * na linha "Acessos" de Cuidar do acervo (MEM-68, decisão D1 do Gui, 6/12/2026).
+ */
+function lerSegredo(): LeituraDosAcessos {
+  const leitura = lerSegredoDeAcessos(env.ACESSOS);
+  if (leitura.estado === 'ilegivel') {
+    console.error(JSON.stringify({ evento: 'acessos-ilegivel', mensagem: 'O segredo ACESSOS não lê como um objeto JSON: ninguém entra pelo login.', posicao: 'posicao' in leitura ? (leitura.posicao ?? null) : null }));
   }
+  return leitura;
+}
+
+/** Mapa e-mail → integrante, vindo do segredo ACESSOS. Vazio quando o segredo não lê. */
+export function lerAcessos(): Map<string, string> {
+  return lerSegredo().mapa;
+}
+
+/**
+ * Onde a conferência do segredo vale: a produção e a homologação, que têm a família de verdade, e o computador,
+ * onde o segredo é o do .dev.vars. Nas prévias, o banco é o acervo de exemplo e não há login: os ids do segredo
+ * não diriam nada, e a prévia, aberta sem login, não mostra id da família de verdade.
+ */
+export function confereAcessos(): boolean {
+  const onde = ambiente();
+  return onde === 'producao' || onde === 'homologa' || onde === 'desenvolvimento';
+}
+
+/** A conferência do segredo ACESSOS, para a linha "Acessos" de Cuidar do acervo: contas e ids, nunca e-mails. */
+export async function conferenciaDosAcessos(): Promise<ConferenciaDosAcessos> {
+  if (!confereAcessos()) return { estado: 'fora', emails: 0, ligados: 0, idsQueNaoExistem: [] };
+  const existem = new Set((await listarIntegrantes()).map((i) => i.id));
+  return conferirAcessos(lerSegredo(), (id) => existem.has(id));
 }
 
 /** Fora da produção não há login: dá para navegar como qualquer pessoa, para testar o que cada uma vê. */

@@ -10,6 +10,7 @@ import FichaDoIntegrante from '../../../components/FichaDoIntegrante.astro';
 import ConfirmarRemocao from '../../../components/ConfirmarRemocao.astro';
 import ZonaDePerigo from '../../../components/visual/ZonaDePerigo.astro';
 import Recado from '../../../components/visual/Recado.astro';
+import RecadoNoLugar from '../../../components/formularios/RecadoNoLugar.astro';
 import Opcoes from '../../../components/Opcoes.astro';
 import ComoSeReferir from '../../../components/ComoSeReferir.astro';
 import CampoData from '../../../components/CampoData.astro';
@@ -18,10 +19,10 @@ import LinhaDeEstado from '../../../components/visual/LinhaDeEstado.astro';
 import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
 import { formatarData, jaFaleceu, vidaSemRotulo } from '../../../lib/datas';
 import { enderecoDoRetrato } from '../../../lib/retratos';
-import { coresDasPessoas } from '../../../lib/familias';
+import { coresDasPessoas, mostraParentesDeFora } from '../../../lib/familias';
 import { FASES, Familia, PAPEIS, nomeDoPapel, periodosDasFases, QUALIDADES, faseAtual, type Papel, type Qualidade, type TipoDeFase } from '../../../lib/parentesco';
 import { pessoasComAcesso } from '../../../lib/servidor/acesso';
-import { podeEditarIntegrante, podeExcluirPessoa, podeMexerEmLaco, podePedirExclusao, podeMudarLacoDoCoracao, podeMudarQuemVeOCasal } from '../../../lib/servidor/permissoes';
+import { podeAbrirLacosDeArvore, podeEditarIntegrante, podeExcluirPessoa, podeMexerEmLaco, podePedirExclusao, podeMudarLacoDoCoracao, podeMudarQuemVeOCasal } from '../../../lib/servidor/permissoes';
 import { apareceComoCasal, casalDesfeito, ehEx, opcoesDeQuemVe, opcoesDoModo, situacaoDoCasal } from '../../../lib/ex-casal';
 import { enderecoDoLaco } from '../../../lib/pagina-do-laco';
 import { nomeDaProximidade, proximidadePadrao } from '../../../lib/circulo';
@@ -46,7 +47,14 @@ const quemCuida = (() => {
   return `A ficha ${da} é cuidada por quem é da mesma família que ${queEla}, por ${cadastrou} e pelos administradores.`;
 })();
 const podeFicha = podeEditarIntegrante(usuario, pessoa, comAcesso).ok;
-const podeLacos = podeMexerEmLaco(usuario, [pessoa]).ok;
+// Os laços de árvore abrem pela regra dos envolvidos (podeAbrirLacosDeArvore; D2, 6/12/2026): também para quem
+// cadastrou a pessoa sem administrar, e a rota recusa o laço com alguém que não divide família com quem cadastra
+const podeLacos = podeAbrirLacosDeArvore(usuario, pessoa);
+/** Um laço de árvore que já existe só mostra "Editar" para quem pode mudá-lo: os dois envolvidos, no servidor */
+const podeNoLaco = (outro: string) => {
+  const o = integrantes.find((i) => i.id === outro);
+  return podeMexerEmLaco(usuario, o ? [pessoa, o] : [pessoa]).ok;
+};
 const alvoDaExclusao = { id: pessoa.id, acessa: comAcesso.has(pessoa.id) };
 const podeExcluir = podeExcluirPessoa(usuario, alvoDaExclusao).ok;
 const podePedir = podePedirExclusao(usuario, alvoDaExclusao).ok;
@@ -84,6 +92,8 @@ const lacosDeOutros = lacosDoCoracao.filter(
 // Laço resumido: só entre pessoas de fora das famílias (ver api/lacos.ts)
 const deFora = familiasDe(pessoa).length === 0;
 const resumidos = (await listarLacosResumidos()).filter((l) => l.a === pessoa.id || l.b === pessoa.id);
+// Os laços do coração da pessoa que quem olha vê, de qualquer dono: um deles já a deixa de fora das famílias
+const lacosDaPessoa = lacosDoCoracao.filter((l) => l.dono === pessoa.id || l.pessoa === pessoa.id);
 const podeRemoverResumido = (l: { criadoPor: string | null }) => usuario.admin || l.criadoPor === usuario.pessoa;
 // Quando o caminho completo já existe pela árvore (o irmão do Ed cadastrado como pai do Caio, com os pais
 // dos dois), o atalho sobra: a página oferece a troca
@@ -190,7 +200,18 @@ const jaNoPasso = (p: string): { nome: string; texto: string }[] =>
           : p === 'parentes'
             ? resumidos.map((l) => ({ nome: nome(l.a === pessoa.id ? l.b : l.a), texto: l.a === pessoa.id ? `${nomeDoPapel(l.papel, tratamentoDe(l.b))} de ${chamar}` : `${chamar} é ${nomeDoPapel(l.papel, pessoa.tratamento)}` }))
             : [];
-const volta = guiado ? `${enderecoDoPasso(passo)}#guia` : `/pessoas/${pessoa.id}/editar${recemCadastrada ? '?novo=1&passo=outro' : ''}#lacos`;
+const volta = guiado ? `${enderecoDoPasso(passo)}&no=guia#guia` : `/pessoas/${pessoa.id}/editar${recemCadastrada ? '?novo=1&passo=outro' : ''}#lacos`;
+/**
+ * Depois de um laço, a página volta parada no grupo dele, e o recado ("Laço adicionado. Fulano entrou na família
+ * Bayara.") aparece ali, e não no alto, fora da tela (T2 da MEM-68, 6/12/2026). No guiado, dentro da pergunta.
+ */
+const voltaDo = (grupo: string) => `/pessoas/${pessoa.id}/editar?${recemCadastrada ? 'novo=1&passo=outro&' : ''}no=${grupo}#grupo-${grupo}`;
+const recadoNoLugar = (() => {
+  const no = Astro.url.searchParams.get('no');
+  const ok = Astro.url.searchParams.get('ok');
+  const erro = Astro.url.searchParams.get('erro');
+  return no && (ok || erro) ? { no, ok, erro } : undefined;
+})();
 // "De consideração" saiu daqui: agora é o laço do coração que a família toda reconhece
 const qualidades = (Object.entries(QUALIDADES) as [Qualidade, string][]).filter(([id]) => id !== 'consideracao');
 // Na edição de uma filiação antiga de consideração, a opção continua lá para não trocar sem querer
@@ -237,17 +258,19 @@ const grupos: Grupo[] = [
     novo: { laco: 'coracao' as const, rotulo: 'Adicionar laço do coração', resto: 'laço do coração', comQuem: 'Com quem' },
   },
   // "Parentes de fora das famílias": o laço resumido só vale entre quem é de fora (ver api/lacos.ts)
-  ...(deFora || resumidos.length > 0
+  ...(mostraParentesDeFora({ deFora, resumidos: resumidos.length, outrosLacos: pais.length + filhos.length + casais.length + lacosDaPessoa.length })
     ? [{ id: 'parentes', titulo: 'Parentes de fora das famílias', quantos: resumidos.length, novo: deFora ? { laco: 'resumido' as const, rotulo: 'Adicionar parente', resto: 'parente', comQuem: 'Quem' } : undefined }]
     : []),
   ...(lacosDeOutros.length > 0 ? [{ id: 'outros', titulo: 'Laços do coração de outras pessoas', quantos: lacosDeOutros.length }] : []),
 ];
 const quantosLacos = grupos.reduce((n, g) => n + g.quantos, 0);
+// O recado só fica no lugar quando o lugar existe nesta página (o grupo pode ter sumido com o último laço)
+const recadoEm = recadoNoLugar && (recadoNoLugar.no === 'guia' ? guiado : grupos.some((g) => g.id === recadoNoLugar.no)) ? recadoNoLugar : undefined;
 // A conta ao lado do título: pessoas, e no casal, casais
 const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 ? 'casal' : 'casais'}` : `${g.quantos} ${g.quantos === 1 ? 'pessoa' : 'pessoas'}`);
 ---
 
-<Pagina titulo={chamar} aba={`Editar ${chamar}`} rotulo={recemCadastrada ? 'Nova pessoa' : 'Editar página e laços'} nucleos={familiasDe(pessoa)} secao="pessoas" larga={!guiado}>
+<Pagina titulo={chamar} aba={`Editar ${chamar}`} rotulo={recemCadastrada ? 'Nova pessoa' : 'Editar página e laços'} nucleos={familiasDe(pessoa)} secao="pessoas" larga={!guiado} recadosNoLugar={Boolean(recadoEm)}>
   <Fragment slot="abertura">
     {!recemCadastrada && (
       <p>
@@ -306,6 +329,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
       <section class="painel guia" id="guia">
         <h2>Como {chamar} se liga a vocês?</h2>
         <p class="dica">Escolha o caminho, e as perguntas seguintes são só as que fazem sentido para ele.</p>
+        {recadoEm?.no === 'guia' && <RecadoNoLugar {...recadoEm} />}
         <ul class="escolhas">
           <li>
             <a class="escolha" href={enderecoDoPasso('pais', 'familia')}>
@@ -333,6 +357,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
         <h2>{PERGUNTAS[passo].titulo}</h2>
         <p class="dica etapa-opcional">{PERGUNTAS[passo].opcional}</p>
         <p class="dica">{PERGUNTAS[passo].dica}</p>
+        {recadoEm?.no === 'guia' && <RecadoNoLugar {...recadoEm} />}
         {jaNoPasso(passo).length > 0 && (
           <ul class="lacos">
             {jaNoPasso(passo).map((x) => (
@@ -438,6 +463,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
     guiado && passo === 'fim' && (
       <section class="painel guia" id="guia">
         <h2>{chamar} está no acervo</h2>
+        {recadoEm?.no === 'guia' && <RecadoNoLugar {...recadoEm} />}
         {temLacos ? (
           <ul class="lacos">
             {[...new Set([...RAMOS.familia, ...RAMOS.coracao])].flatMap((p) => jaNoPasso(p)).map((x) => (
@@ -553,6 +579,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
           <h3 id={`titulo-grupo-${g.id}`}>{g.titulo}</h3>
           {g.quantos > 0 ? <span class="ficha suave">{conta(g)}</span> : <span class="suave grupo-de-lacos__nenhum">nenhum ainda.</span>}
         </header>
+        {recadoEm?.no === g.id && <RecadoNoLugar {...recadoEm} />}
         {g.id === 'outros' && (
           <p class="dica">Como administrador, você muda o nome do laço e o lugar na árvore. A proximidade e o “só eu vejo” ficam com quem definiu o laço. A mudança fica guardada com o seu nome.</p>
         )}
@@ -568,14 +595,15 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                     <span>{nomeDoPapel('pai', tratamentoDe(p.responsavel))} de {chamar}{p.qualidade === 'adotiva' && (`, adoção${p.adocao ? ` em ${formatarData({ ano: p.adocao.ano, mes: p.adocao.mes, dia: p.adocao.dia, aproximada: false })}` : ''}`)}{p.qualidade === 'consideracao' && ', de consideração'}<span class="regiao" data-regiao={`proximidade-${p.responsavel}`}>{naLinha(p.responsavel, 'pais') && `, ${naLinha(p.responsavel, 'pais')}`}</span></span>
                   </p>
                 </div>
+                {podeNoLaco(p.responsavel) && (
                 <details class="editar" data-editar>
                   <summary class="botao botao--leve">Editar</summary>
                   <div class="editar__caixa">
                     {minhaProximidade(p.responsavel, 'pais') && (
-                      <ProximidadeDoLaco pessoa={p.responsavel} id={`proximidade-pais-${p.responsavel}`} valor={minhaProximidade(p.responsavel, 'pais')!.valor} declarada={minhaProximidade(p.responsavel, 'pais')!.declarada} volta={volta} />
+                      <ProximidadeDoLaco pessoa={p.responsavel} id={`proximidade-pais-${p.responsavel}`} valor={minhaProximidade(p.responsavel, 'pais')!.valor} declarada={minhaProximidade(p.responsavel, 'pais')!.declarada} volta={voltaDo(g.id)} />
                     )}
                     <form method="post" action="/api/lacos">
-                      <input type="hidden" name="volta" value={volta} />
+                      <input type="hidden" name="volta" value={voltaDo(g.id)} />
                       <input type="hidden" name="acao" value="filiacao-salvar" />
                       <input type="hidden" name="filho" value={pessoa.id} />
                       <input type="hidden" name="responsavel" value={p.responsavel} />
@@ -590,7 +618,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                     <ZonaDePerigo menor nivel={4}>
                     <p>{FRASE_DO_LACO}</p>
                     <form method="post" action="/api/lacos" class="editar__remover">
-                      <input type="hidden" name="volta" value={volta} />
+                      <input type="hidden" name="volta" value={voltaDo(g.id)} />
                       <input type="hidden" name="filho" value={pessoa.id} />
                       <input type="hidden" name="responsavel" value={p.responsavel} />
                       <ConfirmarRemocao rotulo="Remover este laço" pergunta={`Remover o laço entre ${chamar} e ${nome(p.responsavel)}?`} acao="filiacao-remover" />
@@ -598,6 +626,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                     </ZonaDePerigo>
                   </div>
                 </details>
+                )}
               </li>
             ))}
 
@@ -623,14 +652,15 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                       </li>
                     ))}
                   </ol>
+                  {podeNoLaco(c.outro) && (
                   <details class="editar" data-editar>
                     <summary class="botao botao--leve">Editar o casal</summary>
                     <div class="editar__caixa">
                     {minhaProximidade(c.outro, 'casal') && (
-                      <ProximidadeDoLaco pessoa={c.outro} id={`proximidade-casal-${c.outro}`} valor={minhaProximidade(c.outro, 'casal')!.valor} declarada={minhaProximidade(c.outro, 'casal')!.declarada} volta={volta} />
+                      <ProximidadeDoLaco pessoa={c.outro} id={`proximidade-casal-${c.outro}`} valor={minhaProximidade(c.outro, 'casal')!.valor} declarada={minhaProximidade(c.outro, 'casal')!.declarada} volta={voltaDo(g.id)} />
                     )}
                       <form method="post" action="/api/lacos">
-                        <input type="hidden" name="volta" value={volta} />
+                        <input type="hidden" name="volta" value={voltaDo(g.id)} />
                         <input type="hidden" name="acao" value="casal-salvar" />
                         <input type="hidden" name="a" value={pessoa.id} />
                         <input type="hidden" name="b" value={c.outro} />
@@ -741,7 +771,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                       <ZonaDePerigo menor nivel={4}>
                       <p>{FRASE_DO_CASAL}</p>
                       <form method="post" action="/api/lacos" class="editar__remover">
-                        <input type="hidden" name="volta" value={volta} />
+                        <input type="hidden" name="volta" value={voltaDo(g.id)} />
                         <input type="hidden" name="id" value={c.casal.id} />
                         <ConfirmarRemocao
                           rotulo="Apagar, foi cadastrado por engano"
@@ -754,6 +784,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                       </ZonaDePerigo>
                     </div>
                   </details>
+                  )}
                 </li>
               );
             })}
@@ -768,14 +799,15 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                     <span>{nomeDoPapel('filho', tratamentoDe(f.filho))} de {chamar}{f.qualidade === 'adotiva' && (`, adoção${f.adocao ? ` em ${formatarData({ ano: f.adocao.ano, mes: f.adocao.mes, dia: f.adocao.dia, aproximada: false })}` : ''}`)}{f.qualidade === 'consideracao' && ', de consideração'}<span class="regiao" data-regiao={`proximidade-${f.filho}`}>{naLinha(f.filho, 'filhos') && `, ${naLinha(f.filho, 'filhos')}`}</span></span>
                   </p>
                 </div>
+                {podeNoLaco(f.filho) && (
                 <details class="editar" data-editar>
                   <summary class="botao botao--leve">Editar</summary>
                   <div class="editar__caixa">
                     {minhaProximidade(f.filho, 'filhos') && (
-                      <ProximidadeDoLaco pessoa={f.filho} id={`proximidade-filhos-${f.filho}`} valor={minhaProximidade(f.filho, 'filhos')!.valor} declarada={minhaProximidade(f.filho, 'filhos')!.declarada} volta={volta} />
+                      <ProximidadeDoLaco pessoa={f.filho} id={`proximidade-filhos-${f.filho}`} valor={minhaProximidade(f.filho, 'filhos')!.valor} declarada={minhaProximidade(f.filho, 'filhos')!.declarada} volta={voltaDo(g.id)} />
                     )}
                     <form method="post" action="/api/lacos">
-                      <input type="hidden" name="volta" value={volta} />
+                      <input type="hidden" name="volta" value={voltaDo(g.id)} />
                       <input type="hidden" name="acao" value="filiacao-salvar" />
                       <input type="hidden" name="filho" value={f.filho} />
                       <input type="hidden" name="responsavel" value={pessoa.id} />
@@ -790,7 +822,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                     <ZonaDePerigo menor nivel={4}>
                     <p>{FRASE_DO_LACO}</p>
                     <form method="post" action="/api/lacos" class="editar__remover">
-                      <input type="hidden" name="volta" value={volta} />
+                      <input type="hidden" name="volta" value={voltaDo(g.id)} />
                       <input type="hidden" name="filho" value={f.filho} />
                       <input type="hidden" name="responsavel" value={pessoa.id} />
                       <ConfirmarRemocao rotulo="Remover este laço" pergunta={`Remover o laço entre ${chamar} e ${nome(f.filho)}?`} acao="filiacao-remover" />
@@ -798,6 +830,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                     </ZonaDePerigo>
                   </div>
                 </details>
+                )}
               </li>
             ))}
 
@@ -821,10 +854,10 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                   <summary class="botao botao--leve">Editar</summary>
                   <div class="editar__caixa">
                     {minhaProximidade(l.pessoa, 'coracao') && (
-                      <ProximidadeDoLaco pessoa={l.pessoa} id={`proximidade-coracao-${l.pessoa}`} valor={minhaProximidade(l.pessoa, 'coracao')!.valor} declarada={minhaProximidade(l.pessoa, 'coracao')!.declarada} volta={volta} />
+                      <ProximidadeDoLaco pessoa={l.pessoa} id={`proximidade-coracao-${l.pessoa}`} valor={minhaProximidade(l.pessoa, 'coracao')!.valor} declarada={minhaProximidade(l.pessoa, 'coracao')!.declarada} volta={voltaDo(g.id)} />
                     )}
                     <form method="post" action="/api/lacos">
-                      <input type="hidden" name="volta" value={volta} />
+                      <input type="hidden" name="volta" value={voltaDo(g.id)} />
                       <input type="hidden" name="acao" value="coracao-salvar" />
                       <input type="hidden" name="pessoa" value={l.pessoa} />
                       <label class="campo">
@@ -848,7 +881,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                     <ZonaDePerigo menor nivel={4}>
                     <p>{FRASE_DO_LACO}</p>
                     <form method="post" action="/api/lacos" class="editar__remover">
-                      <input type="hidden" name="volta" value={volta} />
+                      <input type="hidden" name="volta" value={voltaDo(g.id)} />
                       <input type="hidden" name="id" value={l.id} />
                       <ConfirmarRemocao rotulo="Remover este laço" pergunta={`Remover o seu laço do coração com ${nome(l.pessoa)}?`} acao="coracao-remover" />
                     </form>
@@ -873,7 +906,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                 )}
                 {pelaArvore(l) && podeLacos ? (
                   <form method="post" action="/api/lacos" class="acoes">
-                    <input type="hidden" name="volta" value={volta} />
+                    <input type="hidden" name="volta" value={voltaDo(g.id)} />
                     <input type="hidden" name="id" value={l.id} />
                     <button class="botao botao--leve" type="submit" name="acao" value="resumido-remover">Trocar pelo caminho completo</button>
                   </form>
@@ -883,10 +916,10 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                       <summary class="botao botao--leve">Editar</summary>
                       <div class="editar__caixa">
                     {minhaProximidade((l.a === pessoa.id ? l.b : l.a), 'parentes') && (
-                      <ProximidadeDoLaco pessoa={(l.a === pessoa.id ? l.b : l.a)} id={`proximidade-parentes-${(l.a === pessoa.id ? l.b : l.a)}`} valor={minhaProximidade((l.a === pessoa.id ? l.b : l.a), 'parentes')!.valor} declarada={minhaProximidade((l.a === pessoa.id ? l.b : l.a), 'parentes')!.declarada} volta={volta} />
+                      <ProximidadeDoLaco pessoa={(l.a === pessoa.id ? l.b : l.a)} id={`proximidade-parentes-${(l.a === pessoa.id ? l.b : l.a)}`} valor={minhaProximidade((l.a === pessoa.id ? l.b : l.a), 'parentes')!.valor} declarada={minhaProximidade((l.a === pessoa.id ? l.b : l.a), 'parentes')!.declarada} volta={voltaDo(g.id)} />
                     )}
                         <form method="post" action="/api/lacos">
-                          <input type="hidden" name="volta" value={volta} />
+                          <input type="hidden" name="volta" value={voltaDo(g.id)} />
                           <input type="hidden" name="acao" value="resumido-salvar" />
                           <input type="hidden" name="sujeito" value={l.a} />
                           <input type="hidden" name="pessoa" value={l.b} />
@@ -902,7 +935,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                         <ZonaDePerigo menor nivel={4}>
                         <p>{FRASE_DO_LACO}</p>
                         <form method="post" action="/api/lacos" class="editar__remover">
-                          <input type="hidden" name="volta" value={volta} />
+                          <input type="hidden" name="volta" value={voltaDo(g.id)} />
                           <input type="hidden" name="id" value={l.id} />
                           <ConfirmarRemocao rotulo="Remover este laço" pergunta={`Remover o laço entre ${chamar} e ${nome(l.a === pessoa.id ? l.b : l.a)}?`} acao="resumido-remover" />
                         </form>
@@ -928,7 +961,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                   <summary class="botao botao--leve">Editar</summary>
                   <div class="editar__caixa">
                     <form method="post" action="/api/lacos">
-                      <input type="hidden" name="volta" value={volta} />
+                      <input type="hidden" name="volta" value={voltaDo(g.id)} />
                       <input type="hidden" name="acao" value="coracao-salvar" />
                       <input type="hidden" name="dono" value={l.dono} />
                       <input type="hidden" name="pessoa" value={l.pessoa} />
@@ -949,7 +982,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                     <ZonaDePerigo menor nivel={4}>
                     <p>{FRASE_DO_LACO}</p>
                     <form method="post" action="/api/lacos" class="editar__remover">
-                      <input type="hidden" name="volta" value={volta} />
+                      <input type="hidden" name="volta" value={voltaDo(g.id)} />
                       <input type="hidden" name="id" value={l.id} />
                       <ConfirmarRemocao rotulo="Remover este laço" pergunta={`Remover o laço do coração de ${nome(l.dono)} com ${nome(l.pessoa)}?`} acao="coracao-remover" />
                     </form>
@@ -969,7 +1002,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
             <div class="adicionar__caixa">
               <form method="post" action="/api/lacos" class="casal novo-laco" data-novo-laco data-laco={g.novo.laco} data-minha={ehMinha ? 'sim' : 'nao'}>
                 <input type="hidden" name="acao" value="adicionar" />
-                <input type="hidden" name="volta" value={volta} />
+                <input type="hidden" name="volta" value={voltaDo(g.id)} />
                 <input type="hidden" name="sujeito" value={pessoa.id} />
                 <input type="hidden" name="laco" value={g.novo.laco} />
 
@@ -1372,7 +1405,11 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
         }
         const proxima = new URL(seguir.href, location.href);
         const recado = chegada.searchParams.get('ok');
-        if (recado) proxima.searchParams.set('ok', recado);
+        if (recado) {
+          // O recado aparece dentro da pergunta seguinte, onde a página para (T2)
+          proxima.searchParams.set('ok', recado);
+          proxima.searchParams.set('no', 'guia');
+        }
         location.assign(proxima);
       } catch {
         // Sem rede: o envio comum de "Adicionar", que fica na mesma pergunta

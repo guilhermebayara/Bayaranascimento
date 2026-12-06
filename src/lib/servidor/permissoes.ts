@@ -234,6 +234,21 @@ export function podeMexerEmLaco(usuario: Usuario, envolvidos: IntegranteParaPerm
 }
 
 /**
+ * A página de edição de uma pessoa abre os laços de árvore (os grupos Pais, Casal e Filhos, e o guiado "Da
+ * família" depois do cadastro) quando quem olha pode criar algum laço ali pela regra dos envolvidos
+ * (podeMexerEmLaco). Duas portas (MEM-68, decisão D2 do Gui, 6/12/2026):
+ * - a pessoa já divide família com quem olha (ou quem olha é ela, ou administra): todo laço dela passa;
+ * - quem olha cadastrou a pessoa e é de alguma família: o laço passa quando a outra pessoa escolhida divide
+ *   família com quem cadastrou, e a rota recusa o resto com o recado de sempre (api/lacos.ts, que confere os
+ *   dois envolvidos em todo pedido). É o caso da pessoa nova, que ainda não tem família.
+ * A página só abre a porta; quem decide cada laço é podeMexerEmLaco, no servidor.
+ */
+export function podeAbrirLacosDeArvore(usuario: Usuario, pessoa: IntegranteParaPermissao): boolean {
+  if (podeMexerEmLaco(usuario, [pessoa]).ok) return true;
+  return pessoa.criadoPor === usuario.pessoa && usuario.nucleos.length > 0;
+}
+
+/**
  * Mudar ou remover um laço do coração: o dono e, nos laços que veem, os administradores ("Administradores
  * podem mais", 16/11/2026). O laço "só eu vejo" continua só do dono: o administrador nem o vê. A
  * proximidade e o "só eu vejo" são do dono: o administrador muda o nome do laço e o lugar na árvore.

@@ -261,7 +261,10 @@ describe('o formulário do casal', () => {
   });
   it('"Estão juntos hoje?" vem antes da fase; Sim fica com "Como estão hoje?" e "Já é da família" só no namoro de hoje; Não traz "Como terminou?"', () => {
     expect(primeira).toContain('nome="estaoJuntos"');
-    expect(primeira).toContain('<Opcoes nome="faseTipo" rotulo="Como estão hoje?" opcoes={DE_HOJE} valor="casamento" id={`rotulo-fase-${id}`} />');
+    // Nada marcado de saída, e a resposta é obrigatória (D4 da MEM-68, Gui, 6/12/2026)
+    expect(primeira).toContain('<Opcoes nome="faseTipo" rotulo="Como estão hoje?" opcoes={DE_HOJE} obrigatorio id={`rotulo-fase-${id}`} />');
+    expect(primeira).toMatch(/nome="estaoJuntos"\s+obrigatorio\s+opcoes=\{\[\s+\{ valor: 'sim', texto: 'Sim' \},\s+\{ valor: 'nao', texto: 'Não' \},/);
+    expect(primeira).not.toMatch(/atual: true|valor="casamento"/);
     expect(primeira).toContain('<Opcoes nome="faseFimTipo" rotulo="Como terminou?" opcoes={DE_FIM} id={`rotulo-fim-${id}`} />');
     expect(primeira).toContain("marca.hidden = !juntos || tipo !== 'namoro' || depois;");
     expect(primeira).toContain('<CampoData prefixo="faseInicio"');

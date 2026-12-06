@@ -104,3 +104,14 @@ export function sugerirFamilias(dados: DadosDasFamilias, novo: string, laco: Lac
   }
   return familiaDeOrigem(dados, laco.com);
 }
+
+/**
+ * O grupo "Parentes de fora das famílias" na edição da pessoa (o laço resumido, só entre quem é de fora). Ele
+ * aparece quando a pessoa já tem um laço resumido, ou quando ela é de fora e já tem algum laço que a deixa de
+ * fora (um laço do coração, um casal que não a pôs na família, pais ou filhos também de fora). A pessoa sem
+ * família e sem laço nenhum só ainda não tem laço: o grupo não aparece, para não sugerir que ela é de fora
+ * (MEM-68, decisão D2 do Gui, 6/12/2026).
+ */
+export function mostraParentesDeFora(p: { deFora: boolean; resumidos: number; outrosLacos: number }): boolean {
+  return p.resumidos > 0 || (p.deFora && p.outrosLacos > 0);
+}
