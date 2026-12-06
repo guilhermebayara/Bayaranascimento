@@ -63,13 +63,20 @@ interface Props {
    */
   barra?: boolean;
   /**
+   * A tela de formulário (Pagina.astro): sem a barra de navegação do celular e sem "Contar uma memória" no
+   * rodapé, que abria outro formulário por cima do que a pessoa está preenchendo. Mesma coisa, mesmo lugar
+   * (Gui, 5/12): o rodapé de toda tela de formulário é o mesmo, com "Sua página" e sem "Contar".
+   */
+  formulario?: boolean;
+  /**
    * O rascunho em "Para você continuar", no rodapé: só onde a página já leu os rascunhos (o Início e Sua
    * conta). Ler em toda página custaria uma passada pela tabela das memórias a cada página aberta.
    */
   rascunho?: { href: string; nome: string; detalhe: string };
 }
 
-const { titulo, nucleos = [], secao, intimo = false, palco = false, mapa = false, barra = true, rascunho } = Astro.props;
+const { titulo, nucleos = [], secao, intimo = false, palco = false, mapa = false, formulario = false, rascunho } = Astro.props;
+const barra = Astro.props.barra ?? !formulario;
 const rodape = Astro.props.rodape ?? (secao === 'conta' || secao === 'administracao' ? 'metade' : 'inteiro');
 const { usuario } = Astro.locals;
 const tituloPagina = titulo ? `${titulo} | Memórias Bayara e Bracarense` : 'Memórias Bayara e Bracarense';
@@ -121,7 +128,7 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
 ---
 
 <!doctype html>
-<html lang="pt-BR" id="alto" {...atributosDasFontes(FONTES_DO_SITE)} data-familia={familia} data-intimo={intimo ? '' : undefined} data-tela-de-mapa={mapa ? '' : undefined} data-ver-como={teste ? usuario.pessoa : undefined}>
+<html lang="pt-BR" id="alto" {...atributosDasFontes(FONTES_DO_SITE)} data-familia={familia} data-intimo={intimo ? '' : undefined} data-tela-de-mapa={mapa ? '' : undefined} data-ver-como={teste ? usuario.pessoa : undefined} data-eu={usuario.pessoa}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -247,6 +254,9 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
             <Retrato nome={usuario.nome} foto={meuRetrato ? enderecoDoRetrato(meuRetrato) : null} redondo cedo />
             <span class="topo__voce-nome" aria-hidden="true">{usuario.nome}</span>
           </a>
+          {/* O aviso de rede da página (peça de estado, E4): pousado logo abaixo do topo, por cima do começo
+              da página, sem empurrar nada (Gui, 24/11). Quem o mostra é src/lib/cliente/estado.ts */}
+          <p class="rede" data-rede hidden></p>
         </header>
       )
     }
@@ -325,7 +335,9 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
               </button>
             </div>
             <p class="busca-estado" data-estado-da-busca hidden></p>
-            <p class="so-leitor" data-voz-da-busca aria-live="polite"></p>
+            {/* A voz da folha: com ela aberta, a página embaixo fica inerte, e a voz da página não chega ao
+                leitor de tela (dizer, em estado.ts, usa a do que está aberto por cima) */}
+            <p class="so-leitor" data-voz aria-live="polite"></p>
             <ResultadoDaBusca />
           </div>
         </dialog>
@@ -378,16 +390,20 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
                 </ul>
               )}
             </div>
-            <p class="continuar__acoes">
-              {temPagina && (
-                <a class="acao" href={`/pessoas/${usuario.pessoa}`}>
-                  Sua página
-                </a>
-              )}
-              <a class="botao" href="/nova">
-                Contar uma memória
-              </a>
-            </p>
+            {(temPagina || !formulario) && (
+              <p class="continuar__acoes">
+                {temPagina && (
+                  <a class="acao" href={`/pessoas/${usuario.pessoa}`}>
+                    Sua página
+                  </a>
+                )}
+                {!formulario && (
+                  <a class="botao" href="/nova">
+                    Contar uma memória
+                  </a>
+                )}
+              </p>
+            )}
           </section>
           <p class="rodape__linha">Acervo privado da família. Você entrou como {usuario.nome}.</p>
           <Assinatura sobrenomes={assinatura.sobrenomes} />
@@ -400,6 +416,11 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
           import { ligarNoLugar } from '../lib/cliente/no-lugar';
           import { ligarFolhaDeBusca } from '../lib/cliente/busca';
           import { ligarCartoes } from '../lib/cliente/cartoes';
+          import { ligarLinksQueEsperam, ligarRede } from '../lib/cliente/estado';
+          // A rede da página: o aviso no alto quando o aparelho cai, e o que é leve espera a rede voltar
+          ligarRede();
+          // O link que demora a abrir a página nova ("Me mostre outra", data-espera)
+          ligarLinksQueEsperam();
           // Os formulários do dia a dia que mudam a tela no lugar, sem recarregar (data-no-lugar)
           ligarNoLugar();
           // Os cartões Família, Você e o sino abrem por cima da página. Vêm antes da busca: "Procurar", dentro

@@ -31,11 +31,11 @@ describe('a barra de ações', () => {
   });
   it('fica presa embaixo pela regra da barra que flutua, e a tela de formulário não mostra a barra de navegação', () => {
     expect(barra).not.toMatch(/flutuante=\{false\}/);
-    expect(pagina).toMatch(/<Visual [^>]*barra=\{false\}>/);
+    expect(pagina).toMatch(/<Visual [^>]*\bformulario>/);
     expect(css).not.toMatch(/\.barra-de-acoes \{[^}]*position: fixed/);
   });
   it('o campo com foco e o fim da página nunca ficam atrás dela', () => {
-    expect(css).toMatch(/html:has\(\.pagina-de-formulario \.barra-de-acoes\) \{\s*--barra-de-acoes: 4\.5rem;\s*scroll-padding-bottom: calc\(var\(--barra-de-acoes\)/);
+    expect(css).toMatch(/html:has\(\.pagina-de-formulario \.barra-de-acoes\) \{\s*--barra-de-acoes: 8\.75rem;\s*scroll-padding-bottom: calc\(var\(--barra-de-acoes\)/);
     expect(pagina).toMatch(/new ResizeObserver\(\(\) => document\.documentElement\.style\.setProperty\('--barra-de-acoes'/);
   });
   it('sem script, ela fica no fim do formulário, no lugar dela', () => {

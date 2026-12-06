@@ -72,7 +72,7 @@ const volta = onde === 'pagina' ? '/avisos' : Astro.url.pathname + Astro.url.sea
                       Se liberar, passam a ler: <strong>{pedidos.get(a.relato.id)?.leitores}</strong>.
                     </p>
                   )}
-                  <form class="aviso__resposta" method="post" action="/api/avisos" data-no-lugar={`avisos-${onde} sino continuar`} data-chave={`aviso-${onde}-${a.id}`}>
+                  <form class="aviso__resposta" method="post" action="/api/avisos" data-no-lugar={`avisos-${onde} sino continuar`} data-chave={`aviso-${onde}-${a.id}`} data-leve>
                     <input type="hidden" name="aviso" value={a.id} />
                     {/* O público que a pessoa leu no pedido: se a memória mudar antes da resposta, a rota não faz nada e mostra o pedido de agora */}
                     <input type="hidden" name="publico" value={chaveDoPublico(a.publico)} />

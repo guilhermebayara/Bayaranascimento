@@ -72,11 +72,15 @@ describe('a peça no padrão das redes', () => {
     expect(pagina.slice(pagina.indexOf('<dialog class="galeria"'))).toContain('alvo="foto"');
     expect(readFileSync('src/components/memoria/Parede.astro', 'utf-8')).not.toContain('<Reacoes');
   });
-  it('o script marca no lugar, segura no toque, abre com o mouse e, se falhar, volta ao formulário comum', () => {
+  // MEM-62: a falha fica no lugar, com a marca de pé e "Tentar de novo"; o formulário comum é só de quem está
+  // sem script. O toque diz o estado que quer, e a rota não desfaz o toque repetido
+  it('o script marca no lugar, segura no toque, abre com o mouse e, se falhar, fica com a marca e "Tentar de novo"', () => {
     expect(cliente).toContain("headers: { Accept: 'application/json' }");
     expect(cliente).toContain("e.pointerType !== 'touch'");
     expect(cliente).toContain("e.pointerType !== 'mouse'");
-    expect(cliente).toContain('form.submit();');
+    expect(cliente).not.toContain('form.submit();');
+    expect(cliente).toContain("dados.set('quero', estava ? 'desmarcar' : 'marcar');");
+    expect(cliente).toMatch(/void agir\(\{\s*linha: linhaDepois\(caixa, 'reacoes'\),/);
     expect(pagina).toContain('ligarReacoes();');
   });
   it('com movimento reduzido, o toque não anima', () => {

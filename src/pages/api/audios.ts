@@ -4,7 +4,7 @@ import type { APIRoute } from 'astro';
 import { cabeNoLimite, formatoDoAudio, limiteTotal, LIMITE_POR_ARQUIVO, MINUTOS_POR_GRAVACAO } from '../../lib/audios';
 import { ambiente, bucketDeFotos } from '../../lib/servidor/ambiente';
 import { erro, json, mesmaOrigem } from '../../lib/servidor/http';
-import { espacoDosAudios, obterMemoria, registrarAudio } from '../../lib/servidor/repositorio';
+import { chavesDoEnvio, codigoDoEnvio, envioJaRecebido, espacoDosAudios, obterMemoria, registrarAudioDoEnvio } from '../../lib/servidor/repositorio';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   if (!mesmaOrigem(request)) return erro(403, 'Pedido recusado.');
@@ -14,6 +14,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   let arquivo: File | null = null;
   let memoriaId = '';
   let duracao: number | null = null;
+  let envio: string | null = null;
   try {
     const dados = await request.formData();
     const valor = dados.get('audio');
@@ -21,6 +22,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     memoriaId = String(dados.get('memoria') ?? '');
     const segundos = Number(dados.get('duracao'));
     duracao = Number.isFinite(segundos) && segundos > 0 ? Math.min(segundos, 24 * 3600) : null;
+    envio = codigoDoEnvio(dados.get('envio'));
   } catch {
     return erro(400, 'Envio inválido.');
   }
@@ -37,16 +39,30 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const formato = formatoDoAudio(bytes);
   if (!formato) return erro(415, 'Formato não aceito. Envie áudio em M4A, MP3, OGG, OPUS, WEBM ou WAV.');
 
+  // O mesmo áudio, mandado de novo pela fila (a resposta da primeira vez se perdeu): a resposta é a da
+  // primeira, e nada é gravado outra vez (MEM-62). Antes do teto do espaço, que já conta o primeiro
+  let chave = `${new Date().getUTCFullYear()}/${crypto.randomUUID()}.${formato.extensao}`;
+  if (envio) {
+    const candidatas = chavesDoEnvio(envio, formato.extensao);
+    const ja = await envioJaRecebido('audios', candidatas);
+    if (ja && ja.quem === locals.usuario.pessoa) return json({ id: ja.id, src: `/audios/${ja.chave}`, duracao: ja.duracao ?? null }, 200);
+    if (!ja) chave = candidatas[0]!;
+  }
+
   // Teto do espaço dos áudios: o acervo fica dentro do plano gratuito, com folga para as fotos
   if (!cabeNoLimite(await espacoDosAudios(), bytes.byteLength, limiteTotal(ambiente()))) {
     return erro(507, 'O espaço reservado para os áudios do acervo acabou. Avise o Gui, a Giovanna ou o Magno.');
   }
 
-  const chave = `${new Date().getUTCFullYear()}/${crypto.randomUUID()}.${formato.extensao}`;
   await bucketDeFotos().put(`audios/${chave}`, bytes, {
     httpMetadata: { contentType: formato.tipo },
     customMetadata: { enviadoPor: locals.usuario.pessoa },
   });
-  const id = await registrarAudio({ chave, tipo: formato.tipo, tamanho: bytes.byteLength, duracao, memoriaId: memoria?.id ?? null }, locals.usuario);
-  return json({ id, src: `/audios/${chave}`, duracao }, 201);
+  // A linha só nasce se a chave ainda está livre (revisão MEM-63), como na foto
+  const gravado = await registrarAudioDoEnvio({ chave, tipo: formato.tipo, tamanho: bytes.byteLength, duracao, memoriaId: memoria?.id ?? null }, locals.usuario);
+  if ('ja' in gravado) {
+    if (gravado.ja.quem === locals.usuario.pessoa) return json({ id: gravado.ja.id, src: `/audios/${gravado.ja.chave}`, duracao: gravado.ja.duracao ?? null }, 200);
+    return erro(409, 'Não deu para guardar este áudio. Tente enviar de novo.');
+  }
+  return json({ id: gravado.id, src: `/audios/${chave}`, duracao }, 201);
 };

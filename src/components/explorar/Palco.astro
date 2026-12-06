@@ -135,7 +135,7 @@ const ligar = passar?.tempos.find((t) => t.segundos === 10) ?? passar?.tempos[0]
           {tv ? 'Sair do modo TV' : 'Voltar ao Explorar'}
         </a>
         {/* Sem rede, a memória da tela fica e o aviso aparece aqui (o script escreve o texto) */}
-        {tv && <p class="palco__aviso ficha" role="status" data-palco-aviso />}
+        {tv && <p class="palco__aviso ficha" data-palco-aviso />}
       </header>
       <div class:list={['palco__cena miolo', { 'palco__cena--especial': cena }]}>
         {cena && <slot name="cena" />}
@@ -241,7 +241,7 @@ const ligar = passar?.tempos.find((t) => t.segundos === 10) ?? passar?.tempos[0]
               </>
             )}
             {modo === 'acaso' && depois && (
-              <a class="botao" href={depois} data-palco-depois>
+              <a class="botao" href={depois} data-palco-depois data-espera="Sorteando…" data-espera-longa="Sorteando outra memória…">
                 Me mostre outra
               </a>
             )}
@@ -320,7 +320,8 @@ const ligar = passar?.tempos.find((t) => t.segundos === 10) ?? passar?.tempos[0]
   // em src/lib/explorar.ts). Nada espera uma animação acabar: passar no meio de uma chegada troca na hora.
   // Sem script, "Anterior" e "Próxima" continuam sendo links, e "Passar sozinho", a tela cheia e
   // "Ocultar os controles" nem aparecem.
-  import { AVISO_SEM_REDE, SEGUNDOS_ATE_TENTAR_DE_NOVO, SEGUNDOS_DOS_CONTROLES, falhaDeRede, reacaoEmSoFotos, teclaNaTv } from '../../lib/explorar';
+  import { AVISO_SEM_REDE, SEGUNDOS_ATE_TENTAR_DE_NOVO, SEGUNDOS_DOS_CONTROLES, reacaoEmSoFotos, teclaNaTv } from '../../lib/explorar';
+  import { dizer, paraFalha } from '../../lib/cliente/estado';
   import { simbolo, type IdDoSimbolo } from '../../visual/simbolos';
   import { ANTECEDENCIA_DO_PEDACO, RESPIRO_DEPOIS_DA_VOZ, VALIDADE_DO_PEDACO, linhaDoAlto, pedacoVencido, posicaoNaOrdem, vizinhasNaOrdem } from '../../lib/sala';
 
@@ -471,7 +472,11 @@ const ligar = passar?.tempos.find((t) => t.segundos === 10) ?? passar?.tempos[0]
     aEspera = { a, deTras };
     atual.setAttribute('data-sem-rede', '');
     const aviso = atual.querySelector<HTMLElement>('[data-palco-aviso]');
-    if (aviso && aviso.textContent !== AVISO_SEM_REDE) aviso.textContent = AVISO_SEM_REDE;
+    // O aviso à vista no palco; o leitor de tela ouve pela voz da página (MEM-62), uma vez por espera
+    if (aviso && aviso.textContent !== AVISO_SEM_REDE) {
+      aviso.textContent = AVISO_SEM_REDE;
+      dizer(AVISO_SEM_REDE);
+    }
     clearTimeout(relogio);
     clearTimeout(relogioDaRede);
     relogioDaRede = window.setTimeout(tentarDeNovo, SEGUNDOS_ATE_TENTAR_DE_NOVO * 1000);
@@ -595,7 +600,8 @@ const ligar = passar?.tempos.find((t) => t.segundos === 10) ?? passar?.tempos[0]
       // (achado do QA de código de 17/11/2026, como na troca do Explorar)
       if (meu !== pedido) return;
       // Sem rede, ir para o endereço trocaria a memória pela página de erro do navegador
-      if (falhaDeRede(erro, navigator.onLine)) return esperarARede(a, deTras);
+      // A falha do módulo (estado.ts, MEM-62): sem rede, a passagem espera; do servidor, segue a navegação comum
+      if (paraFalha(erro).tipo === 'sem-rede') return esperarARede(a, deTras);
       location.assign(href);
     }
   }

@@ -1884,11 +1884,52 @@ export async function restaurarFoto(id: number, memoria: Pick<Memoria, 'id' | 'v
 
 /** A foto nasce solta, com o tamanho do arquivo, que entra na conta do espaço (migração 070). */
 export async function registrarFoto(chave: string, usuario: Usuario, tamanho: number | null = null, copias: Copias | null = null): Promise<number> {
+  const gravada = await registrarFotoDoEnvio(chave, usuario, tamanho, copias);
+  return 'id' in gravada ? gravada.id : gravada.ja.id;
+}
+
+/**
+ * A foto gravada só se ainda não há linha com a chave, numa instrução só (revisão MEM-63, achados 1 e 2): dois
+ * envios iguais ao mesmo tempo deixam uma linha, e o que perde recebe a que ganhou. Sem migração: o índice da
+ * chave não é único, e quem garante é o INSERT condicional, que o SQLite faz de uma vez.
+ */
+export async function registrarFotoDoEnvio(chave: string, usuario: Usuario, tamanho: number | null = null, copias: Copias | null = null): Promise<{ id: number } | { ja: LinhaDoEnvio }> {
   const resultado = await db()
-    .prepare('INSERT INTO fotos (chave, enviada_por, tamanho, copias) VALUES (?, ?, ?, ?)')
-    .bind(chave, usuario.pessoa, tamanho, copias ? gravarCopias(copias) : null)
+    .prepare('INSERT INTO fotos (chave, enviada_por, tamanho, copias) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM fotos WHERE chave = ?)')
+    .bind(chave, usuario.pessoa, tamanho, copias ? gravarCopias(copias) : null, chave)
     .run();
-  return resultado.meta.last_row_id;
+  if ((resultado.meta.changes ?? 0) > 0) return { id: resultado.meta.last_row_id };
+  return { ja: (await envioJaRecebido('fotos', [chave]))! };
+}
+
+/**
+ * O envio repetido de uma foto ou de um áudio (MEM-62): a página manda um código próprio de cada arquivo
+ * (envio), e a chave do arquivo nasce dele. Quando o mesmo arquivo volta sozinho para a fila, porque a resposta
+ * da primeira vez se perdeu, a rota acha a linha que a primeira gravou e responde com ela, sem gravar de novo.
+ * Procura no ano de agora e no anterior (o envio que atravessou a virada do ano). Usa os índices das chaves.
+ */
+export function chavesDoEnvio(envio: string, extensao: string, agora = new Date()): string[] {
+  const ano = agora.getUTCFullYear();
+  return [`${ano}/${envio}.${extensao}`, `${ano - 1}/${envio}.${extensao}`];
+}
+
+/** O código do envio, quando a página manda um e ele tem o formato de um UUID; senão, nenhum. */
+export function codigoDoEnvio(valor: unknown): string | null {
+  return typeof valor === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(valor) ? valor : null;
+}
+
+/** A linha de um envio já gravado, com quem enviou. */
+export type LinhaDoEnvio = { id: number; chave: string; quem: string; copias: unknown; duracao: unknown };
+
+/** A linha que um envio já gravou (a mais antiga), com quem enviou; nenhuma quando é a primeira vez. */
+export async function envioJaRecebido(tabela: 'fotos' | 'audios', chaves: string[]): Promise<LinhaDoEnvio | null> {
+  const quem = tabela === 'fotos' ? 'enviada_por' : 'enviado_por';
+  const extra = tabela === 'fotos' ? 'copias, NULL AS duracao' : 'NULL AS copias, duracao';
+  const linha = await db()
+    .prepare(`SELECT id, chave, ${quem} AS quem, ${extra} FROM ${tabela} WHERE chave IN (${chaves.map(() => '?').join(', ')}) ORDER BY id LIMIT 1`)
+    .bind(...chaves)
+    .first<{ id: number; chave: string; quem: string; copias: unknown; duracao: unknown }>();
+  return linha ?? null;
 }
 
 // --- Espaço das fotos e áudios (migração 070; regras em src/lib/espaco-dos-arquivos.ts) ---
@@ -2785,12 +2826,21 @@ export async function espacoDosAudios(): Promise<number> {
   return linha?.total ?? 0;
 }
 
-export async function registrarAudio(dados: { chave: string; tipo: string; tamanho: number; duracao: number | null; memoriaId: string | null }, usuario: Usuario): Promise<number> {
+type DadosDoAudio = { chave: string; tipo: string; tamanho: number; duracao: number | null; memoriaId: string | null };
+
+export async function registrarAudio(dados: DadosDoAudio, usuario: Usuario): Promise<number> {
+  const gravado = await registrarAudioDoEnvio(dados, usuario);
+  return 'id' in gravado ? gravado.id : gravado.ja.id;
+}
+
+/** O áudio gravado só se ainda não há linha com a chave, numa instrução só (como registrarFotoDoEnvio). */
+export async function registrarAudioDoEnvio(dados: DadosDoAudio, usuario: Usuario): Promise<{ id: number } | { ja: LinhaDoEnvio }> {
   const resultado = await db()
-    .prepare('INSERT INTO audios (chave, tipo, tamanho, duracao, memoria_id, enviado_por) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(dados.chave, dados.tipo, dados.tamanho, dados.duracao, dados.memoriaId, usuario.pessoa)
+    .prepare('INSERT INTO audios (chave, tipo, tamanho, duracao, memoria_id, enviado_por) SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM audios WHERE chave = ?)')
+    .bind(dados.chave, dados.tipo, dados.tamanho, dados.duracao, dados.memoriaId, usuario.pessoa, dados.chave)
     .run();
-  return resultado.meta.last_row_id;
+  if ((resultado.meta.changes ?? 0) > 0) return { id: resultado.meta.last_row_id };
+  return { ja: (await envioJaRecebido('audios', [dados.chave]))! };
 }
 
 /** Os áudios ainda em uso de vários relatos de uma vez, na ordem. */
@@ -3216,32 +3266,42 @@ export async function relatosDosPedidosDeLiberacao(usuario: Usuario, ids: readon
   return results.map(lerRelato);
 }
 
-export async function obterAviso(id: number, usuario: Usuario): Promise<{ id: number; tipo: TipoDeAviso; relatoId: number | null; memoriaId: string } | undefined> {
-  const a = await db().prepare('SELECT id, tipo, relato_id, memoria_id FROM avisos WHERE id = ? AND para = ?').bind(id, usuario.pessoa).first<Record<string, unknown>>();
-  return a ? { id: a.id as number, tipo: a.tipo as TipoDeAviso, relatoId: (a.relato_id as number | null) ?? null, memoriaId: a.memoria_id as string } : undefined;
+export async function obterAviso(id: number, usuario: Usuario): Promise<{ id: number; tipo: TipoDeAviso; relatoId: number | null; memoriaId: string; resolvido: boolean } | undefined> {
+  const a = await db().prepare('SELECT id, tipo, relato_id, memoria_id, resolvido_em FROM avisos WHERE id = ? AND para = ?').bind(id, usuario.pessoa).first<Record<string, unknown>>();
+  return a ? { id: a.id as number, tipo: a.tipo as TipoDeAviso, relatoId: (a.relato_id as number | null) ?? null, memoriaId: a.memoria_id as string, resolvido: a.resolvido_em != null } : undefined;
 }
 
 /**
  * A resposta de quem registrou o relato. "liberar": o relato volta a acompanhar a memória. "manter": ele
  * continua só para quem via antes, e a linha no próprio relato deixa liberar depois. Os dois tiram o
  * pedido da lista, com a resposta no histórico.
+ *
+ * Respondida pelo aviso (avisoId), a resposta só vale se aquele aviso ainda está aberto, conferido no mesmo lote
+ * (revisão MEM-63, achado 5): a resposta atrasada a um aviso já resolvido ("Liberar" depois de "Manter") não muda
+ * o acesso nem o histórico. Sem aviso, a liberação pelo próprio relato fica como era. Devolve se valeu.
  */
-export async function responderPedidoDoRelato(relato: Relato, resposta: 'liberar' | 'manter', memoria: Publico & { versao: number }): Promise<void> {
+export async function responderPedidoDoRelato(relato: Relato, resposta: 'liberar' | 'manter', memoria: Publico & { versao: number }, avisoId?: number): Promise<boolean> {
   const relatoId = relato.id;
   // Liberar: quem vê a memória agora passa a ter visto o relato (publicoConhecidoAoLiberar)
   const conhecido = gravarPublicoConhecido(publicoConhecidoAoLiberar(relato, memoria));
-  await loteDaMemoria([
+  const comAviso = avisoId !== undefined;
+  const avisoAberto = comAviso ? ' AND EXISTS (SELECT 1 FROM avisos WHERE id = ? AND resolvido_em IS NULL)' : '';
+  const doAviso = comAviso ? ' AND id = ?' : '';
+  const doAvisoBind = comAviso ? [avisoId] : [];
+  const resultados = await loteDaMemoria([
     // A resposta conta com o público que leu: se a memória mudou no meio tempo, o lote volta
     conferirVersao(relato.memoriaId, memoria.versao),
-    ...(resposta === 'liberar' ? [db().prepare('UPDATE relatos SET so_para_nucleos = NULL, publico_conhecido = ? WHERE id = ?').bind(conhecido, relatoId)] : []),
+    ...(resposta === 'liberar' ? [db().prepare(`UPDATE relatos SET so_para_nucleos = NULL, publico_conhecido = ? WHERE id = ?${avisoAberto}`).bind(conhecido, relatoId, ...doAvisoBind)] : []),
     // A resposta guarda o público que o pedido mostrava: "Manter" vale para ele (jaRecusouEstePublico)
     db()
       .prepare(
         `UPDATE avisos SET resolvido_em = datetime('now'), resposta = ?, dados = json_set(COALESCE(dados, '{}'), '$.publico', json(?))
-         WHERE relato_id = ? AND tipo = 'liberar-relato' AND resolvido_em IS NULL`,
+         WHERE relato_id = ? AND tipo = 'liberar-relato' AND resolvido_em IS NULL${doAviso}`,
       )
-      .bind(resposta, JSON.stringify({ visibilidade: memoria.visibilidade, nucleos: [...memoria.nucleos].sort() }), relatoId),
+      .bind(resposta, JSON.stringify({ visibilidade: memoria.visibilidade, nucleos: [...memoria.nucleos].sort() }), relatoId, ...doAvisoBind),
   ]);
+  if (!comAviso) return true;
+  return ((resultados.at(-1) as { meta?: { changes?: number } } | undefined)?.meta?.changes ?? 0) > 0;
 }
 
 // --- Memória com alguém que só você vê (documento de estrutura; decisão do Gui de 17/11/2026) ---
@@ -3746,6 +3806,20 @@ export async function alternarReacao(memoriaId: string, alvo: 'memoria' | 'mensa
     await db().batch([db().prepare('DELETE FROM reacoes WHERE memoria_id = ? AND alvo = ? AND alvo_id = ? AND pessoa = ?').bind(memoriaId, alvo, alvoId, usuario.pessoa), marcar]);
   } else await marcar.run();
   return true;
+}
+
+/**
+ * A reação no estado que a pessoa quer (MEM-62): marcar o que já está marcado, ou desmarcar o que já saiu, não
+ * grava nada. É o caminho do script, que pode mandar o mesmo toque duas vezes (a resposta perdida, a volta da
+ * rede); o formulário sem script continua alternando. Devolve se a reação ficou marcada.
+ */
+export async function quererReacao(memoriaId: string, alvo: 'memoria' | 'mensagem' | 'foto', alvoId: number, simbolo: SimboloDaReacao, usuario: Usuario, marcada: boolean): Promise<boolean> {
+  const ja = await db()
+    .prepare('SELECT 1 AS ok FROM reacoes WHERE memoria_id = ? AND alvo = ? AND alvo_id = ? AND pessoa = ? AND simbolo = ? LIMIT 1')
+    .bind(memoriaId, alvo, alvoId, usuario.pessoa, simbolo)
+    .first();
+  if (Boolean(ja) === marcada) return marcada;
+  return alternarReacao(memoriaId, alvo, alvoId, simbolo, usuario);
 }
 
 /** A pessoa marcou "eu estava lá" em algo desta memória? */

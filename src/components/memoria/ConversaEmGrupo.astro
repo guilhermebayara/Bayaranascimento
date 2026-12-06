@@ -128,7 +128,7 @@ const svg = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'strok
       {
         // O relato de quem olha que espera o sim dela (docs/regras/ampliar.md): a mesma linha de sempre
         [...liberar].map(([relatoId, linha]) => (
-          <form class="papo__aviso" method="post" action="/api/avisos" data-regiao={`liberar-${relatoId}`} data-no-lugar={`liberar-${relatoId} retrato`} data-chave={`liberar-${relatoId}`}>
+          <form class="papo__aviso" method="post" action="/api/avisos" data-regiao={`liberar-${relatoId}`} data-no-lugar={`liberar-${relatoId} retrato`} data-chave={`liberar-${relatoId}`} data-leve>
             <input type="hidden" name="relato" value={relatoId} />
             <input type="hidden" name="resposta" value="liberar" />
             <input type="hidden" name="publico" value={linha.publico} />
@@ -236,7 +236,7 @@ const svg = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'strok
             <input type="file" accept="image/*" multiple hidden data-arquivo="foto" />
             <input type="file" accept="image/*" capture="environment" hidden data-arquivo="camera" />
             <input type="file" accept="audio/*,.m4a,.mp3,.ogg,.opus,.webm,.wav" multiple hidden data-arquivo="audio" />
-            <p class="papo__estado ficha" data-estado role="status" aria-live="polite"></p>
+            <p class="papo__estado ficha" data-estado></p>
             <SemScript />
           </>
         )

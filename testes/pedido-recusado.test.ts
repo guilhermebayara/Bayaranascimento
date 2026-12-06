@@ -1322,6 +1322,27 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(impressao()).toBe(antes);
   });
 
+  it('/api/reacoes (MEM-62): com o estado que o script quer, o toque repetido não desfaz o primeiro; a reação recusada não muda nada', async () => {
+    const lucio = usuarioDe('lucio');
+    const reacao = (quero: string, extra: Record<string, string> = {}) => formulario(reacoes, '/api/reacoes', lucio, { memoria: 'recusas', acao: 'reagir', alvo: 'memoria', simbolo: 'coracao', quero, ...extra });
+    const marcadas = () => conta(`SELECT COUNT(*) AS n FROM reacoes WHERE memoria_id = 'recusas' AND pessoa = 'lucio' AND simbolo = 'coracao'`);
+    // A recusa (o símbolo que não existe), com o estado querido, não muda nada
+    const antesDaRecusa = impressao();
+    expect((await reacao('marcar', { simbolo: 'nada' })).erro).toBe('Reação desconhecida.');
+    expect(impressao()).toBe(antesDaRecusa);
+    await reacao('marcar');
+    expect(marcadas()).toBe(1);
+    // O mesmo toque de novo (a resposta perdida, a volta da rede): nada muda
+    const marcado = impressao();
+    await reacao('marcar');
+    expect(impressao()).toBe(marcado);
+    await reacao('desmarcar');
+    expect(marcadas()).toBe(0);
+    const desmarcado = impressao();
+    await reacao('desmarcar');
+    expect(impressao()).toBe(desmarcado);
+  });
+
   it('/api/relatos (MEM-36): o rascunho pedido numa memória publicada, a lista vazia de quem ainda não contou e o registro por quem já foi registrado por outra pessoa são recusados sem mudar nada', async () => {
     const antes = impressao();
     // Relato nenhum nasce rascunho numa memória publicada
@@ -1378,6 +1399,31 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     // A Elizete descarta: vai para a lixeira dela, e nada é apagado
     expect((await formulario(lixeira, '/api/lixeira', elizete, { acao: 'descartar-relato', memoria: 'recusas', por: 'vo-vivica', volta: '/memorias/recusas#conversa' })).erro).toBeNull();
     expect(linha<{ situacao: string; d: number }>('SELECT situacao, descartado_em IS NOT NULL AS d FROM relatos WHERE id = ?', id)).toEqual({ situacao: 'rascunho', d: 1 });
+  });
+
+  it('/api/avisos (revisão MEM-63, achado 5): o “Liberar” atrasado a um aviso já respondido com “Manter” não muda nada; a liberação pelo próprio relato continua valendo', async () => {
+    banco.sqlite.prepare(`INSERT INTO memorias (id, titulo, ano, tipo, visibilidade, situacao, criada_por) VALUES ('mem63-aviso', 'Aviso atrasado', 1992, ?, 'todos', 'publicada', 'gui')`).run(tipo);
+    banco.sqlite.prepare(`INSERT INTO relatos (memoria_id, por, registrado_por, texto, situacao, so_para_nucleos) VALUES ('mem63-aviso', 'elizete', 'elizete', 'Da Elizete, só para a família.', 'publicada', '["bayara-nascimento"]')`).run();
+    const relato = linha<{ id: number }>(`SELECT id FROM relatos WHERE memoria_id = 'mem63-aviso'`).id;
+    banco.sqlite.prepare(`INSERT INTO avisos (para, tipo, memoria_id, relato_id, de) VALUES ('elizete', 'liberar-relato', 'mem63-aviso', ?, 'gui')`).run(relato);
+    const aviso = linha<{ id: number }>(`SELECT id FROM avisos WHERE relato_id = ?`, relato).id;
+    // “Manter” vale
+    expect((await formulario(avisos, '/api/avisos', elizete, { aviso: String(aviso), resposta: 'manter', publico: 'todos' })).erro).toBeNull();
+    expect(linha<{ resposta: string }>('SELECT resposta FROM avisos WHERE id = ?', aviso).resposta).toBe('manter');
+    // O “Liberar” atrasado, da página de antes, não libera o relato nem reescreve o histórico
+    const antes = impressao();
+    await formulario(avisos, '/api/avisos', elizete, { aviso: String(aviso), resposta: 'liberar', publico: 'todos' });
+    expect(impressao()).toBe(antes);
+    expect(linha<{ s: string | null }>('SELECT so_para_nucleos AS s FROM relatos WHERE id = ?', relato).s).toBe('["bayara-nascimento"]');
+    // Duas respostas ao mesmo tempo: a que chega ao lote com o aviso já resolvido também não libera nem reescreve
+    const repo = await import('../src/lib/servidor/repositorio');
+    const lido = (await repo.obterRelatoPorId(relato))!;
+    const memoria = (await repo.obterMemoria(elizete, 'mem63-aviso'))!;
+    expect(await repo.responderPedidoDoRelato(lido, 'liberar', memoria, aviso)).toBe(false);
+    expect(linha<{ s: string | null; r: string }>('SELECT so_para_nucleos AS s, (SELECT resposta FROM avisos WHERE id = ?) AS r FROM relatos WHERE id = ?', aviso, relato)).toEqual({ s: '["bayara-nascimento"]', r: 'manter' });
+    // A liberação escolhida depois, no próprio relato, continua valendo
+    expect((await formulario(avisos, '/api/avisos', elizete, { relato: String(relato), resposta: 'liberar', publico: 'todos' })).erro).toBeNull();
+    expect(linha<{ s: string | null }>('SELECT so_para_nucleos AS s FROM relatos WHERE id = ?', relato).s).toBeNull();
   });
 
   it('/api/avisos: responder com o público de antes de a memória mudar é recusado sem mudar nada', async () => {
@@ -1446,6 +1492,91 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       expect(r.status).toBe(415);
       expect(impressao()).toBe(antes);
       expect(gravadas).toEqual([]);
+    } finally {
+      bucket.put = put;
+    }
+  });
+
+  it('/api/fotos e /api/audios (MEM-62): o mesmo arquivo mandado de novo pela fila responde como o primeiro, sem gravar nada; o recusado com o código do envio não grava nada', async () => {
+    const fotos = await import('../src/pages/api/fotos');
+    const audios = await import('../src/pages/api/audios');
+    const gravadas: string[] = [];
+    const bucket = env.FOTOS as { put: (chave: string) => Promise<unknown> };
+    const put = bucket.put;
+    bucket.put = async (chave: string) => void gravadas.push(chave);
+    const mandar = async (rota: typeof fotos | typeof audios, caminho: string, campo: string, bytes: Uint8Array, envio: string, quem = elizete) => {
+      const corpo = new FormData();
+      corpo.set(campo, new Blob([bytes]), campo);
+      corpo.set('envio', envio);
+      const request = new Request(`http://localhost${caminho}`, { method: 'POST', headers: { Origin: 'http://localhost' }, body: corpo });
+      const r = await rota.POST({ request, locals: { usuario: quem, tipos } } as never);
+      return { status: r.status, corpo: (await r.json()) as { id?: number; src?: string } };
+    };
+    const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+    const ogg = new TextEncoder().encode('OggS e um pouco de som');
+    try {
+      for (const [rota, caminho, campo, bytes] of [
+        [fotos, '/api/fotos', 'foto', jpg],
+        [audios, '/api/audios', 'audio', ogg],
+      ] as const) {
+        const envio = crypto.randomUUID();
+        // O recusado (o arquivo que não é foto nem áudio), com o código do envio, não grava nada
+        const antesDaRecusa = impressao();
+        expect((await mandar(rota, caminho, campo, new TextEncoder().encode('texto'), envio)).status).toBe(415);
+        expect(impressao()).toBe(antesDaRecusa);
+        expect(gravadas).toEqual([]);
+        // O primeiro grava, com a chave que nasce do código
+        const primeiro = await mandar(rota, caminho, campo, bytes, envio);
+        expect(primeiro.status).toBe(201);
+        expect(primeiro.corpo.src).toContain(envio);
+        expect(gravadas).toHaveLength(1);
+        // A repetição responde como o primeiro, e o banco e o bucket ficam como estavam
+        const antes = impressao();
+        const repetido = await mandar(rota, caminho, campo, bytes, envio);
+        expect(repetido.status).toBe(200);
+        expect(repetido.corpo).toMatchObject({ id: primeiro.corpo.id, src: primeiro.corpo.src });
+        expect(impressao()).toBe(antes);
+        expect(gravadas).toHaveLength(1);
+        // O mesmo código vindo de outra pessoa não acha o arquivo de ninguém: grava com uma chave nova
+        const outro = await mandar(rota, caminho, campo, bytes, envio, usuarioDe('gui'));
+        expect(outro.status).toBe(201);
+        expect(outro.corpo.id).not.toBe(primeiro.corpo.id);
+        expect(outro.corpo.src).not.toContain(envio);
+        gravadas.length = 0;
+      }
+    } finally {
+      bucket.put = put;
+    }
+  });
+
+  it('/api/fotos e /api/audios (revisão MEM-63, achados 1 e 2): dois envios iguais disparados juntos deixam uma linha só, e o que perde devolve a que ganhou', async () => {
+    const fotos = await import('../src/pages/api/fotos');
+    const audios = await import('../src/pages/api/audios');
+    const bucket = env.FOTOS as { put: (chave: string) => Promise<unknown> };
+    const put = bucket.put;
+    // O bucket demora um pouco: os dois pedidos leem o banco antes de qualquer um gravar a linha
+    bucket.put = async () => new Promise((ok) => setTimeout(ok, 5));
+    const mandar = async (rota: typeof fotos | typeof audios, caminho: string, campo: string, bytes: Uint8Array, envio: string) => {
+      const corpo = new FormData();
+      corpo.set(campo, new Blob([bytes]), campo);
+      corpo.set('envio', envio);
+      const request = new Request(`http://localhost${caminho}`, { method: 'POST', headers: { Origin: 'http://localhost' }, body: corpo });
+      const r = await rota.POST({ request, locals: { usuario: elizete, tipos } } as never);
+      return { status: r.status, corpo: (await r.json()) as { id?: number; src?: string } };
+    };
+    try {
+      for (const [rota, caminho, campo, tabela, bytes] of [
+        [fotos, '/api/fotos', 'foto', 'fotos', new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9, 9])],
+        [audios, '/api/audios', 'audio', 'audios', new TextEncoder().encode('OggS dois ao mesmo tempo')],
+      ] as const) {
+        const envio = crypto.randomUUID();
+        const [a, b] = await Promise.all([mandar(rota, caminho, campo, bytes, envio), mandar(rota, caminho, campo, bytes, envio)]);
+        expect([a.status, b.status].sort()).toEqual([200, 201]);
+        expect(a.corpo.id).toBe(b.corpo.id);
+        expect(a.corpo.src).toBe(b.corpo.src);
+        const linhas = banco.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${tabela} WHERE chave LIKE ?`).get(`%${envio}%`) as { n: number };
+        expect(linhas.n).toBe(1);
+      }
     } finally {
       bucket.put = put;
     }

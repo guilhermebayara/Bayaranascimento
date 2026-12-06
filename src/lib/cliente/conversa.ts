@@ -15,9 +15,12 @@
 import { BITS_POR_SEGUNDO, duracaoEmTexto, LIMITE_POR_ARQUIVO, MINUTOS_POR_GRAVACAO } from '../audios';
 import { resumoDaMensagem, type TipoDeMensagem } from '../conversa';
 import { LINHA } from '../linha-de-estado';
-import { Falha, paraFalha, type LinhaFixa } from './estado';
-import { enviarFoto } from './fotos';
+import { AUDIO, audioParaEnviar } from './audios';
+import { FRASES, Falha, dizer, linhaDe, linhaPassageira, paraFalha, pedirJson, quandoVoltar, semRede } from './estado';
+import { criarFila, type LinhaFixa } from './estado-envios';
+import { FOTO, fotoParaEnviar } from './fotos';
 import { ligarMenus } from './menus';
+import { apagarDaAba, chaveDaAba, gravarNaAba, lerDaAba } from './aba';
 
 /** O que vai para /api/relatos (e, na memória nova, para /api/memorias) */
 export interface MensagemParaEnviar {
@@ -128,10 +131,32 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
     }
     situacao.textContent = texto;
     situacao.dataset.tipo = tipo;
+    if (texto) dizer(texto);
   };
   // A mensagem que ainda não foi guardada fica com o contorno tracejado até ir (E4)
+  // O texto das mensagens que não foram guardadas fica também na aba (sessionStorage): quem fecha ou recarrega a
+  // página antes da internet voltar o encontra de novo na caixa de escrever, com o aviso (MEM-62)
+  // A chave leva quem está logado, além da memória e da pessoa em cujo nome se escreve (revisão MEM-63). A cópia só
+  // sai da aba quando a gravação confirma ou quando a pessoa apaga o texto devolvido à caixa
+  const naAba = chaveDaAba('relato-nao-enviado', `${memoria}:${por}:${location.pathname}`);
+  /** O texto que voltou da aba para a caixa de escrever e ainda não foi enviado. */
+  let devolvido: string | null = null;
+  const regravarAba = () => {
+    const textos: string[] = [];
+    for (const li of lista.querySelectorAll<HTMLElement>('[data-msg][data-nao-guardada]')) {
+      const texto = li.querySelector<HTMLElement>('[data-texto]')?.textContent?.trim();
+      if (texto) textos.push(texto);
+    }
+    if (devolvido) textos.push(devolvido);
+    if (textos.length) gravarNaAba(naAba, JSON.stringify(textos));
+    else apagarDaAba(naAba);
+  };
   const marcarNaoGuardadas = (falhou: boolean) => {
-    for (const li of lista.querySelectorAll<HTMLElement>('[data-msg]')) li.toggleAttribute('data-nao-guardada', falhou && !li.dataset.id);
+    for (const li of lista.querySelectorAll<HTMLElement>('[data-msg]')) {
+      const fica = falhou && !li.dataset.id && Boolean(li.querySelector<HTMLElement>('[data-texto]')?.textContent?.trim());
+      li.toggleAttribute('data-nao-guardada', fica);
+    }
+    regravarAba();
   };
 
   // --- A citação: a mensagem nova de texto cita a mensagem escolhida ---
@@ -204,13 +229,10 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
   let destino = `/memorias/${memoria}`;
   // A intenção que ainda não teve resposta: a mesma lista vai de novo com o mesmo código (a resposta perdida)
   let pendente: { corpo: string; envio: string } | undefined;
-  // A mensagem que ficou sem rede vai sozinha quando a internet voltar (escolha do Gui na E4, para o que é leve)
-  let esperandoARede = false;
-  addEventListener('online', () => {
-    if (!esperandoARede) return;
-    esperandoARede = false;
-    void gravarLista();
-  });
+  // A mensagem que ficou sem rede vai sozinha quando a internet voltar, uma vez (escolha do Gui na E4, para o
+  // que é leve), pelo aviso de rede da página (estado.ts). A gravação que sai antes, porque a pessoa mandou
+  // outra mensagem ou tocou em "Tentar de novo", desiste da espera
+  let desistirDaRede: (() => void) | null = null;
   const gravarLista = async (): Promise<boolean> => {
     if (!aoVivo) return true;
     if (gravandoLista) {
@@ -224,7 +246,8 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
       return false;
     }
     gravandoLista = true;
-    esperandoARede = false;
+    desistirDaRede?.();
+    desistirDaRede = null;
     const publicando = situacaoPedida === 'publicada' && !publicado;
     // A espera curta não aparece: "Guardando…" só entra depois de 400 ms (E4)
     const desistir = linha ? linha.guardando(publicando ? LINHA.publicando : LINHA.guardando) : (avisar('Salvando…'), () => {});
@@ -269,8 +292,13 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
       marcarNaoGuardadas(true);
       if (falha.tipo === 'recusa') linha.mostrar('recusado', falha.frase);
       else if (falha.tipo === 'sem-rede') {
+        semRede();
         linha.mostrar('sem-rede', publicando ? LINHA.publicarSemRede : LINHA.mensagemSemRede, { tentar });
-        if (!publicando) esperandoARede = true;
+        if (!publicando)
+          desistirDaRede = quandoVoltar(() => {
+            desistirDaRede = null;
+            void gravarLista();
+          });
       } else linha.mostrar('falhou', publicando ? LINHA.publicarFalhou : LINHA.mensagemFalhou, { tentar });
       return false;
     } finally {
@@ -388,22 +416,25 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
     });
     if (raiz.dataset.transcricaoAutomatica === 'ligada') {
       const auto = Object.assign(document.createElement('button'), { type: 'button', className: 'acao', textContent: 'Transcrever automaticamente' });
+      // O que a nota diz também vai pela voz da página (uma região viva só, MEM-62)
       const nota = Object.assign(document.createElement('p'), { className: 'dica' });
-      nota.setAttribute('aria-live', 'polite');
+      const anotar = (texto: string) => {
+        nota.textContent = texto;
+        dizer(texto);
+      };
       auto.addEventListener('click', async () => {
         auto.disabled = true;
-        nota.textContent = 'Transcrevendo… pode levar um minuto.';
+        anotar('Transcrevendo… pode levar um minuto.');
         try {
           const audioId = Number(li.querySelector<HTMLElement>('[data-audio]')!.dataset.audioId);
-          const resposta = await fetch('/api/transcricao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: audioId }) });
-          const r = (await resposta.json()) as { texto?: string; erro?: string };
-          if (!resposta.ok || !r.texto) throw new Error(r.erro ?? 'Não consegui transcrever agora.');
+          const r = await pedirJson<{ texto?: string }>('/api/transcricao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: audioId }) });
+          if (!r.texto) throw new Falha('recusa', 'Não consegui transcrever agora.');
           area.value = area.value.trim() ? `${area.value.trim()}\n\n${r.texto}` : r.texto;
           li.dataset.transcricao = area.value;
-          nota.textContent = 'Transcrição automática: confira e corrija. Ela é salva quando você sai da caixa.';
+          anotar('Transcrição automática: confira e corrija. Ela é salva quando você sai da caixa.');
           area.focus();
         } catch (e) {
-          nota.textContent = e instanceof Error ? e.message : 'Não consegui transcrever agora.';
+          anotar(paraFalha(e).frase);
         } finally {
           auto.disabled = false;
         }
@@ -461,6 +492,8 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
     }
     corpo.append(p);
     nova('texto', corpo, extra);
+    // O texto devolvido da aba agora está no balão; a cópia continua na aba até a gravação confirmar
+    devolvido = null;
     campo.value = '';
     atualizarBotao();
     mudou();
@@ -489,7 +522,6 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
 
   // --- O botão da ponta: com texto, envia; sem texto, grava ---
   let gravador: MediaRecorder | undefined;
-  let enviando = 0;
   const podeGravar = 'MediaRecorder' in window && Boolean(navigator.mediaDevices?.getUserMedia);
   const atualizarBotao = () => {
     const modo = gravador?.state === 'recording' ? 'gravando' : campo.value.trim() || !podeGravar ? 'texto' : 'voz';
@@ -501,6 +533,12 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
     }
   };
   campo.addEventListener('input', atualizarBotao);
+  // Mexer no texto devolvido atualiza a cópia da aba; apagar tudo descarta a cópia
+  campo.addEventListener('input', () => {
+    if (devolvido === null) return;
+    devolvido = campo.value.trim() || null;
+    regravarAba();
+  });
   campo.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
@@ -508,38 +546,41 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
     }
   });
 
-  const subirAudio = async (arquivo: Blob, duracao: number | null, nome = 'gravacao') => {
+  // As fotos e os áudios sobem pela fila do módulo de estado (MEM-62), um por vez, logo acima da caixa de
+  // escrever: cada um com a linha dele enquanto sobe ou espera, e o resumo da fila no alto. O que cai no meio
+  // volta sozinho para o fim da fila, uma vez; sem rede, a fila espera inteira e vai quando a rede volta. A
+  // mensagem entra no relato quando o arquivo termina de subir
+  const envios = document.createElement('div');
+  envios.className = 'janela__envios';
+  envios.dataset.envios = '';
+  const resumoDosEnvios = Object.assign(document.createElement('p'), { hidden: true });
+  resumoDosEnvios.dataset.linhaDeEstado = 'envios';
+  envios.append(resumoDosEnvios);
+  escrever.before(envios);
+  const filaDasFotos = criarFila(linhaDe(resumoDosEnvios), FOTO);
+  const filaDosAudios = criarFila(linhaDe(resumoDosEnvios), AUDIO);
+  const subirAudio = (arquivo: Blob, duracao: number | null, nome = 'gravacao') => {
     if (arquivo.size > LIMITE_POR_ARQUIVO) return avisar('Esse áudio passa de 25 MB. Envie um trecho menor.', 'erro');
-    enviando++;
-    avisar('Enviando o áudio…');
-    try {
-      const dados = new FormData();
-      dados.append('audio', arquivo, nome);
-      if (memoria) dados.append('memoria', memoria);
-      if (duracao) dados.append('duracao', String(duracao));
-      const resposta = await fetch('/api/audios', { method: 'POST', body: dados });
-      const r = (await resposta.json()) as { id: number; src: string; duracao?: number; erro?: string };
-      if (!resposta.ok) throw new Error(r.erro ?? 'Não consegui enviar o áudio.');
-      novoAudio(r.id, r.src, r.duracao ?? duracao);
-      // Com a linha de estado, quem diz que está guardado é a linha da página
-      if (!aoVivo && !linha) avisar('Áudio guardado. Ele entra no relato quando você salvar a memória.');
-    } catch (e) {
-      avisar(e instanceof Error ? e.message : 'Não consegui enviar o áudio.', 'erro');
-    } finally {
-      enviando--;
-    }
+    const subir = audioParaEnviar(arquivo, nome, memoria, duracao);
+    filaDosAudios.por({
+      linha: linhaPassageira(envios),
+      async enviar(aoAndar) {
+        const r = await subir(aoAndar);
+        novoAudio(r.id, r.src, r.duracao ?? duracao);
+        // Com a linha de estado, quem diz que está guardado é a linha da página
+        if (!aoVivo && !linha) avisar('Áudio guardado. Ele entra no relato quando você salvar a memória.');
+      },
+    });
   };
-  const subirFoto = async (arquivo: File) => {
-    enviando++;
-    avisar('Enviando a foto…');
-    try {
-      const r = await enviarFoto(arquivo, 'Não consegui enviar a foto.');
-      novaFoto(r.id, r.src);
-    } catch (e) {
-      avisar(e instanceof Error ? e.message : 'Não consegui enviar a foto.', 'erro');
-    } finally {
-      enviando--;
-    }
+  const subirFoto = (arquivo: File) => {
+    const subir = fotoParaEnviar(arquivo);
+    filaDasFotos.por({
+      linha: linhaPassageira(envios),
+      async enviar(aoAndar) {
+        const r = await subir(aoAndar);
+        novaFoto(r.id, r.src);
+      },
+    });
   };
 
   let cancelada = false;
@@ -572,7 +613,7 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
       const duracao = (Date.now() - inicio) / 1000;
       const blob = new Blob(pedacos, { type: gravador?.mimeType || 'audio/webm' });
       if (duracao < 1 || !blob.size) return avisar('A gravação ficou vazia. Tente de novo.', 'erro');
-      await subirAudio(blob, duracao);
+      subirAudio(blob, duracao);
     });
     gravador.start(1000);
     inicio = Date.now();
@@ -599,18 +640,30 @@ export function ligarConversa(raiz: HTMLElement, aoMudar?: () => void, opcoes: O
   for (const entrada of raiz.querySelectorAll<HTMLInputElement>('[data-arquivo]')) {
     entrada.addEventListener('change', async () => {
       for (const arquivo of [...(entrada.files ?? [])]) {
-        if (entrada.dataset.arquivo === 'foto') await subirFoto(arquivo);
-        else await subirAudio(arquivo, await duracaoDoArquivo(arquivo), arquivo.name);
+        if (entrada.dataset.arquivo === 'foto') subirFoto(arquivo);
+        else subirAudio(arquivo, await duracaoDoArquivo(arquivo), arquivo.name);
       }
       entrada.value = '';
     });
+  }
+  // O texto que não foi guardado da outra vez volta para a caixa de escrever, com o aviso
+  try {
+    const guardados = JSON.parse(lerDaAba(naAba) ?? '[]') as unknown;
+    if (Array.isArray(guardados) && guardados.length && !campo.value.trim()) {
+      devolvido = guardados.filter((t): t is string => typeof t === 'string').join('\n\n') || null;
+      campo.value = devolvido ?? '';
+      if (linha) linha.mostrar('falhou', FRASES.naoEnviado);
+      else avisar(FRASES.naoEnviado, 'erro');
+    }
+  } catch {
+    // nada guardado
   }
   atualizarBotao();
   atualizarVazio();
 
   return {
     mensagens,
-    ocupado: () => enviando > 0 || gravador?.state === 'recording' || gravandoLista,
+    ocupado: () => filaDasFotos.ocupada() || filaDosAudios.ocupada() || gravador?.state === 'recording' || gravandoLista,
     enviarOQueFicou: () => {
       if (campo.value.trim()) enviarTexto();
     },

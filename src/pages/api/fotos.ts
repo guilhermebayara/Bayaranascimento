@@ -8,7 +8,7 @@
 import type { APIRoute } from 'astro';
 import { bucketDeFotos } from '../../lib/servidor/ambiente';
 import { erro, json, mesmaOrigem } from '../../lib/servidor/http';
-import { registrarFoto } from '../../lib/servidor/repositorio';
+import { chavesDoEnvio, codigoDoEnvio, envioJaRecebido, registrarFotoDoEnvio } from '../../lib/servidor/repositorio';
 import { LIMITE_DA_COPIA, chaveDaCopia, conferirCopias, enderecoDaFoto, type Copias } from '../../lib/copias-das-fotos';
 
 const LIMITE = 15 * 1024 * 1024;
@@ -32,6 +32,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   let arquivo: File | null = null;
   let pequena: File | null = null;
   let media: File | null = null;
+  let envio: string | null = null;
   try {
     const dados = await request.formData();
     const valor = dados.get('foto');
@@ -39,6 +40,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const p = dados.get('pequena');
     const m = dados.get('media');
     if (p instanceof File && m instanceof File) [pequena, media] = [p, m];
+    envio = codigoDoEnvio(dados.get('envio'));
   } catch {
     return erro(400, 'Envio inválido.');
   }
@@ -49,7 +51,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const formato = tipoReal(dados);
   if (!formato) return erro(415, 'Formato não aceito. Envie JPG, PNG ou WebP.');
 
-  const chave = `${new Date().getUTCFullYear()}/${crypto.randomUUID()}.${formato.extensao}`;
+  // A mesma foto, mandada de novo pela fila (a resposta da primeira vez se perdeu): a resposta é a da primeira,
+  // e nada é gravado outra vez (MEM-62). Sem código, ou com o código de outra pessoa, a chave é nova
+  let chave = `${new Date().getUTCFullYear()}/${crypto.randomUUID()}.${formato.extensao}`;
+  if (envio) {
+    const candidatas = chavesDoEnvio(envio, formato.extensao);
+    const ja = await envioJaRecebido('fotos', candidatas);
+    if (ja && ja.quem === locals.usuario.pessoa) return json({ id: ja.id, src: enderecoDaFoto(ja.chave), copias: Boolean(ja.copias) }, 200);
+    if (!ja) chave = candidatas[0]!;
+  }
   await bucketDeFotos().put(chave, dados, {
     httpMetadata: { contentType: formato.tipo },
     customMetadata: { enviadaPor: locals.usuario.pessoa },
@@ -72,6 +82,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
       console.error('Não consegui guardar as cópias da foto:', e);
     }
   }
-  const id = await registrarFoto(chave, locals.usuario, dados.byteLength, copias);
-  return json({ id, src: enderecoDaFoto(chave), copias: Boolean(copias) }, 201);
+  // A linha só nasce se a chave ainda está livre (revisão MEM-63): dois envios iguais ao mesmo tempo deixam
+  // uma, e o que perde devolve a que ganhou a quem enviou
+  const gravada = await registrarFotoDoEnvio(chave, locals.usuario, dados.byteLength, copias);
+  if ('ja' in gravada) {
+    if (gravada.ja.quem === locals.usuario.pessoa) return json({ id: gravada.ja.id, src: enderecoDaFoto(gravada.ja.chave), copias: Boolean(gravada.ja.copias) }, 200);
+    return erro(409, 'Não deu para guardar esta foto. Tente enviar de novo.');
+  }
+  return json({ id: gravada.id, src: enderecoDaFoto(chave), copias: Boolean(copias) }, 201);
 };

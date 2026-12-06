@@ -1,4 +1,5 @@
 ---
+import LinhaDeEstado from '../../../components/visual/LinhaDeEstado.astro';
 import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
 // "Acrescentar fotos" (resposta do Gui ao PR #51, 17/11/2026): um atalho para quem vê a memória mandar
 // fotos sem escrever relato, pela mesma peça do passo de fotos do relato (src/lib/cliente/fotos.ts). A
@@ -29,14 +30,15 @@ if (memoria.situacao === 'rascunho') return Astro.redirect(`/nova?id=${memoria.i
         <input type="file" accept="image/*" multiple data-escolher-fotos class="oculto-visualmente" />
       </label>
       <ul class="fotos-enviadas editar-fotos" data-fotos></ul>
-      <p class="situacao" data-situacao-fotos role="status" aria-live="polite"></p>
+      <p data-situacao-fotos hidden></p>
       <noscript>
         <p class="recado">Para enviar fotos, o navegador precisa estar com o JavaScript ligado.</p>
       </noscript>
     </fieldset>
 
-    <p class="situacao" data-situacao role="status" aria-live="polite"></p>
     <BarraDeAcoes>
+      {/* A linha de estado do envio, na barra de ações, como nas outras telas de formulário (MEM-62) */}
+      <LinhaDeEstado slot="estado" lugar="acoes" escondida />
       <a class="botao botao--leve acoes__saida" href={`/memorias/${memoria.id}`}>Voltar</a>
       <button type="submit" class="botao" data-salvar>Acrescentar fotos</button>
     </BarraDeAcoes>
@@ -44,39 +46,44 @@ if (memoria.situacao === 'rascunho') return Astro.redirect(`/nova?id=${memoria.i
 </Pagina>
 
 <script>
+  import { agir, pedirJson } from '../../../lib/cliente/estado';
+  import { linhaDaBarra, linhaFixa } from '../../../lib/cliente/estado-envios';
   import { ligarFotos } from '../../../lib/cliente/fotos';
 
   const form = document.querySelector<HTMLFormElement>('[data-acrescentar-fotos]');
   if (form) {
     const fotos = ligarFotos(form.querySelector<HTMLElement>('[data-caixa-de-fotos]')!);
-    const situacao = form.querySelector<HTMLElement>('[data-situacao]')!;
+    const linha = linhaDaBarra(linhaFixa(form.querySelector<HTMLElement>('[data-linha-de-estado="acoes"]')!));
     const botao = form.querySelector<HTMLButtonElement>('[data-salvar]')!;
-    const avisar = (texto: string, tipo?: 'erro') => {
-      situacao.textContent = texto;
-      if (tipo) situacao.dataset.tipo = tipo;
-      else delete situacao.dataset.tipo;
-    };
-    form.addEventListener('submit', async (evento) => {
+    // Acrescentar precisa da pessoa: sem rede ou com o site fora, a falha fica aqui com "Tentar de novo"
+    form.addEventListener('submit', (evento) => {
       evento.preventDefault();
-      if (fotos.ocupado()) return avisar('Espere as fotos terminarem de enviar.', 'erro');
+      if (botao.disabled) return;
+      if (fotos.ocupado()) return linha.mostrar('recusado', `Espere as fotos terminarem de enviar. ${fotos.resumo()}`.trim());
       const lista = fotos.lista();
-      if (lista.length === 0) return avisar('Escolha pelo menos uma foto.', 'erro');
-      botao.disabled = true;
-      avisar('Acrescentando…');
-      try {
-        const resposta = await fetch('/api/acrescentar-fotos', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ memoria: form.dataset.memoria, fotos: lista }),
-        });
-        const resultado = await resposta.json();
-        if (!resposta.ok) throw new Error(resultado.erro ?? 'Não consegui acrescentar as fotos.');
-        const recado = resultado.quantas === 1 ? 'Foto acrescentada.' : `${resultado.quantas} fotos acrescentadas.`;
-        location.assign(`${resultado.url}?ok=${encodeURIComponent(recado)}#fotos`);
-      } catch (e) {
-        avisar(e instanceof Error ? e.message : 'Não consegui acrescentar as fotos.', 'erro');
-        botao.disabled = false;
-      }
+      if (lista.length === 0) return linha.mostrar('recusado', 'Escolha pelo menos uma foto.');
+      void agir({
+        linha,
+        controle: botao,
+        tocado: 'Acrescentando…',
+        fazer: async () => {
+          botao.disabled = true;
+          try {
+            return await pedirJson<{ quantas: number; url: string }>('/api/acrescentar-fotos', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              body: JSON.stringify({ memoria: form.dataset.memoria, fotos: lista }),
+            });
+          } finally {
+            botao.disabled = false;
+          }
+        },
+        feito: (resultado) => {
+          const recado = resultado.quantas === 1 ? 'Foto acrescentada.' : `${resultado.quantas} fotos acrescentadas.`;
+          location.assign(`${resultado.url}?ok=${encodeURIComponent(recado)}#fotos`);
+          return recado;
+        },
+      });
     });
   }
 </script>
