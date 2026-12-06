@@ -138,6 +138,11 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
     <link rel="icon" href={`${icones}/favicon.svg`} type="image/svg+xml" />
     <link rel="icon" href={`${icones}/favicon-48.png`} type="image/png" sizes="48x48" />
     <link rel="apple-touch-icon" href={`${icones}/apple-touch-icon.png`} />
+    {/* O atalho na tela inicial nasce com o nome curto "Memórias", e não com o título da aba (T5 da QA de UX de
+        6/12/2026, MEM-67): o iPhone lê a meta, o Android lê o manifesto. O manifesto vai com a credencial, porque o
+        site inteiro fica atrás do Cloudflare Access; "display": "browser" mantém o atalho abrindo no navegador */}
+    <meta name="apple-mobile-web-app-title" content="Memórias" />
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     {/* A serifa da assinatura e a grotesca do texto chegam antes, sem esperar o CSS (causa 7 da medição M1) */}
     {fontesParaPedirAntes().map((arquivo) => <link rel="preload" href={arquivo} as="font" type="font/woff2" crossorigin />)}
     <title>{tituloPagina}</title>

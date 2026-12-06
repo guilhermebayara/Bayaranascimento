@@ -97,7 +97,10 @@ const EXPLICA_QUEM_VE = {
     ? `Só quem é da família ${familiaUnica.nome} vê. Quem não pode ver não fica sabendo que a memória existe.`
     : 'Só quem é das famílias escolhidas abaixo vê. Quem não pode ver não fica sabendo que a memória existe.',
 };
-const titulo = !memoria ? 'Nova memória' : 'Continuar rascunho';
+// O rótulo do alto. Depois de publicar, a confirmação diz “Nova memória” em todos os casos: o rascunho publicado
+// já não é rascunho (A3 da QA de UX de 6/12/2026, MEM-67)
+const ROTULO_DA_NOVA = 'Nova memória';
+const titulo = !memoria ? ROTULO_DA_NOVA : 'Continuar rascunho';
 // A transcrição automática dos áudios (onda 2): o botão só aparece onde ela está ligada
 const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
 ---
@@ -111,7 +114,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
 <Pagina titulo={titulo} nucleos={memoria?.nucleos} secao="nova" semAbertura>
   <header class="em-frase__alto" data-alto>
     <h1 class="em-frase__rotulo rotulo">
-      {titulo}<span data-contagem data-so-com-script></span>
+      <span data-rotulo-da-memoria data-depois-de-publicar={ROTULO_DA_NOVA}>{titulo}</span><span data-contagem data-so-com-script></span>
     </h1>
     <p class="em-frase__frase" data-frase-da-memoria aria-label="A memória até aqui" data-so-com-script hidden>
       {
@@ -1251,6 +1254,14 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       const confirmacao = document.querySelector<HTMLElement>('[data-confirmacao]')!;
       confirmacao.querySelector<HTMLAnchorElement>('[data-confirmacao-link]')!.href = resultado.url;
       confirmacao.hidden = false;
+      // O rótulo do alto acompanha o estado (A3 da QA de UX de 6/12/2026, MEM-67): a memória que veio de um
+      // rascunho já não é rascunho, e a confirmação diz “Nova memória”, como a de quem começou do zero
+      const rotulo = document.querySelector<HTMLElement>('[data-rotulo-da-memoria]');
+      const publicada = rotulo?.dataset.depoisDePublicar;
+      if (rotulo && publicada && rotulo.textContent !== publicada) {
+        document.title = document.title.replace(rotulo.textContent ?? '', publicada);
+        rotulo.textContent = publicada;
+      }
       const tituloEl = confirmacao.querySelector<HTMLElement>('h2')!;
       tituloEl.setAttribute('tabindex', '-1');
       tituloEl.focus();

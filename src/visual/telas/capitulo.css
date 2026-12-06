@@ -135,6 +135,10 @@
 .capitulo {
   padding-block: var(--e-7) var(--e-9);
 }
+/* O recado que chega pelo endereço ("Capítulo criado.", "Salvo."), antes do capítulo, como no Início (MEM-67) */
+.capitulo__recado {
+  padding-top: var(--e-5);
+}
 .capitulo__capa {
   display: grid;
   gap: var(--e-7);

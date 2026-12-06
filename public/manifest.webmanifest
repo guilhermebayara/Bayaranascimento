@@ -1,0 +1,14 @@
+{
+  "name": "Memórias Bayara e Bracarense",
+  "short_name": "Memórias",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "background_color": "#faf2e6",
+  "theme_color": "#faf2e6",
+  "icons": [
+    { "src": "/icones/c/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/icones/c/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
