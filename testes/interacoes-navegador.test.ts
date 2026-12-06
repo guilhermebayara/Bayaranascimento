@@ -122,10 +122,11 @@ describe.skipIf(!base)('interações no navegador', () => {
       await pagina.locator('[data-mapa]').dispatchEvent('click', { bubbles: true });
       expect(await posicao()).not.toBe(antes);
       expect(await ficha.isVisible()).toBe(true);
-      // Depois da janela do gesto, um toque de verdade no vazio volta a fechar.
-      await pagina.waitForTimeout(320);
-      const vazio = await vazioDoMapa(pagina);
-      await pagina.touchscreen.tap(vazio.x, vazio.y);
+      // Depois da janela do gesto, o clique no vazio volta a fechar. O clique vai direto ao mapa: um toque
+      // pelo touchscreen sofre o ajuste de toque do Chromium em modo celular (cai no botão mais perto) e,
+      // logo depois do arrasto pelo CDP, nem vira clique.
+      await pagina.waitForTimeout(400);
+      await pagina.locator('[data-mapa]').dispatchEvent('click', { bubbles: true });
       await ficha.waitFor({ state: 'hidden', timeout: 2000 });
     } finally {
       await contexto.close();
