@@ -121,8 +121,10 @@ describe('capítulos, árvore e pessoas', () => {
     expect(ler('src/pages/capitulos/[id]/index.astro')).not.toMatch(/--solta|offsetHeight|innerHeight/);
   });
   it('o capítulo vazio manda usar o botão com o nome que ele tem para quem está vendo', () => {
+    // Desde a D6 (MEM-67), o reunido vazio tem o botão cheio "Escolher memórias" para todos
     const pagina = ler('src/pages/capitulos/[id]/index.astro');
-    expect(pagina).toMatch(/Use “\$\{podeEditar \? 'Escolher memórias e editar' : 'Escolher memórias'\}”/);
+    expect(pagina).toContain('Use “Escolher memórias”, no alto, para escolher.');
+    expect(pagina).toMatch(/<a class="botao" href=\{`\/capitulos\/\$\{capitulo\.id\}\/editar`\}>\s*Escolher memórias\s*</);
   });
 });
 

@@ -20,6 +20,7 @@ Origem: [histórico, "Estrutura"](../historico/decisoes-ate-2026-11-17.md#estrut
 - A regra de quem vê mora em `src/lib/servidor/quem-ve.ts`, em par, o TS e o SQL lado a lado, e `testes/quem-ve-equivalencia.test.ts` confere que os dois dizem o mesmo (ver ["Quem vê o quê mora num ponto só"](permissoes.md#quem-pode-o-quê)).
 - A estrutura do banco está em `src/lib/servidor/banco.ts`. O site aplica as mudanças sozinho na primeira visita depois de publicado.
 - Prévias de branch usam o banco e o bucket `bayara-memorias-teste`, só com exemplos, e por isso funcionam sem login.
+- **O atalho na tela inicial do celular se chama "Memórias"** (Gui, 6/12; T5 da QA de UX, MEM-67), e não o título da aba ("Início | Memórias Bayara e Bracarense"), que continua como está. O iPhone lê `apple-mobile-web-app-title`; o Android lê o `short_name` de `public/manifest.webmanifest`. O manifesto é pedido com a credencial (`crossorigin="use-credentials"`), porque o site inteiro fica atrás do Cloudflare Access, e tem `"display": "browser"`: o atalho abre no navegador, como antes. Os ícones do manifesto são os da serifa em uso (`testes/mem67-ajustes.test.ts` confere).
 - A proposta completa de estrutura (laços, árvore, capítulos, temas) está no documento "Acervo da família: proposta de estrutura".
 - **Linha do tempo:** as memórias mais recentes primeiro, e rolar leva ao passado (`maisRecentesPrimeiro`, em `src/lib/datas.ts`), em todas as páginas que mostram a linha do tempo. "Antes" e "Depois", no fim da memória, seguem a data. A barra de décadas no alto (2020, 2010... 1950) só aparece quando há mais de uma; com um filtro de tipo ligado, as décadas sem memória daquele tipo saem dela.
 - **Desempenho do servidor** (brief em `docs/briefs/desempenho.md`, números em `docs/desempenho/2026-11-23-d1a.md`). O plano gratuito permite 50 consultas ao D1 por pedido e 5 milhões de linhas lidas por dia.
@@ -82,5 +83,6 @@ A peça de feedback de estado da E4 (Gui, 24/11), aplicada no site todo na MEM-6
 - **O modo TV** usa a falha do módulo: sem rede, a memória da tela fica, e a passagem espera com “Sem conexão. Tentando de novo…” e volta sozinha quando a rede volta. O aviso fica à vista no palco e é dito pela voz da página.
 - **“Me mostre outra”** diz “Sorteando…” no próprio link quando tocado e, se demorar, a voz diz “Sorteando outra memória…” (`ligarLinksQueEsperam`, `data-espera`).
 - **Sem script,** o envio comum continua de reserva: a página recarrega com o recado no alto.
+- **O recado que chega pelo endereço** (`?ok=` e `?erro=`, de `voltar`, em `src/lib/servidor/http.ts`) aparece no alto da página de destino, na faixa de recados (`data-recados`): no Início, na pessoa, na memória, no capítulo (T3 da QA de UX, MEM-67) e dentro de `Pagina.astro`, nos formulários. Toda página para onde uma rota volta com recado mostra o recado.
 
 Origem: [MEM-62, os recados de estado](../historico/decisoes-depois-de-2026-11-17.md#mem-62-os-recados-de-estado-no-site-todo-512).

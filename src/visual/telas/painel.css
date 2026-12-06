@@ -37,7 +37,14 @@
   margin-top: 1em;
 }
 /* As duas assinaturas, cada uma com a sua mão */
+/* "Abrir o acervo" e "Ver na TV" com espaço entre os dois toques: no celular, um toque um pouco à direita do
+   botão cai no vão, e não no modo TV. Quando não cabem com folga na mesma linha, "Ver na TV" desce (A1 da
+   QA de UX de 6/12/2026, MEM-67) */
 .carta__acao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2) var(--e-6);
   margin-top: var(--e-7);
 }
 .carta__vazia {
@@ -45,8 +52,6 @@
 }
 /* Em /carta, a volta ao início é uma ação sublinhada, com o link dos administradores ao lado */
 .carta__acao--quieta {
-  display: flex;
-  flex-wrap: wrap;
   gap: 0 var(--e-5);
 }
 .carta__vazia .acao + .acao {

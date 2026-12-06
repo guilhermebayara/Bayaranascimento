@@ -80,10 +80,13 @@ describe('a página do capítulo', () => {
     expect(abre).toMatch(/<a class="acao acao--quieta" href="#quem-aparece">\s*Ver quem aparece/);
   });
   it('P67: o botão cheio é o de contar, e editar é texto', () => {
-    expect(capa.match(/class="botao"/g)).toHaveLength(1);
     expect(capa).toMatch(/capitulo\.modo === 'reunido' && \(\s*<a class="botao" href=\{`\/nova\?capitulo=\$\{capitulo\.id\}`\}>\s*Nova memória neste capítulo/);
     expect(capa).toMatch(/<a class="acao" href=\{`\/capitulos\/\$\{capitulo\.id\}\/editar`\}>\s*\{nomeDoEditar\}/);
-    expect(pagina).not.toMatch(/class="botao" href=\{`\/capitulos\/\$\{capitulo\.id\}\/editar`\}/);
+    // A exceção da D6 (MEM-67): só o reunido ainda vazio tem "Escolher memórias" como botão cheio; um botão cheio
+    // por caso. O HTML de cada caso é conferido em testes/mem67-ajustes.test.ts
+    expect(capa.match(/class="botao"/g)).toHaveLength(2);
+    expect(capa).toMatch(/reunidoVazio \? \(\s*<>\s*<a class="botao" href=\{`\/capitulos\/\$\{capitulo\.id\}\/editar`\}>\s*Escolher memórias\s*<\/a>\s*<a class="acao" href=\{`\/nova\?capitulo=\$\{capitulo\.id\}`\}>/);
+    expect(pagina).toMatch(/const reunidoVazio = capitulo\.modo === 'reunido' && memorias\.length === 0;/);
   });
   it('P68: o cabeçalho fica na largura toda e rola com a página; as memórias vêm embaixo', () => {
     // Linha C (MEM-51): nada do capítulo fica parado, nem o alto do sumário (correção do Gui de 4/12)

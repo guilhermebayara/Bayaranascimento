@@ -140,6 +140,29 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     expect(await pagina.locator('.balao--meu [data-audio], .bilhete [data-audio]').count()).toBeGreaterThan(0);
   }, 90_000);
 
+  it('MEM-67 (A3): o rascunho reaberto e publicado não deixa “Continuar rascunho” acima de “Memória publicada”', async () => {
+    const elizete = await como('elizete');
+    const p = await elizete.abrir('/nova');
+    await ateORelato(p, `Formulários navegador: rótulo ${++serie}`);
+    const id = new URL(p.url()).searchParams.get('id');
+    const reaberta = await elizete.abrir(`/nova?id=${id}`);
+    expect((await reaberta.locator('.em-frase__rotulo [data-rotulo-da-memoria]').textContent())?.trim()).toBe('Continuar rascunho');
+    expect(await reaberta.title()).toMatch(/^Continuar rascunho \|/);
+    await reaberta.locator('section[data-etapa="Relato"]').waitFor({ state: 'attached' });
+    for (let i = 0; i < 4 && !(await reaberta.locator('section[data-etapa="Relato"]').isVisible()); i++) {
+      if ((await reaberta.locator('section[data-etapa="Quando e onde"]').isVisible()) && !(await reaberta.locator('input[name="ano"]').inputValue())) await reaberta.click('[data-hoje]');
+      await continuar(reaberta).click();
+    }
+    await publicarDaqui(reaberta);
+    // O rótulo do alto acompanha o estado: a confirmação diz “Nova memória”, como a de quem começou do zero
+    expect(await reaberta.locator('.em-frase__rotulo').isVisible()).toBe(true);
+    expect(await reaberta.locator('.em-frase__rotulo [data-rotulo-da-memoria]').textContent()).toBe('Nova memória');
+    // O que se lê no alto é só o rótulo (a conta das etapas some na confirmação), em versalete
+    expect((await reaberta.locator('.em-frase__rotulo').innerText()).trim().toLocaleLowerCase('pt-BR')).toBe('nova memória');
+    expect(await reaberta.title()).toMatch(/^Nova memória \|/);
+    expect(await reaberta.locator('[data-confirmacao] h2').textContent()).toBe('Memória publicada');
+  }, 90_000);
+
   // “Publicar relato” na página do relato e “Relato publicado.” junto da voz saíram com o envio direto (MEM-36): a
   // conversa da memória está em testes/memoria-navegador.test.ts
   it('MEM-25: a etapa leva a versão e não leva “Quem pode ver”; a etapa da aba velha recebe 409, com o recado na linha', async () => {
