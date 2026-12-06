@@ -316,9 +316,13 @@ describe('Cuidar do acervo: a mesa com os números no alto', () => {
       ['Pede sua atenção', "'#pede-sua-atencao'"],
       ['Banco', '`#${ESPACO}`'],
       ['Cópia mensal', '`#${ESPACO}`'],
+      ['Acessos', "'#acessos'"],
       ['Já entraram', "'#ja-entraram'"],
     ]);
     expect(pagina).toContain('data-abrir-cartao={n.cartao}');
+    // "Acessos" e "Já entraram" dividem uma célula (Gui, 6/12/2026): cinco números em quatro células
+    expect(pagina).toMatch(/rotulo: 'Já entraram', href: '#ja-entraram', cartao: 'ja-entraram', quieto: entrou\.todos, junto: true,/);
+    expect(pagina).toContain("<li class:list={{ 'acervo__dupla': celula.length > 1 }}>");
   });
   it('a pendência diz o que é, a situação e a ação, ou a página diz “Tudo em dia”', () => {
     expect(pagina).toContain('<strong class="acervo__pendencia-titulo">{p.titulo}</strong>');

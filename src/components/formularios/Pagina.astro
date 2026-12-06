@@ -24,12 +24,17 @@ interface Props {
   larga?: boolean;
   /** Sem a abertura de sempre: a página traz o próprio alto, com o h1 (a nova memória, em frase) */
   semAbertura?: boolean;
+  /**
+   * A página mostra o recado de ?ok= e ?erro= onde ela para, e não no alto (a edição da pessoa depois de um laço,
+   * T2 da MEM-68): o alto fica só com a faixa vazia, para o formulário no lugar achá-la
+   */
+  recadosNoLugar?: boolean;
 }
 
-const { titulo, aba, rotulo, nucleos, secao, larga = false, semAbertura = false } = Astro.props;
+const { titulo, aba, rotulo, nucleos, secao, larga = false, semAbertura = false, recadosNoLugar = false } = Astro.props;
 // Recados deixados por formulários comuns, que voltam para a página com ?ok= ou ?erro=
-const recadoOk = Astro.url.searchParams.get('ok');
-const recadoErro = Astro.url.searchParams.get('erro');
+const recadoOk = recadosNoLugar ? null : Astro.url.searchParams.get('ok');
+const recadoErro = recadosNoLugar ? null : Astro.url.searchParams.get('erro');
 ---
 
 <Visual titulo={aba ?? titulo} nucleos={nucleos} secao={secao} rodape="metade" formulario>

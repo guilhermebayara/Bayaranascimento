@@ -4,6 +4,7 @@
 // Quem chama entrega o que a pessoa vê (as memórias de listarMemorias, os capítulos de
 // listarCapitulos, os laços de listarLacosDoCoracao). As funções ainda conferem, por segurança, que
 // cada item é da pessoa e que a memória dele está entre as que ela vê: nada de fora entra na conta.
+import { acessosPedemAtencao, type ConferenciaDosAcessos } from './acessos';
 
 export interface MemoriaDaConta {
   id: string;
@@ -161,9 +162,11 @@ export interface SituacaoDaAdministracao {
   duplicados?: number | null;
   /** pedidos para excluir pessoa à espera de um administrador (decisão do Gui depois da sessão I) */
   exclusoes?: number | null;
+  /** a conferência do segredo ACESSOS (MEM-68, decisão D1 do Gui, 6/12/2026): contas e ids, nunca e-mails */
+  acessos?: ConferenciaDosAcessos;
 }
 
-export type TipoDePendencia = 'carta' | 'banco' | 'espaco' | 'copia' | 'fotos-soltas' | 'duplicados' | 'exclusoes';
+export type TipoDePendencia = 'carta' | 'banco' | 'espaco' | 'copia' | 'fotos-soltas' | 'duplicados' | 'exclusoes' | 'acessos';
 
 export interface Pendencia {
   tipo: TipoDePendencia;
@@ -234,12 +237,35 @@ export function porcentoDoBanco(bytes: number, limite: number): number {
  * As pendências da administração (escolha do Gui no conceito da sessão E, 17/11/2026): o que pede uma
  * ação de quem administra. Somam no número do retrato do topo e ganham a marca no cartão.
  */
-export function pendenciasDaAdministracao(s: Pick<SituacaoDaAdministracao, 'carta' | 'banco' | 'espaco' | 'copiaMensal' | 'fotosSoltas' | 'duplicados' | 'exclusoes'>, hoje: Date): Pendencia[] {
+export function pendenciasDaAdministracao(s: Pick<SituacaoDaAdministracao, 'carta' | 'banco' | 'espaco' | 'copiaMensal' | 'fotosSoltas' | 'duplicados' | 'exclusoes' | 'acessos'>, hoje: Date): Pendencia[] {
   const lista: Pendencia[] = [];
   const perto = 'Perto do limite do plano gratuito';
   if (!s.carta) lista.push({ tipo: 'carta', texto: 'A carta de Natal ainda não foi escrita.', titulo: 'Carta de Natal', situacao: 'Ainda não escrita', acao: 'Escrever a carta', href: '/admin/carta' });
   if (s.banco?.passouDoAviso) lista.push({ tipo: 'banco', texto: 'O banco está perto do limite do plano gratuito.', titulo: 'Banco do acervo', situacao: perto, acao: 'Ver o espaço' });
   if (s.espaco?.passouDoAviso) lista.push({ tipo: 'espaco', texto: 'As fotos e os áudios estão perto do limite do plano gratuito.', titulo: 'Fotos e áudios', situacao: perto, acao: 'Ver o espaço' });
+  // O segredo ACESSOS que não lê tranca todo mundo; um id sem ninguém no acervo tranca a pessoa dele (D1, 6/12/2026)
+  if (acessosPedemAtencao(s.acessos)) {
+    // O e-mail repetido com outras maiúsculas também pede ação: só a última linha dele vale (revisão MEM-69)
+    const ilegivel = s.acessos!.estado === 'ilegivel';
+    const n = s.acessos!.idsQueNaoExistem.length;
+    const r = s.acessos!.emailsRepetidos;
+    const textos = [
+      ...(n === 0 ? [] : [n === 1 ? 'Um id do segredo ACESSOS não existe no acervo.' : `${n} ids do segredo ACESSOS não existem no acervo.`]),
+      ...(r === 0 ? [] : [r === 1 ? 'Um e-mail aparece duas vezes no segredo ACESSOS.' : `${r} e-mails aparecem repetidos no segredo ACESSOS.`]),
+    ];
+    const situacoes = [
+      ...(n === 0 ? [] : [n === 1 ? 'Um id sem ninguém no acervo' : `${n} ids sem ninguém no acervo`]),
+      ...(r === 0 ? [] : [r === 1 ? 'Um e-mail repetido' : `${r} e-mails repetidos`]),
+    ];
+    lista.push({
+      tipo: 'acessos',
+      texto: ilegivel ? 'O segredo ACESSOS não lê: com ele assim, ninguém entra na produção.' : textos.join(' '),
+      titulo: 'Acessos',
+      situacao: ilegivel ? 'O segredo ACESSOS não lê' : situacoes.join(' · '),
+      acao: 'Conferir os acessos',
+      href: '#acessos',
+    });
+  }
   if (s.copiaMensal.conferida && copiaAtrasada(s.copiaMensal.ultima, hoje)) {
     const ultima = s.copiaMensal.ultima;
     lista.push({
@@ -417,6 +443,7 @@ const NOME_CURTO_DA_PENDENCIA: Record<TipoDePendencia, string> = {
   'fotos-soltas': 'fotos sem memória',
   duplicados: 'cadastros duplicados',
   exclusoes: 'pedidos para excluir',
+  acessos: 'acessos',
 };
 
 /** Um número da fileira do alto: o valor grande, a linha embaixo e se pede a tinta de alerta */

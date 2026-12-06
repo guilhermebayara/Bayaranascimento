@@ -19,7 +19,7 @@ describe('Quem pode ver, com o seletor segmentado', () => {
 
   it('o seletor é um grupo de rádios: vai junto com o envio e funciona sem script', () => {
     expect(segmentado).toContain('role="radiogroup"');
-    expect(segmentado).toMatch(/<input type="radio" name=\{nome\} value=\{o\.valor\} checked=\{o\.atual\} disabled=\{travado\} \/>/);
+    expect(segmentado).toMatch(/<input type="radio" name=\{nome\} value=\{o\.valor\} checked=\{o\.atual\} disabled=\{travado\} required=\{obrigatorio\} \/>/);
     expect(segmentado).not.toContain('<a ');
   });
 

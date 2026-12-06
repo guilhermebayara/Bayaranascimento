@@ -318,7 +318,8 @@ describe('cadastro guiado', () => {
   });
 
   it('cada pergunta volta para ela mesma depois de adicionar, para adicionar mais alguém', () => {
-    expect(fonte('src/pages/pessoas/[id]/editar.astro')).toMatch(/const volta = guiado \? `\$\{enderecoDoPasso\(passo\)\}#guia`/);
+    // Com o recado dentro da pergunta, onde a página para (T2 da MEM-68)
+    expect(fonte('src/pages/pessoas/[id]/editar.astro')).toMatch(/const volta = guiado \? `\$\{enderecoDoPasso\(passo\)\}&no=guia#guia`/);
   });
 
   it('uma ação principal por tela', () => {

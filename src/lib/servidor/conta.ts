@@ -7,7 +7,7 @@ import { situacaoDaTranscricaoAgora } from './transcricao';
 import { AJUSTE_DOS_NAO_DUPLICADOS } from '../juntar';
 import { possiveisDuplicados } from '../nomes-parecidos';
 import { fraseDoEspaco, notaDosSemMedida, situacaoDoEspaco } from '../espaco-dos-arquivos';
-import { lerAcessos, pessoasComAcesso, semLogin } from './acesso';
+import { conferenciaDosAcessos, lerAcessos, pessoasComAcesso, semLogin } from './acesso';
 import { ambiente, bucketDeFotos, ehHomologacao } from './ambiente';
 import { podeEspelhar } from './espelho';
 import { podeExcluirMemoria, type Usuario } from './permissoes';
@@ -49,9 +49,9 @@ import {
  * inteira, de até HORAS_DO_ESPACO_GUARDADO atrás) e sem contar as fotos sem memória (basta saber se há
  * uma). A conta inteira fica na página da Administração, que guarda a soma de novo.
  */
-async function situacaoDasPendencias(usuario: Usuario, { leve = false }: { leve?: boolean } = {}): Promise<Pick<SituacaoDaAdministracao, 'carta' | 'banco' | 'espaco' | 'copiaMensal' | 'fotosSoltas' | 'duplicados' | 'exclusoes'>> {
+async function situacaoDasPendencias(usuario: Usuario, { leve = false }: { leve?: boolean } = {}): Promise<Pick<SituacaoDaAdministracao, 'carta' | 'banco' | 'espaco' | 'copiaMensal' | 'fotosSoltas' | 'duplicados' | 'exclusoes' | 'acessos'>> {
   const conferida = ambiente() === 'producao';
-  const [carta, bytes, ultima, arquivos, fotosSoltas, integrantes, naoSao, pedidos] = await Promise.all([
+  const [carta, bytes, ultima, arquivos, fotosSoltas, integrantes, naoSao, pedidos, acessos] = await Promise.all([
     obterCarta(),
     tamanhoDoBanco(),
     conferida ? ultimaCopiaMensal() : Promise.resolve(null),
@@ -61,6 +61,8 @@ async function situacaoDasPendencias(usuario: Usuario, { leve = false }: { leve?
     listarIntegrantesQueVe(usuario),
     lerAjuste(AJUSTE_DOS_NAO_DUPLICADOS),
     listarPedidosDeExclusao(),
+    // O segredo ACESSOS conferido contra quem existe no acervo (D1, 6/12/2026): só contas e ids
+    conferenciaDosAcessos(),
   ]);
   // A conta inteira guarda a soma para o número do retrato das próximas páginas
   if (!leve) await guardarEspacoDosArquivos(arquivos).catch(() => undefined);
@@ -77,6 +79,7 @@ async function situacaoDasPendencias(usuario: Usuario, { leve = false }: { leve?
     duplicados,
     // Só o pedido de quem o administrador vê
     exclusoes: pedidos.filter((p) => integrantes.some((i) => i.id === p.pessoa)).length,
+    acessos,
   };
 }
 

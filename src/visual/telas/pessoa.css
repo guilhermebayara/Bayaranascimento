@@ -222,6 +222,19 @@
   list-style: none;
 }
 
+/* O id da pessoa, só para quem administra (D1, 6/12/2026): um toque seleciona o id inteiro */
+.verbete__id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--e-1) var(--e-3);
+  margin: var(--e-4) 0 0;
+}
+.verbete__id-valor {
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
 /* A vida em memórias, pela idade */
 .vida__fase + .vida__fase {
   margin-top: var(--e-7);

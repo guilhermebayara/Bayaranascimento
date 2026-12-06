@@ -15,7 +15,7 @@
 | Remover foto | Quem enviou e os admins, numa memória que veem. A foto vai para a lixeira com o nome de quem tirou, e quem enviou e quem tirou a veem no histórico e restauram |
 | Editar a página de quem acessa o site | A própria pessoa e os admins |
 | Editar a página de quem não acessa o site | Quem divide um núcleo com a pessoa (ou o núcleo de que ela é parente), quem a cadastrou e os admins |
-| Criar ou mudar laços de árvore | Os envolvidos, quem divide um núcleo com algum deles (ou o núcleo de que ele é parente) e os admins |
+| Criar ou mudar laços de árvore | Os envolvidos, quem divide um núcleo com algum deles (ou o núcleo de que ele é parente) e os admins. Quem cadastrou uma pessoa ainda sem família liga ela a alguém da família dele, e a rota recusa o laço com alguém de fora (MEM-68, D2, Gui, 6/12; ver ["Cadastro por quem não administra"](integrantes.md)) |
 | Criar ou mudar um laço do coração | O dono do laço. Os admins mudam o nome e o lugar na árvore, e removem, os laços que veem; o "só eu vejo", a proximidade e o laço privado continuam só do dono |
 | Excluir memória inteira | Os admins (Gui, Giovanna e Magno), com alerta, e só o que enxergam. Quem escreve um rascunho pode descartá-lo |
 
