@@ -207,12 +207,23 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     await expect.poll(() => p.locator('section[data-etapa="Quem vê"]').isVisible()).toBe(true);
     await expect.poll(() => p.locator('[data-linha-de-estado="acoes"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
     const antes = corpos.length;
-    // A escolha vai sozinha, num pedido próprio, com a versão
+    // A escolha vai sozinha, num pedido próprio, com a versão. A linha já dizia "guardado" antes do "Continuar"
+    // (o "Guardando…" só aparece depois de 400 ms), então a etapa da última etapa pode sair depois daqui: o caso
+    // espera a resposta do pedido da escolha, e não o pedido seguinte (MEM-70)
+    const respostaDaEscolha = p.waitForResponse(
+      (r: any) => new URL(r.url()).pathname === '/api/memorias' && r.request().postDataJSON()?.escolha === 'publico',
+      { timeout: 15_000 },
+    );
     await p.locator('input[name="visibilidade"][value="nucleos"]').check({ force: true });
-    await expect.poll(() => corpos.length, { timeout: 15_000 }).toBeGreaterThan(antes);
-    const escolha = corpos.at(-1);
+    const resposta = await respostaDaEscolha;
+    expect(resposta.status()).toBe(200);
+    const escolha = resposta.request().postDataJSON();
     expect(escolha).toMatchObject({ escolha: 'publico', visibilidade: 'nucleos', versao: expect.any(Number), envio: expect.any(String) });
     expect(escolha.titulo).toBeUndefined();
+    // Um pedido só leva a escolha, e a etapa que saiu junto não leva o público
+    const depois = corpos.slice(antes);
+    expect(depois.filter((c) => c.escolha === 'publico')).toHaveLength(1);
+    for (const c of depois) if (c.escolha !== 'publico') expect('visibilidade' in c || 'nucleos' in c).toBe(false);
     await expect.poll(() => p.locator('[data-linha-de-estado="acoes"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
     // A página fecha sem publicar; reaberta, a escolha está lá
     const endereco = new URL(p.url()).pathname + new URL(p.url()).search;

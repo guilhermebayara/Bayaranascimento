@@ -54,6 +54,8 @@ const DE_FORA = new Map<string, string>([
   ['docs/visual/exploracao-e2/leia-me.md', 'o relatório da exploração E2, na branch tst-busca'],
   ['docs/visual/e4-feedback/leia-me.md', 'o relatório da exploração E4, na branch tst-feedback'],
   ['src/lib/cliente/estado.ts', 'o módulo da exploração E4, na branch tst-feedback, que a aplicação aproveita'],
+  ['painel-gestao.md', 'as regras comuns da gestão, no repositório guilhermebayara/gestao'],
+  ['canvas.json', 'o arquivo do canvas do estudo conceitual, num artefato do Claude'],
 ]);
 
 /** Pastas que uma sessão cria, citadas como destino do trabalho dela. */
