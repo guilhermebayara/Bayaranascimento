@@ -149,6 +149,49 @@ describe.skipIf(!comSqlite)('D2, D1 e T2 nas rotas e nas páginas', async () => 
       expect(html.split(recado).length - 1).toBe(1);
     });
 
+    // Revisão MEM-69, defeito 2: a página só oferece o que o servidor aceita
+    it('"Trocar pelo caminho completo" só aparece para quem a rota deixa trocar', async () => {
+      // A tia, cadastrada pela Elizete, e a amiga, pelo Gui, as duas sem família. O Gui ligou as duas pela árvore e
+      // por um atalho: para a Elizete, que não divide família com a amiga, a rota recusa a troca
+      sql(`INSERT INTO integrantes (id, nome, tipo, tratamento, criado_por) VALUES ('t-tia-qa', 'Tia Teste', 'pessoa', 'ela', 'elizete'), ('t-amiga-qa', 'Amiga Do Gui', 'pessoa', 'ela', 'gui')`);
+      sql(`INSERT INTO filiacoes (filho_id, responsavel_id, qualidade) VALUES ('t-tia-qa', 't-amiga-qa', 'biologica')`);
+      sql(`INSERT INTO lacos_resumidos (a_id, b_id, papel, criado_por) VALUES ('t-amiga-qa', 't-tia-qa', 'filho', 'gui')`);
+      const doGui = await ver(gui, 't-tia-qa');
+      expect(doGui).toContain('value="resumido-remover"');
+      const daElizete = await ver(elizete, 't-tia-qa');
+      expect(daElizete).toContain('Parentes de fora das famílias');
+      expect(daElizete).not.toContain('value="resumido-remover"');
+      // E a rota, de fato, recusa o pedido da Elizete
+      const id = linha<{ id: number }>(`SELECT id FROM lacos_resumidos WHERE a_id = 't-amiga-qa' AND b_id = 't-tia-qa'`).id;
+      const destino = await pedir(elizete, { acao: 'resumido-remover', id: String(id), volta: '/pessoas/t-tia-qa/editar' });
+      expect(destino.searchParams.get('erro')).toBe('Só quem cadastrou este laço ou os administradores podem removê-lo.');
+    });
+
+    it('"Ver o histórico" segue a conta da página do histórico: some quando ela responderia 404', async () => {
+      const historico = await paginaAstro('src/pages/pessoas/[id]/historico.astro', env);
+      const verHistorico = (quem: Usuario, id: string) => historico.response({ params: { id }, locals: { usuario: quem, tipos }, request: new Request(`http://localhost/pessoas/${id}/historico`) });
+      // Quem a Elizete pode cuidar: o link aparece, e o histórico abre
+      expect(await ver(elizete, 't-prima-nova')).toContain('Ver o histórico');
+      expect((await verHistorico(elizete, 't-prima-nova')).status).toBe(200);
+      // O Lucas Magno acessa o site. Como se a Elizete o tivesse cadastrado e ele estivesse sem família: a porta
+      // do cadastro abre, mas a ficha é só dele e dos administradores, e o histórico responde 404
+      const membros = banco.sqlite.prepare(`SELECT * FROM nucleo_membros WHERE integrante_id = 'lucas-magno'`).all() as Record<string, string | number | null>[];
+      const criadoPor = linha<{ criado_por: string | null }>(`SELECT criado_por FROM integrantes WHERE id = 'lucas-magno'`).criado_por;
+      sql(`UPDATE integrantes SET criado_por = 'elizete' WHERE id = 'lucas-magno'`);
+      sql(`DELETE FROM nucleo_membros WHERE integrante_id = 'lucas-magno'`);
+      try {
+        expect((await verHistorico(elizete, 'lucas-magno')).status).toBe(404);
+        expect(await ver(elizete, 'lucas-magno')).not.toContain('Ver o histórico');
+        expect(await ver(gui, 'lucas-magno')).toContain('Ver o histórico');
+      } finally {
+        for (const m of membros) {
+          const colunas = Object.keys(m);
+          sql(`INSERT INTO nucleo_membros (${colunas.join(', ')}) VALUES (${colunas.map(() => '?').join(', ')})`, ...colunas.map((c) => m[c]));
+        }
+        sql(`UPDATE integrantes SET criado_por = ? WHERE id = 'lucas-magno'`, criadoPor);
+      }
+    });
+
     it('um "no" que não existe na página não some com o recado: ele volta para o alto', async () => {
       const html = await ver(elizete, 't-prima-nova', `?no=inventado&ok=${encodeURIComponent('Laço salvo.')}`);
       expect(html).toContain('Laço salvo.');
@@ -169,6 +212,10 @@ describe.skipIf(!comSqlite)('D2, D1 e T2 nas rotas e nas páginas', async () => 
         expect(html).toContain('2 ligados · 1 id não existe');
         expect(html).toContain('tia-que-nao-existe');
         expect(html).toContain('Conferir os acessos');
+        // "Acessos" e "Já entraram" na mesma célula da fileira, cada um com o próprio cartão (Gui, 6/12)
+        const dupla = /<li class="acervo__dupla"[^>]*>([\s\S]*?)<\/li>/.exec(html)?.[1] ?? '';
+        expect(dupla).toMatch(/href="#acessos" data-abrir-cartao="acessos"[\s\S]*href="#ja-entraram" data-abrir-cartao="ja-entraram"/);
+        expect(html.match(/<li class="acervo__dupla"/g)).toHaveLength(1);
         for (const email of EMAILS) expect(html).not.toContain(email);
         expect(html).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.-]+/);
       } finally {

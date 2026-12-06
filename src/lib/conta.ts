@@ -245,13 +245,23 @@ export function pendenciasDaAdministracao(s: Pick<SituacaoDaAdministracao, 'cart
   if (s.espaco?.passouDoAviso) lista.push({ tipo: 'espaco', texto: 'As fotos e os áudios estão perto do limite do plano gratuito.', titulo: 'Fotos e áudios', situacao: perto, acao: 'Ver o espaço' });
   // O segredo ACESSOS que não lê tranca todo mundo; um id sem ninguém no acervo tranca a pessoa dele (D1, 6/12/2026)
   if (acessosPedemAtencao(s.acessos)) {
+    // O e-mail repetido com outras maiúsculas também pede ação: só a última linha dele vale (revisão MEM-69)
     const ilegivel = s.acessos!.estado === 'ilegivel';
     const n = s.acessos!.idsQueNaoExistem.length;
+    const r = s.acessos!.emailsRepetidos;
+    const textos = [
+      ...(n === 0 ? [] : [n === 1 ? 'Um id do segredo ACESSOS não existe no acervo.' : `${n} ids do segredo ACESSOS não existem no acervo.`]),
+      ...(r === 0 ? [] : [r === 1 ? 'Um e-mail aparece duas vezes no segredo ACESSOS.' : `${r} e-mails aparecem repetidos no segredo ACESSOS.`]),
+    ];
+    const situacoes = [
+      ...(n === 0 ? [] : [n === 1 ? 'Um id sem ninguém no acervo' : `${n} ids sem ninguém no acervo`]),
+      ...(r === 0 ? [] : [r === 1 ? 'Um e-mail repetido' : `${r} e-mails repetidos`]),
+    ];
     lista.push({
       tipo: 'acessos',
-      texto: ilegivel ? 'O segredo ACESSOS não lê: com ele assim, ninguém entra na produção.' : n === 1 ? 'Um id do segredo ACESSOS não existe no acervo.' : `${n} ids do segredo ACESSOS não existem no acervo.`,
+      texto: ilegivel ? 'O segredo ACESSOS não lê: com ele assim, ninguém entra na produção.' : textos.join(' '),
       titulo: 'Acessos',
-      situacao: ilegivel ? 'O segredo ACESSOS não lê' : n === 1 ? 'Um id sem ninguém no acervo' : `${n} ids sem ninguém no acervo`,
+      situacao: ilegivel ? 'O segredo ACESSOS não lê' : situacoes.join(' · '),
       acao: 'Conferir os acessos',
       href: '#acessos',
     });

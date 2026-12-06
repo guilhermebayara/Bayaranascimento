@@ -70,6 +70,16 @@
   border-radius: 50%;
   background: var(--alerta);
 }
+/* A célula dividida: "Acessos" em cima e "Já entraram" embaixo (Gui, 6/12), cada um com o fio e o link dele, no
+   passo menor do número. O vão entre os dois é o de dentro de um grupo, menor que o vão entre as linhas da fileira */
+.acervo__dupla {
+  display: grid;
+  align-content: start;
+  gap: var(--e-4);
+}
+.acervo__dupla .acervo__numero {
+  height: auto;
+}
 /* "Já entraram" com todos dentro não chama atenção: o fio e o número na tinta suave */
 .acervo__numero--quieto {
   border-top-color: var(--fio);

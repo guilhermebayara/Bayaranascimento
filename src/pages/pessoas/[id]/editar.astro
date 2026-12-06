@@ -275,8 +275,11 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
     {!recemCadastrada && (
       <p>
         <a href={`/pessoas/${pessoa.id}`}>Voltar para a página</a>
-        {/* O histórico da ficha e dos laços (onda 2), para quem pode mexer em alguma das duas coisas */}
-        {(podeFicha || podeLacos) && (
+        {/* O histórico da ficha e dos laços (onda 2), para quem pode mexer em alguma das duas coisas. A mesma
+            conta de historico.astro (podeMexerEmLaco com a pessoa), e não a porta do cadastro (podeLacos): quem
+            cadastrou uma pessoa sem família que depois passa a acessar o site não vê o link de um 404
+            (revisão MEM-69, defeito 2) */}
+        {(podeFicha || podeMexerEmLaco(usuario, [pessoa]).ok) && (
           <>
             {' · '}
             <a href={`/pessoas/${pessoa.id}/historico`}>Ver o histórico</a>
@@ -904,7 +907,9 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                 {pelaArvore(l) && (
                   <p class="dica">O caminho completo já está cadastrado: pela árvore, {nome(l.b)} é {pelaArvore(l)} de {nome(l.a)}. Este atalho não é mais preciso.</p>
                 )}
-                {pelaArvore(l) && podeLacos ? (
+                {/* A troca pelo caminho completo segue a rota (resumido-remover, em api/lacos.ts): quem administra,
+                    quem cadastrou o atalho ou quem pode mexer nos laços das duas pontas (revisão MEM-69, defeito 2) */}
+                {pelaArvore(l) && (podeRemoverResumido(l) || podeNoLaco(l.a === pessoa.id ? l.b : l.a)) ? (
                   <form method="post" action="/api/lacos" class="acoes">
                     <input type="hidden" name="volta" value={voltaDo(g.id)} />
                     <input type="hidden" name="id" value={l.id} />

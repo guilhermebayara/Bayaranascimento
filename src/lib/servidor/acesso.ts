@@ -4,7 +4,7 @@
 // algum caminho que não passe pelo login.
 import { env } from 'cloudflare:workers';
 import { ambiente } from './ambiente';
-import { conferirAcessos, lerSegredoDeAcessos, type ConferenciaDosAcessos, type LeituraDosAcessos } from '../acessos';
+import { conferenciaSemContas, conferirAcessos, lerSegredoDeAcessos, type ConferenciaDosAcessos, type LeituraDosAcessos } from '../acessos';
 import type { Usuario } from './permissoes';
 import { listarIntegrantes } from './repositorio';
 
@@ -115,7 +115,7 @@ export function confereAcessos(): boolean {
 
 /** A conferência do segredo ACESSOS, para a linha "Acessos" de Cuidar do acervo: contas e ids, nunca e-mails. */
 export async function conferenciaDosAcessos(): Promise<ConferenciaDosAcessos> {
-  if (!confereAcessos()) return { estado: 'fora', emails: 0, ligados: 0, idsQueNaoExistem: [] };
+  if (!confereAcessos()) return conferenciaSemContas('fora');
   const existem = new Set((await listarIntegrantes()).map((i) => i.id));
   return conferirAcessos(lerSegredo(), (id) => existem.has(id));
 }

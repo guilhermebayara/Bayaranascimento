@@ -31,7 +31,7 @@ import {
   type NumeroDoAcervo,
 } from '../../lib/conta';
 import { LIMITE_DO_PLANO, emMegabytes } from '../../lib/tamanho-do-banco';
-import { fraseDosAcessos, numeroDosAcessos } from '../../lib/acessos';
+import { conferenciaSemContas, fraseDosAcessos, numeroDosAcessos } from '../../lib/acessos';
 import { comArtigo, juntarNomes } from '../../lib/servidor/conteudo';
 import { montarAdministracao } from '../../lib/servidor/conta';
 import { listarIntegrantes } from '../../lib/servidor/repositorio';
@@ -58,14 +58,19 @@ const numeroDoBanco: NumeroDoAcervo = adm.banco
   : { valor: 'Sem medida', linha: adm.espaco ? `Fotos e áudios em ${adm.espaco.porcento}%` : 'O banco não disse o tamanho', alerta: Boolean(adm.espaco?.emAviso) };
 const entrou = numeroDeQuemEntrou(jaEntraram);
 // A conferência do segredo ACESSOS: contas e ids, nunca e-mails
-const acessos = situacao.acessos ?? { estado: 'fora' as const, emails: 0, ligados: 0, idsQueNaoExistem: [] };
-const numeros: (NumeroDoAcervo & { rotulo: string; href: string; cartao?: string; quieto?: boolean })[] = [
+const acessos = situacao.acessos ?? conferenciaSemContas('fora');
+type NumeroDaFileira = NumeroDoAcervo & { rotulo: string; href: string; cartao?: string; quieto?: boolean; junto?: boolean };
+const numeros: NumeroDaFileira[] = [
   { rotulo: 'Pede sua atenção', href: '#pede-sua-atencao', ...numeroDasPendencias(pendencias) },
   { rotulo: 'Banco', href: `#${ESPACO}`, ...numeroDoBanco },
   { rotulo: 'Cópia mensal', href: `#${ESPACO}`, ...numeroDaCopiaMensal(situacao.copiaMensal, adm.hoje) },
   { rotulo: 'Acessos', href: '#acessos', cartao: 'acessos', ...numeroDosAcessos(acessos) },
-  ...(entrou.valor === '0 de 0' ? [] : [{ rotulo: 'Já entraram', href: '#ja-entraram', cartao: 'ja-entraram', quieto: entrou.todos, ...entrou }]),
+  ...(entrou.valor === '0 de 0' ? [] : [{ rotulo: 'Já entraram', href: '#ja-entraram', cartao: 'ja-entraram', quieto: entrou.todos, junto: true, ...entrou }]),
 ];
+// "Acessos" e "Já entraram" dividem uma célula (Gui, 6/12/2026, revisão da MEM-68): com cinco números, "Já entraram"
+// ficava sozinho numa linha, no celular e no computador. O número com `junto` entra na célula do anterior, e cada
+// um continua com o próprio link e o próprio cartão
+const celulas = numeros.reduce<NumeroDaFileira[][]>((lista, n) => (n.junto && lista.length > 0 ? [...lista.slice(0, -1), [...lista[lista.length - 1]!, n]] : [...lista, [n]]), []);
 const comAcesso = jaEntraram.entraram.length + jaEntraram.faltam.length;
 ---
 
@@ -79,13 +84,15 @@ const comAcesso = jaEntraram.entraram.length + jaEntraram.faltam.length;
     {/* Os números no alto, como um painel: cada um leva ao que resume */}
     <ul class="acervo__numeros" aria-label="O acervo em números">
       {
-        numeros.map((n) => (
-          <li>
-            <a class:list={['acervo__numero', { 'acervo__numero--alerta': n.alerta, 'acervo__numero--quieto': n.quieto }]} href={n.href} data-abrir-cartao={n.cartao}>
-              <span class="rotulo acervo__numero-rotulo">{n.rotulo}</span>
-              <span class="acervo__numero-valor serifa t-2">{n.valor}</span>
-              <span class="acervo__numero-linha">{n.linha}</span>
-            </a>
+        celulas.map((celula) => (
+          <li class:list={{ 'acervo__dupla': celula.length > 1 }}>
+            {celula.map((n) => (
+              <a class:list={['acervo__numero', { 'acervo__numero--alerta': n.alerta, 'acervo__numero--quieto': n.quieto }]} href={n.href} data-abrir-cartao={n.cartao}>
+                <span class="rotulo acervo__numero-rotulo">{n.rotulo}</span>
+                <span class:list={['acervo__numero-valor serifa', celula.length > 1 ? 't-3' : 't-2']}>{n.valor}</span>
+                <span class="acervo__numero-linha">{n.linha}</span>
+              </a>
+            ))}
           </li>
         ))
       }
