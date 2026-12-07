@@ -82,6 +82,12 @@ describe('os grupos de laço', () => {
     expect(editar).toContain('semEscolha={semEscolhaDo(PERGUNTAS[passo].laco)}');
   });
 
+  it('“Contar o que aconteceu depois”, e não um terceiro “Adicionar”, na pergunta do casal (E15, Gui, 7/12)', () => {
+    const fases = ler('src/components/formularios/FasesDepois.astro');
+    expect(fases).toContain('>Contar o que aconteceu depois</button>');
+    expect(fases + editar).not.toContain('Adicionar o que aconteceu depois');
+  });
+
   it('um "Adicionar" aberto conta como um laço em edição, e "Cancelar" serve aos dois', () => {
     expect(editar).toContain("document.querySelectorAll<HTMLDetailsElement>('[data-editar], [data-adicionar]')");
     expect(editar).toContain("cancelar.closest<HTMLDetailsElement>('[data-editar], [data-adicionar]')");

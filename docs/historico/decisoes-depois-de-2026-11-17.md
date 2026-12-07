@@ -798,5 +798,6 @@ Pedido do Gui no projeto do coordenador, 7/12: construir antes do Natal o que es
 - **E11:** "ninguém" no índice e "ninguém ainda." no grupo vazio (era "nenhum ainda.").
 - **E12:** "Ver o laço" na coluna do nome, também em 390 px.
 - **E14 e E19:** "Ver na árvore" no fim do guiado e o foco na pergunta a cada página. O foco é posto depois do `load`, porque a ida ao `#guia` que o navegador faz ao carregar tirava o foco posto antes.
+- **E15** (Gui, 7/12): "Adicionar o que aconteceu depois" virou "Contar o que aconteceu depois", no guiado, em "Adicionar casal" e em "Editar o casal". Na pergunta do casal, o verbo diferente separa a fase do "Adicionar" do laço.
 - **E16:** já resolvido pela altura da barra na MEM-62 (`--barra-de-acoes`): ao chegar na etapa 2, "Onde foi?" fica abaixo da dobra, e a página rola até o campo sair de baixo da barra.
 - **E17:** `regras/formularios.md` dizia em "Sem recarregar" que publicar levava à memória; vale a confirmação.
