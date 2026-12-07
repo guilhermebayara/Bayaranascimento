@@ -787,6 +787,21 @@ Parte da fase 4 do brief [`briefs/revisao-visual.md`](../briefs/revisao-visual.m
 - **A foto que amplia no lugar.** Aberta por um toque, a foto sai de onde estava, com a inclinação e o corte da foto pequena, e cresce até a foto inteira, enquanto o papel chega em volta; fechando por qualquer caminho, ela volta. Pelo teclado e com movimento reduzido, a galeria aparece pronta. Escolha da sessão, para o Gui rever: as ações da foto aberta em "Nas palavras de" são "Ver a memória “título”" e "Baixar a foto", sem reações, que são da página da memória.
 - **A limpeza.** Os testes das telas saíram do `describe('conceito')`, que ficou só com o que confere que a rota saiu. As capturas do Explorar e da família em `docs/visual/fase-3/` foram refeitas, e a lista de `scripts/capturas.mjs` ganhou "Só as fotos", as animações Revelação e Mesa (o Álbum já era a captura do modo TV), a família com duas marcadas e as duas galerias abertas.
 
+## A espera do QA de UX na edição e no cadastro da pessoa (7/12)
+
+Pedido do Gui no projeto do coordenador, 7/12: construir antes do Natal o que estava em espera e não pede decisão nem conceito. Achados da MEM-66 em [`docs/ux/fluxos.md`](../ux/fluxos.md), "Espera". As regras ficaram em [`regras/integrantes.md`](../regras/integrantes.md) e [`regras/formularios.md`](../regras/formularios.md); testes em `testes/editar-pessoa.test.ts`.
+
+- **E3:** em "Editar o casal", a fase sem data dizia só "1. Casamento"; o período já aparecia quando havia ano. Agora diz "sem data", e quem abre sabe que o ano está faltando, sem tocar em "Mudar". A ordem do cartão (a proximidade no alto) segue a regra de antes.
+- **E5:** a caixa recuada de "Só eu" e "A família toda" virou recuo com fio no celular (escolha da sessão, para o Gui rever).
+- **E6:** Esc fecha o laço em edição e o "Adicionar" aberto, pelo "Cancelar".
+- **E7:** com um nome novo nos pais ou nos filhos, a dica de "Como se referir" diz como o laço sai sem escolha ("pai ou mãe de Vó Bela"). A outra metade da sugestão, o papel com o gênero quando a pessoa escolhe, já acontecia.
+- **E11:** "ninguém" no índice e "ninguém ainda." no grupo vazio (era "nenhum ainda.").
+- **E12:** "Ver o laço" na coluna do nome, também em 390 px.
+- **E14 e E19:** "Ver na árvore" no fim do guiado e o foco na pergunta a cada página. O foco é posto depois do `load`, porque a ida ao `#guia` que o navegador faz ao carregar tirava o foco posto antes.
+- **E15** (Gui, 7/12): "Adicionar o que aconteceu depois" virou "Contar o que aconteceu depois", no guiado, em "Adicionar casal" e em "Editar o casal". Na pergunta do casal, o verbo diferente separa a fase do "Adicionar" do laço.
+- **E16:** já resolvido pela altura da barra na MEM-62 (`--barra-de-acoes`): ao chegar na etapa 2, "Onde foi?" fica abaixo da dobra, e a página rola até o campo sair de baixo da barra.
+- **E17:** `regras/formularios.md` dizia em "Sem recarregar" que publicar levava à memória; vale a confirmação.
+
 ## O esmaecimento só no modo TV (7/12)
 
 Da espera da QA de 7/12 ([relatório](qa/2026-12-07-qa-natal.md)): o `@view-transition` de `telas/explorar.css`, que o comentário dizia ser só para o modo TV, valia em toda página que carrega o arquivo, e a troca entre o Explorar, a pessoa, os capítulos e os temas também esmaecia. A troca de página só esmaece quando as duas pedem, e a regra precisa continuar nessas páginas, porque é delas que se entra no modo TV. Então a página que sai confere o destino no evento `pageswap` e desliga o esmaecimento quando nenhuma das duas é o modo TV (`src/lib/cliente/esmaecer.ts`, ligado em `Visual.astro`; teste em `testes/esmaecer.test.ts`). Conferido no Chromium local: antes, as três trocas esmaeciam; depois, só a entrada no modo TV.

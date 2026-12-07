@@ -169,6 +169,8 @@ const contaDaPergunta = guiado && numeroDaPergunta > 0 && PASSOS.length > 1 ? `p
 // Cada pergunta do guiado pode ficar em branco, e quem diz isso é a própria pergunta, numa linha curta,
 // como nas etapas opcionais da nova memória e do capítulo (resposta 2A do Gui à crítica dos formulários,
 // 30/11/2026). O botão de seguir diz sempre "Continuar".
+// Como o laço com alguém cadastrado pelo nome sai sem "Ela" nem "Ele" (E7 da QA de UX): a dica de "Como se referir" mostra
+const semEscolhaDo = (laco: string) => (pessoa.tipo === 'bicho' ? undefined : laco === 'filho-de' ? `pai ou mãe de ${chamar}` : laco === 'pai-de' ? `filho ou filha de ${chamar}` : undefined);
 const PERGUNTAS: Record<string, { titulo: string; opcional: string; dica: string; laco: string; rotulo: string }> = {
   pais: {
     titulo: pessoa.tipo === 'bicho' ? `Quem é a família de ${chamar}?` : `Quem são os pais de ${chamar}?`,
@@ -396,7 +398,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
             <span>ou alguém que ainda não está no acervo</span>
             <input type="text" name="nomeNovo" maxlength="80" autocomplete="off" placeholder="Escreva o nome" />
           </label>
-          <ComoSeReferir id="rotulo-tratamento-novo-guia" />
+          <ComoSeReferir id="rotulo-tratamento-novo-guia" semEscolha={semEscolhaDo(PERGUNTAS[passo].laco)} />
           </>)}
           {passo === 'coracao' ? (
             <>
@@ -488,6 +490,10 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
         )}
         <p class="acoes">
           <a class="botao" href={`/pessoas/${pessoa.id}`}>Ver a página de {chamar}</a>
+          {/* Como a pessoa nova chega à árvore (E14 da QA de UX): só com pai, mãe, casal ou filho, como na página dela */}
+          {(['pais', 'casal', 'filhos'] as const).some((p) => jaNoPasso(p).length > 0) && (
+            <a class="botao botao--leve" href={`/arvore?centro=${pessoa.id}`}>Ver na árvore</a>
+          )}
           {/* Aqui o link diz o que a pessoa vem fazer: adicionar um laço (P112) */}
           <a class="botao botao--leve" href={`/pessoas/${pessoa.id}/editar?novo=1&passo=outro`}>{temLacos ? 'Adicionar outro laço' : 'Adicionar um laço'}</a>
           <a class="botao botao--leve" href="/pessoas/nova">Cadastrar outra pessoa</a>
@@ -580,7 +586,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
       <section class:list={['grupo-de-lacos', { 'grupo-de-lacos--vazio': g.quantos === 0 }]} id={`grupo-${g.id}`} aria-labelledby={`titulo-grupo-${g.id}`}>
         <header class="grupo-de-lacos__titulo">
           <h3 id={`titulo-grupo-${g.id}`}>{g.titulo}</h3>
-          {g.quantos > 0 ? <span class="ficha suave">{conta(g)}</span> : <span class="suave grupo-de-lacos__nenhum">nenhum ainda.</span>}
+          {g.quantos > 0 ? <span class="ficha suave">{conta(g)}</span> : <span class="suave grupo-de-lacos__nenhum">ninguém ainda.</span>}
         </header>
         {recadoEm?.no === g.id && <RecadoNoLugar {...recadoEm} />}
         {g.id === 'outros' && (
@@ -672,7 +678,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                           <details class="fase">
                             <summary>
                               <span class="fase__nome">
-                                <span class="fase__texto">{n + 1}. {FASES[fase.tipo]}{periodos[n] && `, ${periodos[n]}`}</span>
+                                <span class="fase__texto">{n + 1}. {FASES[fase.tipo]}{periodos[n] ? `, ${periodos[n]}` : <span class="suave">, sem data</span>}</span>
                                 {/* Só aparece com "Remover esta fase" marcada, para a marca não sumir da vista (P120) */}
                                 {c.casal.fases.length > 1 && <small class="fase__sai">será removida ao salvar</small>}
                               </span>
@@ -1059,7 +1065,7 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
                     </label>
                   </div>
                   {g.novo.laco === 'coracao' && <p class="dica">Procure pelo nome. Quem ainda não está no acervo é cadastrado na hora.</p>}
-                  <ComoSeReferir id={`rotulo-tratamento-novo-${g.id}`} />
+                  <ComoSeReferir id={`rotulo-tratamento-novo-${g.id}`} semEscolha={semEscolhaDo(g.novo.laco)} />
                 </div>
 
                 {(g.novo.laco === 'filho-de' || g.novo.laco === 'pai-de') && (
@@ -1202,6 +1208,26 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
   import { LINHA } from '../../../lib/linha-de-estado';
   import { linhaFixa } from '../../../lib/cliente/estado-envios';
 
+  // No cadastro guiado, cada pergunta é uma página nova: o foco vai para a pergunta, como nas etapas da memória
+  // nova, e não recomeça no topo. O recado do que acabou de acontecer ("Laço adicionado...") é lido junto, pela
+  // descrição do título (E19 da QA de UX). Sem rolar: a página já para em #guia
+  // Depois do load: a ida ao #guia, que o navegador faz ao carregar, tirava o foco posto antes dela
+  const guia = document.querySelector<HTMLElement>('section.guia#guia');
+  const pergunta = guia?.querySelector<HTMLElement>(':scope > h2');
+  if (pergunta) {
+    const recado = guia!.querySelector<HTMLElement>(':scope > .recado');
+    if (recado) {
+      recado.id ||= 'recado-do-guia';
+      pergunta.setAttribute('aria-describedby', recado.id);
+    }
+    pergunta.tabIndex = -1;
+    const focarPergunta = () => {
+      if (!document.activeElement || document.activeElement === document.body) pergunta.focus({ preventScroll: true });
+    };
+    if (document.readyState === 'complete') focarPergunta();
+    else addEventListener('load', () => requestAnimationFrame(focarPergunta), { once: true });
+  }
+
   // O slider de proximidade: a faixa acompanha, e na edição dos laços guarda sozinho, no lugar
   ligarProximidades();
 
@@ -1311,6 +1337,20 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
       }
       if (linha) linha.el.hidden = true;
       for (const aberta of edicao.querySelectorAll<HTMLDetailsElement>('details[open]')) aberta.open = false;
+      edicao.open = false;
+      edicao.querySelector('summary')?.focus();
+    });
+  }
+
+  // Esc fecha o laço em edição ou o "Adicionar" aberto, como "Cancelar", e devolve o foco ao botão que o abriu
+  // (E6 da QA de UX). A busca de pessoa e a pergunta de remover tratam o Esc antes e marcam o evento: aí ele
+  // fecha só a lista ou só a pergunta
+  for (const edicao of edicoes) {
+    edicao.addEventListener('keydown', (evento) => {
+      if (evento.key !== 'Escape' || evento.defaultPrevented || !edicao.open) return;
+      evento.preventDefault();
+      const cancelar = [...edicao.querySelectorAll<HTMLButtonElement>('[data-editar-cancelar]')].find((b) => !b.hidden && b.closest('[data-editar], [data-adicionar]') === edicao);
+      if (cancelar) return cancelar.click();
       edicao.open = false;
       edicao.querySelector('summary')?.focus();
     });

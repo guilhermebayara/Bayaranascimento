@@ -13,8 +13,8 @@ const ficha = ler('src/components/FichaDoIntegrante.astro');
 const css = ler('src/visual/telas/formulario.css');
 
 describe('cadastro guiado', () => {
-  // Revisto pelo Gui em 18/11/2026: sai "Já terminou"; o fim é "Adicionar o que aconteceu depois"
-  it('P109: "Como estão hoje?" só oferece o que é estar junto, e o fim fica com "Adicionar o que aconteceu depois"', () => {
+  // Revisto pelo Gui em 18/11/2026: sai "Já terminou"; o fim é "Contar o que aconteceu depois"
+  it('P109: "Como estão hoje?" só oferece o que é estar junto, e o fim fica com "Contar o que aconteceu depois"', () => {
     const guiado = editar.slice(editar.indexOf("passo === 'casal' ? ("), editar.indexOf('<Opcoes nome="qualidade" rotulo="Filiação" opcoes={opcoesDeFiliacao()} valor="biologica" id="rotulo-qualidade-guia"'));
     expect(guiado).toContain('<PrimeiraFase id="guia">');
     expect(guiado).toContain('<FasesDepois id="guia-fase-depois" rotuloDaPrimeira="rotulo-fase-guia" />');

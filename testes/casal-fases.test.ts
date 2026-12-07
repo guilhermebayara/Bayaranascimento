@@ -1,5 +1,5 @@
 // Namoro, ex e amizade: a fase decide, num registro só; as datas das fases com mês e dia; o aniversário de
-// casamento no Início; e "Adicionar o que aconteceu depois" (decisões do Gui, 18/11/2026).
+// casamento no Início; e "Contar o que aconteceu depois" (decisões do Gui, 18/11/2026).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { proximidadePadrao } from '../src/lib/circulo';
@@ -249,11 +249,11 @@ describe('o formulário do casal', () => {
   const editar = ler('src/pages/pessoas/[id]/editar.astro');
   const depois = ler('src/components/formularios/FasesDepois.astro');
   const primeira = ler('src/components/formularios/PrimeiraFase.astro');
-  it('"Adicionar o que aconteceu depois" é a ação no cadastro guiado, em "Adicionar casal" e em "Editar o casal"', () => {
+  it('"Contar o que aconteceu depois" é a ação no cadastro guiado, em "Adicionar casal" e em "Editar o casal"', () => {
     expect(editar).toContain('<FasesDepois id="guia-fase-depois" rotuloDaPrimeira="rotulo-fase-guia" />');
     expect(editar).toContain('<FasesDepois id={`fase-depois-${g.id}`} rotuloDaPrimeira="rotulo-fase-novo" />');
     expect(editar).toContain('<FasesDepois id={`fase-depois-${c.casal.id}`} numerada={c.casal.fases.length} />');
-    expect(depois).toContain('data-mais-uma-fase hidden>Adicionar o que aconteceu depois</button>');
+    expect(depois).toContain('data-mais-uma-fase hidden>Contar o que aconteceu depois</button>');
     expect(depois).toContain('data-tirar-fase hidden>Tirar esta linha</button>');
     // A data de cada linha é a de sempre, com mês e dia
     expect(depois).toContain('<CampoData prefixo={inicio(n)}');

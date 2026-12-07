@@ -403,11 +403,11 @@ describe('cadastro de laços depois da sessão H', () => {
     expect(css).toMatch(/\.reconhece__troca \{[^}]*background: var\(--papel-recuo\);/);
   });
   it('a história inteira do casal já no cadastro, guiado e completo, e "O que aconteceu depois?" como título pequeno', () => {
-    // Revisto pelo Gui em 18/11/2026: "Adicionar o que aconteceu depois" é uma ação, no cadastro e na edição
+    // Revisto pelo Gui em 18/11/2026: "Contar o que aconteceu depois" é uma ação, no cadastro e na edição
     expect(editar.match(/<FasesDepois /g)?.length).toBe(3);
     const fases = fonte('src/components/formularios/FasesDepois.astro');
     expect(fases).toContain("numerada === undefined ? 'faseTipo'");
-    expect(fases).toContain('>Adicionar o que aconteceu depois</button>');
+    expect(fases).toContain('>Contar o que aconteceu depois</button>');
     expect(css).toMatch(/\.fases-depois__linha > legend \{[^}]*font-family: var\(--mono\);/);
   });
 });
