@@ -1,6 +1,8 @@
 // "Editar memória" no navegador (MEM-43, Gui, 2/12/2026): a ordem das fotos mudada só pelo teclado e salva num pedido
-// só, e, com o mouse, o "Salvar" preso embaixo da tela sem cobrir o campo com foco nem o fim da página. Da revisão
-// MEM-44: o cadastro de pessoa nova pela tela de editar e a lista travada, que não se arrasta.
+// só, e a barra de ações presa embaixo da janela (MEM-50, parte 2) sem cobrir o campo com foco nem o fim da página.
+// Da revisão MEM-44: o cadastro de pessoa nova pela tela de editar e a lista travada, que não se arrasta.
+// A barra própria da MEM-43 ([data-barra-do-salvar]) saiu na MEM-50; o arquivo seguiu esperando por ela até a QA
+// de 7/12, quando passou a esperar a barra de ações (.editar__barra, que o script mostra, e .barra-de-acoes).
 //
 // Precisa do servidor local no ar e do Playwright instalado na máquina:
 //   npm run dev -- --port 4400
@@ -59,6 +61,9 @@ describe.skipIf(!B)('"Editar memória" no navegador (MEM-43)', () => {
     return { id: (await r.json()).id as string, fotos };
   }
 
+  /** A barra de ações aparece quando o script da página está ligado (data-espera-o-script) */
+  const BARRA_PRONTA = '.editar__barra:not([hidden]) .barra-de-acoes';
+
   const ordemNaTela = async (p: any) => (await p.locator('[data-fotos-da-memoria] [data-foto]').evaluateAll((li: HTMLElement[]) => li.map((l) => Number(l.dataset.fotoId)))) as number[];
 
   it('só pelo teclado, as fotos mudam de ordem e de principal, e "Salvar" grava tudo num pedido', async () => {
@@ -66,7 +71,7 @@ describe.skipIf(!B)('"Editar memória" no navegador (MEM-43)', () => {
     const { id, fotos } = await memoriaComTresFotos(ctx, `Editar navegador: ordem ${serie}`);
     const p = await ctx.newPage();
     await p.goto(`${B}/memorias/${id}/editar`);
-    await p.locator('[data-barra-do-salvar]:not([hidden])').waitFor();
+    await p.locator(BARRA_PRONTA).waitFor();
     expect(await ordemNaTela(p)).toEqual(fotos);
 
     // A primeira abre a memória e fica no alto: ela não tem "Subir" nem "Descer"
@@ -109,20 +114,20 @@ describe.skipIf(!B)('"Editar memória" no navegador (MEM-43)', () => {
     expect(await reaberta.locator(`[data-foto-id="${fotos[1]}"] [data-principal]`).isChecked()).toBe(true);
   }, 120_000);
 
-  it('com o mouse, o "Salvar" preso embaixo nunca cobre o campo com foco nem o fim da página', async () => {
+  it('com o mouse, a barra de ações presa embaixo nunca cobre o campo com foco nem o fim da página', async () => {
     const ctx = await comoNoComputador('gui');
     const { id } = await memoriaComTresFotos(ctx, `Editar navegador: barra ${serie}`);
     const p = await ctx.newPage();
     await p.goto(`${B}/memorias/${id}/editar`);
-    const barra = p.locator('[data-barra-do-salvar]');
-    await p.locator('[data-barra-do-salvar]:not([hidden])').waitFor();
-    expect(await barra.evaluate((b: HTMLElement) => getComputedStyle(b).position)).toBe('sticky');
+    const barra = p.locator('.barra-de-acoes');
+    await p.locator(BARRA_PRONTA).waitFor();
+    expect(await barra.evaluate((b: HTMLElement) => getComputedStyle(b).position)).toBe('fixed');
     // Tab por todos os campos, do título até "Salvar": nenhum fica atrás da barra
     await p.locator('input[name="titulo"]').focus();
     for (let i = 0; i < 200; i++) {
       const foco = await p.evaluate(() => {
         const el = document.activeElement as HTMLElement;
-        const b = document.querySelector<HTMLElement>('[data-barra-do-salvar]')!;
+        const b = document.querySelector<HTMLElement>('.barra-de-acoes')!;
         const r = el.getBoundingClientRect();
         return { dentro: b.contains(el), baixo: r.bottom, topoDaBarra: b.getBoundingClientRect().top, salvar: el.matches('[data-salvar]'), visivel: r.height > 0 };
       });
@@ -131,11 +136,11 @@ describe.skipIf(!B)('"Editar memória" no navegador (MEM-43)', () => {
       await p.keyboard.press('Tab');
     }
     expect(await p.evaluate(() => (document.activeElement as HTMLElement).matches('[data-salvar]'))).toBe(true);
-    // No fim da página, a barra volta ao lugar dela, depois de "Quem pode ver?", e não cobre nada
+    // No fim da página, "Quem pode ver?" termina acima da barra: ela não cobre nada
     await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const fim = await p.evaluate(() => {
       const ultimo = document.querySelector<HTMLElement>('#quem-pode-ver')!.getBoundingClientRect();
-      return { ultimoBaixo: ultimo.bottom, topoDaBarra: document.querySelector<HTMLElement>('[data-barra-do-salvar]')!.getBoundingClientRect().top };
+      return { ultimoBaixo: ultimo.bottom, topoDaBarra: document.querySelector<HTMLElement>('.barra-de-acoes')!.getBoundingClientRect().top };
     });
     expect(fim.ultimoBaixo).toBeLessThanOrEqual(fim.topoDaBarra + 1);
   }, 120_000);
@@ -146,7 +151,7 @@ describe.skipIf(!B)('"Editar memória" no navegador (MEM-43)', () => {
     const { id } = await memoriaComTresFotos(ctx, `Editar navegador: pessoa nova ${serie}`);
     const p = await ctx.newPage();
     await p.goto(`${B}/memorias/${id}/editar`);
-    await p.locator('[data-barra-do-salvar]:not([hidden])').waitFor();
+    await p.locator(BARRA_PRONTA).waitFor();
     await p.locator('[data-adicionar-pessoa]').click();
     const linha = p.locator('[data-nova-pessoa]');
     expect(await linha.count()).toBe(1);
@@ -176,7 +181,7 @@ describe.skipIf(!B)('"Editar memória" no navegador (MEM-43)', () => {
     const magno = await comoNoComputador('lucas-magno');
     const p = await magno.newPage();
     await p.goto(`${B}/memorias/${id}/editar`);
-    await p.locator('[data-barra-do-salvar]:not([hidden])').waitFor();
+    await p.locator(BARRA_PRONTA).waitFor();
     expect(await p.locator('[data-fotos-da-memoria]').getAttribute('data-travadas')).toBe('');
     // Arrasta a terceira foto para cima da segunda, pelo meio da foto (as duas na tela, para o mouse alcançar)
     await p.locator(`[data-foto-id="${fotos[1]}"]`).evaluate((li: HTMLElement) => li.scrollIntoView({ block: 'start' }));
