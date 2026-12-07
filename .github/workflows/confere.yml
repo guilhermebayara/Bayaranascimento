@@ -1,4 +1,4 @@
-# O GitHub roda a gestalt e as interações no navegador, no PR para a main e por disparo manual.
+# O GitHub roda a gestalt e todos os testes de navegador, no PR para a main e por disparo manual.
 # A guarda da produção e os testes já rodam no build do Cloudflare (npm run build chama o prebuild) em
 # todo push: se falharem, nada é publicado e a versão anterior continua no ar. O GitHub não repete esse
 # trabalho. Nos PRs para a homologa, este workflow não dispara.
@@ -31,7 +31,7 @@ jobs:
   # Cloudflare (remoteBindings: false em astro.config.mjs) e o banco e as fotos são os locais.
   gestalt:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,7 +61,14 @@ jobs:
           npm run fotos-de-exemplo -- http://localhost:4321
       - name: Gestalt em 390 e 1280 px
         run: npm run gestalt
-      - name: Interações no navegador
+      # Todos os testes de navegador (testes/*-navegador.test.ts), um arquivo de cada vez: vários gravam no
+      # mesmo banco local, e em paralelo um mudaria o que o outro confere. Cada arquivo é pulado sem a sua
+      # variável; aqui todas apontam para o mesmo servidor, para nenhum envelhecer sem aviso (QA de 7/12).
+      - name: Testes de navegador
         env:
           INTERACOES_SERVIDOR: http://localhost:4321
-        run: npx vitest run testes/interacoes-navegador.test.ts
+          FORMULARIOS_SERVIDOR: http://localhost:4321
+          SALA_SERVIDOR: http://localhost:4321
+          MEM63_SERVIDOR: http://localhost:4321
+          Z2_SERVIDOR: http://localhost:4321
+        run: npx vitest run --no-file-parallelism testes/*-navegador.test.ts
