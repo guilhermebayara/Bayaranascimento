@@ -121,6 +121,7 @@ Regra: a rolagem é sempre a do aparelho, e nenhum efeito quebra um padrão de n
 Entram:
 
 - o cartão que aparece com um esmaecer curto;
+- a página que esmaece ao entrar e ao sair do modo TV, e só aí: entre o Explorar, a pessoa, os capítulos e os temas, a troca é a de sempre (`@view-transition` em `telas/explorar.css` e `src/lib/cliente/esmaecer.ts`; QA de 7/12);
 - a sanfona que abre empurrando o conteúdo;
 - a foto que amplia ao toque e fecha ao tocar fora: ela cresce do lugar onde estava até a ampliação, e volta para lá ao fechar (a peça Galeria);
 - o item da barra de décadas que acende;

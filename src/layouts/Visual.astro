@@ -421,6 +421,10 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
           import { ligarFolhaDeBusca } from '../lib/cliente/busca';
           import { ligarCartoes } from '../lib/cliente/cartoes';
           import { ligarLinksQueEsperam, ligarRede } from '../lib/cliente/estado';
+          import { ligarEsmaecimentoDaTv } from '../lib/cliente/esmaecer';
+          // O esmaecimento entre páginas, só ao entrar no modo TV (src/lib/cliente/esmaecer.ts). No modo TV, que não
+          // carrega este script, a saída esmaece sempre, como deve
+          ligarEsmaecimentoDaTv();
           // A rede da página: o aviso no alto quando o aparelho cai, e o que é leve espera a rede voltar
           ligarRede();
           // O link que demora a abrir a página nova ("Me mostre outra", data-espera)
