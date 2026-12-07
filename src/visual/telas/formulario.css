@@ -2089,7 +2089,8 @@
   display: grid;
   gap: 0.1em;
 }
-.pagina-de-formulario .grupo-de-lacos .laco > :is(.fases, .dica, form.acoes),
+/* "Ver o laço" também, na coluna do nome, e não embaixo do retrato (E12 da QA de UX) */
+.pagina-de-formulario .grupo-de-lacos .laco > :is(.fases, .dica, form.acoes, .laco__ver),
 .pagina-de-formulario .grupo-de-lacos .laco--casal > .editar > summary {
   margin-left: calc(3rem + var(--e-4));
 }
@@ -2670,10 +2671,20 @@
 .pagina-de-formulario .reconhece__frase [hidden] {
   display: none;
 }
+/* No celular, a caixa vira um recuo com o fio à esquerda: no "Adicionar" aberto ela era a terceira caixa
+   seguida (o cartão do grupo, o do "Adicionar" e ela), apertava os campos e cortava o exemplo do nome do
+   laço (E5 da QA de UX). O conteúdo que troca continua recuado e à vista; a caixa volta a partir de 40rem */
 .pagina-de-formulario .reconhece__troca {
-  padding: var(--e-4) var(--e-5) var(--e-5);
-  border-radius: var(--raio-bloco);
-  background: var(--papel-recuo);
+  padding: var(--e-2) 0 var(--e-2) var(--e-4);
+  border-left: var(--traco) solid var(--fio);
+}
+@media (min-width: 40rem) {
+  .pagina-de-formulario .reconhece__troca {
+    padding: var(--e-4) var(--e-5) var(--e-5);
+    border-left: 0;
+    border-radius: var(--raio-bloco);
+    background: var(--papel-recuo);
+  }
 }
 .pagina-de-formulario .reconhece__painel {
   display: grid;

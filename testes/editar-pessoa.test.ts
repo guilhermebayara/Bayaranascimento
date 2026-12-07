@@ -55,10 +55,31 @@ describe('os grupos de laço', () => {
     expect(doCoracao).toMatch(/^[^]*?nome="reconhece"[^]*?valor: 'familia', texto: 'A família toda'/);
   });
 
-  it('o grupo vazio é uma linha só, com "nenhum ainda." e "Adicionar"', () => {
-    expect(editar).toContain('nenhum ainda.');
+  it('o grupo vazio é uma linha só, com "ninguém ainda." e "Adicionar"', () => {
+    // Uma forma só para o vazio, no índice ("ninguém") e no grupo (E11 da QA de UX)
+    expect(editar).toContain('ninguém ainda.');
+    expect(editar).not.toContain('nenhum ainda');
     expect(editar).toContain('{g.quantos === 0 ? <>Adicionar<span class="so-leitor"> {g.novo.resto}</span></> : g.novo.rotulo}');
     expect(css).toMatch(/\.grupo-de-lacos--vazio > \.adicionar > summary \{\s*position: absolute;/);
+  });
+
+  it('Esc fecha o laço em edição e o “Adicionar” aberto, pelo “Cancelar”, sem passar à frente da busca nem da pergunta de remover (E6)', () => {
+    const esc = editar.slice(editar.indexOf('// Esc fecha o laço em edição'));
+    expect(esc).toContain("evento.key !== 'Escape' || evento.defaultPrevented || !edicao.open");
+    expect(esc).toContain('cancelar.click()');
+  });
+
+  it('a fase sem data diz “sem data” no editor do casal (E3), e “Ver o laço” fica na coluna do nome (E12)', () => {
+    expect(editar).toContain('<span class="suave">, sem data</span>');
+    expect(css).toContain('.grupo-de-lacos .laco > :is(.fases, .dica, form.acoes, .laco__ver)');
+  });
+
+  it('sem “Ela” nem “Ele”, a dica de “Como se referir” mostra como o laço vai sair (E7)', () => {
+    const referir = ler('src/components/ComoSeReferir.astro');
+    expect(referir).toContain('`Sem escolher, o site escreve “${semEscolha}”.`');
+    expect(editar).toContain("laco === 'filho-de' ? `pai ou mãe de ${chamar}` : laco === 'pai-de' ? `filho ou filha de ${chamar}`");
+    expect(editar).toContain('semEscolha={semEscolhaDo(g.novo.laco)}');
+    expect(editar).toContain('semEscolha={semEscolhaDo(PERGUNTAS[passo].laco)}');
   });
 
   it('um "Adicionar" aberto conta como um laço em edição, e "Cancelar" serve aos dois', () => {
