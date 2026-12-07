@@ -778,6 +778,10 @@ Achado da MEM-41 (2/12), que esperava a decisão do Gui em "Em aberto" de `decis
 - **O inventário:** dos 31 arquivos com formulário sem `data-no-lugar`, só o histórico da pessoa grava e deixa a pessoa onde estava. Ele passou para o lugar, com o formulário que fica (`data-fica`). O resto leva a outra página, é formulário de trabalho, é da administração ou não grava (as buscas do círculo e da árvore filtram na própria página). A lista está em "Sem recarregar", em [`regras/formularios.md`](../regras/formularios.md).
 - **Achado no caminho:** "Descartar este rascunho" na página do relato voltava para ela, e ela levava à memória sem o recado: a pessoa chegava sem saber se tinha descartado. A página agora passa o recado adiante (teste em `testes/rascunho-que-ficou.test.ts`).
 
+## Os achados de borda que fazem a tela dizer algo falso (7/12)
+
+O Gui decidiu que, dos achados de borda das revisões MEM-31 a MEM-47, entram antes do Natal só os que fazem a tela dizer algo falso; o resto continua em "Em aberto". Conferida a lista, só um cabe: na MEM-42, a correção de uma memória antiga restrita a duas famílias, de quem hoje é membro de uma só, mostrava "Só a família Fulana" e escondia a lista, um público menor que o gravado. A conta de "Só a família" passou a olhar as famílias que a lista teria (as de quem criou mais as que a memória restrita já tinha), e não só as de quem criou; a tela mostra as duas marcadas, e o que se grava não muda. Os outros ficam: a citação "Uma foto" de uma foto retirada pede um endereço antigo de `?cita=`; a pessoa já contada por outra em "Estou escrevendo por outra pessoa" leva a uma recusa, sem texto falso; o relato só de brancos nas contas (G da MEM-37) pede dado de antes da migração 117; e os demais pedem pedido forjado, duas abas ou corrida.
+
 ## Revisão visual: a foto que amplia no lugar e a limpeza (7/12)
 
 Parte da fase 4 do brief [`briefs/revisao-visual.md`](../briefs/revisao-visual.md), construída a pedido do Gui em 7/12 ("avance o máximo que puder"), sem a frase que acende, que espera o conceito do projeto de chats (decisão do Gui no brief). Branch `tst-revisao-visual`.
@@ -802,6 +806,9 @@ Pedido do Gui no projeto do coordenador, 7/12: construir antes do Natal o que es
 - **E16:** já resolvido pela altura da barra na MEM-62 (`--barra-de-acoes`): ao chegar na etapa 2, "Onde foi?" fica abaixo da dobra, e a página rola até o campo sair de baixo da barra.
 - **E17:** `regras/formularios.md` dizia em "Sem recarregar" que publicar levava à memória; vale a confirmação.
 
-## Os achados de borda que fazem a tela dizer algo falso (7/12)
+## A espera do QA de UX na administração (7/12)
 
-O Gui decidiu que, dos achados de borda das revisões MEM-31 a MEM-47, entram antes do Natal só os que fazem a tela dizer algo falso; o resto continua em "Em aberto". Conferida a lista, só um cabe: na MEM-42, a correção de uma memória antiga restrita a duas famílias, de quem hoje é membro de uma só, mostrava "Só a família Fulana" e escondia a lista, um público menor que o gravado. A conta de "Só a família" passou a olhar as famílias que a lista teria (as de quem criou mais as que a memória restrita já tinha), e não só as de quem criou; a tela mostra as duas marcadas, e o que se grava não muda. Os outros ficam: a citação "Uma foto" de uma foto retirada pede um endereço antigo de `?cita=`; a pessoa já contada por outra em "Estou escrevendo por outra pessoa" leva a uma recusa, sem texto falso; o relato só de brancos nas contas (G da MEM-37) pede dado de antes da migração 117; e os demais pedem pedido forjado, duas abas ou corrida.
+Mesmo pedido da seção anterior. Regras em [`regras/inicio.md`](../regras/inicio.md); testes em `testes/qa-respostas-conta-admin.test.ts` e `testes/pedido-recusado.test.ts`.
+
+- **E13:** "Voltar Fulano à primeira visita" perdia o `?hoje=`, e o "Abrir o acervo" da carta também. Os dois voltam ao Início no mesmo dia simulado. O dia vem de `diaSimuladoDoPedido`, como manda a regra 14 da guarda, e a rota só aceita a raiz ou a raiz com uma data.
+- **E18:** "Ver como fica" abre numa aba nova a prévia do que está nos campos (`/admin/carta/previa`), sem salvar. "Ver a carta salva" foi para a linha da última versão, porque com quatro ações a barra quebrava em três linhas no celular. A resposta P170 (17/11) tirou um "Ver como fica" que mostrava a carta salva; o de agora mostra o que está escrito, e o teste da P170 confere a diferença.
