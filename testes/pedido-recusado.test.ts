@@ -2011,6 +2011,78 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       expect((await mover(gui, { memoria: origem, foto: String(foto), destino })).erro).toBe('A foto não está mais nesta memória.');
       expect(impressao()).toBe(antes);
     });
+
+    it('revisão do Codex no PR 253: o lote recusa sem mudar nada se uma das memórias mudou, saiu ou foi para a lixeira desde a leitura, e o segundo pedido igual não sobe as versões', async () => {
+      const { moverFoto } = await import('../src/lib/servidor/repositorio');
+      const origem = linha<{ id: string }>(
+        `SELECT m.id FROM memorias m JOIN fotos f ON f.memoria_id = m.id AND f.removida_em IS NULL AND f.relato_id IS NULL
+           WHERE m.situacao = 'publicada' AND m.excluida_em IS NULL AND m.criada_por = 'gui' ORDER BY m.id LIMIT 1`,
+      ).id;
+      const foto = fotoSolta(origem)!.id;
+      const destino = deGui([origem]);
+      const lidas = () => [{ id: origem, versao: versaoDe(origem) }, { id: destino, versao: versaoDe(destino) }] as const;
+      const [o, d] = lidas();
+      // Outra edição subiu a versão da origem (a pessoa saiu de "Quem estava", por exemplo): nada muda
+      banco.sqlite.prepare('UPDATE memorias SET versao = versao + 1 WHERE id = ?').run(origem);
+      let antes = impressao();
+      expect(await moverFoto(foto, o, d)).toBe(false);
+      expect(impressao()).toBe(antes);
+      // O destino foi para a lixeira depois da leitura, sem mudar a versão: nada muda
+      const [o2, d2] = lidas();
+      banco.sqlite.prepare(`UPDATE memorias SET excluida_em = datetime('now') WHERE id = ?`).run(destino);
+      try {
+        antes = impressao();
+        expect(await moverFoto(foto, o2, d2)).toBe(false);
+        expect(impressao()).toBe(antes);
+      } finally {
+        banco.sqlite.prepare('UPDATE memorias SET excluida_em = NULL WHERE id = ?').run(destino);
+      }
+      // O destino voltou a rascunho: nada muda
+      banco.sqlite.prepare(`UPDATE memorias SET situacao = 'rascunho' WHERE id = ?`).run(destino);
+      try {
+        antes = impressao();
+        expect(await moverFoto(foto, o2, d2)).toBe(false);
+        expect(impressao()).toBe(antes);
+      } finally {
+        banco.sqlite.prepare(`UPDATE memorias SET situacao = 'publicada' WHERE id = ?`).run(destino);
+      }
+      // Dois pedidos com a mesma leitura para o mesmo destino: o primeiro leva a foto e sobe as versões uma vez;
+      // o segundo não muda nada
+      expect(await moverFoto(foto, o2, d2)).toBe(true);
+      expect([versaoDe(origem), versaoDe(destino)]).toEqual([o2.versao + 1, d2.versao + 1]);
+      antes = impressao();
+      expect(await moverFoto(foto, o2, d2)).toBe(false);
+      expect(impressao()).toBe(antes);
+    });
+
+    it('revisão do Codex no PR 253: a rota recusa a origem que a pessoa não vê, o destino na lixeira e a foto já tirada', async () => {
+      const origem = linha<{ id: string }>(
+        `SELECT m.id FROM memorias m JOIN fotos f ON f.memoria_id = m.id AND f.removida_em IS NULL AND f.relato_id IS NULL
+           WHERE m.situacao = 'publicada' AND m.excluida_em IS NULL AND m.criada_por = 'gui' ORDER BY m.id LIMIT 1`,
+      ).id;
+      const foto = fotoSolta(origem)!.id;
+      const destino = deGui([origem]);
+      const escondida = linha<{ id: string }>(`SELECT id FROM memorias WHERE situacao = 'rascunho' AND criada_por <> 'gui' LIMIT 1`).id;
+      let antes = impressao();
+      expect((await mover(gui, { memoria: escondida, foto: String(foto), destino })).erro).toBe('Memória não encontrada.');
+      expect(impressao()).toBe(antes);
+      banco.sqlite.prepare(`UPDATE memorias SET excluida_em = datetime('now') WHERE id = ?`).run(destino);
+      try {
+        antes = impressao();
+        expect((await mover(gui, { memoria: origem, foto: String(foto), destino })).erro).toBe('Escolha a memória para onde a foto vai.');
+        expect(impressao()).toBe(antes);
+      } finally {
+        banco.sqlite.prepare('UPDATE memorias SET excluida_em = NULL WHERE id = ?').run(destino);
+      }
+      banco.sqlite.prepare(`UPDATE fotos SET removida_em = datetime('now') WHERE id = ?`).run(foto);
+      try {
+        antes = impressao();
+        expect((await mover(gui, { memoria: origem, foto: String(foto), destino })).erro).toBe('A foto não está mais nesta memória.');
+        expect(impressao()).toBe(antes);
+      } finally {
+        banco.sqlite.prepare('UPDATE fotos SET removida_em = NULL WHERE id = ?').run(foto);
+      }
+    });
   });
 
   it('/api/painel: a carta de quem não administra e a carta sem texto são recusadas sem mudar nada; a volta à primeira visita só aceita o Início com o dia simulado (E13)', async () => {
