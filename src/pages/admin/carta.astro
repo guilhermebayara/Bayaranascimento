@@ -40,14 +40,14 @@ const quem = carta ? integrantes.find((i) => i.id === carta.escritaPor) : undefi
       <span>Quem assina</span>
       <input type="text" name="assinatura" maxlength="200" required value={carta?.assinatura ?? 'Gui, Giovanna e Magno'} />
     </label>
-    {carta && <p class="dica">Última versão salva por {quem ? (quem.apelido ?? quem.nome) : carta.escritaPor} em {carta.escritaEm.slice(0, 10).split('-').reverse().join('/')}.</p>}
+    {/* "Ver a carta salva" mora aqui, com a versão de que fala, e a barra fica com "Ver como fica" e "Salvar carta" */}
+    {carta && <p class="dica">Última versão salva por {quem ? (quem.apelido ?? quem.nome) : carta.escritaPor} em {carta.escritaEm.slice(0, 10).split('-').reverse().join('/')}. <a href="/carta">Ver a carta salva</a></p>}
     <BarraDeAcoes>
       <a class="botao botao--leve acoes__saida" href="/admin">Voltar</a>
-      {carta && (
-        <a class="botao botao--leve" href="/carta">
-          Ver a carta salva
-        </a>
-      )}
+      {/* A carta como chega a quem abre, com o que está nos campos, numa aba nova e sem salvar (E18 da QA de UX) */}
+      <button type="submit" class="botao botao--leve" formaction="/admin/carta/previa" formtarget="_blank" formnovalidate>
+        Ver como fica
+      </button>
       <button type="submit" class="botao">Salvar carta</button>
     </BarraDeAcoes>
   </form>

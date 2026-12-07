@@ -802,6 +802,13 @@ Pedido do Gui no projeto do coordenador, 7/12: construir antes do Natal o que es
 - **E16:** já resolvido pela altura da barra na MEM-62 (`--barra-de-acoes`): ao chegar na etapa 2, "Onde foi?" fica abaixo da dobra, e a página rola até o campo sair de baixo da barra.
 - **E17:** `regras/formularios.md` dizia em "Sem recarregar" que publicar levava à memória; vale a confirmação.
 
+## A espera do QA de UX na administração (7/12)
+
+Mesmo pedido da seção anterior. Regras em [`regras/inicio.md`](../regras/inicio.md); testes em `testes/qa-respostas-conta-admin.test.ts` e `testes/pedido-recusado.test.ts`.
+
+- **E13:** "Voltar Fulano à primeira visita" perdia o `?hoje=`, e o "Abrir o acervo" da carta também. Os dois voltam ao Início no mesmo dia simulado. O dia vem de `diaSimuladoDoPedido`, como manda a regra 14 da guarda, e a rota só aceita a raiz ou a raiz com uma data.
+- **E18:** "Ver como fica" abre numa aba nova a prévia do que está nos campos (`/admin/carta/previa`), sem salvar. "Ver a carta salva" foi para a linha da última versão, porque com quatro ações a barra quebrava em três linhas no celular. A resposta P170 (17/11) tirou um "Ver como fica" que mostrava a carta salva; o de agora mostra o que está escrito, e o teste da P170 confere a diferença.
+
 ## Mover foto para outra memória (E9, 7/12)
 
 O Gui decidiu que E9 entra antes do Natal, no lugar recomendado pela QA de UX: "Mover para outra memória" ao lado de "Tirar foto", em "Editar memória", com a foto da conversa fora da primeira versão. Antes, o caminho tinha três telas (baixar, acrescentar na outra memória, tirar da primeira), copiava o arquivo e perdia a legenda. Agora a foto muda de memória numa linha do banco, com a legenda, e vai para o fim da outra memória. Quem move precisa poder corrigir tudo nas duas memórias e poder tirar a foto; o administrador que só corrige os dados de uma delas não move, porque as fotos ficam fora do alcance dele. As versões das duas memórias sobem só quando a foto muda de lugar, para que uma edição aberta antes seja recusada. Como mexe em quem vê a foto, o PR traz o prompt de revisão de outra família em `docs/revisoes/mover-foto.md`.
