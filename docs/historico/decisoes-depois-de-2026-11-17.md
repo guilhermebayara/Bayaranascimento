@@ -772,6 +772,10 @@ Achado da MEM-41 (2/12), que esperava a decisão do Gui em "Em aberto" de `decis
 - Testes em `testes/nucleos-etiqueta.test.ts` e um caso em `testes/pedido-recusado.test.ts`. Prompt da revisão de outra família em [`revisoes/nucleos.md`](../revisoes/nucleos.md).
 - **A revisão de outra família** (Codex, 7/12; relatório e pesos em [`historico/qa/2026-12-07-revisao-nucleos.md`](qa/2026-12-07-revisao-nucleos.md)) achou a leitura partida da memória: a linha e as famílias saíam de duas consultas, e entrar em "Quem estava" ou aceitar uma sugestão com a memória aberta no meio deixava no histórico um público que ela nunca teve. `obterMemoria` passou a conferir a versão no mesmo lote das famílias e a ler de novo se ela mudou.
 
+## O esmaecimento só no modo TV (7/12)
+
+Da espera da QA de 7/12 ([relatório](qa/2026-12-07-qa-natal.md)): o `@view-transition` de `telas/explorar.css`, que o comentário dizia ser só para o modo TV, valia em toda página que carrega o arquivo, e a troca entre o Explorar, a pessoa, os capítulos e os temas também esmaecia. A troca de página só esmaece quando as duas pedem, e a regra precisa continuar nessas páginas, porque é delas que se entra no modo TV. Então a página que sai confere o destino no evento `pageswap` e desliga o esmaecimento quando nenhuma das duas é o modo TV (`src/lib/cliente/esmaecer.ts`, ligado em `Visual.astro`; teste em `testes/esmaecer.test.ts`). Conferido no Chromium local: antes, as três trocas esmaeciam; depois, só a entrada no modo TV.
+
 ## Menos recarregamentos (7/12)
 
 - **Pedido:** o Gui pediu em 18/11 que tudo o que não leva a outra página aconteça no lugar. Brief em [`historico/briefs/recarregamentos.md`](briefs/recarregamentos.md); o Gui decidiu em 7/12 que entram só as telas que a família usa no dia a dia, e a busca ficou fora, pela recomendação do brief.

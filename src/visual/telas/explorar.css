@@ -1384,7 +1384,9 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
   visibility: hidden;
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Ao entrar e sair do modo TV, a página esmaece */
+  /* Ao entrar e sair do modo TV, a página esmaece. A regra vale em toda página que carrega este arquivo
+     (Explorar, pessoa, capítulos e temas), porque é delas que se entra no modo TV; entre duas delas, sem o
+     modo TV, a página que sai desliga o esmaecimento (src/lib/cliente/esmaecer.ts) */
   @view-transition {
     navigation: auto;
   }
