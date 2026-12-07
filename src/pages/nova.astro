@@ -58,8 +58,9 @@ const nucleosDisponiveis = nucleos;
 const nucleosMarcados = memoria?.nucleos ?? [];
 const restritaAntes = memoria?.visibilidade === 'nucleos' ? memoria.nucleos : [];
 const deQuemCriou = new Set([...usuario.nucleos, ...restritaAntes]);
-// "Só a família Fulana": quem criou é de uma família só. O rascunho só abre para quem o criou
-const idDaUnica = usuario.nucleos.length === 1 ? usuario.nucleos[0] : undefined;
+// "Só a família Fulana": quem criou é de uma família só e a memória restrita não tem outra. A memória antiga
+// restrita a duas famílias, de quem hoje é de uma só, mostra a lista com as duas (revisão MEM-42, Gui, 7/12)
+const idDaUnica = deQuemCriou.size === 1 ? [...deQuemCriou][0] : undefined;
 const familiaUnica = idDaUnica ? nucleos.find((n) => n.id === idDaUnica) : undefined;
 // O relato entra aqui enquanto a memória não foi publicada. Depois, cada um edita o seu na própria página.
 // Pode ser o relato da própria pessoa ou o de alguém que não acessa o site, registrado por ela.

@@ -159,6 +159,23 @@ describe.skipIf(!comSqlite)('as famílias da memória', async () => {
     expect(impressao()).toBe(antes);
   });
 
+  it('revisão MEM-42 (borda, Gui, 7/12): a correção da restrita a duas famílias, de quem hoje é de uma só, mostra as duas', async () => {
+    const { lerEdicaoDaMemoria } = await import('../src/lib/servidor/edicao-da-memoria');
+    expect(gui.nucleos).toEqual(['bayara-nascimento']);
+    const criada = await salvar(gui, ficha('MEM-42 Duas famílias na tela', { pessoas: ['gui'], visibilidade: 'nucleos', nucleos: ['bayara-nascimento'] }));
+    const id = criada.corpo.id as string;
+    // Só a família dele: a tela diz "Só a família Bayara Nascimento", sem lista
+    expect((await lerEdicaoDaMemoria(gui, id, tipos))?.familiaUnica?.id).toBe('bayara-nascimento');
+    // A antiga, também da Bracarense: a tela mostra a lista com as duas, e não um público menor que o gravado
+    banco.sqlite.prepare(`INSERT INTO memoria_nucleos (memoria_id, nucleo_id) VALUES (?, 'bracarense')`).run(id);
+    const edicao = await lerEdicaoDaMemoria(gui, id, tipos);
+    expect(edicao?.familiaUnica).toBeUndefined();
+    expect(edicao?.memoria.nucleos).toEqual(['bayara-nascimento', 'bracarense']);
+    // O rascunho e a memória nova usam a mesma conta
+    const nova = (await import('node:fs')).readFileSync(new URL('../src/pages/nova.astro', import.meta.url), 'utf8');
+    expect(nova).toContain('const idDaUnica = deQuemCriou.size === 1 ? [...deQuemCriou][0] : undefined;');
+  });
+
   it('quem é citado marca qualquer família na etiqueta, também uma de que não é membro', async () => {
     const criada = await salvar(gui, ficha('MEM-41 Citado marca', { pessoas: ['lucio'] }));
     const id = criada.corpo.id as string;
