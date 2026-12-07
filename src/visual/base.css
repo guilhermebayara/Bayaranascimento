@@ -195,6 +195,11 @@ a:hover {
 .botao:active {
   transform: scale(0.98);
 }
+/* Quando o texto do botão quebra, o complemento vai inteiro para a linha de baixo: “Contar uma memória / com
+   Vó Bela” (MEM-72). O texto fica num span só, para a seta continuar à parte */
+.botao__junto {
+  white-space: nowrap;
+}
 /* Sem poder agir, o botão continua legível e deixa de responder */
 .botao:disabled,
 .botao[aria-disabled='true'] {

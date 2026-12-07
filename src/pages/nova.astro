@@ -85,7 +85,7 @@ const tiposAVista = todosOsTipos.filter((t) => maisUsados.has(t.id));
 const tiposRecolhidos = todosOsTipos.filter((t) => !maisUsados.has(t.id));
 const todosOsTemas = await listarTemasVisiveis(usuario);
 const temasDaMemoria = (memoria?.temas ?? []).map((id) => todosOsTemas.find((t) => t.id === id)?.nome).filter(Boolean).join(', ');
-// Atalhos de outras páginas: "Nova memória com Fulano" (?com=) e "Nova memória neste capítulo" (?capitulo=)
+// Atalhos de outras páginas: "Contar uma memória com Fulano" (?com=) e "Contar uma memória neste capítulo" (?capitulo=)
 const comPessoa = !memoria ? integrantes.find((i) => i.id === Astro.url.searchParams.get('com'))?.id : undefined;
 const noCapitulo = !memoria ? capitulosReunidos.find((c) => c.id === Astro.url.searchParams.get('capitulo'))?.id : undefined;
 // "Quem pode ver?": o que cada escolha quer dizer, colado no seletor
@@ -451,7 +451,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     <p>Ela já está na linha do tempo.</p>
     <p>
       <a class="botao" data-confirmacao-link href="/">Ver a memória</a>
-      <a class="botao botao--leve" href="/nova">Registrar outra memória</a>
+      <a class="botao botao--leve" href="/nova">Contar outra memória</a>
     </p>
   </div>
 </Pagina>
@@ -731,9 +731,15 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         desenharGrade(focar);
         form.dispatchEvent(new Event('change'));
       };
+      // "Antes de 1900" ocupa duas colunas na grade das décadas (data-antes, telas/formulario.css)
+      const antesDe1900 = () => {
+        const b = botao('Antes de 1900', false, escolher(() => ((antigas = true), (decada = CORTE_DAS_DECADAS - 10)), '[data-decadas] [aria-pressed="true"]'));
+        b.dataset.antes = '';
+        return b;
+      };
       grade.querySelector('[data-decadas]')!.replaceChildren(
         ...decadas.map((d) => botao(String(d), d === decada, escolher(() => (decada = d), '[data-decadas] [aria-pressed="true"]'), false, `Anos ${d}`)),
-        ...(antigas ? [] : [botao('Antes de 1900', false, escolher(() => ((antigas = true), (decada = CORTE_DAS_DECADAS - 10)), '[data-decadas] [aria-pressed="true"]'))]),
+        ...(antigas ? [] : [antesDe1900()]),
       );
       grade.querySelector('[data-anos]')!.replaceChildren(
         ...Array.from({ length: 10 }, (_, i) => decada + i).map((a) =>
@@ -767,10 +773,6 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       grade.querySelector('[data-dias]')!.replaceChildren(
         ...Array.from({ length: diasNoMes }, (_, i) => i + 1).map((d) => botao(String(d), d === dia, escolher(() => por('dia', d === dia ? '' : d), `[data-dias] button:nth-child(${d})`), false, `Dia ${d}`)),
       );
-      // A década marcada fica à vista na fila que rola, no celular
-      const fila = grade.querySelector<HTMLElement>('[data-decadas]')!;
-      const marcada = fila.querySelector<HTMLElement>('[aria-pressed="true"]');
-      if (marcada && fila.scrollWidth > fila.clientWidth) fila.scrollLeft = marcada.offsetLeft - fila.clientWidth / 2 + marcada.offsetWidth / 2;
       if (foco) grade.querySelector<HTMLElement>(foco)?.focus({ preventScroll: true });
     };
     // O foco na data: no ano marcado ou, sem ano, no primeiro ano da década

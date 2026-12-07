@@ -226,13 +226,23 @@ const letrasDoParentesco = (t: string) => Math.max(letrasDaMaiorPalavra(t), Math
         <div class="verbete__acoes">
           <p class="verbete__principal">
             <a class="botao" href={`/nova?com=${pessoa.id}`}>
-              Nova memória com {p.comQuem}
+              <span>Contar uma memória <span class="botao__junto">com {p.comQuem}</span></span>
             </a>
           </p>
           <ul class="verbete__mais">
+            {/* Duas portas para a mesma página de edição (Gui, 6/12; D3 da QA de UX, MEM-72): quem vem corrigir a
+                ficha entra com ela aberta, quem vem mexer nos laços entra direto neles. Quem não pode mudar a ficha
+                fica só com a porta dos laços, como antes */}
+            {p.podeFicha && (
+              <li>
+                <a class="acao" href={`/pessoas/${pessoa.id}/editar#ficha`}>
+                  Editar a ficha
+                </a>
+              </li>
+            )}
             <li>
-              <a class="acao" href={`/pessoas/${pessoa.id}/editar`}>
-                {p.podeEditar ? 'Editar página e laços' : 'Adicionar laço'}
+              <a class="acao" href={`/pessoas/${pessoa.id}/editar#lacos`}>
+                {p.podeEditar ? 'Editar laços' : 'Adicionar laço'}
               </a>
             </li>
             {/* Sem filiação nem casal, a árvore a partir da pessoa seria só ela: o link não aparece */}
@@ -388,7 +398,7 @@ const letrasDoParentesco = (t: string) => Math.max(letrasDaMaiorPalavra(t), Math
           <div class="miolo">
             <Vazio frase={`Nenhuma memória com ${pessoa.nome} por enquanto.`}>
               <a class="acao" href={`/nova?com=${pessoa.id}`}>
-                Nova memória com {p.comQuem}
+                Contar uma memória com {p.comQuem}
               </a>
             </Vazio>
           </div>

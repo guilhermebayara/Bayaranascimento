@@ -231,9 +231,9 @@ export function porqueAchouHtml(motivos: readonly Motivo[] | undefined, emLinha 
 /** O estado vazio: uma frase em serifa dizendo o que ainda não há e, se couber, o que fazer. */
 export const vazioHtml = (frase: string, dentro = '') => `<div class="vazio"><p class="vazio__frase">${texto(frase)}</p>${dentro}</div>`;
 
-/** O vazio do Explorar sem busca: sem filtros, "Nova memória"; com filtros, "Limpar filtros". */
+/** O vazio do Explorar sem busca: sem filtros, "Contar uma memória"; com filtros, "Limpar filtros". */
 export const vazioDoExplorarHtml = (limpar?: string) =>
-  vazioHtml(limpar ? 'Nenhuma memória passa nesses filtros.' : 'Ainda não há memórias aqui.', limpar ? `<a class="acao"${at('href', limpar)}>Limpar filtros</a>` : `<a class="acao" href="/nova">Nova memória</a>`);
+  vazioHtml(limpar ? 'Nenhuma memória passa nesses filtros.' : 'Ainda não há memórias aqui.', limpar ? `<a class="acao"${at('href', limpar)}>Limpar filtros</a>` : `<a class="acao" href="/nova">Contar uma memória</a>`);
 
 export interface SemResultado {
   busca: string;
@@ -496,7 +496,7 @@ export function anosDaLinhaHtml(p: PropsDaLinha, parte: Parte = {}, desde = 0, m
 
 /** O fecho, depois da última memória: a página diz que acabou e oferece o que fazer. */
 export const fechoDaLinhaHtml = (fecho: { comecoDoAcervo: boolean }) =>
-  `<footer class="linha__fecho miolo"><div class="linha__fecho-dentro">${fecho.comecoDoAcervo ? '<p class="linha__fecho-frase serifa">Aqui começa o acervo.</p>' : ''}<p class="linha__fecho-acoes"><a class="acao" href="/nova">Nova memória</a><a class="acao acao--quieta" href="#conteudo">Voltar ao começo</a></p></div></footer>`;
+  `<footer class="linha__fecho miolo"><div class="linha__fecho-dentro">${fecho.comecoDoAcervo ? '<p class="linha__fecho-frase serifa">Aqui começa o acervo.</p>' : ''}<p class="linha__fecho-acoes"><a class="acao" href="/nova">Contar uma memória</a><a class="acao acao--quieta" href="#conteudo">Voltar ao começo</a></p></div></footer>`;
 
 /**
  * A linha do tempo do Explorar. A ideia da tela: o ano como divisória de fichário e as fotos-chave como fotos

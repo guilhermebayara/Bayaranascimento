@@ -762,25 +762,23 @@
     border-color: var(--tinta-suave);
   }
 }
-/* As décadas: uma fila de texto que rola para o lado no celular, da atual para trás */
+/* As décadas: uma grade de 5 colunas que quebra linha, da atual para trás, todas à vista em toda tela, como os
+   anos logo abaixo (Gui, 6/12; D5 da QA de UX, MEM-72). "Antes de 1900" ocupa duas colunas */
 .pagina-de-formulario .grade-data__decadas {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--e-1);
-  margin-inline: calc(-1 * var(--margem));
-  padding: var(--e-1) var(--margem);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.pagina-de-formulario .grade-data__decadas::-webkit-scrollbar {
-  display: none;
 }
 .pagina-de-formulario .grade-data .grade-data__decadas[role='group'] button {
-  flex: none;
-  padding-inline: var(--e-3);
+  min-width: 0;
+  padding-inline: var(--e-1);
   border-color: transparent;
   border-radius: var(--raio-pilula);
   background: transparent;
   color: var(--tinta-suave);
+}
+.pagina-de-formulario .grade-data .grade-data__decadas[role='group'] button[data-antes] {
+  grid-column: span 2;
 }
 .pagina-de-formulario .grade-data .grade-data__decadas[role='group'] button[aria-pressed='true'] {
   background: var(--papel-recuo);
@@ -863,12 +861,6 @@
   .pagina-de-formulario .em-frase__alto .em-frase__passo {
     max-width: 16rem;
     margin-top: var(--e-3);
-  }
-  .pagina-de-formulario .grade-data__decadas {
-    flex-wrap: wrap;
-    margin-inline: 0;
-    padding-inline: 0;
-    overflow: visible;
   }
   .pagina-de-formulario .grade-data__meses {
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1901,8 +1893,10 @@
    de laços é um cartão branco com o título em serifa, as pessoas e o "Adicionar" daquele grupo; vazio,
    o grupo fica numa linha só, com um fio em volta no lugar do fundo. */
 
+/* No celular o índice sai (Gui, 6/12; D3 da QA de UX, MEM-72): ele repetia os grupos que vêm logo abaixo e
+   empurrava a ficha para fora da tela. A página da pessoa tem uma porta para a ficha e outra para os laços */
 .pagina-de-formulario .indice-lacos {
-  display: grid;
+  display: none;
   margin-top: var(--e-4);
 }
 .pagina-de-formulario .indice-lacos > .rotulo {
@@ -2169,6 +2163,9 @@
 
 @media (min-width: 62rem) {
   /* A abertura ocupa a altura da página, para o índice ter por onde acompanhar a rolagem */
+  .pagina-de-formulario .indice-lacos {
+    display: grid;
+  }
   .pagina-de-formulario:has(.indice-lacos) > .pagina-de-formulario__abre {
     grid-row: 1 / span 2;
     grid-template-rows: auto auto 1fr;
