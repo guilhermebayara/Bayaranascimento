@@ -748,3 +748,14 @@ Pedido do Gui em GUI-380, com as decisões dele de 6/12 sobre o QA de UX dos flu
 - **D5, as décadas em grade** (E8): a fileira tinha 1003 px em 390 e pedia arrastar de lado para chegar aos anos 60. Virou grade de 5 colunas que quebra linha, em todo aparelho, como os anos logo abaixo, com "Antes de 1900" em duas colunas, no desenho do canvas (https://claude.ai/artifact/CMVNstJMjbDXYW9U9tGZCm#artboard-E1-decadas-grade). Saiu o script que rolava a fileira até a década marcada.
 - **D7, um nome para contar** (E10): a mesma ação tinha quatro nomes. Ficou "Contar uma memória" em toda entrada, com o complemento quando há, "Contar outra memória" na confirmação, "Contar" só na barra do celular e "Nova memória" só no formulário. Entraram também, pelo mesmo motivo, o vazio e o fecho da linha do tempo, "Sua conta" e a escolha de memórias do capítulo vazio, que diziam "Nova memória" ou "Registrar uma memória".
 - **Escolha da sessão, para o Gui rever:** com o nome mais longo, "Contar uma memória com Vó Bela" quebrava no meio do nome, também no computador, onde a coluna da pessoa é estreita. O complemento passou a descer inteiro para a linha de baixo ("Contar uma memória / com Vó Bela"), pela classe `.botao__junto`, que vale também no capítulo.
+
+## MEM-73: os testes intermitentes da MEM-70 e a página com mais de 100 relatos (7/12)
+
+Pedido do Gui no projeto do coordenador, 7/12 (opção "a": fazer agora o que estava em espera desde a MEM-70).
+
+- **O erro 500 na página da pessoa com mais de 100 relatos.** As consultas das mensagens, dos áudios e das fotos dos relatos (`repositorio.ts`) mandavam um `?` por relato, e a D1 recusa mais de 100 valores num comando. O banco de teste aceitava, então nenhum teste via. Agora a lista vai num valor só, pelo `json_each`, como o resto do repositório, e o banco de teste recusa como a D1. Com essa recusa, a suíte inteira passou sem outro caso acima de 100.
+- **MEM-25:** o caso marcava o tipo antes de o script da página carregar, e o clique não mudava a marca (3 falhas em 20 rodadas dos dois casos, antes). Passou a usar a mesma espera de `ateORelato` e espera a resposta da segunda etapa antes de abrir a outra aba.
+- **MEM-41:** o caso lia o último pedido depois de marcar o público, e ele podia ser a etapa atrasada (1 falha em 20). Agora espera a resposta do pedido da escolha, como o caso de 1º/12 na MEM-70.
+- **MEM-72 (D5), as décadas:** na primeira série de 20 rodadas depois da correção, o caso das décadas caiu uma vez pelo mesmo clique no tipo que não marcava, mesmo depois do script. Passou a usar a mesma espera, que confere a marca.
+- Depois: 0 falhas em 20 rodadas do arquivo inteiro, com os 10 casos passando em cada uma. O arquivo precisa da barra do Astro desligada (`npx astro preferences disable devToolbar`): com ela, 9 dos 10 casos falharam numa rodada, com cliques que não chegavam aos botões.
+
