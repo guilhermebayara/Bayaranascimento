@@ -7,7 +7,7 @@
 // Testado com as rotas de verdade sobre o banco SQLite em memória.
 import { describe, expect, it, vi } from 'vitest';
 import { foraDoIndiceDaBusca } from './apoio/indice-da-busca';
-import { temSqlite, type D1DeTeste } from './apoio/d1';
+import { temSqlite, type ComandoDeTeste, type D1DeTeste } from './apoio/d1';
 
 const comSqlite = await temSqlite();
 const env = vi.hoisted(() => ({ AMBIENTE: 'previa' as string, DB: undefined as unknown, FOTOS: undefined as unknown }));
@@ -23,6 +23,7 @@ describe.skipIf(!comSqlite)('a etiqueta da memória na chave do público do rela
   await prepararBanco();
   const memorias = await import('../src/pages/api/memorias');
   const relatos = await import('../src/pages/api/relatos');
+  const reacoes = await import('../src/pages/api/reacoes');
   type Usuario = import('../src/lib/servidor/permissoes').Usuario;
 
   const linha = <T>(texto: string, ...valores: (string | number | null)[]) => banco.sqlite.prepare(texto).get(...valores) as T;
@@ -112,5 +113,99 @@ describe.skipIf(!comSqlite)('a etiqueta da memória na chave do público do rela
       expect([forjado.status, forjado.corpo.erro]).toEqual([400, 'Envio inválido.']);
     }
     expect(impressao()).toBe(antes);
+  });
+
+  // A revisão de outra família do PR #241 (Codex, 7/12): a memória que muda no meio da leitura ou antes do lote, o
+  // envio já usado e o relato registrado por outra pessoa
+  const loteOriginal = banco.batch.bind(banco);
+  let porta: { sql: RegExp; durante: () => Promise<unknown> } | null = null;
+  banco.batch = async (comandos: ComandoDeTeste[]) => {
+    if (porta && comandos.some((c) => porta!.sql.test(c.sql))) {
+      const p = porta;
+      porta = null;
+      await p.durante();
+    }
+    return loteOriginal(comandos);
+  };
+  /** As famílias de completar: o segundo passo da leitura da memória, depois da linha */
+  const NA_LEITURA = /SELECT memoria_id, nucleo_id FROM memoria_nucleos/;
+  const formulario = async (rota: { POST: (contexto: never) => Promise<Response> | Response }, caminho: string, quem: Usuario, campos: Record<string, string>) => {
+    const dados = new FormData();
+    for (const [k, v] of Object.entries(campos)) dados.set(k, v);
+    const request = new Request(`http://localhost/api/${caminho}`, { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
+    const resposta = await rota.POST({ request, locals: { usuario: quem, tipos } } as never);
+    return new URL(resposta.headers.get('Location') ?? '/', 'http://localhost').searchParams;
+  };
+  const versaoDe = (id: string) => linha<{ v: number }>('SELECT versao AS v FROM memorias WHERE id = ?', id).v;
+  /** Uma memória da Giovanna restrita às duas famílias dela, e a ficha para abri-la com a Bracarense na etiqueta */
+  async function restritaQueAbre(titulo: string) {
+    const ficha = { titulo, ano: 2020, tipo, situacao: 'publicada', pessoas: [] as string[] };
+    const criada = await pedir(memorias, 'memorias', giovanna, { ...ficha, visibilidade: 'nucleos', nucleos: ['bayara-bracarense', 'bayara-nascimento'], envio: `${titulo} ${++n}` });
+    const id = criada.corpo.id as string;
+    const abrir = () => pedir(memorias, 'memorias', giovanna, { ...ficha, id, versao: versaoDe(id), fotosMostradas: [], visibilidade: 'todos', nucleos: ['bayara-bracarense', 'bayara-nascimento', 'bracarense'], envio: `${titulo} ${++n}` });
+    return { id, abrir };
+  }
+  const publicosNoHistorico = (id: string) =>
+    (banco.sqlite.prepare(`SELECT json_extract(dados, '$.visibilidade') AS v, json_extract(dados, '$.nucleos') AS n FROM versoes WHERE tipo = 'memoria' AND item_id = ?`).all(id) as { v: string; n: string }[]).map((r) =>
+      r.v === 'todos' ? 'todos' : `nucleos:${(JSON.parse(r.n) as string[]).sort().join(',')}`,
+    );
+
+  it('a memória aberta no meio da leitura de quem entra em "Quem estava" não deixa no histórico a etiqueta como público', async () => {
+    const { id, abrir } = await restritaQueAbre('Aberta no meio da leitura');
+    expect(gui.nucleos).toEqual(['bayara-nascimento']);
+    expect((await formulario(reacoes, 'reacoes', gui, { memoria: id, acao: 'reagir', alvo: 'memoria', simbolo: 'estava' })).get('erro')).toBeNull();
+    // O Gui lê a linha da memória ainda restrita; antes de ler as famílias, a Giovanna abre e marca a Bracarense
+    porta = { sql: NA_LEITURA, durante: async () => expect((await abrir()).status).toBe(200) };
+    expect((await formulario(reacoes, 'reacoes', gui, { memoria: id, acao: 'entrar' })).get('ok')).toBe('Você entrou em Quem estava.');
+    expect(porta).toBeNull();
+    // O histórico tem só os públicos que a memória teve de verdade: a restrita às duas e a aberta
+    expect(new Set(publicosNoHistorico(id))).toEqual(new Set(['nucleos:bayara-bracarense,bayara-nascimento', 'todos']));
+    // E a chave com a Bracarense, que só esteve na etiqueta, continua recusada
+    const antes = impressao();
+    const r = await escrever(elizete, id, 'nucleos:bayara-bracarense,bayara-nascimento,bracarense');
+    expect([r.status, r.corpo.erro]).toEqual([400, 'Envio inválido.']);
+    expect(impressao()).toBe(antes);
+  });
+
+  it('a memória aberta no meio da leitura do relato: a chave com a família que virou etiqueta é recusada', async () => {
+    const { id, abrir } = await restritaQueAbre('Aberta na leitura do relato');
+    porta = { sql: NA_LEITURA, durante: async () => expect((await abrir()).status).toBe(200) };
+    const r = await escrever(elizete, id, 'nucleos:bayara-bracarense');
+    expect(porta).toBeNull();
+    expect([r.status, r.corpo.erro]).toEqual([400, 'Envio inválido.']);
+    expect(soPara(id, 'elizete')).toBeUndefined();
+  });
+
+  it('a memória aberta entre a conferência e o lote do relato: o lote volta, a conta é refeita e a chave é recusada', async () => {
+    const { id, abrir } = await restritaQueAbre('Aberta antes do lote');
+    porta = { sql: /INSERT INTO relatos/, durante: async () => expect((await abrir()).status).toBe(200) };
+    const r = await escrever(elizete, id, 'nucleos:bayara-bracarense');
+    expect(porta).toBeNull();
+    expect([r.status, r.corpo.erro]).toEqual([400, 'Envio inválido.']);
+    expect(soPara(id, 'elizete')).toBeUndefined();
+  });
+
+  it('o código do envio já usado não faz a chave da etiqueta passar', async () => {
+    const id = await abertaComEtiqueta('Etiqueta e envio usado');
+    const primeiro = await pedir(relatos, 'relatos', elizete, { memoria: id, por: 'elizete', texto: 'O primeiro.', publico: 'todos', envio: 'etiqueta-envio-usado' });
+    expect(primeiro.status).toBe(201);
+    const antes = impressao();
+    for (const texto of ['O primeiro.', 'Outro texto.']) {
+      const r = await pedir(relatos, 'relatos', elizete, { memoria: id, por: 'elizete', texto, publico: 'nucleos:bracarense', envio: 'etiqueta-envio-usado' });
+      expect([r.status, r.corpo.erro], texto).toEqual([400, 'Envio inválido.']);
+    }
+    expect(impressao()).toBe(antes);
+    expect(soPara(id, 'elizete')).toBeNull();
+  });
+
+  it('quem registra por outra pessoa também não usa a etiqueta: valem as famílias de quem envia', async () => {
+    const id = await abertaComEtiqueta('Etiqueta e relato por outra pessoa');
+    const antes = impressao();
+    const r = await pedir(relatos, 'relatos', elizete, { memoria: id, por: 'vo-bela', texto: 'Pela Vó Bela.', publico: 'nucleos:bracarense' });
+    expect([r.status, r.corpo.erro]).toEqual([400, 'Envio inválido.']);
+    expect(impressao()).toBe(antes);
+    const daFamilia = await pedir(relatos, 'relatos', elizete, { memoria: id, por: 'vo-bela', texto: 'Pela Vó Bela.', publico: 'nucleos:bayara-nascimento' });
+    expect(daFamilia.status).toBe(201);
+    expect(soPara(id, 'vo-bela')).toBe('["bayara-nascimento"]');
   });
 });
