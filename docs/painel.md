@@ -19,7 +19,7 @@ Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o
 
 - O merge dos PRs 235 e 238 e, depois, a aprovação da rodada seguinte para a `main`.
 - Limpeza (o que era a GUI-13 do Linear): apagar as branches `tst-teste-arrasto` e, depois do merge, `tst-coesao`; apagar o documento "painel-memorias.md" do projeto do Claude; no Mac, conferir e descartar as mudanças não salvas da pasta do repo em `tst-capitulos-cpu` (MEM-59, já juntada; não conferido daqui); arquivar as sessões antigas do Claude Code e do Codex.
-- Decisões que só ele abre: a chave do público com uma família da etiqueta ("Em aberto"); as marcas de provisório no código ("Em aberto"); o fundo do ícone na tela inicial (abaixo).
+- Decisões que só ele abre: a chave do público com uma família da etiqueta ("Em aberto"); o fundo do ícone na tela inicial (abaixo).
 
 ## Decisões que pesam agora
 
