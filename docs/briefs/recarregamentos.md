@@ -34,9 +34,9 @@ O Gui pediu em 18/11 que tudo o que não leva a outra página aconteça no lugar
 - Conferido em 390 e 1280 px, por teclado e com movimento reduzido.
 - A lista de `regras/formularios.md` bate com o código: nenhum formulário fora dela.
 
-## Perguntas ao Gui (cartões na thread do PR)
+## Perguntas ao Gui
 
-1. **Quais telas entram.** Recomendação: só as que a família usa no dia a dia. As telas da administração (famílias, tipos, duplicados, exclusões) ficam como estão, porque só o Gui e o Magno as usam e recarregar ali não custa nada. Alternativa: tudo o que não leva a outra página, inclusive a administração.
+1. **Quais telas entram. Decidido (Gui, 7/12): só as que a família usa no dia a dia.** As telas da administração (famílias, tipos, duplicados, exclusões) ficam como estão, porque só o Gui e o Magno as usam e recarregar ali não custa nada.
 2. **A busca.** Hoje ela leva a uma página de resultados. Se o resultado aparecesse no lugar, o voltar do navegador e o endereço do resultado precisariam continuar servindo. Recomendação: deixar a busca fora desta rodada e tratar com o Explorar leve, quando a sessão D2 do `docs/briefs/desempenho.md` for construída.
 
 ## Peso e revisão
