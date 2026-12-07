@@ -158,6 +158,13 @@ const naoMexeNasFotos = e.soDados;
                 ) : (
                   <p class="dica foto-em-fila__so-quem">Só quem enviou e os administradores tiram.</p>
                 )}
+                {/* Mover para outra memória (E9 da QA de UX; Gui, 7/12): leva a uma página à parte. Com mudança por salvar,
+                    o script pede para salvar antes, para a ida não perder o que a pessoa fez aqui */}
+                {foto.podeMover && (
+                  <a class="acao acao--quieta" href={`/memorias/${m.id}/mover-foto?${new URLSearchParams({ foto: String(foto.id) })}`} data-levar-foto>
+                    Mover para outra memória
+                  </a>
+                )}
               </div>
               {!naoMexeNasFotos && (
                 <span class="foto-em-fila__alca" data-alca aria-hidden="true" title="Arrastar para mudar a ordem">
@@ -324,12 +331,23 @@ const naoMexeNasFotos = e.soDados;
     const botao = form.querySelector<HTMLButtonElement>('[data-salvar]')!;
 
     // A linha só aparece quando a pessoa mexe: "Você mudou esta memória · falta salvar"
+    let mexeu = false;
     const mudou = () => {
+      mexeu = true;
       if (['recusado', 'falhou', 'sem-rede', 'demorando'].includes(linha.estado)) return;
       linha.repouso('pendente', LINHA.mudou);
     };
     form.addEventListener('input', mudou);
     form.addEventListener('change', (ev) => ev.isTrusted && mudou());
+    // "Mover para outra memória" leva a outra página: com mudança por salvar, a linha pede para salvar antes, e a
+    // pessoa fica aqui com o que fez (E9)
+    for (const levar of form.querySelectorAll<HTMLAnchorElement>('[data-levar-foto]')) {
+      levar.addEventListener('click', (ev) => {
+        if (!mexeu) return;
+        ev.preventDefault();
+        linha.repouso('pendente', LINHA.salveAntesDeMover);
+      });
+    }
 
     ligarCamposDeAno(form);
     ligarDatas(form, [{ ano: 'ano', mes: 'mes', dia: 'dia' }]);

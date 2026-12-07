@@ -3,7 +3,7 @@
 // o quê continuam em permissoes.ts; aqui só se junta o que a tela mostra, travado ou aberto.
 import { comArtigo } from './conteudo';
 import { Familia } from '../parentesco';
-import { alcanceDaCorrecao, podeEditarMemoria, podeExcluirMemoria, podeRemoverFoto } from './permissoes';
+import { alcanceDaCorrecao, podeEditarMemoria, podeExcluirMemoria, podeMoverFoto, podeRemoverFoto } from './permissoes';
 import type { Usuario } from './permissoes';
 import { familiasDe, listarCapitulos, listarCasais, contarMemoriasPorTipo, listarFiliacoes, listarIntegrantes, listarIntegrantesQueVe, listarNucleos, listarTemasVisiveis, obterMemoria, type Memoria } from './repositorio';
 import type { Tipo } from '../tipos';
@@ -62,7 +62,7 @@ export async function lerEdicaoDaMemoria(usuario: Usuario, id: string, todosOsTi
   const todosOsTemas = await listarTemasVisiveis(usuario);
   const temasDaMemoria = memoria.temas.map((t) => todosOsTemas.find((x) => x.id === t)?.nome).filter(Boolean).join(', ');
   // As fotos na ordem da memória, cada uma com o que a pessoa pode fazer com ela
-  const fotos = memoria.fotos.map((f) => ({ ...f, podeTirar: podeRemoverFoto(usuario, f.enviadaPor).ok }));
+  const fotos = memoria.fotos.map((f) => ({ ...f, podeTirar: podeRemoverFoto(usuario, f.enviadaPor).ok, podeMover: podeMoverFoto(usuario, f, memoria).ok }));
   return {
     semPermissao: false as const,
     memoria: memoria as Memoria,

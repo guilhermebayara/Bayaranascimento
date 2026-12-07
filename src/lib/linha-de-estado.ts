@@ -24,6 +24,8 @@ export const LINHA = {
   salvando: 'Salvando…',
   // "Editar memória" (MEM-43): a linha só aparece quando há o que salvar, e "Salvar" termina em "Salvo."
   mudou: 'Você mudou esta memória · falta salvar',
+  /** "Mover para outra memória" com mudança por salvar (E9): a ida à outra página perderia o que a pessoa fez */
+  salveAntesDeMover: 'Você mudou esta memória · salve antes de mover a foto',
   salvo: 'Salvo. A versão anterior ficou guardada no histórico da memória.',
   // A edição do capítulo e o cartão aberto de um laço na edição da pessoa (respostas 3 e 4 do conceito; MEM-23)
   capituloMudou: 'Você mudou este capítulo · falta salvar',

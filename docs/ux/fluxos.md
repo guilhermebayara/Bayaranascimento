@@ -109,6 +109,8 @@ São três telas, uma cópia a mais do arquivo e a legenda reescrita à mão. S�
 
 **Peso:** espera (E9). No dia 25 o uso alto é ver e contar; foto no lugar errado acontece mais quando muita gente manda fotos pela conversa, nos dias seguintes. Quando entrar, o lugar recomendado é o 1, ao lado de "Tirar foto", com a foto da conversa fora da primeira versão.
 
+**Construído em 7/12 (Gui):** "Mover para outra memória" ao lado de "Tirar foto", como recomendado, com a foto da conversa fora. A regra está em `regras/formularios.md` e `regras/permissoes.md`.
+
 ## 4. Capítulos: criar, juntar memórias e editar
 
 Capturas: [`4-capitulos-390`](capturas/4-capitulos-390.png), [`4-capitulo-novo-390`](capturas/4-capitulo-novo-390.png), [`4-capitulo-criado-390`](capturas/4-capitulo-criado-390.png), [`4-capitulo-1280`](capturas/4-capitulo-1280.png), [`4-capitulo-editar-390`](capturas/4-capitulo-editar-390.png), [`4-capitulo-editar-1280`](capturas/4-capitulo-editar-1280.png), [`4-capitulo-marcadas-390`](capturas/4-capitulo-marcadas-390.png).
