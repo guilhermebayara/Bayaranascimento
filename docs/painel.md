@@ -1,32 +1,35 @@
 # Painel do Memórias
 
 Situação, o que espera o Gui, decisões que pesam agora e as regras de trabalho do coordenador. Quem escreve é o coordenador do Memórias (projeto do Claude Code com este repositório e o gestao), a cada merge ou decisão, abaixo de uns 8 KB e sem histórico. A fila mora em `docs/decisoes.md` ("Decidido, a construir" e "Em aberto"). As regras comuns a todos os projetos moram em https://github.com/guilhermebayara/gestao (`painel-gestao.md`). Histórico no `docs/historico/` e no git deste arquivo.
-Atualizado: 7/12, 7h45, pelo coordenador (formato novo de 7/12).
+Atualizado: 7/12, pelo coordenador (estado depois dos PRs 233 a 238).
 
 Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o coordenador orienta só a ordem.
 
 ## Situação
 
-- **Produção e homologa** em 5843aab, iguais desde a rodada MEM-71 (7/12): MEM-65 (topo do computador), MEM-66 (QA de UX), MEM-67 (ajustes do QA), MEM-68 (Acessos e cadastro de parente, revisada na MEM-69) e MEM-70 (teste "Quem pode ver" firmado).
-- **PR 235 (MEM-72, `tst-coesao`)**, aberto para a `homologa`: D3 (duas portas na edição da pessoa), D5 (décadas em grade) e D7 ("Contar uma memória"). Espera a revisão e o merge do Gui.
-- **PR 238 (MEM-73, `tst-intermitentes-500`)**, aberto para a `homologa`: os testes intermitentes MEM-25 e MEM-41 firmados e a página da pessoa com mais de 100 relatos sem erro 500. Espera o merge do Gui.
-- **Estudo de coesão da interface:** continua no projeto de chats, partindo dos achados da MEM-66. O coordenador recebe o link do artefato escolhido e a decisão, e só então constrói. D3, D5 e D7 já vieram (PR 235); o resto fica para janeiro, e direção nova fica fora.
+- **Produção (`main`)** em 6f8d0d8, publicada em 7/12 às 8h07 (Brasília), com a MEM-71 e a MEM-72.
+- **Homologa** tem os PRs 233 a 238 incorporados. À frente da `main`: o PR 238 (MEM-73: testes intermitentes MEM-25 e MEM-41 firmados e a página da pessoa com mais de 100 relatos sem erro 500), mais o painel e a fila no formato novo (PR 236). Espera a próxima rodada para a `main`.
+- As branches `tst-teste-arrasto` e `tst-coesao` já foram apagadas pelo Gui.
+- **Estudo de coesão da interface:** continua no projeto de chats, partindo dos achados da MEM-66. O coordenador recebe o link do artefato escolhido e a decisão, e só então constrói. D3, D5 e D7 já vieram (MEM-72, na produção); o resto fica para janeiro, e direção nova fica fora.
 - **Em espera** (linhas no "a construir"): os achados E1 a E19 da QA de UX; a CPU da busca do capítulo com o acervo cheio; `observability.traces` desligado no `wrangler.jsonc`.
 - **Documentos da Giovanna e do Magno:** em dia com a rodada MEM-64. A atualização da rodada MEM-71 não aparece registrada e fica com o coordenador.
 - Próximo número livre: MEM-74.
 
 ## Espera pelo Gui
 
-- O merge dos PRs 235 e 238 e, depois, a aprovação da rodada seguinte para a `main`.
-- Limpeza (o que era a GUI-13 do Linear): apagar as branches `tst-teste-arrasto` e, depois do merge, `tst-coesao`; apagar o documento "painel-memorias.md" do projeto do Claude; no Mac, conferir e descartar as mudanças não salvas da pasta do repo em `tst-capitulos-cpu` (MEM-59, já juntada; não conferido daqui); arquivar as sessões antigas do Claude Code e do Codex.
-- Decisões que só ele abre: a chave do público com uma família da etiqueta ("Em aberto"); o fundo do ícone na tela inicial (abaixo).
+- A aprovação da rodada seguinte da `homologa` para a `main` (leva o PR 238).
+- Limpeza (o que era a GUI-13 do Linear): apagar o documento "painel-memorias.md" do projeto do Claude; no Mac, conferir e descartar as mudanças não salvas da pasta do repo em `tst-capitulos-cpu` (MEM-59, já juntada; não conferido daqui); arquivar as sessões antigas do Claude Code e do Codex.
+- Nada mais pendente de decisão dele além do merge e da limpeza.
 
 ## Decisões que pesam agora
 
 - **Leituras do dia 25 (Gui, 3/12):** o mínimo possível sem perder desempenho; os 3 milhões de `estimar-natal.mjs` são só o teto. Desempenho é a medida de pronto de `docs/briefs/desempenho.md`. Corte que tira função vem ao Gui como pergunta. A medição da MEM-59 na homologação foi dispensada (5/12): volta só se aparecer erro de CPU no Workers Observability.
 - **Sem monitorar uso (Gui, 4/12):** nada mostra a administradores quando ou quanto alguém usa o acervo; "Já entraram" diz só se a pessoa já fez a conta.
 - **Mesma coisa, mesmo lugar (Gui, 4/12)** e **tudo dentro do cartão (Gui, 4/12):** ver `docs/regras/explorar.md`.
-- **Ícone na tela inicial (4/12):** o fundo creme vira uma placa clara nos modos Escuro, Transparente e Tingido do iPhone. Trocar o fundo é escolha de identidade do Gui, ainda não pedida.
+- **Ícone na tela inicial (Gui, 7/12):** o fundo creme fica como está, mesmo virando uma placa clara nos modos Escuro, Transparente e Tingido do iPhone.
+- **Sem congelamento antes do Natal (Gui, 7/12):** entra tudo que der, na ordem: a QA primeiro, depois "menos recarregamentos" e a revisão visual.
+- **`nucleos:` (Gui, 7/12):** corrigir agora, em thread aberta.
+- **Marcas de provisório (Gui, 7/12):** ganham agora uma rodada de perguntas ao Gui.
 - **Login do dia 25:** pronto desde 30/11. O segredo `ACESSOS` se confere na linha "Acessos" depois de cada edição.
 
 ## Regras de trabalho
