@@ -685,19 +685,34 @@ describe.skipIf(!comSqlite)('o modo TV no banco: a ordem, a rota de uma memória
   });
 
   it('R-AB2 2: as partes de "Ler tudo" nunca passam do limite e dizem quem contou só no começo de cada relato', async () => {
-    const { partesDaLeitura, LETRAS_POR_PARTE } = await import('../src/lib/sala');
+    const { partesDaLeitura, LETRAS_POR_PARTE, custoDoParagrafo } = await import('../src/lib/sala');
     const longo = Array.from({ length: 9 }, (_, i) => `Frase ${i + 1} de um parágrafo comprido, com vírgulas, pausas e uma lembrança no meio.`).join(' ');
     const partes = partesDaLeitura([
       { por: 'Vó Bela', texto: `${longo}\n\nOutro parágrafo, curto.` },
       { por: 'Gui', texto: 'Um relato pequeno.' },
       { por: 'Elizete', texto: 'x'.repeat(1200) },
     ]);
-    const custo = (parte: (typeof partes)[number]) => parte.reduce((soma, t) => soma + (t.por ? 50 : 0) + t.paragrafos.reduce((s2, p2) => s2 + p2.length + 30, 0), 0);
+    const custo = (parte: (typeof partes)[number]) => parte.reduce((soma, t) => soma + (t.por ? 50 : 0) + t.paragrafos.reduce((s2, p2) => s2 + custoDoParagrafo(p2), 0), 0);
     for (const parte of partes) expect(custo(parte)).toBeLessThanOrEqual(LETRAS_POR_PARTE);
     const comQuem = partes.flat().filter((t) => t.por).map((t) => t.por);
     expect(comQuem).toEqual(['Vó Bela', 'Gui', 'Elizete']);
     // Nada se perde: o texto todo, na ordem (a palavra cortada no meio ganha uma quebra)
     expect(partes.flat().flatMap((t) => t.paragrafos).join('').replace(/\s+/g, '')).toBe(`${longo} Outro parágrafo, curto. Um relato pequeno. ${'x'.repeat(1200)}`.replace(/\s+/g, ''));
+  });
+
+  // QA de 7/12/2026: vinte mensagens curtas cabiam numa parte pela conta das letras, e no celular deitado
+  // (52 × 24rem) o texto passava da janela e levava junto "Voltar à memória". A mensagem curta conta uma linha
+  it('QA 7/12: a mensagem curta conta uma linha inteira, e uma parte leva no máximo seis delas', async () => {
+    const { partesDaLeitura, custoDoParagrafo, LETRAS_POR_PARTE } = await import('../src/lib/sala');
+    expect(custoDoParagrafo('Oi.')).toBe(custoDoParagrafo('x'.repeat(48)));
+    expect(custoDoParagrafo('x'.repeat(49))).toBeGreaterThan(custoDoParagrafo('x'.repeat(48)));
+    const curtas = Array.from({ length: 20 }, (_, i) => `Parágrafo ${i + 1}.`).join('\n\n');
+    const partes = partesDaLeitura([{ por: 'Elizete', texto: curtas }]);
+    for (const parte of partes) expect(parte.flatMap((t) => t.paragrafos).length).toBeLessThanOrEqual(6);
+    expect(partes.flat().flatMap((t) => t.paragrafos)).toEqual(Array.from({ length: 20 }, (_, i) => `Parágrafo ${i + 1}.`));
+    // O parágrafo comprido vira pedaços de linhas inteiras que cabem com quem contou
+    const [primeira] = partesDaLeitura([{ por: 'Gui', texto: 'Palavra '.repeat(200) }]);
+    expect(50 + primeira.flatMap((t) => t.paragrafos).reduce((s, p2) => s + custoDoParagrafo(p2), 0)).toBeLessThanOrEqual(LETRAS_POR_PARTE);
   });
 
   it('R-AB 3: a foto que veio com um relato que espera não vai à TV, dentro e fora da sala (a do casamento da Vó Vivica)', async () => {
