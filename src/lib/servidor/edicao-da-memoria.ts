@@ -50,7 +50,9 @@ export async function lerEdicaoDaMemoria(usuario: Usuario, id: string, todosOsTi
   const familiasPorPessoa = Object.fromEntries(integrantes.map((i) => [i.id, familiasDe(i)]));
   const restritaAntes = memoria.visibilidade === 'nucleos' ? memoria.nucleos : [];
   const deQuemCriou = new Set([...(travaQuemVe ? [] : usuario.nucleos), ...restritaAntes]);
-  const idDaUnica = travaQuemVe ? (restritaAntes.length === 1 ? restritaAntes[0] : undefined) : usuario.nucleos.length === 1 ? usuario.nucleos[0] : undefined;
+  // "Só a família Fulana" só quando a lista teria uma família: a restrita a duas, de quem hoje é de uma só,
+  // mostra as duas, em vez de um público menor que o gravado (revisão MEM-42, Gui, 7/12)
+  const idDaUnica = deQuemCriou.size === 1 ? [...deQuemCriou][0] : undefined;
   const familiaUnica = idDaUnica ? nucleos.find((n) => n.id === idDaUnica) : undefined;
   const capitulosReunidos = (await listarCapitulos(usuario)).filter((c) => c.modo === 'reunido');
   const usoDosTipos = await contarMemoriasPorTipo(usuario);

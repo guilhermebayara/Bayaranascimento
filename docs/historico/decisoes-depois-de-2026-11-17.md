@@ -782,6 +782,10 @@ Da espera da QA de 7/12 ([relatório](qa/2026-12-07-qa-natal.md)): o `@view-tran
 - **O inventário:** dos 31 arquivos com formulário sem `data-no-lugar`, só o histórico da pessoa grava e deixa a pessoa onde estava. Ele passou para o lugar, com o formulário que fica (`data-fica`). O resto leva a outra página, é formulário de trabalho, é da administração ou não grava (as buscas do círculo e da árvore filtram na própria página). A lista está em "Sem recarregar", em [`regras/formularios.md`](../regras/formularios.md).
 - **Achado no caminho:** "Descartar este rascunho" na página do relato voltava para ela, e ela levava à memória sem o recado: a pessoa chegava sem saber se tinha descartado. A página agora passa o recado adiante (teste em `testes/rascunho-que-ficou.test.ts`).
 
+## Os achados de borda que fazem a tela dizer algo falso (7/12)
+
+O Gui decidiu que, dos achados de borda das revisões MEM-31 a MEM-47, entram antes do Natal só os que fazem a tela dizer algo falso; o resto continua em "Em aberto". Conferida a lista, só um cabe: na MEM-42, a correção de uma memória antiga restrita a duas famílias, de quem hoje é membro de uma só, mostrava "Só a família Fulana" e escondia a lista, um público menor que o gravado. A conta de "Só a família" passou a olhar as famílias que a lista teria (as de quem criou mais as que a memória restrita já tinha), e não só as de quem criou; a tela mostra as duas marcadas, e o que se grava não muda. Os outros ficam: a citação "Uma foto" de uma foto retirada pede um endereço antigo de `?cita=`; a pessoa já contada por outra em "Estou escrevendo por outra pessoa" leva a uma recusa, sem texto falso; o relato só de brancos nas contas (G da MEM-37) pede dado de antes da migração 117; e os demais pedem pedido forjado, duas abas ou corrida.
+
 ## Revisão visual: a foto que amplia no lugar e a limpeza (7/12)
 
 Parte da fase 4 do brief [`briefs/revisao-visual.md`](../briefs/revisao-visual.md), construída a pedido do Gui em 7/12 ("avance o máximo que puder"), sem a frase que acende, que espera o conceito do projeto de chats (decisão do Gui no brief). Branch `tst-revisao-visual`.
