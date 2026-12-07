@@ -165,13 +165,24 @@ export function linhaDoAlto({ sala, carta, posicao, de }: { sala: boolean; carta
 // Na sala, "Abrir esta memória" levaria à página da memória, com o que o login vê (decisão do Gui, 25/11/2026,
 // pergunta 4 do PR #174). No lugar, "Ler tudo" mostra o texto inteiro no próprio modo TV, só com o que entra na
 // sala: os relatos que passam em relatoNaTv, cada um com quem contou. Nada rola: o texto vai em partes, como a
-// carta, com os pontos de quantas faltam. Cada parte cabe na menor janela deitada (667 × 375) no tamanho da
-// leitura de telas/tv.css; quem confere é a `npm run tv`.
+// carta, com os pontos de quantas faltam. Cada parte cabe na janela deitada mais baixa, 52 × 24rem de
+// telas/tv.css (o celular de 844 × 390; a de 667 × 375 tem mais altura nessa conta), no tamanho da leitura;
+// quem confere é a `npm run tv`.
 
 /** Quantas letras cabem numa parte de "Ler tudo" (cada parágrafo e cada "quem contou" contam um pouco a mais). */
 export const LETRAS_POR_PARTE = 480;
 const CUSTO_DO_PARAGRAFO = 30;
 const CUSTO_DE_QUEM_CONTOU = 50;
+/**
+ * Quantas letras cabem numa linha da leitura, com folga, em 52 × 24rem (a coluna tem uns 31rem e o parágrafo,
+ * 1,3rem). O parágrafo conta pelas linhas que ocupa: a mensagem curta ocupa uma linha inteira na tela, e
+ * contar só as letras dela deixava passar mais linhas do que cabem (QA de 7/12/2026: um relato de vinte
+ * mensagens curtas cortava o texto e tirava "Voltar à memória" da janela no celular deitado).
+ */
+const LETRAS_POR_LINHA = 48;
+
+/** O custo de um parágrafo na parte: as linhas que ele ocupa, contadas em letras, mais o espaço entre eles. */
+export const custoDoParagrafo = (paragrafo: string): number => Math.max(1, Math.ceil(paragrafo.length / LETRAS_POR_LINHA)) * LETRAS_POR_LINHA + CUSTO_DO_PARAGRAFO;
 
 export interface TrechoDaLeitura {
   /** quem contou, só no começo do relato */
@@ -212,8 +223,8 @@ function emPedacos(texto: string, limite: number): string[] {
 
 /**
  * O texto de "Ler tudo" em partes. Cada relato começa com quem contou; os parágrafos seguem a ordem, e o
- * parágrafo que não cabe numa parte é cortado em frases. Uma parte nunca passa de `limite` letras, contando
- * os parágrafos e quem contou.
+ * parágrafo que não cabe numa parte é cortado em frases. Uma parte nunca passa de `limite`, contando cada
+ * parágrafo pelas linhas que ocupa (`custoDoParagrafo`) e quem contou.
  */
 export function partesDaLeitura(relatos: readonly { por: string; texto: string }[], limite = LETRAS_POR_PARTE): TrechoDaLeitura[][] {
   const partes: TrechoDaLeitura[][] = [];
@@ -232,8 +243,10 @@ export function partesDaLeitura(relatos: readonly { por: string; texto: string }
     let primeiro = true;
     for (const paragrafo of paragrafos) {
       const cabecalho = primeiro ? CUSTO_DE_QUEM_CONTOU : 0;
-      for (const pedaco of emPedacos(paragrafo, limite - CUSTO_DO_PARAGRAFO - CUSTO_DE_QUEM_CONTOU)) {
-        const custo = pedaco.length + CUSTO_DO_PARAGRAFO + (primeiro ? cabecalho : 0);
+      // O pedaço cabe em linhas inteiras, com quem contou e o espaço do parágrafo
+      const maior = Math.floor((limite - CUSTO_DO_PARAGRAFO - CUSTO_DE_QUEM_CONTOU) / LETRAS_POR_LINHA) * LETRAS_POR_LINHA;
+      for (const pedaco of emPedacos(paragrafo, maior)) {
+        const custo = custoDoParagrafo(pedaco) + (primeiro ? cabecalho : 0);
         if (usado + custo > limite) fechar();
         const ultimo = parte[parte.length - 1];
         // O relato que continua numa parte nova não repete quem contou

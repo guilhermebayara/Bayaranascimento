@@ -1,6 +1,6 @@
 # O mínimo de recarregamentos no site todo
 
-Situação: brief escrito em 7/12/2026 pelo coordenador, a partir da fila ("Decidido, a construir"), de `docs/regras/formularios.md` ("Sem recarregar") e do código de hoje. A construção espera a aprovação do Gui. Decisão do Gui de 7/12: construir antes do Natal tudo o que der, com a QA primeiro.
+Situação: brief escrito em 7/12/2026 pelo coordenador, a partir da fila ("Decidido, a construir"), de `docs/regras/formularios.md` ("Sem recarregar") e do código de hoje. Construído em 7/12 na branch `tst-recarregamentos`; o resultado está em "Sem recarregar", em `docs/regras/formularios.md`, e a origem em `docs/historico/decisoes-depois-de-2026-11-17.md`, "Menos recarregamentos". Decisão do Gui de 7/12: construir antes do Natal tudo o que der, com a QA primeiro.
 
 ## O problema, em poucas linhas
 

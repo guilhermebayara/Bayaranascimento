@@ -48,7 +48,13 @@ const rascunhoQueFicou = bloqueado ? await obterRascunhoQueFicou(memoria.id, por
 // conversa: com o ?por= de quem pode estar em "Por outra pessoa", a faixa já vem posta; com o que não pode, a página
 // da memória abre sem ela, e nada diz o motivo
 const meuPorOutra = bloqueado && por === usuario.pessoa;
-if (!rascunhoDeAntes && !rascunhoQueFicou && !meuPorOutra) return Astro.redirect(`${naMemoria}?por=${encodeURIComponent(por)}#contar`);
+// O recado de quem acabou de gravar aqui (o "Descartar este rascunho" volta para esta página) vai junto, para a
+// memória dizer o que aconteceu
+const recadoQueVeio = (['ok', 'erro'] as const).flatMap((chave) => {
+  const valor = Astro.url.searchParams.get(chave);
+  return valor ? [`&${chave}=${encodeURIComponent(valor)}`] : [];
+});
+if (!rascunhoDeAntes && !rascunhoQueFicou && !meuPorOutra) return Astro.redirect(`${naMemoria}?por=${encodeURIComponent(por)}${recadoQueVeio.join('')}#contar`);
 
 // Os nomes só de quem quem olha vê (C1: quem só existe num laço privado de outra pessoa some em todo lugar)
 const integrantes = await listarIntegrantesQueVe(usuario);

@@ -504,6 +504,24 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     }
   });
 
+  // Os dois formulários que passaram a gravar no lugar (docs/historico/briefs/recarregamentos.md, 7/12/2026): a rota é a
+  // mesma, e o pedido recusado continua sem gravar nada
+  it('/api/historico-pessoa e o descartar do rascunho que ficou, agora no lugar: o pedido recusado deixa o banco igual', async () => {
+    const historico = await import('../src/pages/api/historico-pessoa');
+    const gui = banco.sqlite.prepare("SELECT * FROM integrantes WHERE id = 'gui'").get() as Record<string, unknown>;
+    const v = Number(banco.sqlite.prepare("INSERT INTO versoes (tipo, item_id, dados, autor) VALUES ('integrante', 'gui', ?, 'gui')").run(JSON.stringify({ ...gui, nome: 'Outro nome' })).lastInsertRowid);
+    const antes = impressao();
+    // A Elizete não edita a ficha de quem tem acesso ao site
+    const restaurar = await formulario(historico, '/api/historico-pessoa', elizete, { pessoa: 'gui', versao: String(v) });
+    expect(restaurar.erro).not.toBeNull();
+    expect(impressao()).toBe(antes);
+    // Quem não tem o rascunho não descarta nada
+    const descartar = await formulario(lixeira, '/api/lixeira', elizete, { acao: 'descartar-relato', memoria: '2025-natal', por: 'gui' });
+    expect(descartar.erro).toBe('Rascunho não encontrado.');
+    expect(impressao()).toBe(antes);
+    banco.sqlite.prepare('DELETE FROM versoes WHERE id = ?').run(v);
+  });
+
   it('/api/lixeira: a mensagem recusada também devolve o texto e o histórico da restauração', async () => {
     const id = 'mem8-restauracao-recusada';
     banco.sqlite.prepare("INSERT INTO memorias (id, titulo, ano, tipo, criada_por) VALUES (?, 'Teste de restauração', 2001, ?, 'gui')").run(id, tipo);

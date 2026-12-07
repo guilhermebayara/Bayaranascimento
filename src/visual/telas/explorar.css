@@ -1038,6 +1038,10 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
   gap: 0 var(--e-5);
 }
 .cena-da-leitura__pe .cena-da-carta__pontos {
+  /* O relato comprido passa de trinta partes, e a fileira de pontos não cabe na coluna: ela quebra a linha
+     (QA de 7/12/2026, no celular deitado) */
+  flex-wrap: wrap;
+  row-gap: var(--e-2);
   margin: 0;
 }
 /* As fotos em leque, como as da carta do Início */

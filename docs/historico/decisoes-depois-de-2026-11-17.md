@@ -772,6 +772,12 @@ Achado da MEM-41 (2/12), que esperava a decisão do Gui em "Em aberto" de `decis
 - Testes em `testes/nucleos-etiqueta.test.ts` e um caso em `testes/pedido-recusado.test.ts`. Prompt da revisão de outra família em [`revisoes/nucleos.md`](../revisoes/nucleos.md).
 - **A revisão de outra família** (Codex, 7/12; relatório e pesos em [`historico/qa/2026-12-07-revisao-nucleos.md`](qa/2026-12-07-revisao-nucleos.md)) achou a leitura partida da memória: a linha e as famílias saíam de duas consultas, e entrar em "Quem estava" ou aceitar uma sugestão com a memória aberta no meio deixava no histórico um público que ela nunca teve. `obterMemoria` passou a conferir a versão no mesmo lote das famílias e a ler de novo se ela mudou.
 
+## Menos recarregamentos (7/12)
+
+- **Pedido:** o Gui pediu em 18/11 que tudo o que não leva a outra página aconteça no lugar. Brief em [`historico/briefs/recarregamentos.md`](briefs/recarregamentos.md); o Gui decidiu em 7/12 que entram só as telas que a família usa no dia a dia, e a busca ficou fora, pela recomendação do brief.
+- **O inventário:** dos 31 arquivos com formulário sem `data-no-lugar`, só o histórico da pessoa grava e deixa a pessoa onde estava. Ele passou para o lugar, com o formulário que fica (`data-fica`). O resto leva a outra página, é formulário de trabalho, é da administração ou não grava (as buscas do círculo e da árvore filtram na própria página). A lista está em "Sem recarregar", em [`regras/formularios.md`](../regras/formularios.md).
+- **Achado no caminho:** "Descartar este rascunho" na página do relato voltava para ela, e ela levava à memória sem o recado: a pessoa chegava sem saber se tinha descartado. A página agora passa o recado adiante (teste em `testes/rascunho-que-ficou.test.ts`).
+
 ## Revisão visual: a foto que amplia no lugar e a limpeza (7/12)
 
 Parte da fase 4 do brief [`briefs/revisao-visual.md`](../briefs/revisao-visual.md), construída a pedido do Gui em 7/12 ("avance o máximo que puder"), sem a frase que acende, que espera o conceito do projeto de chats (decisão do Gui no brief). Branch `tst-revisao-visual`.
