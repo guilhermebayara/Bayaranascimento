@@ -3,7 +3,7 @@
 //
 // Dois jeitos de chegar:
 // - numeradas, da edição do casal: fase-0-tipo, fase-0-inicioAno, fase-0-inicioMes, fase-0-inicioDia,
-//   fase-0-fimAno (e mês e dia), fase-0-remover. As linhas de "Adicionar o que aconteceu depois" seguem a
+//   fase-0-fimAno (e mês e dia), fase-0-remover. As linhas de "Contar o que aconteceu depois" seguem a
 //   numeração;
 // - em linhas paralelas, do cadastro do casal: faseTipo, faseInicioAno, faseInicioMes, faseInicioDia, uma
 //   linha por fase, na ordem. A primeira é "Como estão hoje?"; as outras, o que aconteceu depois.
