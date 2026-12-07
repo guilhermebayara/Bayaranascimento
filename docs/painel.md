@@ -1,25 +1,24 @@
 # Painel do Memórias
 
 Situação, o que espera o Gui, decisões que pesam agora e as regras de trabalho do coordenador. Quem escreve é o coordenador do Memórias (projeto do Claude Code com este repositório e o gestao), a cada merge ou decisão, abaixo de uns 8 KB e sem histórico. A fila mora em `docs/decisoes.md` ("Decidido, a construir" e "Em aberto"). As regras comuns a todos os projetos moram em https://github.com/guilhermebayara/gestao (`painel-gestao.md`). Histórico no `docs/historico/` e no git deste arquivo.
-Atualizado: 7/12, pelo coordenador (estado depois dos PRs 233 a 238).
+Atualizado: 7/12, pelo coordenador (estado depois da rodada dos PRs 238 a 245 para a `main`).
 
 Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o coordenador orienta só a ordem.
 
 ## Situação
 
-- **Produção (`main`)** em 6f8d0d8, publicada em 7/12 às 8h07 (Brasília), com a MEM-71 e a MEM-72.
-- **Homologa** tem os PRs 233 a 238 incorporados. À frente da `main`: o PR 238 (MEM-73: testes intermitentes MEM-25 e MEM-41 firmados e a página da pessoa com mais de 100 relatos sem erro 500), mais o painel e a fila no formato novo (PR 236). Espera a próxima rodada para a `main`.
-- As branches `tst-teste-arrasto` e `tst-coesao` já foram apagadas pelo Gui.
+- **Produção (`main`)** em c1908f1, publicada em 7/12 às 13h54 (Brasília), igual à `homologa`.
+- **A rodada de 7/12 à tarde** (PR 247), sem migração: MEM-73 (testes intermitentes firmados e a página da pessoa com mais de 100 relatos sem erro 500), a etiqueta fora da chave `nucleos:` do relato (PR 241, revisada pelo Codex), as marcas de provisório decididas (PR 242), o histórico da pessoa que restaura no lugar (PR 243), a QA do Natal (PR 244) e a foto que amplia no lugar (PR 245). Conferida com build de 3192 testes, interações no navegador 6 de 6 local e gestalt.
+- Branches: `tst-provisorios` (PR 242, já juntado) pode ser apagada; `tst-ci-navegador` tem o PR 246 aberto para a `homologa`.
 - **Estudo de coesão da interface:** continua no projeto de chats, partindo dos achados da MEM-66. O coordenador recebe o link do artefato escolhido e a decisão, e só então constrói. D3, D5 e D7 já vieram (MEM-72, na produção); o resto fica para janeiro, e direção nova fica fora.
 - **Em espera** (linhas no "a construir"): os achados E1 a E19 da QA de UX; a CPU da busca do capítulo com o acervo cheio; `observability.traces` desligado no `wrangler.jsonc`.
-- **Documentos da Giovanna e do Magno:** em dia com a rodada MEM-64. A atualização da rodada MEM-71 não aparece registrada e fica com o coordenador.
+- **Documentos da Giovanna e do Magno:** em dia com as três rodadas de 7/12 nos três.
 - Próximo número livre: MEM-74.
 
 ## Espera pelo Gui
 
-- A aprovação da rodada seguinte da `homologa` para a `main` (leva o PR 238).
 - Limpeza (o que era a GUI-13 do Linear): apagar o documento "painel-memorias.md" do projeto do Claude; no Mac, conferir e descartar as mudanças não salvas da pasta do repo em `tst-capitulos-cpu` (MEM-59, já juntada; não conferido daqui); arquivar as sessões antigas do Claude Code e do Codex.
-- Nada mais pendente de decisão dele além do merge e da limpeza.
+- O merge do PR 246 (testes de navegador no GitHub).
 
 ## Decisões que pesam agora
 
@@ -28,7 +27,7 @@ Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o
 - **Mesma coisa, mesmo lugar (Gui, 4/12)** e **tudo dentro do cartão (Gui, 4/12):** ver `docs/regras/explorar.md`.
 - **Ícone na tela inicial (Gui, 7/12):** o fundo creme fica como está, mesmo virando uma placa clara nos modos Escuro, Transparente e Tingido do iPhone.
 - **Sem congelamento antes do Natal (Gui, 7/12):** entra tudo que der, na ordem: a QA primeiro, depois "menos recarregamentos" e a revisão visual.
-- **`nucleos:` (Gui, 7/12):** corrigir agora, em thread aberta.
+- **`nucleos:` (Gui, 7/12):** corrigido no PR 241, com a revisão de outra família.
 - **Marcas de provisório (Gui, 7/12):** decididas, todas mantidas como estão (PR 242).
 - **Login do dia 25:** pronto desde 30/11. O segredo `ACESSOS` se confere na linha "Acessos" depois de cada edição.
 
