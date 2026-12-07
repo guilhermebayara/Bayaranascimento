@@ -1,5 +1,7 @@
 # Revisão: mover uma foto para outra memória
 
+Codex · GPT-6.2 Sol · High · revisão de permissão contra lista fechada, primeira rodada.
+
 Prompt para colar no Codex (ou no Antigravity com um modelo que não seja Claude). A revisão lê o código da branch `tst-mover-foto` do repositório `guilhermebayara/Bayaranascimento` e comenta no PR dessa branch para a `homologa`. Não faz push, merge nem mudança em código.
 
 ---
