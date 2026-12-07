@@ -3411,6 +3411,36 @@ export async function acrescentarFotos(memoriaId: string, itens: { id: number; l
   return validos.length;
 }
 
+/**
+ * Move uma foto de uma memória para outra (E9 da QA de UX; Gui, 7/12), com a legenda, para o fim da outra e sem ser a
+ * principal dela (a não ser que ela não tenha nenhuma). Um lote só: a troca de memória só acontece se a foto ainda
+ * está na de origem, fora da lixeira e sem relato, conferido no próprio UPDATE, para uma corrida com "Tirar foto" ou
+ * com outro "Mover" não levar a foto de onde ela já saiu. A principal das duas é acertada no fim do lote, e a versão
+ * das duas sobe, para a aba de "Editar memória" aberta antes receber 409 em vez de gravar uma lista de fotos velha
+ * (revisão MEM-44, ponto 4). Devolve se a foto mudou de memória.
+ */
+export async function moverFoto(fotoId: number, origem: string, destino: string): Promise<boolean> {
+  const [mudou] = await db().batch([
+    db()
+      .prepare(
+        `UPDATE fotos SET memoria_id = ?2, principal = 0,
+           ordem = COALESCE((SELECT MAX(ordem) FROM fotos WHERE memoria_id = ?2 AND removida_em IS NULL), -1) + 1
+         WHERE id = ?1 AND memoria_id = ?3 AND removida_em IS NULL AND relato_id IS NULL`,
+      )
+      .bind(fotoId, destino, origem),
+    // As versões só sobem se a foto chegou ao destino: o pedido que perdeu a corrida não muda nada
+    db()
+      .prepare(
+        `UPDATE memorias SET versao = versao + 1 WHERE id IN (?1, ?2)
+           AND EXISTS (SELECT 1 FROM fotos WHERE id = ?3 AND memoria_id = ?2 AND removida_em IS NULL)`,
+      )
+      .bind(origem, destino, fotoId),
+    comandoDaPrincipal(origem),
+    comandoDaPrincipal(destino),
+  ]);
+  return (mudou?.meta?.changes ?? 0) > 0;
+}
+
 // --- O círculo: a proximidade de cada pessoa para o dono (migração 030) -------------------------
 
 export interface Proximidade {

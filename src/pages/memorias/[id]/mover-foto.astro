@@ -1,0 +1,104 @@
+---
+// "Mover para outra memória" (E9 da QA de UX de 6/12/2026; Gui, 7/12). Vem do botão de cada foto em "Editar
+// memória", ao lado de "Tirar foto". A pessoa busca a outra memória como na edição do capítulo (pelo título, o
+// ano, quem estava ou o lugar), escolhe uma e toca em "Mover foto". Só aparecem as memórias para onde ela pode
+// mover (podeMoverFoto, em permissoes.ts). Formulário comum: sem script, a lista inteira fica à vista.
+import '../../../visual/telas/editar-memoria.css';
+import Pagina from '../../../components/formularios/Pagina.astro';
+import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
+import { textoDaBusca } from '../../../lib/capitulos';
+import { fontesDaFoto } from '../../../lib/copias-das-fotos';
+import { formatarData } from '../../../lib/datas';
+import { podeMoverFoto } from '../../../lib/servidor/permissoes';
+import { listarIntegrantesQueVe, listarMemorias, obterMemoria } from '../../../lib/servidor/repositorio';
+
+const { usuario } = Astro.locals;
+const origem = await obterMemoria(usuario, Astro.params.id ?? '');
+if (!origem) return new Response('Memória não encontrada', { status: 404 });
+const fotoId = Number(Astro.url.searchParams.get('foto'));
+const foto = origem.fotos.find((f) => f.id === fotoId);
+// A foto que saiu, ou que a pessoa não pode mover, volta para a edição, que mostra o que dá para fazer
+if (!foto || !podeMoverFoto(usuario, foto, origem).ok) return Astro.redirect(`/memorias/${origem.id}/editar`);
+
+// As memórias para onde a foto pode ir, na ordem do tempo de sempre, cada uma com o texto da busca fora da vista
+const destinos = (await listarMemorias(usuario)).filter((m) => podeMoverFoto(usuario, foto, origem, m).ok);
+const quemVe = destinos.length > 0 ? await listarIntegrantesQueVe(usuario) : [];
+const nomesDe = new Map(quemVe.map((i) => [i.id, [...new Set([i.nome, i.apelidoDaFamilia, i.apelido].filter((n): n is string => Boolean(n)))].join(' ')]));
+const paraBuscar = (m: (typeof destinos)[number]) => textoDaBusca(m.integrantes.map((id) => nomesDe.get(id)), m.lugar);
+---
+
+<Pagina titulo="Mover foto" aba={`Mover foto de ${origem.titulo}`} rotulo="Editar memória" nucleos={origem.nucleos}>
+  <p slot="abertura">A foto sai de “{origem.titulo}” e vai, com a legenda, para o fim da memória que você escolher. Ela passa a ser vista por quem vê essa memória.</p>
+
+  <form method="post" action="/api/mover-foto" class="formulario mover-foto" data-mover-foto>
+    <input type="hidden" name="memoria" value={origem.id} />
+    <input type="hidden" name="foto" value={foto.id} />
+    <figure class="mover-foto__foto">
+      <div class="foto__papel">{foto.chave ? <img {...fontesDaFoto(foto, 'pequena', '160px')} alt="" /> : <div class="foto__reserva">Foto</div>}</div>
+      {foto.legenda && <figcaption class="dica">{foto.legenda}</figcaption>}
+    </figure>
+    {
+      destinos.length === 0 ? (
+        <p class="dica">Não há outra memória para onde você possa mover esta foto. Você move para as memórias que criou ou em que está.</p>
+      ) : (
+        <fieldset class="mover-foto__destinos" data-destinos>
+          <legend>Para qual memória?</legend>
+          <label class="campo" data-busca-de-memoria hidden>
+            <span>Buscar a memória</span>
+            <input type="search" autocomplete="off" placeholder="Título, ano, pessoa ou lugar" aria-controls="destinos" />
+          </label>
+          <p class="dica" data-busca-situacao role="status" hidden />
+          <div class="lista-de-marcar" id="destinos">
+            {destinos.map((m) => (
+              <label class="marcar" data-busca={paraBuscar(m)}>
+                <input type="radio" name="destino" value={m.id} required />
+                <span>
+                  {m.titulo} <small>{formatarData(m)}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )
+    }
+    <BarraDeAcoes>
+      <a class="botao botao--leve acoes__saida" href={`/memorias/${origem.id}/editar`}>Voltar</a>
+      {destinos.length > 0 && <button type="submit" class="botao">Mover foto</button>}
+    </BarraDeAcoes>
+  </form>
+</Pagina>
+
+<script>
+  // A busca, como na edição do capítulo: a lista só mostra o que a busca achou, e a memória escolhida continua à vista
+  import { achaNaBusca } from '../../../lib/capitulos';
+
+  const lista = document.querySelector<HTMLElement>('[data-destinos]');
+  const campo = lista?.querySelector<HTMLElement>('[data-busca-de-memoria]');
+  const busca = campo?.querySelector<HTMLInputElement>('input');
+  const situacao = lista?.querySelector<HTMLElement>('[data-busca-situacao]');
+  if (lista && campo && busca && situacao) {
+    const linhas = [...lista.querySelectorAll<HTMLLabelElement>('.marcar')];
+    const aplicar = () => {
+      const termo = busca.value;
+      let achadas = 0;
+      for (const linha of linhas) {
+        const escolhida = linha.querySelector<HTMLInputElement>('input')!.checked;
+        const acha = termo.trim() !== '' && achaNaBusca(`${linha.textContent ?? ''} ${linha.dataset.busca ?? ''}`, termo);
+        if (acha) achadas++;
+        linha.hidden = !escolhida && !acha;
+      }
+      situacao.hidden = termo.trim() === '';
+      situacao.textContent = achadas === 0 ? 'Nenhuma memória encontrada.' : achadas === 1 ? '1 memória encontrada.' : `${achadas} memórias encontradas.`;
+    };
+    campo.hidden = false;
+    busca.addEventListener('input', aplicar);
+    lista.addEventListener('change', (evento) => {
+      if (evento.target !== busca) aplicar();
+    });
+    // Enter na busca não envia o formulário
+    busca.addEventListener('keydown', (evento) => {
+      if (evento.key === 'Enter') evento.preventDefault();
+    });
+    aplicar();
+  }
+</script>

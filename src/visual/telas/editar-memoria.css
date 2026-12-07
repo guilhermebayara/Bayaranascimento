@@ -236,3 +236,13 @@
     transition: box-shadow 0.15s ease;
   }
 }
+
+/* --- "Mover para outra memória" (E9 da QA de UX; src/pages/memorias/[id]/mover-foto.astro) ---------------------
+   A foto pequena, do tamanho da fila de "Editar memória", com a legenda colada embaixo; a escolha da memória vem
+   depois, com a mesma busca da edição do capítulo */
+.pagina-de-formulario .mover-foto__foto {
+  display: grid;
+  gap: var(--e-2);
+  width: 7.5rem;
+  margin: 0;
+}

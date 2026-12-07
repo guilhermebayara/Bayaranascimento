@@ -180,6 +180,29 @@ export function podeRemoverFoto(usuario: Usuario, enviadaPor: string): Decisao {
 }
 
 /**
+ * Mover uma foto para outra memória (E9 da QA de UX de 6/12/2026; Gui, 7/12): é tirar de uma e pôr na outra, sem
+ * baixar e enviar de novo. Pede as duas pontas: na de onde sai, poder corrigir tudo (quem criou ou quem estava; o
+ * administrador que só corrige os dados não mexe nas fotos) e poder tirar aquela foto (podeRemoverFoto); na de
+ * destino, também poder corrigir tudo, porque a foto muda o conteúdo dela. As duas publicadas, e outra memória.
+ * A foto que veio com um relato (a da conversa) fica de fora: ela é do relato, e só sai pelas mãos de quem a mandou.
+ */
+export function podeMoverFoto(
+  usuario: Usuario,
+  foto: { enviadaPor: string; relatoId: number | null },
+  origem: AcessoDaMemoria & { id: string },
+  destino?: AcessoDaMemoria & { id: string },
+): Decisao {
+  if (alcanceDaCorrecao(usuario, origem) !== 'tudo' || origem.situacao !== 'publicada') return nao('Só quem criou a memória e as pessoas citadas nela mudam as fotos dela.');
+  if (foto.relatoId !== null) return nao('A foto que veio com um relato fica com o relato.');
+  const tirar = podeRemoverFoto(usuario, foto.enviadaPor);
+  if (!tirar.ok) return nao('Só quem enviou a foto e os administradores podem movê-la.');
+  if (!destino) return sim;
+  if (destino.id === origem.id) return nao('Escolha outra memória.');
+  if (destino.situacao !== 'publicada' || alcanceDaCorrecao(usuario, destino) !== 'tudo') return nao('Você só pode mover a foto para uma memória que você pode corrigir.');
+  return sim;
+}
+
+/**
  * Restaurar uma foto removida (resposta do Gui ao PR #52, 17/11/2026): quem enviou e quem a removeu.
  * Um administrador que tirou a foto de outra pessoa pode desfazer o que fez; os outros administradores, não.
  */

@@ -13,6 +13,7 @@
 | Registrar relato de quem não acessa o site | Qualquer pessoa que vê a memória e a pessoa, pela faixa "Escrevendo por", creditada como "registrado por". Uma pessoa registra por cada pessoa em cada memória (resposta 4 do Gui, 2/12): os outros não a encontram em "Por outra pessoa" naquela memória |
 | Acrescentar foto | Qualquer pessoa que vê a memória, pelo formulário da memória (quem pode corrigi-la), pela conversa ou por "Acrescentar fotos", na página da memória |
 | Remover foto | Quem enviou e os admins, numa memória que veem. A foto vai para a lixeira com o nome de quem tirou, e quem enviou e quem tirou a veem no histórico e restauram |
+| Mover foto para outra memória | Quem enviou e os admins, desde que possam corrigir tudo nas duas memórias publicadas (quem criou ou quem está nelas). O admin que só corrige os dados de uma delas não move. A foto que veio com um relato não sai do relato (`podeMoverFoto`; Gui, 7/12) |
 | Editar a página de quem acessa o site | A própria pessoa e os admins |
 | Editar a página de quem não acessa o site | Quem divide um núcleo com a pessoa (ou o núcleo de que ela é parente), quem a cadastrou e os admins |
 | Criar ou mudar laços de árvore | Os envolvidos, quem divide um núcleo com algum deles (ou o núcleo de que ele é parente) e os admins. Quem cadastrou uma pessoa ainda sem família liga ela a alguém da família dele, e a rota recusa o laço com alguém de fora (MEM-68, D2, Gui, 6/12; ver ["Cadastro por quem não administra"](integrantes.md)) |

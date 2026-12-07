@@ -1921,6 +1921,98 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       });
     });
   });
+  describe('/api/mover-foto (E9 da QA de UX; Gui, 7/12)', async () => {
+    const rota = await import('../src/pages/api/mover-foto');
+    const gui = usuarioDe('gui');
+    const mover = async (quem: Usuario, campos: Record<string, string>) => {
+      const dados = new FormData();
+      for (const [k, v] of Object.entries(campos)) dados.set(k, v);
+      const resposta = await rota.POST({ request: new Request('http://localhost/api/mover-foto', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados }), locals: { usuario: quem, tipos } } as never);
+      const local = new URL(resposta.headers.get('Location') ?? '/', 'http://localhost');
+      return { status: resposta.status, caminho: local.pathname, erro: local.searchParams.get('erro'), ok: local.searchParams.get('ok') };
+    };
+    // Uma memória publicada que o Gui criou, com uma foto que não veio de relato, e outra memória dele para onde ela vai
+    const deGui = (excluir: string[] = []) =>
+      linha<{ id: string }>(
+        `SELECT m.id FROM memorias m WHERE m.situacao = 'publicada' AND m.excluida_em IS NULL AND m.criada_por = 'gui'
+           AND m.id NOT IN (SELECT value FROM json_each(?)) ORDER BY m.id LIMIT 1`,
+        JSON.stringify(excluir),
+      ).id;
+    const fotoSolta = (memoria: string) => linha<{ id: number } | undefined>('SELECT id FROM fotos WHERE memoria_id = ? AND removida_em IS NULL AND relato_id IS NULL ORDER BY ordem, id LIMIT 1', memoria);
+
+    it('recusa sem mudar nada: outra pessoa sem poder corrigir, a mesma memória, um destino que não existe e um destino que ela não corrige', async () => {
+      const origem = linha<{ id: string }>(
+        `SELECT m.id FROM memorias m JOIN fotos f ON f.memoria_id = m.id AND f.removida_em IS NULL AND f.relato_id IS NULL
+         WHERE m.situacao = 'publicada' AND m.excluida_em IS NULL AND m.criada_por = 'gui' AND m.visibilidade = 'todos'
+           AND NOT EXISTS (SELECT 1 FROM memoria_integrantes x WHERE x.memoria_id = m.id AND x.integrante_id = 'elizete')
+         ORDER BY m.id LIMIT 1`,
+      ).id;
+      const foto = String(fotoSolta(origem)!.id);
+      const antes = impressao();
+      // Elizete vê, mas não criou nem estava: não mexe nas fotos
+      expect((await mover(elizete, { memoria: origem, foto, destino: deGui([origem]) })).erro).toBe('Só quem criou a memória e as pessoas citadas nela mudam as fotos dela.');
+      expect((await mover(gui, { memoria: origem, foto, destino: origem })).erro).toBe('Escolha outra memória.');
+      expect((await mover(gui, { memoria: origem, foto, destino: 'nao-existe' })).erro).toBe('Escolha a memória para onde a foto vai.');
+      expect((await mover(gui, { memoria: origem, foto, destino: '' })).erro).toBe('Escolha a memória para onde a foto vai.');
+      expect((await mover(gui, { memoria: origem, foto: '999999', destino: deGui([origem]) })).erro).toBe('A foto não está mais nesta memória.');
+      // Um destino que o Gui vê e não corrige: aberto a todos, de outra pessoa, sem ele
+      const alheia = linha<{ id: string } | undefined>(
+        `SELECT m.id FROM memorias m WHERE m.situacao = 'publicada' AND m.excluida_em IS NULL AND m.visibilidade = 'todos' AND m.criada_por <> 'gui'
+           AND NOT EXISTS (SELECT 1 FROM memoria_integrantes x WHERE x.memoria_id = m.id AND x.integrante_id = 'gui') ORDER BY m.id LIMIT 1`,
+      );
+      expect(alheia).toBeDefined();
+      if (alheia) expect((await mover(gui, { memoria: origem, foto, destino: alheia.id })).erro).toBe('Você só pode mover a foto para uma memória que você pode corrigir.');
+      // Uma memória fora da lista de quem olha responde como a que não existe
+      expect((await mover(elizete, { memoria: 'nao-existe', foto, destino: origem })).erro).toBe('Memória não encontrada.');
+      expect(impressao()).toBe(antes);
+    });
+
+    it('a foto que veio com um relato fica com o relato, sem mudar nada', async () => {
+      // O acervo de exemplo não tem foto de relato numa memória do Gui: uma foto dele passa a ser de um relato dela
+      const comRelato = linha<{ memoria: string; relato: number }>(
+        `SELECT m.id AS memoria, r.id AS relato FROM memorias m JOIN relatos r ON r.memoria_id = m.id
+         WHERE m.situacao = 'publicada' AND m.excluida_em IS NULL AND m.criada_por = 'gui'
+           AND EXISTS (SELECT 1 FROM fotos f WHERE f.memoria_id = m.id AND f.removida_em IS NULL AND f.relato_id IS NULL) ORDER BY m.id LIMIT 1`,
+      );
+      const foto = fotoSolta(comRelato.memoria)!.id;
+      banco.sqlite.prepare('UPDATE fotos SET relato_id = ? WHERE id = ?').run(comRelato.relato, foto);
+      try {
+        const antes = impressao();
+        expect((await mover(gui, { memoria: comRelato.memoria, foto: String(foto), destino: deGui([comRelato.memoria]) })).erro).toBe('A foto que veio com um relato fica com o relato.');
+        expect(impressao()).toBe(antes);
+      } finally {
+        banco.sqlite.prepare('UPDATE fotos SET relato_id = NULL WHERE id = ?').run(foto);
+      }
+    });
+
+    it('move com a legenda para o fim da outra memória, acerta a principal das duas e sobe a versão das duas', async () => {
+      const origem = deGui();
+      const foto = fotoSolta(origem)!.id;
+      const destino = deGui([origem]);
+      const legenda = linha<{ legenda: string | null }>('SELECT legenda FROM fotos WHERE id = ?', foto).legenda;
+      const [vOrigem, vDestino] = [versaoDe(origem), versaoDe(destino)];
+      const ultimaAntes = linha<{ o: number | null }>('SELECT MAX(ordem) AS o FROM fotos WHERE memoria_id = ? AND removida_em IS NULL', destino).o;
+      const resposta = await mover(gui, { memoria: origem, foto: String(foto), destino });
+      expect(resposta.erro).toBeNull();
+      expect(resposta.caminho).toBe(`/memorias/${destino}`);
+      expect(resposta.ok).toContain('Foto movida de “');
+      const depois = linha<{ memoria_id: string; legenda: string | null; ordem: number; principal: number }>('SELECT memoria_id, legenda, ordem, principal FROM fotos WHERE id = ?', foto);
+      expect(depois.memoria_id).toBe(destino);
+      expect(depois.legenda).toBe(legenda);
+      expect(depois.ordem).toBe((ultimaAntes ?? -1) + 1);
+      for (const m of [origem, destino]) {
+        const fotos = conta('SELECT COUNT(*) AS n FROM fotos WHERE memoria_id = ? AND removida_em IS NULL', m);
+        expect(conta('SELECT COUNT(*) AS n FROM fotos WHERE memoria_id = ? AND removida_em IS NULL AND principal = 1', m)).toBe(fotos > 0 ? 1 : 0);
+      }
+      expect(versaoDe(origem)).toBe(vOrigem + 1);
+      expect(versaoDe(destino)).toBe(vDestino + 1);
+      // A mesma foto de novo, pela página aberta antes: já saiu, e nada muda
+      const antes = impressao();
+      expect((await mover(gui, { memoria: origem, foto: String(foto), destino })).erro).toBe('A foto não está mais nesta memória.');
+      expect(impressao()).toBe(antes);
+    });
+  });
+
   it('/api/painel: a carta de quem não administra e a carta sem texto são recusadas sem mudar nada; a volta à primeira visita só aceita o Início com o dia simulado (E13)', async () => {
     const painel = await import('../src/pages/api/painel');
     const antes = impressao();
