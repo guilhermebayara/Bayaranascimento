@@ -141,6 +141,11 @@ describe('enviando', () => {
     expect(enviando).not.toMatch(/\.disabled = true/);
     expect(fonte('src/components/formularios/Pagina.astro')).toContain('marcarEnvios()');
   });
+
+  it('o envio para outra aba (“Ver como fica”, na carta) não trava a página que fica', () => {
+    // Sem isto, o botão ficava em "Enviando…" e "Salvar carta" parava de enviar até recarregar (QA de 7/12, pós-Natal)
+    expect(fonte('src/lib/cliente/enviando.ts')).toMatch(/formTarget \|\| form\.target[^\n]*'_blank'\) return;/);
+  });
 });
 
 // Segunda rodada (pedido do Gui, 16/11/2026): estrutura dos formulários e dos laços
