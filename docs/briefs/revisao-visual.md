@@ -29,9 +29,9 @@ Falta conceito visual para uma parte, e a thread não deve inventar:
 - **Onde a frase acende e qual é a frase.** `docs/visual.md` descreve "uma frase de abertura", mas não diz em que tela ela mora nem o texto. Hoje não há tela escolhida. O que precisa vir do projeto de chats: o link do artefato com a tela escolhida (Início, a carta, a abertura da memória ou outra), o texto da frase e a cor e o tamanho, com a versão do celular e a da TV. Sem isso a thread não constrói esse efeito e faz só a foto que amplia, a limpeza e o roteiro.
 - A foto que amplia no lugar não precisa de conceito novo: usa o desenho da galeria que já existe.
 
-## Perguntas ao Gui (cartões na thread do PR)
+## Perguntas ao Gui
 
-1. **A frase que acende.** Recomendação: pedir o conceito ao projeto de chats antes de construir, e deixar esse efeito para depois da QA. Alternativas: construir uma versão simples só no Início, ou tirar o efeito da lista.
+1. **A frase que acende. Decidido (Gui, 7/12): pedir o conceito ao projeto de chats antes de construir.** O efeito só entra depois que o Gui trouxer o link da tela, o texto e o desenho; até lá a thread não o constrói.
 2. **Quando fazer a QA no aparelho.** Recomendação: o roteiro fica pronto antes, e o Gui confere num bloco só (celular e TV), depois dos recarregamentos, para não conferir duas vezes as mesmas telas.
 
 ## Conferência de pronto
