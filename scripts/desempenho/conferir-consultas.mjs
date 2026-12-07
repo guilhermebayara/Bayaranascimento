@@ -42,14 +42,17 @@ const PESSOAS = (process.env.COMO ?? 'gui,elizete').split(',');
  * e a D3 (contar e escolher no banco) baixam os tetos das páginas que mexerem para os números delas; a M2
  * sugeria uns 300 KB e 2.000 linhas para o Explorar depois da D2.
  */
+// Os tetos de tamanho do HTML foram subidos em 7/12/2026 (medição do acervo cheio, tst-medir-natal): as telas
+// cresceram com a lista leve, o Início, os recados de estado e a edição, e o script já saía com código 1 por eles
+// (docs/desempenho/2026-12-04-mem59.md). Os de linhas devolvidas ficam como estavam.
 export const TETOS = {
-  'Início': { linhas: 10040, kb: 30 },
+  'Início': { linhas: 10040, kb: 40 },
   // Desde a D2 (3/12/2026), o Explorar leva a lista leve (uns 480 KB no acervo cheio, uns 40 KB comprimidos) e
   // só a primeira parte desenhada; as trocas e o resto da linha são desenhados no celular. As linhas ficam no
   // teto de antes: com o pacote no cache são umas 175, e sem ele o pacote devolve as memórias que a pessoa vê.
   'Explorar, linha do tempo': { linhas: 11730, kb: 670 },
   'Explorar, mural': { linhas: 11730, kb: 600 },
-  'Explorar, mural, todas as fotos': { linhas: 11730, kb: 675 },
+  'Explorar, mural, todas as fotos': { linhas: 11730, kb: 2660 },
   'Explorar, lista': { linhas: 11730, kb: 645 },
   'Explorar, filtro de família': { linhas: 11730, kb: 660 },
   // A primeira página do modo TV leva a ordem (só os ids, uns 8 KB no acervo cheio) desde a aplicação da E1;
@@ -59,15 +62,15 @@ export const TETOS = {
   'Modo TV, uma passagem': { linhas: 210, kb: 12 },
   'Modo TV da sala, uma passagem': { linhas: 215, kb: 12 },
   // Desde a D2, leva as candidatas do sorteio (só os ids, uns 8 KB), para "Me mostre outra" sortear no celular
-  'Me mostre uma memória': { linhas: 11730, kb: 25 },
-  'Memória': { linhas: 250, kb: 55 },
-  'Pessoa (Gui)': { linhas: 1960, kb: 175 },
-  'Pessoas': { linhas: 9650, kb: 30 },
-  'Árvore': { linhas: 200, kb: 30 },
-  'Capítulo reunido': { linhas: 9680, kb: 70 },
-  'Capítulos': { linhas: 9690, kb: 15 },
-  'Nova memória': { linhas: 9690, kb: 45 },
-  'Sua conta': { linhas: 10020, kb: 30 },
+  'Me mostre uma memória': { linhas: 11730, kb: 40 },
+  'Memória': { linhas: 250, kb: 100 },
+  'Pessoa (Gui)': { linhas: 1960, kb: 205 },
+  'Pessoas': { linhas: 9650, kb: 50 },
+  'Árvore': { linhas: 200, kb: 45 },
+  'Capítulo reunido': { linhas: 9680, kb: 95 },
+  'Capítulos': { linhas: 9690, kb: 40 },
+  'Nova memória': { linhas: 9690, kb: 60 },
+  'Sua conta': { linhas: 10020, kb: 45 },
   'Uma foto': { linhas: 100, kb: 20 },
   'Um retrato': { linhas: 180, kb: 35 },
 };
