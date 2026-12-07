@@ -1921,4 +1921,21 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       });
     });
   });
+  it('/api/painel: a carta de quem não administra e a carta sem texto são recusadas sem mudar nada; a volta à primeira visita só aceita o Início com o dia simulado (E13)', async () => {
+    const painel = await import('../src/pages/api/painel');
+    const antes = impressao();
+    expect((await formulario(painel, '/api/painel', elizete, { acao: 'carta', texto: 'Oi.', assinatura: 'Elizete' })).erro).toBe('Só os administradores escrevem a carta.');
+    expect((await formulario(painel, '/api/painel', usuarioDe('gui'), { acao: 'carta', texto: ' ', assinatura: 'Gui' })).erro).toBe('Escreva o texto da carta.');
+    expect(impressao()).toBe(antes);
+    const destino = async (volta: string) => {
+      const dados = new FormData();
+      dados.set('acao', 'primeira-visita');
+      dados.set('volta', volta);
+      const resposta = await painel.POST({ request: new Request('http://localhost/api/painel', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados }), locals: { usuario: elizete, tipos } } as never);
+      const local = new URL(resposta.headers.get('Location') ?? '', 'http://localhost');
+      return local.pathname + local.search.replace(/[?&]ok=[^&]*/, '');
+    };
+    expect(await destino('/?hoje=2026-12-24')).toBe('/?hoje=2026-12-24');
+    for (const fora of ['https://exemplo.com/?hoje=2026-12-24', '//exemplo.com', '/admin', '/?hoje=amanha']) expect(await destino(fora)).toBe('/');
+  });
 });
