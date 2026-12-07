@@ -1,24 +1,24 @@
 # Painel do Memórias
 
 Situação, o que espera o Gui, decisões que pesam agora e as regras de trabalho do coordenador. Quem escreve é o coordenador do Memórias (projeto do Claude Code com este repositório e o gestao), a cada merge ou decisão, abaixo de uns 8 KB e sem histórico. A fila mora em `docs/decisoes.md` ("Decidido, a construir" e "Em aberto"). As regras comuns a todos os projetos moram em https://github.com/guilhermebayara/gestao (`painel-gestao.md`). Histórico no `docs/historico/` e no git deste arquivo.
-Atualizado: 7/12, pelo coordenador (estado depois da rodada dos PRs 238 a 245 para a `main`).
+Atualizado: 7/12, pelo coordenador (estado depois da rodada dos PRs 246 e 248 a 255 para a `main`).
 
 Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o coordenador orienta só a ordem.
 
 ## Situação
 
-- **Produção (`main`)** em c1908f1, publicada em 7/12 às 13h54 (Brasília), igual à `homologa`.
+- **Produção (`main`)** em 6aa543e, publicada em 7/12 às 17h19 (Brasília), igual à `homologa`.
 - **A rodada de 7/12 à tarde** (PR 247), sem migração: MEM-73 (testes intermitentes firmados e a página da pessoa com mais de 100 relatos sem erro 500), a etiqueta fora da chave `nucleos:` do relato (PR 241, revisada pelo Codex), as marcas de provisório decididas (PR 242), o histórico da pessoa que restaura no lugar (PR 243), a QA do Natal (PR 244) e a foto que amplia no lugar (PR 245). Conferida com build de 3192 testes, interações no navegador 6 de 6 local e gestalt.
-- Branches: `tst-provisorios` (PR 242, já juntado) pode ser apagada; `tst-ci-navegador` tem o PR 246 aberto para a `homologa`.
+- **A rodada de 7/12 à noite** (PR 256), sem migração: os testes de navegador todos no GitHub (PR 246), a medição com o acervo cheio (PR 249), a espera do QA de UX na pessoa e na administração (PRs 250 e 251), o esmaecimento só no modo TV (PR 252), mover foto para outra memória (PRs 253 e 255, revisados pelo Codex) e a memória restrita a duas famílias que mostra as duas (PR 254). Conferida com build de 3227 testes, os 88 testes de navegador e a gestalt locais, e a conferência do GitHub por disparo manual na `homologa`: a do PR ficou presa na fila sem abrir job.
+- Branches: `tst-mover-foto-revisao` (PR 255, já juntado) pode ser apagada.
 - **Estudo de coesão da interface:** continua no projeto de chats, partindo dos achados da MEM-66. O coordenador recebe o link do artefato escolhido e a decisão, e só então constrói. D3, D5 e D7 já vieram (MEM-72, na produção); o resto fica para janeiro, e direção nova fica fora.
 - **Em espera** (linhas no "a construir"): os achados E1 a E19 da QA de UX; a CPU da busca do capítulo com o acervo cheio; `observability.traces` desligado no `wrangler.jsonc`.
-- **Documentos da Giovanna e do Magno:** em dia com as três rodadas de 7/12 nos três.
+- **Documentos da Giovanna e do Magno:** em dia com as quatro rodadas de 7/12 nos três.
 - Próximo número livre: MEM-74.
 
 ## Espera pelo Gui
 
 - Limpeza (o que era a GUI-13 do Linear): apagar o documento "painel-memorias.md" do projeto do Claude; no Mac, conferir e descartar as mudanças não salvas da pasta do repo em `tst-capitulos-cpu` (MEM-59, já juntada; não conferido daqui); arquivar as sessões antigas do Claude Code e do Codex.
-- O merge do PR 246 (testes de navegador no GitHub).
 
 ## Decisões que pesam agora
 
