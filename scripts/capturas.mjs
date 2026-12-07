@@ -116,10 +116,25 @@ const focoNoTitulo = async (pagina) => {
   await pagina.keyboard.press('Shift+Tab');
   await pagina.keyboard.press('Tab');
 };
+// A ordem: no computador, o menu da fileira; no celular, ela mora no cartão “Como ver e filtrar”
+const abrirOrdem = async (pagina) => {
+  const menu = pagina.locator('details.ordenar[data-menu="ordem"] > summary');
+  if (await menu.isVisible()) return menu.click();
+  await pagina.locator('button.como-ver').click();
+  await pagina.waitForTimeout(300);
+};
+// A árvore: "Ajustar a árvore", no painel do mapa
+const abrirAjustesDaArvore = async (pagina) => {
+  const ajustar = pagina.locator('details[data-painel] > summary');
+  if (!(await ajustar.isVisible())) await pagina.locator('[data-abrir-painel], .pm__abrir, button:has-text("Ajustes")').first().click();
+  await ajustar.click();
+};
 // Modo TV: "Só as fotos", em Ajustes
 const soAsFotos = async (pagina) => {
   await pagina.locator('details:has([data-palco-so-fotos]) > summary').first().click();
   await pagina.locator('[data-palco-so-fotos]').first().click();
+  // E fecha Ajustes, para a captura mostrar as fotos sozinhas
+  await pagina.evaluate(() => document.querySelector('details[data-palco-ajustes]')?.removeAttribute('open'));
 };
 // Abre a galeria pela foto e espera a foto inteira chegar
 const abrirGaleria = (seletor) => async (pagina) => {
@@ -143,7 +158,7 @@ const PAGINAS = [
   { nome: 'explorar-1-linha-duas-familias', url: '/explorar?nucleo=bayara-nascimento&nucleo=bracarense', como: 'giovanna', larguras: TODAS, corte: 4000 },
   { nome: 'explorar-2-filtros-abertos', url: '/explorar', como: 'giovanna', larguras: TODAS, corte: 3200, antes: abrirFiltros },
   { nome: 'explorar-2-filtros-ligados', url: '/explorar?tipo=viagem&foto=1', como: 'giovanna', larguras: TODAS, corte: 1300 },
-  { nome: 'explorar-2-ordem-aberta', url: '/explorar', como: 'giovanna', larguras: TODAS, corte: 1300, antes: (pagina) => pagina.locator('.ordenar > summary').click() },
+  { nome: 'explorar-2-ordem-aberta', url: '/explorar', como: 'giovanna', larguras: TODAS, corte: 1300, antes: abrirOrdem },
   { nome: 'explorar-2-filtrado', url: '/explorar?tipo=viagem&foto=1&ordem=contadas', como: 'giovanna', larguras: TODAS },
   { nome: 'explorar-2-antigas', url: '/explorar?ordem=antigas&capitulo=natais', como: 'giovanna', larguras: TODAS, corte: 5000 },
   { nome: 'explorar-2-sem-resultado', url: '/explorar?tipo=viagem&decada=1950', como: 'giovanna', larguras: TODAS },
@@ -203,7 +218,7 @@ const PAGINAS = [
   { nome: 'familia-5-arvore', url: '/arvore', larguras: TODAS },
   { nome: 'familia-5-arvore-foco', url: '/arvore', larguras: TODAS, antes: (pagina) => pagina.locator('.mapa a.no[data-id="elizete"]').dispatchEvent('click') },
   { nome: 'familia-5-arvore-ramo', url: '/arvore', larguras: TODAS, antes: (pagina) => pagina.locator('.no__ramo').first().dispatchEvent('click') },
-  { nome: 'familia-5-arvore-ajustes', url: '/arvore', larguras: TODAS, antes: (pagina) => pagina.locator('.mapa__painel > summary').click() },
+  { nome: 'familia-5-arvore-ajustes', url: '/arvore', larguras: TODAS, antes: abrirAjustesDaArvore },
   // Ajustes depois da fase 3 (docs/historico/visual-ate-2026-11-17.md, "Ajustes depois da fase 3"): a lista no Explorar e na
   // página da pessoa, as formas de ver da pessoa, "Quem aparece" no capítulo e o foco no título.
   // Para tirar só elas: CAPTURAS_SO=^ajustes npm run capturas -- tirar <pasta>
