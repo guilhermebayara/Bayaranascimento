@@ -19,18 +19,17 @@ Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o
 
 - A aprovação da rodada seguinte da `homologa` para a `main` (leva o PR 238).
 - Limpeza (o que era a GUI-13 do Linear): apagar o documento "painel-memorias.md" do projeto do Claude; no Mac, conferir e descartar as mudanças não salvas da pasta do repo em `tst-capitulos-cpu` (MEM-59, já juntada; não conferido daqui); arquivar as sessões antigas do Claude Code e do Codex.
-- Quatro decisões que só ele abre:
-    1. **A chave `nucleos:` do público na conversa** com uma família da etiqueta ("Em aberto").
-    2. **Congelar função nova antes do Natal:** a partir de quando só entra correção e nada de função nova.
-    3. **O fundo do ícone na tela inicial do iPhone** (abaixo).
-    4. **As marcas de provisório no código** ("Em aberto").
+- Nada mais pendente de decisão dele além do merge e da limpeza.
 
 ## Decisões que pesam agora
 
 - **Leituras do dia 25 (Gui, 3/12):** o mínimo possível sem perder desempenho; os 3 milhões de `estimar-natal.mjs` são só o teto. Desempenho é a medida de pronto de `docs/briefs/desempenho.md`. Corte que tira função vem ao Gui como pergunta. A medição da MEM-59 na homologação foi dispensada (5/12): volta só se aparecer erro de CPU no Workers Observability.
 - **Sem monitorar uso (Gui, 4/12):** nada mostra a administradores quando ou quanto alguém usa o acervo; "Já entraram" diz só se a pessoa já fez a conta.
 - **Mesma coisa, mesmo lugar (Gui, 4/12)** e **tudo dentro do cartão (Gui, 4/12):** ver `docs/regras/explorar.md`.
-- **Ícone na tela inicial (4/12):** o fundo creme vira uma placa clara nos modos Escuro, Transparente e Tingido do iPhone. Trocar o fundo é escolha de identidade do Gui, ainda não pedida.
+- **Ícone na tela inicial (Gui, 7/12):** o fundo creme fica como está, mesmo virando uma placa clara nos modos Escuro, Transparente e Tingido do iPhone.
+- **Sem congelamento antes do Natal (Gui, 7/12):** entra tudo que der, na ordem: a QA primeiro, depois "menos recarregamentos" e a revisão visual.
+- **`nucleos:` (Gui, 7/12):** corrigir agora, em thread aberta.
+- **Marcas de provisório (Gui, 7/12):** ganham agora uma rodada de perguntas ao Gui.
 - **Login do dia 25:** pronto desde 30/11. O segredo `ACESSOS` se confere na linha "Acessos" depois de cada edição.
 
 ## Regras de trabalho
