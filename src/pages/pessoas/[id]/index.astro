@@ -14,6 +14,8 @@ import Linha from '../../../components/explorar/Linha.astro';
 import Mural from '../../../components/explorar/Mural.astro';
 import VidaPorIdade from '../../../components/pessoa/VidaPorIdade.astro';
 import Mensagem from '../../../components/conversa/Mensagem.astro';
+import Galeria from '../../../components/visual/Galeria.astro';
+import { enderecoDaFoto } from '../../../lib/copias-das-fotos';
 import Carimbo from '../../../components/visual/Carimbo.astro';
 import Gente from '../../../components/visual/Gente.astro';
 import PilulaDeFamilia from '../../../components/visual/PilulaDeFamilia.astro';
@@ -384,6 +386,21 @@ const letrasDoParentesco = (t: string) => Math.max(letrasDaMaiorPalavra(t), Math
         </section>
       )}
 
+      {/* As fotos de "Nas palavras de" abrem a galeria aqui mesmo, como na página da memória (a peça Galeria):
+          a foto cresce do lugar onde estava. Na foto aberta, o caminho para a memória dela e o "Baixar a foto" */}
+      <Galeria fotos={p.fotosDaGaleria} rotulo={p.ehMinha ? 'Fotos dos seus relatos' : `Fotos dos relatos de ${chamar}`}>
+        {(foto: (typeof p.fotosDaGaleria)[number]) => (
+          <>
+            <a class="acao" href={`/memorias/${foto.memoriaId}`}>
+              Ver a memória “{foto.memoriaTitulo}”
+            </a>
+            <a class="acao" href={enderecoDaFoto(foto.chave)} download>
+              Baixar a foto
+            </a>
+          </>
+        )}
+      </Galeria>
+
       {/* A vida em memórias. A região troca de conteúdo sem recarregar a página, como no Explorar
           (explorar-troca.ts): pela idade (o padrão), a linha do tempo e o mural. No computador, as três
           ficam na coluna da direita, ao lado da coluna da pessoa, adaptadas à largura dela */}
@@ -480,8 +497,11 @@ const letrasDoParentesco = (t: string) => Math.max(letrasDaMaiorPalavra(t), Math
   // "Como você chama" salva no lugar, sem recarregar (no-lugar.ts); os áudios das mensagens tocam com a onda
   import { ligarNoLugar } from '../../../lib/cliente/no-lugar';
   import { ligarAudioDaMensagem } from '../../../lib/cliente/conversa';
+  import { ligarGaleria } from '../../../lib/cliente/galeria';
   ligarNoLugar();
   for (const audio of document.querySelectorAll<HTMLElement>('.palavra [data-audio]')) ligarAudioDaMensagem(audio);
+  // As fotos de "Nas palavras de" abrem a galeria da página (a peça Galeria)
+  ligarGaleria();
 
   // "Mostrar datas" mostra o falecimento no lugar, sem recarregar (pedido do Gui, 18/11/2026: o mínimo de
   // recarregamentos no site todo). O endereço acompanha, para o link continuar servindo. Sem script, recarrega

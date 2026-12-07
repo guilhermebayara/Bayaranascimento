@@ -1,0 +1,58 @@
+---
+// A galeria: a foto inteira, uma de cada vez, sem sair da página (docs/visual.md, "Galeria" e "Movimento").
+// As fotos ficam numa fila que rola para o lado com a rolagem do próprio aparelho: a foto acompanha o dedo e
+// a seguinte entra, como no álbum de fotos do celular. É um <dialog> no papel da página.
+//
+// Quem abre é qualquer link da página com `data-galeria="<n>"` e `href` para a imagem: sem script, o link
+// continua levando à foto. O script é `ligarGaleria`, de src/lib/cliente/galeria.ts, que a página chama.
+// Embaixo da legenda de cada foto vão as ações que a página passa como função: `{(foto, n) => ...}`.
+import { fontesDaFoto, type Copias } from '../../lib/copias-das-fotos';
+
+interface Props {
+  fotos: { chave: string; legenda: string | null; copias?: Copias | null }[];
+  /** o nome da caixa para o leitor de tela, como "Fotos desta memória" */
+  rotulo: string;
+}
+
+const { fotos, rotulo } = Astro.props;
+const temAcoes = Astro.slots.has('default');
+const acoes = temAcoes ? await Promise.all(fotos.map((foto, n) => Astro.slots.render('default', [foto, n]))) : [];
+---
+
+{
+  fotos.length > 0 && (
+    <dialog class="galeria" data-galeria-caixa aria-label={rotulo}>
+      <div class="galeria__topo">
+        <p class="rotulo" data-galeria-conta aria-live="polite" />
+        <button type="button" class="galeria__fechar" data-galeria-fechar>
+          Fechar
+        </button>
+      </div>
+      <ul class="galeria__fila" data-galeria-fila>
+        {fotos.map((foto, n) => (
+          <li class="galeria__quadro">
+            <figure>
+              <img {...fontesDaFoto(foto, 'inteira')} alt={foto.legenda ?? ''} loading="lazy" decoding="async" />
+              <figcaption>
+                <span class="galeria__legenda">{foto.legenda ?? ''}</span>
+                {temAcoes && (
+                  <span class="galeria__acoes">
+                    <Fragment set:html={acoes[n]} />
+                  </span>
+                )}
+              </figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
+      <div class="galeria__passos">
+        <button type="button" class="galeria__passo galeria__passo--antes" data-galeria-passo="-1">
+          Anterior
+        </button>
+        <button type="button" class="galeria__passo galeria__passo--depois" data-galeria-passo="1">
+          Próxima
+        </button>
+      </div>
+    </dialog>
+  )
+}

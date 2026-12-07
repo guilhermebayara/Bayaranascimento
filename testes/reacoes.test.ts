@@ -69,7 +69,7 @@ describe('a peça no padrão das redes', () => {
     expect(pagina).toContain('alvo="memoria"');
     expect(readFileSync('src/lib/cliente/grupo.ts', 'utf-8')).toContain(`dados.set('alvo', 'mensagem')`);
     // A parede fica sem símbolo nenhum (escolha 2 do Gui, 1º/12/2026): reagir à foto acontece na galeria
-    expect(pagina.slice(pagina.indexOf('<dialog class="galeria"'))).toContain('alvo="foto"');
+    expect(pagina.slice(pagina.indexOf('<Galeria fotos={memoria.fotos}'), pagina.indexOf('</Galeria>'))).toContain('alvo="foto"');
     expect(readFileSync('src/components/memoria/Parede.astro', 'utf-8')).not.toContain('<Reacoes');
   });
   // MEM-62: a falha fica no lugar, com a marca de pé e "Tentar de novo"; o formulário comum é só de quem está

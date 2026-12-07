@@ -161,31 +161,46 @@ describe('CSS do visual novo', () => {
   });
 });
 
-describe('conceito', () => {
-  // As telas que já passaram para o visual novo (fase 3), com os componentes de cada uma
-  const telas = import.meta.glob<string>(['../src/pages/explorar.astro', '../src/pages/memorias/[[]id].astro', '../src/pages/index.astro', '../src/pages/carta.astro', '../src/pages/conta.astro', '../src/pages/pessoas/[[]id]/index.astro', '../src/pages/capitulos/index.astro', '../src/pages/capitulos/[[]id]/index.astro', '../src/pages/temas/[[]id].astro', '../src/pages/pessoas/index.astro', '../src/pages/arvore.astro', '../src/pages/nova.astro', '../src/pages/memorias/[[]id]/relato.astro', '../src/pages/capitulos/novo.astro', '../src/pages/capitulos/[[]id]/editar.astro', '../src/pages/pessoas/nova.astro', '../src/pages/pessoas/[[]id]/editar.astro', '../src/pages/memorias/[[]id]/historico.astro', '../src/pages/memorias/[[]id]/excluir.astro', '../src/pages/capitulos/[[]id]/excluir.astro', '../src/pages/lixeira.astro', '../src/pages/admin/*.astro', '../src/components/FichaDoIntegrante.astro', '../src/components/CampoRetrato.astro', '../src/components/ConfirmarRemocao.astro', '../src/components/ComoSeReferir.astro', '../src/components/formularios/*.astro', '../src/components/FichaDoCapitulo.astro', '../src/components/capitulos/*.astro', '../src/components/Carta.astro', '../src/components/explorar/*.astro', '../src/lib/explorar-html.ts', '../src/lib/explorar-tela.ts', '../src/lib/cliente/linha-do-tempo.ts', '../src/lib/cliente/mural.ts'], {
-    query: '?raw',
-    import: 'default',
-    eager: true,
-  });
-  const tela = (fim: string) => Object.entries(telas).find(([caminho]) => caminho.endsWith(fim))![1];
-  // O desenho do Explorar mora em src/lib/explorar-html.ts (sessão D2): a linha do tempo, o mural, a lista e
-  // os controles, cada um num trecho do arquivo. A montagem da tela (o que antes ficava no alto de
-  // src/pages/explorar.astro) mora em src/lib/explorar-tela.ts, e os scripts da linha e do mural, em src/lib/cliente
-  const desenho = tela('lib/explorar-html.ts');
-  const trechoDoDesenho = (de: string, ate?: string) => desenho.slice(desenho.indexOf(de), ate ? desenho.indexOf(ate) : undefined);
-  const desenhoDaLinha = trechoDoDesenho('// --- A linha do tempo', '// --- O mural');
-  const desenhoDoMural = trechoDoDesenho('// --- O mural', '// --- A lista');
-  const desenhoDosControles = trechoDoDesenho('export function controlesHtml(');
-  const montagemDoExplorar = tela('lib/explorar-tela.ts');
-  const scriptDaLinha = tela('lib/cliente/linha-do-tempo.ts');
-  const fonteDe = (caminho: string) => readFileSync(new URL(`../src/${caminho}`, import.meta.url), 'utf8');
+// As telas da fase 3 e os componentes de cada uma. Os testes moravam todos em describe('conceito'), do tempo
+// em que as telas nasciam na rota do conceito; agora cada assunto tem o seu bloco, e 'conceito' guarda só o que
+// confere que a rota saiu (limpeza da revisão visual, 7/12/2026).
+const telas = import.meta.glob<string>(['../src/pages/explorar.astro', '../src/pages/memorias/[[]id].astro', '../src/pages/index.astro', '../src/pages/carta.astro', '../src/pages/conta.astro', '../src/pages/pessoas/[[]id]/index.astro', '../src/pages/capitulos/index.astro', '../src/pages/capitulos/[[]id]/index.astro', '../src/pages/temas/[[]id].astro', '../src/pages/pessoas/index.astro', '../src/pages/arvore.astro', '../src/pages/nova.astro', '../src/pages/memorias/[[]id]/relato.astro', '../src/pages/capitulos/novo.astro', '../src/pages/capitulos/[[]id]/editar.astro', '../src/pages/pessoas/nova.astro', '../src/pages/pessoas/[[]id]/editar.astro', '../src/pages/memorias/[[]id]/historico.astro', '../src/pages/memorias/[[]id]/excluir.astro', '../src/pages/capitulos/[[]id]/excluir.astro', '../src/pages/lixeira.astro', '../src/pages/admin/*.astro', '../src/components/FichaDoIntegrante.astro', '../src/components/CampoRetrato.astro', '../src/components/ConfirmarRemocao.astro', '../src/components/ComoSeReferir.astro', '../src/components/formularios/*.astro', '../src/components/FichaDoCapitulo.astro', '../src/components/capitulos/*.astro', '../src/components/Carta.astro', '../src/components/explorar/*.astro', '../src/lib/explorar-html.ts', '../src/lib/explorar-tela.ts', '../src/lib/cliente/linha-do-tempo.ts', '../src/lib/cliente/mural.ts'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+const tela = (fim: string) => Object.entries(telas).find(([caminho]) => caminho.endsWith(fim))![1];
+// O desenho do Explorar mora em src/lib/explorar-html.ts (sessão D2): a linha do tempo, o mural, a lista e
+// os controles, cada um num trecho do arquivo. A montagem da tela (o que antes ficava no alto de
+// src/pages/explorar.astro) mora em src/lib/explorar-tela.ts, e os scripts da linha e do mural, em src/lib/cliente
+const desenho = tela('lib/explorar-html.ts');
+const trechoDoDesenho = (de: string, ate?: string) => desenho.slice(desenho.indexOf(de), ate ? desenho.indexOf(ate) : undefined);
+const desenhoDaLinha = trechoDoDesenho('// --- A linha do tempo', '// --- O mural');
+const desenhoDoMural = trechoDoDesenho('// --- O mural', '// --- A lista');
+const desenhoDosControles = trechoDoDesenho('export function controlesHtml(');
+const montagemDoExplorar = tela('lib/explorar-tela.ts');
+const scriptDaLinha = tela('lib/cliente/linha-do-tempo.ts');
+const fonteDe = (caminho: string) => readFileSync(new URL(`../src/${caminho}`, import.meta.url), 'utf8');
 
+describe('conceito', () => {
   it('a rota do conceito saiu junto com as fontes A e B (sessão AC1, 26/11/2026)', () => {
     expect(existsSync(new URL('../src/pages/conceito', import.meta.url))).toBe(false);
     expect(existsSync(new URL('../src/lib/servidor/conceito.ts', import.meta.url))).toBe(false);
   });
 
+  it('as telas novas não levam o CSS antigo', () => {
+    const fontes = import.meta.glob<string>(['../src/layouts/Visual.astro', '../src/components/visual/*.astro', '../src/visual/*.ts'], {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    for (const [caminho, fonte] of [...Object.entries(fontes), ...Object.entries(telas)]) expect(fonte, caminho).not.toMatch(/^import[^;\n]*(styles\/global\.css|layouts\/Base\.astro)/m);
+    // E nenhuma tela de verdade leva dado fixo de exemplo nem depende do conceito
+    for (const [caminho, fonte] of Object.entries(telas)) expect(fonte, caminho).not.toMatch(/FIXO|servidor\/conceito/);
+  });
+});
+
+describe('Explorar: linha do tempo, mural, lista e modo TV', () => {
   it('o Explorar deixa filtrar por qualquer família, sem mudar quem vê o quê', () => {
     // Decisão do Gui, 16/11/2026. Tudo sai de listarMemorias, que só devolve o que a pessoa pode ver:
     // a página não busca memória por outro caminho nem confere a família de quem olha.
@@ -212,74 +227,6 @@ describe('conceito', () => {
     // O mural, o modo TV e o sorteio usam o mesmo resultado, sem os rascunhos
     expect(montagemDoExplorar).toMatch(/const publicadas = resultado\.memorias\.filter/);
     expect(pagina).toContain('await palcoAoAcaso(usuario, parametros, tipos)');
-  });
-
-  it('memória sem foto ganha o cartão com o ícone do tipo, na linha do tempo e no painel', () => {
-    // Pedido do Gui, 16/11/2026: nenhuma memória fica com um buraco onde as outras têm foto
-    const componentes = import.meta.glob<string>('../src/components/visual/Polaroid.astro', { query: '?raw', import: 'default', eager: true });
-    const foto = Object.values(componentes)[0]!;
-    expect(foto).toContain('polaroid--sem-foto');
-    expect(foto).toContain('<IconeDoTipo tipo={tipo} rabisco={rabisco} />');
-    // A linha do tempo e o mural desenham a foto por polaroidHtml (src/lib/explorar-html.ts), com o mesmo cartão
-    expect(desenho).toMatch(/if \(!principal\) \{\s*return `<div class="monte">\$\{formaHtml\}<figure class="polaroid polaroid--sem-foto"[^\n]*\$\{iconeHtml\(tipo, p\.rabisco\)\}/);
-    for (const [forma, trecho] of [['linha', desenhoDaLinha], ['mural', desenhoDoMural]]) expect(trecho, forma).toMatch(/polaroidHtml\(\{ id: m\.id,[^}]*tipo: m\.tipo/);
-    expect(desenhoDaLinha).not.toContain('entrada--so-texto');
-    expect(tela('explorar/Linha.astro')).not.toContain('entrada--so-texto');
-    expect(tela('pages/index.astro')).toMatch(/outro-ano__foto">\s*<Polaroid[^>]*tipo=\{m\.tipo\}/);
-  });
-
-  it('o topo leva à conta pelo retrato de quem está logado, e "Rascunhos" não está no menu', () => {
-    // Decisão do Gui, 16/11/2026 ("Sua conta", em docs/regras/conta.md)
-    const topo = Object.values(import.meta.glob<string>('../src/layouts/Visual.astro', { query: '?raw', import: 'default', eager: true }))[0]!;
-    // O retrato leva a "Sua conta" e abre o cartão Você, onde "Seus rascunhos e dados" leva a ela (MEM-50)
-    expect(topo).toMatch(/<a class="topo__voce" href="\/conta"/);
-    expect(topo).not.toContain("href=\"/rascunhos\"");
-    // A administração e a lixeira saem do rodapé: passam a morar na conta
-    expect(topo.slice(topo.indexOf('<footer'))).not.toMatch(/lixeira|admin\/tipos|api\/copia/);
-  });
-
-  it('o painel é só de quem olha: lê as regras de src/lib/painel.ts e só memória publicada', () => {
-    // docs/regras/inicio.md, "Início (painel pessoal)". A tela não refaz as regras.
-    const painel = tela('pages/index.astro');
-    for (const regra of ['chegarAoPainel', 'aniversarios', 'cartoesDoInicio']) expect(painel).toContain(`${regra}(`);
-    expect(painel).not.toContain('listarMemorias(');
-    // contar-no-banco compara a regra; mem7-inicio desenha a página com o banco e exige cada cartão no HTML.
-    expect(painel).toContain('const naMesa = inicio.naMesa;');
-    expect(painel).toMatch(/<Visual titulo="Início" secao="painel" familia=\{corDoPainel\} intimo rascunho=\{rascunhoDoRodape\}>/);
-    // O dia trocado pelo endereço só vale fora da produção (o simulador de data, src/lib/servidor/dia-do-pedido.ts)
-    expect(painel).toMatch(/const hoje = diaSimuladoDoPedido\(Astro\.url\) \?\? hojeNoBrasil\(agora\);/);
-    // A carta no alto e a de /carta são a mesma peça, com o texto do banco
-    expect(painel).toContain('<Carta para=');
-    expect(tela('pages/carta.astro')).toContain('<Carta para=');
-    expect(tela('components/Carta.astro')).toContain('saudacao(para)');
-  });
-
-  it('a conta é montada por montarConta, e para quem administra só tem o atalho para a Administração', () => {
-    const conta = tela('pages/conta.astro');
-    expect(conta).toContain('await montarConta(usuario)');
-    expect(conta).toContain('const admin = conta.administra;');
-    expect(conta).toMatch(/\{admin && \(\s*<span class="conta__administra">\s*<a class="acao" href=\{ENDERECO_DA_ADMINISTRACAO\}>/);
-    expect(conta).not.toContain('conta__admin"');
-    expect(conta).not.toMatch(/usuario\.admin/);
-    expect(conta).toMatch(/<Visual titulo="Sua conta" secao="conta" familia=\{cor\} intimo rascunho=\{rascunhoDoRodape\}>/);
-  });
-
-  it('a página da pessoa só mostra retrato de quem a pessoa vê', () => {
-    const pessoa = tela('pessoas/[id]/index.astro') + readFileSync('src/lib/servidor/pagina-da-pessoa.ts', 'utf-8');
-    expect(pessoa).toMatch(/retratoDe = \(id: string\) => \(achar\(id\)\?\.retrato && !naoVe\.has\(id\)/);
-    expect(pessoa).toContain('listarMemorias(usuario, { integrante: pessoa.id, comRascunhos: true })');
-  });
-
-  it('a navegação declara "Início", no computador e no celular', () => {
-    // Pedido do Gui, 16/11/2026: quem tem menos familiaridade não precisa adivinhar. Desde a MEM-50, "Memórias"
-    // leva ao Explorar, e nem a barra nem o topo apontam para o conceito
-    const topo = Object.values(import.meta.glob<string>('../src/layouts/Visual.astro', { query: '?raw', import: 'default', eager: true }))[0]!;
-    const barra = readFileSync('src/components/navegacao/BarraDeNavegacao.astro', 'utf-8');
-    expect(topo).toMatch(/<a class="topo__item" href="\/" aria-current=\{marca\('\/'\)\}>/);
-    expect(barra).toMatch(/<ItemDaBarra href="\/" simbolo="inicio" palavra="Início"/);
-    expect(topo).toMatch(/<a class="topo__item" href="\/explorar"/);
-    expect(barra).toMatch(/<ItemDaBarra href="\/explorar" simbolo="memorias" palavra="Memórias"/);
-    expect(topo + barra).not.toContain('/conceito');
   });
 
   it('a aba da época e o chão não deixam vão: a linha da aba não tem margem', () => {
@@ -557,33 +504,121 @@ describe('conceito', () => {
     expect(css.match(/animation:\s*[a-z-]+ linear both/g)?.length).toBe(2);
     expect(css).not.toContain('data-perto');
   });
+});
 
+describe('Início, conta, pessoa e navegação', () => {
+  it('memória sem foto ganha o cartão com o ícone do tipo, na linha do tempo e no painel', () => {
+    // Pedido do Gui, 16/11/2026: nenhuma memória fica com um buraco onde as outras têm foto
+    const componentes = import.meta.glob<string>('../src/components/visual/Polaroid.astro', { query: '?raw', import: 'default', eager: true });
+    const foto = Object.values(componentes)[0]!;
+    expect(foto).toContain('polaroid--sem-foto');
+    expect(foto).toContain('<IconeDoTipo tipo={tipo} rabisco={rabisco} />');
+    // A linha do tempo e o mural desenham a foto por polaroidHtml (src/lib/explorar-html.ts), com o mesmo cartão
+    expect(desenho).toMatch(/if \(!principal\) \{\s*return `<div class="monte">\$\{formaHtml\}<figure class="polaroid polaroid--sem-foto"[^\n]*\$\{iconeHtml\(tipo, p\.rabisco\)\}/);
+    for (const [forma, trecho] of [['linha', desenhoDaLinha], ['mural', desenhoDoMural]]) expect(trecho, forma).toMatch(/polaroidHtml\(\{ id: m\.id,[^}]*tipo: m\.tipo/);
+    expect(desenhoDaLinha).not.toContain('entrada--so-texto');
+    expect(tela('explorar/Linha.astro')).not.toContain('entrada--so-texto');
+    expect(tela('pages/index.astro')).toMatch(/outro-ano__foto">\s*<Polaroid[^>]*tipo=\{m\.tipo\}/);
+  });
+
+  it('o topo leva à conta pelo retrato de quem está logado, e "Rascunhos" não está no menu', () => {
+    // Decisão do Gui, 16/11/2026 ("Sua conta", em docs/regras/conta.md)
+    const topo = Object.values(import.meta.glob<string>('../src/layouts/Visual.astro', { query: '?raw', import: 'default', eager: true }))[0]!;
+    // O retrato leva a "Sua conta" e abre o cartão Você, onde "Seus rascunhos e dados" leva a ela (MEM-50)
+    expect(topo).toMatch(/<a class="topo__voce" href="\/conta"/);
+    expect(topo).not.toContain("href=\"/rascunhos\"");
+    // A administração e a lixeira saem do rodapé: passam a morar na conta
+    expect(topo.slice(topo.indexOf('<footer'))).not.toMatch(/lixeira|admin\/tipos|api\/copia/);
+  });
+
+  it('o painel é só de quem olha: lê as regras de src/lib/painel.ts e só memória publicada', () => {
+    // docs/regras/inicio.md, "Início (painel pessoal)". A tela não refaz as regras.
+    const painel = tela('pages/index.astro');
+    for (const regra of ['chegarAoPainel', 'aniversarios', 'cartoesDoInicio']) expect(painel).toContain(`${regra}(`);
+    expect(painel).not.toContain('listarMemorias(');
+    // contar-no-banco compara a regra; mem7-inicio desenha a página com o banco e exige cada cartão no HTML.
+    expect(painel).toContain('const naMesa = inicio.naMesa;');
+    expect(painel).toMatch(/<Visual titulo="Início" secao="painel" familia=\{corDoPainel\} intimo rascunho=\{rascunhoDoRodape\}>/);
+    // O dia trocado pelo endereço só vale fora da produção (o simulador de data, src/lib/servidor/dia-do-pedido.ts)
+    expect(painel).toMatch(/const hoje = diaSimuladoDoPedido\(Astro\.url\) \?\? hojeNoBrasil\(agora\);/);
+    // A carta no alto e a de /carta são a mesma peça, com o texto do banco
+    expect(painel).toContain('<Carta para=');
+    expect(tela('pages/carta.astro')).toContain('<Carta para=');
+    expect(tela('components/Carta.astro')).toContain('saudacao(para)');
+  });
+
+  it('a conta é montada por montarConta, e para quem administra só tem o atalho para a Administração', () => {
+    const conta = tela('pages/conta.astro');
+    expect(conta).toContain('await montarConta(usuario)');
+    expect(conta).toContain('const admin = conta.administra;');
+    expect(conta).toMatch(/\{admin && \(\s*<span class="conta__administra">\s*<a class="acao" href=\{ENDERECO_DA_ADMINISTRACAO\}>/);
+    expect(conta).not.toContain('conta__admin"');
+    expect(conta).not.toMatch(/usuario\.admin/);
+    expect(conta).toMatch(/<Visual titulo="Sua conta" secao="conta" familia=\{cor\} intimo rascunho=\{rascunhoDoRodape\}>/);
+  });
+
+  it('a página da pessoa só mostra retrato de quem a pessoa vê', () => {
+    const pessoa = tela('pessoas/[id]/index.astro') + readFileSync('src/lib/servidor/pagina-da-pessoa.ts', 'utf-8');
+    expect(pessoa).toMatch(/retratoDe = \(id: string\) => \(achar\(id\)\?\.retrato && !naoVe\.has\(id\)/);
+    expect(pessoa).toContain('listarMemorias(usuario, { integrante: pessoa.id, comRascunhos: true })');
+  });
+
+  it('a navegação declara "Início", no computador e no celular', () => {
+    // Pedido do Gui, 16/11/2026: quem tem menos familiaridade não precisa adivinhar. Desde a MEM-50, "Memórias"
+    // leva ao Explorar, e nem a barra nem o topo apontam para o conceito
+    const topo = Object.values(import.meta.glob<string>('../src/layouts/Visual.astro', { query: '?raw', import: 'default', eager: true }))[0]!;
+    const barra = readFileSync('src/components/navegacao/BarraDeNavegacao.astro', 'utf-8');
+    expect(topo).toMatch(/<a class="topo__item" href="\/" aria-current=\{marca\('\/'\)\}>/);
+    expect(barra).toMatch(/<ItemDaBarra href="\/" simbolo="inicio" palavra="Início"/);
+    expect(topo).toMatch(/<a class="topo__item" href="\/explorar"/);
+    expect(barra).toMatch(/<ItemDaBarra href="\/explorar" simbolo="memorias" palavra="Memórias"/);
+    expect(topo + barra).not.toContain('/conceito');
+  });
+});
+
+describe('galeria', () => {
   it('cada foto da memória abre a galeria, e sem script continua levando à imagem', () => {
     // Pedido do Gui, 16/11/2026: tocar na foto abria a imagem solta, fora da página
     const pagina = tela('memorias/[id].astro');
-    expect(pagina).toContain('<dialog class="galeria"');
-    for (const link of pagina.matchAll(/<a class="monte"[^>]*>/g)) expect(link[0]).toMatch(/href=\{enderecoDaFoto\(foto\.chave\)\} data-galeria=\{n\}/);
+    const peca = fonteDe('components/visual/Galeria.astro');
+    const script = fonteDe('lib/cliente/galeria.ts');
+    expect(pagina).toContain('<Galeria fotos={memoria.fotos}');
+    expect(pagina).toContain('ligarGaleria();');
+    expect(peca).toContain('<dialog class="galeria"');
+    for (const link of fonteDe('components/memoria/Parede.astro').matchAll(/<a class="monte"[^>]*>/g)) expect(link[0]).toMatch(/href=\{enderecoDaFoto\(foto\.chave\)\} data-galeria=\{n\}/);
     // O voltar do aparelho fecha a galeria em vez de sair da página
-    expect(pagina).toMatch(/history\.pushState[\s\S]*popstate/);
+    expect(script).toMatch(/history\.pushState[\s\S]*popstate/);
     // Passar de foto é a rolagem do próprio aparelho, com encaixe: a foto acompanha o dedo (pedido do
     // Gui, 16/11/2026: o padrão que quem não é nativo digital associa a passar fotos)
-    const css = ler('telas/memoria.css');
+    const css = ler('pecas.css');
     expect(css).toMatch(/\.galeria__fila\s*\{[^}]*overflow-x:\s*auto[^}]*scroll-snap-type:\s*x mandatory/);
     expect(css).toMatch(/\.galeria__quadro\s*\{[^}]*scroll-snap-stop:\s*always/);
-    expect(pagina).not.toMatch(/touchstart|touchmove|touchend/);
+    expect(script).not.toMatch(/touchstart|touchmove|touchend/);
     // Os controles têm nome escrito
-    for (const nome of ['Fechar', 'Anterior', 'Próxima']) expect(pagina).toContain(nome);
+    for (const nome of ['Fechar', 'Anterior', 'Próxima']) expect(peca).toContain(nome);
   });
 
-  it('as telas novas não levam o CSS antigo', () => {
-    const fontes = import.meta.glob<string>(['../src/layouts/Visual.astro', '../src/components/visual/*.astro', '../src/visual/*.ts'], {
-      query: '?raw',
-      import: 'default',
-      eager: true,
-    });
-    for (const [caminho, fonte] of [...Object.entries(fontes), ...Object.entries(telas)]) expect(fonte, caminho).not.toMatch(/^import[^;\n]*(styles\/global\.css|layouts\/Base\.astro)/m);
-    // E nenhuma tela de verdade leva dado fixo de exemplo nem depende do conceito
-    for (const [caminho, fonte] of Object.entries(telas)) expect(fonte, caminho).not.toMatch(/FIXO|servidor\/conceito/);
+  it('virou peça: a página da pessoa usa a mesma galeria nas fotos de "Nas palavras de"', () => {
+    const pessoa = tela('pessoas/[id]/index.astro');
+    expect(pessoa).toContain('<Galeria fotos={p.fotosDaGaleria}');
+    expect(pessoa).toContain('ligarGaleria();');
+    // Cada foto dos relatos é um link para a imagem, com o lugar dela na galeria
+    expect(fonteDe('lib/servidor/pagina-da-pessoa.ts')).toMatch(/foto: \{ \.\.\.m\.foto, galeria: naGaleria\.get\(foto\.id\)! \}/);
+    expect(fonteDe('components/conversa/Mensagem.astro')).toMatch(/<a href=\{m\.foto\.src\} data-galeria=\{m\.foto\.galeria\}/);
+    // E o CSS saiu da tela da memória para as peças
+    expect(ler('telas/memoria.css')).not.toContain('.galeria');
+  });
+
+  it('a foto amplia no lugar: cresce de onde estava e volta para lá, e aparece pronta com movimento reduzido', () => {
+    const script = fonteDe('lib/cliente/galeria.ts');
+    // O movimento vem do lugar da foto tocada; pelo teclado (clique sem ponteiro) a galeria aparece pronta
+    expect(script).toMatch(/abrir\(Number\(link\.dataset\.galeria\), evento\.detail === 0 \? null : link\)/);
+    expect(script).toMatch(/const pequena = link && !calmo\.matches \? fotoNaPagina\(n, link\) : null;/);
+    // Fechar, pelo botão, pelo fundo, pelo Esc ou pelo voltar, passa pelo mesmo caminho de volta
+    expect(script).toMatch(/addEventListener\('cancel', \(evento\) => \{\s*evento\.preventDefault\(\);\s*void fechar\(\);/);
+    expect(script).toMatch(/calmo\.matches \|\| !tocado \? null : fotoNaPagina/);
+    // Enquanto a foto anda, a página aparece por trás: sem a animação de abrir e sem o papel do fundo
+    expect(ler('pecas.css')).toMatch(/\.galeria\[data-ampliando\]::backdrop\s*\{\s*background: transparent;/);
   });
 });
 
