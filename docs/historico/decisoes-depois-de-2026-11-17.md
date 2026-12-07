@@ -759,6 +759,10 @@ Pedido do Gui no projeto do coordenador, 7/12 (opção "a": fazer agora o que es
 - **MEM-72 (D5), as décadas:** na primeira série de 20 rodadas depois da correção, o caso das décadas caiu uma vez pelo mesmo clique no tipo que não marcava, mesmo depois do script. Passou a usar a mesma espera, que confere a marca.
 - Depois: 0 falhas em 20 rodadas do arquivo inteiro, com os 10 casos passando em cada uma. O arquivo precisa da barra do Astro desligada (`npx astro preferences disable devToolbar`): com ela, 9 dos 10 casos falharam numa rodada, com cliques que não chegavam aos botões.
 
+## As marcas de provisório no código (7/12)
+
+O Gui respondeu as sete perguntas que esperavam em "Em aberto", numa rodada de cartões: as 23 cores novas dos tipos e os nomes delas ficam como estão; os nomes dos rabiscos ficam como estão; dois tipos podem ter a mesma cor, com o aviso da amostra; o tipo que nasce de um texto livre continua com cor e brilho, e o desenho se escolhe depois; a tarja "assunto encerrado" do ex discreto fica como está; o cartão do bichinho continua com a espécie; a tela `/admin/familias` fica com a aparência mínima. As marcas saíram do código, e a regra de repetir cor ganhou a marca do Gui em `docs/regras/formularios.md`.
+
 ## A etiqueta fora da chave do público do relato (7/12)
 
 Achado da MEM-41 (2/12), que esperava a decisão do Gui em "Em aberto" de `decisoes.md`. O Gui escolheu corrigir agora (7/12, rodada do coordenador, opção 1A).

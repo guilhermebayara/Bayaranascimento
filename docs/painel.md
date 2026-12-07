@@ -29,7 +29,7 @@ Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o
 - **Ícone na tela inicial (Gui, 7/12):** o fundo creme fica como está, mesmo virando uma placa clara nos modos Escuro, Transparente e Tingido do iPhone.
 - **Sem congelamento antes do Natal (Gui, 7/12):** entra tudo que der, na ordem: a QA primeiro, depois "menos recarregamentos" e a revisão visual.
 - **`nucleos:` (Gui, 7/12):** corrigir agora, em thread aberta.
-- **Marcas de provisório (Gui, 7/12):** ganham agora uma rodada de perguntas ao Gui.
+- **Marcas de provisório (Gui, 7/12):** decididas, todas mantidas como estão (PR 242).
 - **Login do dia 25:** pronto desde 30/11. O segredo `ACESSOS` se confere na linha "Acessos" depois de cada edição.
 
 ## Regras de trabalho

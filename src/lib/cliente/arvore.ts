@@ -277,7 +277,7 @@ export function montarArvore(raiz: HTMLElement, dados: DadosDaArvore, alem: Extr
     if (estavaNaFicha) (raiz.querySelector<HTMLElement>(`a.no[data-id="${CSS.escape(estado.foco)}"]`) ?? mapa).focus({ preventScroll: true });
   };
 
-  // Bichos: a espécie aparece no cartão, para um bicho não se confundir com uma criança (marca provisória)
+  // Bichos: a espécie aparece no cartão, para um bicho não se confundir com uma criança (Gui, 07/12)
   const marcaDeBicho = (especie?: string | null) => Object.assign(document.createElement('small'), { className: 'no__bicho', textContent: especie || 'bichinho' });
 
   // Um ex que quem olha deixou discreto: o cartão continua no lugar, com a tarja sobre o nome, e não
