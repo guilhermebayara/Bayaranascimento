@@ -14,12 +14,14 @@ export function marcarEnvios(): void {
   addEventListener('submit', (evento) => {
     const form = evento.target as HTMLFormElement;
     if (evento.defaultPrevented || form.method.toLowerCase() !== 'post') return;
+    const botao = (evento as SubmitEvent).submitter as HTMLButtonElement | null;
+    // O envio para outra aba ("Ver como fica", na carta) deixa esta página onde está: nada fica travado nela
+    if (((botao?.formTarget || form.target) ?? '') === '_blank') return;
     if (form.dataset.enviando !== undefined) {
       evento.preventDefault();
       return;
     }
     form.dataset.enviando = '';
-    const botao = (evento as SubmitEvent).submitter as HTMLButtonElement | null;
     if (botao && botao.matches('.botao')) {
       botao.dataset.rotulo = botao.textContent ?? '';
       botao.textContent = botao.dataset.enviando ?? textoEnviando(botao.textContent ?? '');
