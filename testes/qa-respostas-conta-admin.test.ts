@@ -159,10 +159,23 @@ describe('famílias, carta de Natal e espelho da produção', () => {
     expect(ler('src/components/ConfirmarRemocao.astro')).toMatch(/<button class="botao botao--perigo" type="submit" name="acao"/);
   });
 
-  it('P170: o link da carta diz que mostra a carta salva', () => {
+  it('P170: o link da carta diz que mostra a carta salva; “Ver como fica” é a prévia do que está nos campos (E18)', () => {
     const carta = ler('src/pages/admin/carta.astro');
-    expect(carta).toContain('Ver a carta salva');
-    expect(carta).not.toContain('Ver como fica');
+    expect(carta).toContain('<a href="/carta">Ver a carta salva</a>');
+    // Em 17/11, "Ver como fica" levava à carta salva e dizia outra coisa; desde a E18 da QA de UX (7/12) ele manda
+    // o texto dos campos para a prévia, sem salvar
+    expect(carta).toMatch(/formaction="\/admin\/carta\/previa" formtarget="_blank" formnovalidate>\s*Ver como fica/);
+    const previa = ler('src/pages/admin/carta/previa.astro');
+    expect(previa).toContain("if (!usuario.admin) return new Response('Página não encontrada', { status: 404 });");
+    expect(previa).toContain('if (!mesmaOrigem(Astro.request))');
+    expect(previa).not.toMatch(/salvarCarta|INSERT|UPDATE/);
+  });
+
+  it('E13: a volta à primeira visita e o “Abrir o acervo” da carta mantêm o dia do simulador', () => {
+    const inicio = ler('src/pages/index.astro');
+    expect(inicio).toContain('<input type="hidden" name="volta" value={inicioDoDia} />');
+    expect(inicio).toContain("acao={{ href: inicioDoDia, texto: 'Abrir o acervo' }}");
+    expect(inicio).toContain('const inicioDoDia = diaDoSimulador ?');
   });
 
   it('P171: as famílias são um formulário só, com um "Salvar famílias", e um erro não grava nenhuma', () => {

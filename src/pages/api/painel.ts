@@ -14,7 +14,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (acao === 'primeira-visita') {
     if (!semLogin()) return new Response('Não encontrado', { status: 404 });
     await esquecerVisitas(usuario.pessoa);
-    return voltar(request, '/', { ok: 'Pronto: esta é de novo a primeira visita.' });
+    // Volta para o Início no mesmo dia simulado de onde veio (E13 da QA de UX); qualquer outro destino vira "/"
+    const volta = campo(dados, 'volta', 20);
+    const destino = /^\/\?hoje=\d{4}-\d{2}-\d{2}$/.test(volta) ? volta : '/';
+    return voltar(request, destino, { ok: 'Pronto: esta é de novo a primeira visita.' });
   }
 
   if (acao === 'carta') {
