@@ -1232,6 +1232,17 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(impressao()).toBe(antes);
   });
 
+  it('/api/relatos: a família da etiqueta de uma memória aberta a todos é recusada sem mudar nada (Gui, 7/12)', async () => {
+    // A etiqueta nunca faz papel de acesso: a Bracarense marcada numa memória aberta não restringe o relato
+    banco.sqlite.prepare(`INSERT INTO memorias (id, titulo, ano, tipo, visibilidade, situacao, criada_por) VALUES ('recusas-etiqueta', 'Etiqueta recusada', 1992, ?, 'todos', 'publicada', 'gui')`).run(tipo);
+    banco.sqlite.prepare(`INSERT INTO memoria_nucleos (memoria_id, nucleo_id) VALUES ('recusas-etiqueta', 'bracarense')`).run();
+    expect(elizete.nucleos).not.toContain('bracarense');
+    const antes = impressao();
+    const r = await relatar(elizete, { memoria: 'recusas-etiqueta', por: 'elizete', mensagens: [{ tipo: 'texto', texto: 'Forjado.' }], situacao: 'publicada', publico: 'nucleos:bracarense', envio: 'etiqueta-forjada' });
+    expect(r).toEqual({ status: 400, corpo: { erro: 'Envio inválido.' } });
+    expect(impressao()).toBe(antes);
+  });
+
   it('/api/memorias: o relato numa memória publicada, que a tela não oferece, é recusado sem mudar nada (D6 da sessão Z)', async () => {
     const antes = impressao();
     // O Gui criou a memória e pode corrigi-la: a recusa é pelo relato, que a tela não oferece na memória publicada

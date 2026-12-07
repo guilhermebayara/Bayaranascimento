@@ -131,14 +131,17 @@ async function publicoQueAPaginaMostrava(chave: string | undefined, memoria: Mem
 
 /**
  * O público que a página mandou precisa ser um que ela pode ter mostrado (D5 da sessão Z): todos, famílias
- * da memória ou de quem escreve, ou um público que a memória já teve (a página aberta antes de quem criou
- * mudar quem vê). O que a tela não oferece é recusado.
+ * de quem escreve, famílias da memória restrita, ou um público que a memória já teve (a página aberta antes
+ * de quem criou mudar quem vê). O que a tela não oferece é recusado. Numa memória aberta a todos, as famílias
+ * da memória são só a etiqueta do filtro (MEM-41) e não entram: a etiqueta nunca faz papel de acesso, nem
+ * para restringir o relato (Gui, 7/12; teste em testes/nucleos-etiqueta.test.ts).
  */
 async function aPaginaPodeTerMostrado(chave: string, memoria: Memoria, usuario: Usuario): Promise<boolean> {
   const publico = publicoDaChave(chave);
   if (!publico) return false;
   if (publico.visibilidade === 'todos') return true;
-  const conhecidas = new Set([...memoria.nucleos, ...usuario.nucleos]);
+  const daMemoria = memoria.visibilidade === 'nucleos' ? memoria.nucleos : [];
+  const conhecidas = new Set([...daMemoria, ...usuario.nucleos]);
   if (publico.nucleos.every((n) => conhecidas.has(n))) return true;
   return (await publicosQueAMemoriaJaTeve(memoria)).has(chaveDoPublico(publico));
 }

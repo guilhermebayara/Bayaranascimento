@@ -759,3 +759,10 @@ Pedido do Gui no projeto do coordenador, 7/12 (opção "a": fazer agora o que es
 - **MEM-72 (D5), as décadas:** na primeira série de 20 rodadas depois da correção, o caso das décadas caiu uma vez pelo mesmo clique no tipo que não marcava, mesmo depois do script. Passou a usar a mesma espera, que confere a marca.
 - Depois: 0 falhas em 20 rodadas do arquivo inteiro, com os 10 casos passando em cada uma. O arquivo precisa da barra do Astro desligada (`npx astro preferences disable devToolbar`): com ela, 9 dos 10 casos falharam numa rodada, com cliques que não chegavam aos botões.
 
+## A etiqueta fora da chave do público do relato (7/12)
+
+Achado da MEM-41 (2/12), que esperava a decisão do Gui em "Em aberto" de `decisoes.md`. O Gui escolheu corrigir agora (7/12, rodada do coordenador, opção 1A).
+
+- **Antes:** a rota do relato (`aPaginaPodeTerMostrado`, em `src/pages/api/relatos.ts`) aceitava na chave "nucleos:" qualquer família da memória, também numa memória aberta a todos, em que as famílias são só a etiqueta do filtro. Com a MEM-41, a etiqueta pode ter qualquer família do acervo, então um pedido forjado fazia o relato nascer esperando só por uma família da etiqueta. Restringia o relato e não abria nada, mas era o único caminho achado em que a etiqueta fazia papel de acesso.
+- **Agora:** a família da memória só conta quando a memória está restrita. Numa aberta, a família da etiqueta é recusada com "Envio inválido.", sem gravar nada, a não ser que seja de quem escreve ou de um público que a memória já teve. O resto da regra ficou como era. A página nunca mandou isso (ela manda `chaveDoPublico(memoria)`), então ninguém vê diferença usando o site.
+- Testes em `testes/nucleos-etiqueta.test.ts` e um caso em `testes/pedido-recusado.test.ts`. Prompt da revisão de outra família em [`revisoes/nucleos.md`](../revisoes/nucleos.md).
