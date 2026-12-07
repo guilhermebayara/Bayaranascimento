@@ -132,7 +132,9 @@ export async function montarPaginaDaPessoa(usuario: Usuario, pessoaId: string, m
     .map((r) => ({ ...r, trecho: trechoDoRelato(r.texto, 180), mensagens: conversa.get(r.id) ?? [] }))
     .filter((r) => r.mensagens.length > 0)
     .sort((a, b) => Number(comAudio(b.id)) - Number(comAudio(a.id)));
-  const podeEditar = podeEditarIntegrante(usuario, pessoa, comAcesso).ok || podeMexerEmLaco(usuario, [pessoa]).ok;
+  // A ficha e os laços têm portas separadas na página (MEM-72): podeFicha abre "Editar a ficha"
+  const podeFicha = podeEditarIntegrante(usuario, pessoa, comAcesso).ok;
+  const podeEditar = podeFicha || podeMexerEmLaco(usuario, [pessoa]).ok;
   const parentesco = paraVoce ? possessivo(paraVoce, pessoa.tratamento) : meuLaco ? lacoParaODono(meuLaco.nome, pessoa.tratamento) : null;
   const temDataOculta = Boolean(pessoa.falecimentoAno);
   const vida = vidaSemRotulo(pessoa, mostrarDatas);
@@ -239,6 +241,7 @@ export async function montarPaginaDaPessoa(usuario: Usuario, pessoaId: string, m
     temDataOculta,
     mostrarDatas,
     podeEditar,
+    podeFicha,
     temLacoDeArvore,
     grupos,
     genteNosLacos,

@@ -61,7 +61,7 @@ describe.skipIf(!(await temSqlite()))('MEM-67: o capítulo, no HTML real', async
   const doCapitulo = (id: string, usuario: typeof gui, busca = '') => renderizar('src/pages/capitulos/[id]/index.astro', id, usuario, busca);
   /** As ações do alto da página do capítulo, na ordem, com o que cada uma é (botão cheio ou ação de texto) */
   const acoes = (html: string) =>
-    [...(html.match(/<p class="capitulo__acoes"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? '').matchAll(/<a class="([^"]+)"[^>]*>\s*([^<]+?)\s*<\/a>/g)].map(([, classe, texto]) => `${classe!.split(' ')[0]}: ${texto}`);
+    [...(html.match(/<p class="capitulo__acoes"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? '').matchAll(/<a class="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map(([, classe, miolo]) => `${classe!.split(' ')[0]}: ${miolo!.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()}`);
 
   it('T3: “Capítulo criado.”, “Salvo.” e a recusa da rota aparecem no alto, na faixa de recados', async () => {
     const criado = await doCapitulo('natais', gui, `?ok=${encodeURIComponent('Capítulo criado. Agora é só colocar as memórias nele.')}`);
@@ -74,13 +74,13 @@ describe.skipIf(!(await temSqlite()))('MEM-67: o capítulo, no HTML real', async
     expect(sem).toMatch(/<p data-recados hidden/);
   });
 
-  it('D6: no reunido vazio, “Escolher memórias” é o botão cheio e “Nova memória neste capítulo”, ação leve', async () => {
+  it('D6: no reunido vazio, “Escolher memórias” é o botão cheio e “Contar uma memória neste capítulo”, ação leve', async () => {
     d1.sqlite.exec('SAVEPOINT vazio');
     try {
       d1.sqlite.prepare("INSERT INTO capitulos (id, titulo, modo, criado_por) VALUES ('mem67-vazio', 'Viagens com a Vó Bela', 'reunido', 'elizete')").run();
       for (const usuario of [elizete, gui]) {
         const html = await doCapitulo('mem67-vazio', usuario);
-        expect(acoes(html)).toEqual(['botao: Escolher memórias', 'acao: Nova memória neste capítulo']);
+        expect(acoes(html)).toEqual(['botao: Escolher memórias', 'acao: Contar uma memória neste capítulo']);
         expect(html).toContain('href="/capitulos/mem67-vazio/editar"');
         expect(html).toContain('Este capítulo ainda não tem memórias. Use “Escolher memórias”, no alto, para escolher.');
       }
@@ -91,7 +91,7 @@ describe.skipIf(!(await temSqlite()))('MEM-67: o capítulo, no HTML real', async
 
   it('D6: com memórias, volta a ser como antes: o botão cheio é o de contar', async () => {
     const html = await doCapitulo('natais', gui);
-    expect(acoes(html).slice(0, 2)).toEqual(['botao: Nova memória neste capítulo', 'acao: Escolher memórias e editar']);
+    expect(acoes(html).slice(0, 2)).toEqual(['botao: Contar uma memória neste capítulo', 'acao: Escolher memórias e editar']);
   });
 
   it('T4: cada memória da edição leva quem estava e o lugar, e nunca o nome de quem a pessoa não vê', async () => {

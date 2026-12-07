@@ -134,7 +134,7 @@ const controles = controlesDaListaHtml({
 });
 const nomeDoEditar = capitulo.modo === 'reunido' ? (podeEditar ? 'Escolher memórias e editar' : 'Escolher memórias') : podeEditar ? (ehEpoca(capitulo) ? 'Editar época' : 'Editar capítulo') : null;
 // O capítulo reunido ainda vazio (D6 da QA de UX de 6/12/2026, MEM-67): o próximo passo é escolher memórias que já
-// existem, e "Escolher memórias" é o botão cheio; "Nova memória neste capítulo" fica como ação leve. Com memórias,
+// existem, e "Escolher memórias" é o botão cheio; "Contar uma memória neste capítulo" fica como ação leve. Com memórias,
 // volta a página de leitura, em que o botão cheio é o de contar
 const reunidoVazio = capitulo.modo === 'reunido' && memorias.length === 0;
 // Os recados que chegam pelo endereço (?ok= e ?erro=), como na página da pessoa e na da memória: "Capítulo criado.",
@@ -236,14 +236,14 @@ const familiasDaTela = [...new Set([...(capitulo.visibilidade === 'nucleos' ? ca
                   Escolher memórias
                 </a>
                 <a class="acao" href={`/nova?capitulo=${capitulo.id}`}>
-                  Nova memória neste capítulo
+                  Contar uma memória neste capítulo
                 </a>
               </>
             ) : (
               <>
                 {capitulo.modo === 'reunido' && (
                   <a class="botao" href={`/nova?capitulo=${capitulo.id}`}>
-                    Nova memória neste capítulo
+                    <span>Contar uma memória <span class="botao__junto">neste capítulo</span></span>
                   </a>
                 )}
                 {nomeDoEditar && (

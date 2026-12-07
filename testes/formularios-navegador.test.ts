@@ -165,6 +165,55 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
 
   // “Publicar relato” na página do relato e “Relato publicado.” junto da voz saíram com o envio direto (MEM-36): a
   // conversa da memória está em testes/memoria-navegador.test.ts
+  it('MEM-72 (D5): em 390 px, as décadas ficam todas à vista, em grade de 5 colunas, com “Antes de 1900” em duas', async () => {
+    const gui = await como('gui');
+    const p = await gui.abrir('/nova');
+    await p.locator('[data-recado-sem-script]').waitFor({ state: 'detached', timeout: 30_000 });
+    await p.fill('input[name="titulo"]', `Formulários navegador: décadas ${++serie}`);
+    await p.locator('input[name="tipo"]').first().check({ force: true });
+    await continuar(p).click();
+    const decadas = p.locator('[data-decadas]');
+    await decadas.waitFor({ state: 'visible', timeout: 15_000 });
+    const medida = await decadas.evaluate((el: any) => ({
+      colunas: getComputedStyle(el).gridTemplateColumns.split(' ').length,
+      rola: el.scrollWidth > el.clientWidth,
+      botoes: [...el.querySelectorAll('button')].map((b: any) => {
+        const r = b.getBoundingClientRect();
+        return { texto: b.textContent, esquerda: r.left, direita: r.right, largura: r.width };
+      }),
+    }));
+    expect(medida.colunas).toBe(5);
+    expect(medida.rola).toBe(false);
+    // Todas dentro da tela, nenhuma cortada
+    for (const b of medida.botoes) expect(b.esquerda >= 0 && b.direita <= 390, b.texto).toBe(true);
+    const umaColuna = medida.botoes[0]!.largura;
+    const antes = medida.botoes.find((b: { texto: string }) => b.texto === 'Antes de 1900')!;
+    expect(antes.largura).toBeGreaterThan(umaColuna * 1.9);
+    // 1960 escolhida dá os anos de 1960 a 1969, na grade de baixo
+    await p.getByRole('button', { name: 'Anos 1960' }).click();
+    expect(await p.locator('[data-anos] button').first().textContent()).toBe('1960');
+    // “Antes de 1900” abre as décadas antigas, ainda na grade, sem rolar de lado
+    await p.getByRole('button', { name: 'Antes de 1900' }).click();
+    expect(await decadas.evaluate((el: any) => el.scrollWidth > el.clientWidth)).toBe(false);
+    expect(await decadas.locator('button').count()).toBeGreaterThan(13);
+  });
+
+  it('MEM-72 (D3): em 390 px, “Editar a ficha” abre com a ficha aberta e “Editar laços” entra nos laços, sem o índice', async () => {
+    const gui = await como('gui');
+    const p = await gui.abrir('/pessoas/vo-bela');
+    await p.getByRole('link', { name: 'Editar a ficha' }).click();
+    await p.waitForURL(/\/pessoas\/vo-bela\/editar#ficha$/);
+    await expect.poll(() => p.locator('[data-ficha-cartao]').evaluate((d: any) => d.open)).toBe(true);
+    expect(await p.locator('.indice-lacos').isVisible()).toBe(false);
+    await p.goto(`${B}/pessoas/vo-bela`);
+    await p.getByRole('link', { name: 'Editar laços' }).click();
+    await p.waitForURL(/\/pessoas\/vo-bela\/editar#lacos$/);
+    expect(await p.locator('[data-ficha-cartao]').evaluate((d: any) => d.open)).toBe(false);
+    // A página parou nos laços: o título deles está no alto da tela
+    const topo = await p.locator('#lacos').evaluate((el: any) => el.getBoundingClientRect().top);
+    expect(topo).toBeLessThan(200);
+  });
+
   it('MEM-25: a etapa leva a versão e não leva “Quem pode ver”; a etapa da aba velha recebe 409, com o recado na linha', async () => {
     const gui = await como('gui');
     const p = await gui.abrir('/nova');

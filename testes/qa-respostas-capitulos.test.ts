@@ -80,7 +80,7 @@ describe('a página do capítulo', () => {
     expect(abre).toMatch(/<a class="acao acao--quieta" href="#quem-aparece">\s*Ver quem aparece/);
   });
   it('P67: o botão cheio é o de contar, e editar é texto', () => {
-    expect(capa).toMatch(/capitulo\.modo === 'reunido' && \(\s*<a class="botao" href=\{`\/nova\?capitulo=\$\{capitulo\.id\}`\}>\s*Nova memória neste capítulo/);
+    expect(capa).toMatch(/capitulo\.modo === 'reunido' && \(\s*<a class="botao" href=\{`\/nova\?capitulo=\$\{capitulo\.id\}`\}>\s*<span>Contar uma memória <span class="botao__junto">neste capítulo<\/span><\/span>/);
     expect(capa).toMatch(/<a class="acao" href=\{`\/capitulos\/\$\{capitulo\.id\}\/editar`\}>\s*\{nomeDoEditar\}/);
     // A exceção da D6 (MEM-67): só o reunido ainda vazio tem "Escolher memórias" como botão cheio; um botão cheio
     // por caso. O HTML de cada caso é conferido em testes/mem67-ajustes.test.ts

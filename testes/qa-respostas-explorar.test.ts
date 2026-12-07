@@ -125,7 +125,7 @@ describe('o fecho da linha do tempo (P41)', () => {
   });
   it('tem a frase e as duas ações', () => {
     expect(linha).toMatch(/Aqui começa o acervo\./);
-    expect(linha).toMatch(/href="\/nova">\s*Nova memória/);
+    expect(linha).toMatch(/href="\/nova">\s*Contar uma memória/);
     expect(linha).toMatch(/href="#conteudo">\s*Voltar ao começo/);
   });
 });

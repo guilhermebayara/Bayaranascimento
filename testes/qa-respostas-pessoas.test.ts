@@ -193,11 +193,11 @@ describe('a página da pessoa', () => {
   it('o botão cheio é a memória nova; editar é texto, e a árvore mora na faixa (P104)', () => {
     const acoes = alto.slice(alto.indexOf('<div class="verbete__acoes">'));
     expect(acoes.match(/class="botao"/g)).toHaveLength(1);
-    expect(acoes).toMatch(/<a class="botao" href=\{`\/nova\?com=\$\{pessoa\.id\}`\}>\s*Nova memória com \{p\.comQuem\}/);
-    expect(acoes).toMatch(/<a class="acao" href=\{`\/pessoas\/\$\{pessoa\.id\}\/editar`\}>/);
+    expect(acoes).toMatch(/<a class="botao" href=\{`\/nova\?com=\$\{pessoa\.id\}`\}>\s*<span>Contar uma memória <span class="botao__junto">com \{p\.comQuem\}<\/span>/);
+    expect(acoes).toMatch(/<a class="acao" href=\{`\/pessoas\/\$\{pessoa\.id\}\/editar#lacos`\}>/);
     expect(acoes.indexOf('class="botao"')).toBeLessThan(acoes.indexOf('/editar'));
   });
-  it('a própria página diz "você", tem "Nova memória com você" e leva a "Sua conta" (P107)', () => {
+  it('a própria página diz "você", tem "Contar uma memória com você" e leva a "Sua conta" (P107)', () => {
     expect(alto).toMatch(/<Carimbo itens=\{\[p\.ehMinha && 'Você', p\.especie\]\} \/>/);
     expect(pagina).toMatch(/comQuem: ehMinha \? 'você' : chamar,/);
     expect(alto).toMatch(/\{p\.ehMinha && \(\s*<li>\s*<a class="acao acao--quieta" href="\/conta">\s*Sua conta/);
