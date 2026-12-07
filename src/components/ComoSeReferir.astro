@@ -6,9 +6,11 @@ import Opcoes from './Opcoes.astro';
 interface Props {
   /** id único do rótulo na página */
   id: string;
+  /** Como o laço sai sem escolha ("pai ou mãe de Vó Bela"): a dica mostra o que acontece se ficar em "Não informar" (E7 da QA de UX) */
+  semEscolha?: string;
 }
 
-const { id } = Astro.props;
+const { id, semEscolha } = Astro.props;
 ---
 
 <div class="como-se-referir" data-como-se-referir data-depende="como-se-referir" hidden>
@@ -22,6 +24,6 @@ const { id } = Astro.props;
     ]}
     valor=""
     id={id}
-    dica={'Serve para o site escrever “sua tia” ou “seu tio”.'}
+    dica={semEscolha ? `Sem escolher, o site escreve “${semEscolha}”.` : 'Serve para o site escrever “sua tia” ou “seu tio”.'}
   />
 </div>
