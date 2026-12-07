@@ -6,6 +6,7 @@
 //
 // Precisa do servidor local no ar, com o acervo de exemplo e os áudios de exemplo no bucket de teste, e do
 // Playwright instalado na máquina:
+//   npx astro preferences disable devToolbar   (com a barra do Astro, os cliques não chegam aos botões)
 //   npm run dev -- --port 4400
 //   npm run fotos-de-exemplo -- http://localhost:4400
 //   FORMULARIOS_SERVIDOR=http://localhost:4400 NODE_PATH=$(npm root -g) npx vitest run testes/formularios-navegador.test.ts
@@ -56,7 +57,8 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
   const textoDoBotao = async (p: Pagina) => ((await continuar(p).textContent()) as string).trim();
 
   /** Da primeira etapa até a do relato: o título, um tipo, "Foi hoje" e as duas etapas opcionais em branco */
-  async function ateORelato(p: Pagina, titulo: string) {
+  /** A primeira etapa preenchida: o título e um tipo marcado */
+  async function tituloETipo(p: Pagina, titulo: string) {
     // O formulário só aparece quando o script carrega (4A): com o servidor local frio, o clique antes disso caía
     // num formulário escondido e não marcava o tipo (revisão MEM-42, ponto 8). Espera o script e confere a marca
     await p.locator('[data-recado-sem-script]').waitFor({ state: 'detached', timeout: 30_000 });
@@ -68,6 +70,17 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
         return tipo.isChecked();
       }, { timeout: 15_000 })
       .toBe(true);
+  }
+
+  /**
+   * A resposta do pedido de /api/memorias que `qual` reconhece pelo corpo. Esperar data-estado="guardado" não
+   * basta: o "Guardando…" só aparece depois de 400 ms, e a linha já diz "guardado" antes de o pedido sair (MEM-70)
+   */
+  const respostaDe = (p: Pagina, qual: (corpo: any) => boolean) =>
+    p.waitForResponse((r: any) => new URL(r.url()).pathname === '/api/memorias' && qual(r.request().postDataJSON() ?? {}), { timeout: 15_000 });
+
+  async function ateORelato(p: Pagina, titulo: string) {
+    await tituloETipo(p, titulo);
     // Antes do primeiro "Continuar", a linha diz que nada foi guardado; depois, a frase inteira, uma vez (resposta 6)
     expect(await p.locator('[data-linha-de-estado="acoes"] [data-estado-texto]').textContent()).toBe('Ainda não guardada · “Continuar” guarda como rascunho, e só você vê');
     await continuar(p).click();
@@ -168,9 +181,8 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
   it('MEM-72 (D5): em 390 px, as décadas ficam todas à vista, em grade de 5 colunas, com “Antes de 1900” em duas', async () => {
     const gui = await como('gui');
     const p = await gui.abrir('/nova');
-    await p.locator('[data-recado-sem-script]').waitFor({ state: 'detached', timeout: 30_000 });
-    await p.fill('input[name="titulo"]', `Formulários navegador: décadas ${++serie}`);
-    await p.locator('input[name="tipo"]').first().check({ force: true });
+    // Um clique só no tipo, mesmo depois do script, às vezes não marcava (1 em 20 rodadas, MEM-73): a marca é conferida
+    await tituloETipo(p, `Formulários navegador: décadas ${++serie}`);
     await continuar(p).click();
     const decadas = p.locator('[data-decadas]');
     await decadas.waitFor({ state: 'visible', timeout: 15_000 });
@@ -219,13 +231,17 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     const p = await gui.abrir('/nova');
     const corpos: any[] = [];
     p.on('request', (r: any) => new URL(r.url()).pathname === '/api/memorias' && corpos.push(r.postDataJSON()));
-    await p.fill('input[name="titulo"]', `Formulários navegador: duas abas ${++serie}`);
-    await p.locator('input[name="tipo"]').first().check({ force: true });
+    // O tipo marcado só depois de o script carregar, como em ateORelato: antes, o clique não mudava a marca e o
+    // caso falhava (6 em 46 rodadas, MEM-70)
+    await tituloETipo(p, `Formulários navegador: duas abas ${++serie}`);
     await continuar(p).click();
     await p.waitForURL(/\/nova\?id=/, { timeout: 15_000 });
     await p.click('[data-hoje]');
+    // A outra aba abre com a versão que a segunda etapa gravou: espera a resposta dela, e não só a linha
+    const segunda = respostaDe(p, (c) => typeof c.id === 'string' && c.escolha === undefined);
     await continuar(p).click();
-    await expect.poll(() => corpos.length).toBe(2);
+    expect((await segunda).status()).toBe(200);
+    expect(corpos).toHaveLength(2);
     await expect.poll(() => p.locator('[data-linha-de-estado="acoes"]').getAttribute('data-estado')).toBe('guardado');
     // A primeira etapa cria; a segunda leva o id e a versão. Nenhuma leva o público
     expect(corpos[0].versao).toBeUndefined();
@@ -284,8 +300,6 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
   it('MEM-41: quem estava traz as famílias; quem é de uma família só restringe sem lista, e a etiqueta volta inteira', async () => {
     const gui = await como('gui');
     const p = await gui.abrir('/nova?com=lucas-magno');
-    const corpos: any[] = [];
-    p.on('request', (r: any) => new URL(r.url()).pathname === '/api/memorias' && corpos.push(r.postDataJSON()));
     await ateORelato(p, `Formulários navegador: famílias ${++serie}`);
     await continuar(p).click();
     await continuar(p).click();
@@ -298,18 +312,22 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     // A opção direta tem o nome da família do Gui, e a lista some
     expect((await p.locator('input[name="visibilidade"][value="nucleos"] + span').textContent())?.trim()).toMatch(/^Só a família Bayara( Nascimento)?$/);
     await expect.poll(() => p.locator('[data-linha-de-estado="acoes"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
-    let antes = corpos.length;
+    // Cada escolha pela resposta do pedido dela: o pedido seguinte pode ser a etapa que saiu atrasada (MEM-70)
+    let escolha = respostaDe(p, (c) => c.escolha === 'publico' && c.visibilidade === 'nucleos');
     await p.locator('input[name="visibilidade"][value="nucleos"]').check({ force: true });
-    await expect.poll(() => corpos.length, { timeout: 15_000 }).toBeGreaterThan(antes);
-    expect(corpos.at(-1)).toMatchObject({ escolha: 'publico', visibilidade: 'nucleos', nucleos: ['bayara-nascimento'] });
+    let resposta = await escolha;
+    expect(resposta.status()).toBe(200);
+    expect(resposta.request().postDataJSON()).toMatchObject({ escolha: 'publico', visibilidade: 'nucleos', nucleos: ['bayara-nascimento'] });
     expect(await p.locator('[data-familias]').isVisible()).toBe(false);
     await expect.poll(() => p.locator('[data-linha-de-estado="acoes"]').getAttribute('data-estado'), { timeout: 15_000 }).toBe('guardado');
     // De volta a toda a família, a etiqueta de antes volta inteira
-    antes = corpos.length;
+    escolha = respostaDe(p, (c) => c.escolha === 'publico' && c.visibilidade === 'todos');
     await p.locator('input[name="visibilidade"][value="todos"]').check({ force: true });
-    await expect.poll(() => corpos.length, { timeout: 15_000 }).toBeGreaterThan(antes);
-    expect(corpos.at(-1)).toMatchObject({ escolha: 'publico', visibilidade: 'todos' });
-    expect([...corpos.at(-1).nucleos].sort()).toEqual(['bayara-bracarense', 'bracarense']);
+    resposta = await escolha;
+    expect(resposta.status()).toBe(200);
+    const deVolta = resposta.request().postDataJSON();
+    expect(deVolta).toMatchObject({ escolha: 'publico', visibilidade: 'todos' });
+    expect([...deVolta.nucleos].sort()).toEqual(['bayara-bracarense', 'bracarense']);
     expect(await marcadas()).toEqual(['bayara-bracarense', 'bracarense']);
 
     // O Magno, de duas famílias: "Famílias escolhidas" com a lista só das dele

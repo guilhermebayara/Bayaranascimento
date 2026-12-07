@@ -9,14 +9,15 @@ Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o
 
 - **Produção e homologa** em 5843aab, iguais desde a rodada MEM-71 (7/12): MEM-65 (topo do computador), MEM-66 (QA de UX), MEM-67 (ajustes do QA), MEM-68 (Acessos e cadastro de parente, revisada na MEM-69) e MEM-70 (teste "Quem pode ver" firmado).
 - **PR 235 (MEM-72, `tst-coesao`)**, aberto para a `homologa`: D3 (duas portas na edição da pessoa), D5 (décadas em grade) e D7 ("Contar uma memória"). Espera a revisão e o merge do Gui.
+- **PR da MEM-73 (`tst-intermitentes-500`)**, aberto para a `homologa`: os testes intermitentes MEM-25 e MEM-41 firmados e a página da pessoa com mais de 100 relatos sem erro 500. Espera o merge do Gui.
 - **Estudo de coesão da interface:** continua no projeto de chats, partindo dos achados da MEM-66. O coordenador recebe o link do artefato escolhido e a decisão, e só então constrói. D3, D5 e D7 já vieram (PR 235); o resto fica para janeiro, e direção nova fica fora.
-- **Em espera** (linhas no "a construir"): os achados E1 a E19 da QA de UX; os testes intermitentes MEM-25 e MEM-41 de `testes/formularios-navegador.test.ts`; a página da pessoa com mais de 100 relatos, que dá erro 500 (entra antes do Natal se alguém se aproximar de 100); a CPU da busca do capítulo com o acervo cheio; `observability.traces` desligado no `wrangler.jsonc`.
+- **Em espera** (linhas no "a construir"): os achados E1 a E19 da QA de UX; a CPU da busca do capítulo com o acervo cheio; `observability.traces` desligado no `wrangler.jsonc`.
 - **Documentos da Giovanna e do Magno:** em dia com a rodada MEM-64. A atualização da rodada MEM-71 não aparece registrada e fica com o coordenador.
-- Próximo número livre: MEM-73.
+- Próximo número livre: MEM-74.
 
 ## Espera pelo Gui
 
-- O merge do PR 235 e, depois, a aprovação da rodada seguinte para a `main`.
+- O merge dos PRs 235 e da MEM-73 e, depois, a aprovação da rodada seguinte para a `main`.
 - Limpeza (o que era a GUI-13 do Linear): apagar as branches `tst-teste-arrasto` e, depois do merge, `tst-coesao`; apagar o documento "painel-memorias.md" do projeto do Claude; no Mac, conferir e descartar as mudanças não salvas da pasta do repo em `tst-capitulos-cpu` (MEM-59, já juntada; não conferido daqui); arquivar as sessões antigas do Claude Code e do Codex.
 - Decisões que só ele abre: a chave do público com uma família da etiqueta ("Em aberto"); as marcas de provisório no código ("Em aberto"); o fundo do ícone na tela inicial (abaixo).
 

@@ -31,6 +31,9 @@ export interface D1DeTeste {
   sqlite: DatabaseSync;
 }
 
+/** O limite de valores por comando da D1 */
+export const MAIS_VALORES_DA_D1 = 100;
+
 export class ComandoDeTeste {
   constructor(
     private readonly banco: DatabaseSync,
@@ -41,6 +44,9 @@ export class ComandoDeTeste {
     return new ComandoDeTeste(this.banco, this.sql, valores.map(paraSqlite));
   }
   private comando(): StatementSync {
+    // Como a D1: no máximo 100 valores por comando (developers.cloudflare.com/d1/platform/limits). O SQLite
+    // do Node aceita muito mais, e a página com mais de 100 relatos passou nos testes e deu 500 (MEM-70).
+    if (this.valores.length > MAIS_VALORES_DA_D1) throw new Error(`D1_ERROR: too many SQL variables (${this.valores.length} valores): ${this.sql.slice(0, 120)}`);
     return this.banco.prepare(this.sql);
   }
   executar() {

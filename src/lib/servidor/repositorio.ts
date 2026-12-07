@@ -2848,8 +2848,8 @@ export async function listarAudiosDosRelatos(relatoIds: number[]): Promise<Map<n
   const mapa = new Map<number, Audio[]>();
   if (!relatoIds.length) return mapa;
   const { results } = await db()
-    .prepare(`SELECT * FROM audios WHERE removido_em IS NULL AND relato_id IN (${relatoIds.map(() => '?').join(', ')}) ORDER BY ordem, id`)
-    .bind(...relatoIds)
+    .prepare(`SELECT * FROM audios WHERE removido_em IS NULL AND relato_id IN (SELECT value FROM json_each(?)) ORDER BY ordem, id`)
+    .bind(JSON.stringify(relatoIds))
     .all<Record<string, unknown>>();
   for (const r of results) {
     const a = lerAudio(r);
@@ -3999,8 +3999,8 @@ export async function listarMensagensGravadas(relatoIds: number[]): Promise<Map<
   const mapa = new Map<number, ReturnType<typeof lerMensagem>[]>();
   if (!relatoIds.length) return mapa;
   const { results } = await db()
-    .prepare(`SELECT * FROM relato_mensagens WHERE relato_id IN (${relatoIds.map(() => '?').join(', ')}) ORDER BY relato_id, ordem, id`)
-    .bind(...relatoIds)
+    .prepare(`SELECT * FROM relato_mensagens WHERE relato_id IN (SELECT value FROM json_each(?)) ORDER BY relato_id, ordem, id`)
+    .bind(JSON.stringify(relatoIds))
     .all<Record<string, unknown>>();
   for (const r of results.map(lerMensagem)) mapa.set(r.relatoId, [...(mapa.get(r.relatoId) ?? []), r]);
   return mapa;
@@ -4017,8 +4017,8 @@ export async function listarMensagensDosRelatos(relatos: Pick<Relato, 'id' | 'te
     listarAudiosDosRelatos(ids),
     ids.length
       ? db()
-          .prepare(`SELECT id, relato_id FROM fotos WHERE removida_em IS NULL AND relato_id IN (${ids.map(() => '?').join(', ')}) ORDER BY memoria_id IS NULL, ordem, id`)
-          .bind(...ids)
+          .prepare(`SELECT id, relato_id FROM fotos WHERE removida_em IS NULL AND relato_id IN (SELECT value FROM json_each(?)) ORDER BY memoria_id IS NULL, ordem, id`)
+          .bind(JSON.stringify(ids))
           .all<{ id: number; relato_id: number }>()
       : Promise.resolve({ results: [] as { id: number; relato_id: number }[] }),
   ]);
