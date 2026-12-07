@@ -1301,7 +1301,7 @@ function otimizarOrdem(linhas: string[][][], filiacoes: [string, string][], cora
 /**
  * A tarja do cartão de um ex discreto (decisão do Gui, 18/11/2026; src/lib/ex-casal.ts): uma faixa de
  * tinta, de leve torta, por cima do nome, com uma frase divertida. O cartão fica no mesmo lugar e do
- * mesmo tamanho, para o arranjo e as linhas não mudarem, e não abre nada. Desenho provisório: vai passar
- * pelo acabamento visual.
+ * mesmo tamanho, para o arranjo e as linhas não mudarem, e não abre nada. Texto e desenho aprovados pelo
+ * Gui em 07/12/2026.
  */
 export const TARJA_DO_DISCRETO = { texto: 'assunto encerrado', leitor: 'Alguém que você deixou discreto' } as const;

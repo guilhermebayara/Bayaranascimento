@@ -36,7 +36,7 @@ export type Cor = (typeof CORES)[number];
  * A paleta ampliada (resposta do Gui à pergunta 11 do PR #38, 17/11/2026): as onze e mais doze, para
  * os administradores escolherem a cor de cada tipo de momento em /admin/tipos. Os valores estão em
  * src/visual/tokens.css, nos quatro tons de sempre, com o contraste conferido em testes/paleta.test.ts.
- * PROVISÓRIO (pergunta 1 do PR dos tipos): as cores novas e os nomes delas.
+ * As cores novas e os nomes delas foram aprovados pelo Gui em 07/12/2026.
  */
 export const CORES_NOVAS = ['limao', 'oliva', 'menta', 'musgo', 'ceu', 'petroleo', 'anil', 'uva', 'ameixa', 'cereja', 'terracota', 'cacau'] as const;
 /**

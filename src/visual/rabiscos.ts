@@ -7,7 +7,7 @@
 // é por assunto que o seletor de /admin/tipos e a página do sistema arrumam os desenhos. Nenhum vem
 // de biblioteca. Em fé, os símbolos são neutros (vela, mãos, pomba, livro, ramo), sem privilegiar
 // uma religião, e nada aqui remete a cemitério. Conferido em testes/rabiscos.test.ts.
-// PROVISÓRIO (pergunta 2 do PR dos tipos): os nomes de todos.
+// Os nomes de todos foram aprovados pelo Gui em 07/12/2026.
 
 /** Os assuntos, na ordem em que aparecem no seletor. O id nunca vai para o banco. */
 export const ASSUNTOS = [

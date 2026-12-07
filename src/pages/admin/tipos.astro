@@ -121,7 +121,7 @@ const nomesEmOutro = textos.length === 1 ? 'Um nome escrito em “Outro”' : `$
                     {t.memorias} {t.memorias === 1 ? 'memória' : 'memórias'}
                   </span>
                 </div>
-                {/* O tipo nasce com uma cor da lista e o brilho; o desenho se escolhe depois, em "Tipos da lista". PROVISÓRIO (pergunta 6 do PR dos tipos). */}
+                {/* O tipo nasce com uma cor da lista e o brilho; o desenho se escolhe depois, em "Tipos da lista". (Gui, 07/12). */}
                 <form method="post" action="/api/tipos" class="em-linha">
                   <input type="hidden" name="acao" value="promover" />
                   <input type="hidden" name="texto" value={t.texto} />
