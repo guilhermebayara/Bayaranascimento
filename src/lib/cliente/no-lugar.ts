@@ -13,6 +13,10 @@
 // Sem script, o mesmo formulário é um formulário comum, que recarrega: é a reserva. Depois de trocar, as
 // regiões novas são ligadas de novo (reações, menus e os próprios formulários no lugar), e o recado é dito ao
 // leitor de tela.
+//
+// Com data-fica, o formulário continua na página depois de gravar, dentro da região trocada (o "Restaurar" do
+// histórico da pessoa): o mesmo formulário na página nova, achado pela chave, recebe o recado de pronto na linha
+// de estado dele e o foco volta para o botão dele, no mesmo ponto da página.
 import { textoEnviando } from './texto-enviando';
 import { FRASES, agir, dizer, linhaDe, pedir, type Linha } from './estado';
 import { camposDo, devolver, type Guardado } from './guardar-formulario';
@@ -162,14 +166,31 @@ function aplicar(form: HTMLFormElement, endereco: URL, nova: Document): void {
   // O título da seção onde a região estava, guardado antes da troca: se a região inteira sair, o foco vai
   // para ele (ou para o recado no alto, abaixo)
   const titulo = tituloDaSecao(regiaoDoForm ?? form);
+  // Onde estava o botão na tela, para o formulário que fica voltar ao mesmo ponto (data-fica)
+  const botaoDoForm = (f: HTMLFormElement) => f.querySelector<HTMLElement>('button[type="submit"], button:not([type])');
+  const alturaAntes = form.dataset.fica !== undefined ? botaoDoForm(form)?.getBoundingClientRect().top : undefined;
   const trocadas = trocar((form.dataset.noLugar ?? '').split(/\s+/).filter(Boolean), nova);
   for (const regiao of trocadas) {
     ligarNoLugar(regiao);
     ligarReacoes(regiao);
     ligarMenus(regiao);
   }
+  // O recado de erro fica à vista no formulário. Se a troca levou o formulário embora (a resposta ao
+  // pedido para liberar, que volta com o pedido de agora), vai para o mesmo formulário na página nova,
+  // achado pela chave dele (data-chave)
+  const chave = form.dataset.chave;
+  const onde = document.contains(form) ? form : chave ? document.querySelector<HTMLFormElement>(`form[data-chave="${CSS.escape(chave)}"]`) : null;
+  // O formulário que fica (data-fica) e voltou na página nova: o foco volta para o botão dele, onde a pessoa estava
+  const ficou = onde && onde !== form && onde.dataset.fica !== undefined ? onde : null;
   let regiaoSumiu = false;
-  if (nomeDaRegiao && !document.contains(form)) {
+  if (ficou) {
+    // A lista pode ter ganhado uma linha acima (a versão que estava no ar): a página rola o mesmo tanto, e o
+    // botão fica no mesmo ponto da tela, com o foco nele
+    const botao = botaoDoForm(ficou);
+    if (botao && alturaAntes !== undefined) window.scrollBy(0, botao.getBoundingClientRect().top - alturaAntes);
+    focar(botao ?? ficou);
+  }
+  else if (nomeDaRegiao && !document.contains(form)) {
     const regiao = document.querySelector<HTMLElement>(`[data-regiao="${nomeDaRegiao}"]`);
     // A região sem caixa (.regiao, display: contents) não recebe foco: ele vai para o que ela embrulha
     const alvo = regiao && getComputedStyle(regiao).display === 'contents' ? regiao.querySelector<HTMLElement>(':scope > *') : regiao;
@@ -177,11 +198,9 @@ function aplicar(form: HTMLFormElement, endereco: URL, nova: Document): void {
     else regiaoSumiu = true;
   }
   anunciar(erro ?? ok ?? 'Pronto.');
-  // O recado de erro fica à vista no formulário. Se a troca levou o formulário embora (a resposta ao
-  // pedido para liberar, que volta com o pedido de agora), vai para o mesmo formulário na página nova,
-  // achado pela chave dele (data-chave)
-  const chave = form.dataset.chave;
-  const onde = document.contains(form) ? form : chave ? document.querySelector<HTMLFormElement>(`form[data-chave="${CSS.escape(chave)}"]`) : null;
+  // O recado de pronto do formulário que fica: na linha de estado dele, como o "Salvo" de todo formulário,
+  // sem ser dito de novo
+  if (ok && !erro && ficou) linhaDoFormulario(ficou).mostrar('feito', ok, { dizer: false });
   if (erro && onde) {
     onde.querySelector('.recado-no-lugar')?.remove();
     onde.prepend(Object.assign(document.createElement('p'), { className: 'recado-no-lugar campo__erro', textContent: erro }));

@@ -21,7 +21,7 @@ describe('formulários no lugar', () => {
 
   it('as interações do dia a dia passam pelo script', () => {
     const usos = fontes.filter(({ texto }) => texto.includes('data-no-lugar')).map(({ caminho }) => caminho.replace(/\\/g, '/'));
-    for (const esperado of ['src/components/Avisos.astro', 'src/pages/memorias/[id].astro', 'src/pages/memorias/[id]/sugestoes.astro', 'src/pages/admin/duplicados/index.astro']) {
+    for (const esperado of ['src/components/Avisos.astro', 'src/pages/memorias/[id].astro', 'src/pages/memorias/[id]/sugestoes.astro', 'src/pages/admin/duplicados/index.astro', 'src/pages/pessoas/[id]/historico.astro']) {
       expect(usos).toContain(esperado);
     }
   });
@@ -101,9 +101,23 @@ describe('formulários no lugar', () => {
       ['src/pages/admin/duplicados/index.astro', 'data-chave={`duplicados-${a.id}-${b.id}`}'],
       ['src/pages/memorias/[id].astro', 'data-chave="quem-estava"'],
       ['src/pages/pessoas/[id]/index.astro', 'data-chave="como-chama"'],
+      ['src/pages/pessoas/[id]/historico.astro', 'data-chave={`versao-${v.id}`}'],
     ]) {
       expect(readFileSync(caminho!, 'utf-8'), caminho).toContain(chave);
     }
+  });
+  // Recarregamentos (docs/historico/briefs/recarregamentos.md, 7/12/2026): o "Restaurar" do histórico da pessoa grava no
+  // lugar, e a pessoa continua no mesmo ponto da lista, com o recado de pronto junto do botão
+  it('o formulário que fica (data-fica) recebe o recado de pronto e o foco de volta, sem ir para o alto', () => {
+    const historico = readFileSync('src/pages/pessoas/[id]/historico.astro', 'utf-8');
+    expect(historico).toContain('<section class="painel" data-regiao="historico-ficha">');
+    expect(historico).toContain('<section class="painel" data-regiao="historico-lacos">');
+    expect(historico.match(/data-no-lugar="historico-ficha historico-lacos" data-chave=\{`versao-\$\{v\.id\}`\} data-fica>/g)).toHaveLength(2);
+    expect(cliente).toContain("const ficou = onde && onde !== form && onde.dataset.fica !== undefined ? onde : null;");
+    expect(cliente).toContain("if (ok && !erro && ficou) linhaDoFormulario(ficou).mostrar('feito', ok, { dizer: false });");
+    // O foco vai para o botão do formulário que voltou, e não para o começo da região trocada
+    expect(cliente).toContain('window.scrollBy(0, botao.getBoundingClientRect().top - alturaAntes);');
+    expect(cliente.indexOf('if (ficou) {')).toBeLessThan(cliente.indexOf('else if (nomeDaRegiao && !document.contains(form))'));
   });
   it('a região não muda o desenho', () => {
     expect(readFileSync('src/visual/base.css', 'utf-8')).toMatch(/\.regiao \{\s*display: contents;/);

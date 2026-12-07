@@ -74,9 +74,11 @@ const vazio = fichas.length === 0 && lacos.length === 0;
 
   {vazio && <Vazio frase={`Nada mudou ainda na ficha nem nos laços de ${chamar}.`} />}
 
+  {/* Cada parte é uma região: restaurar troca as duas no lugar, sem recarregar, e a pessoa continua no mesmo
+      ponto da lista ("Sem recarregar", em docs/regras/formularios.md). Sem script, o formulário comum recarrega */}
   {
     fichas.length > 0 && (
-      <section class="painel">
+      <section class="painel" data-regiao="historico-ficha">
         <h2>Alterações na ficha</h2>
         <p class="dica">Restaurar traz de volta a ficha e a foto de retrato. As famílias ficam como estão hoje.</p>
         <ul class="linhas">
@@ -98,7 +100,7 @@ const vazio = fichas.length === 0 && lacos.length === 0;
                 </dl>
               )}
               {v.mudou.length > 0 && (
-                <form method="post" action="/api/historico-pessoa" class="em-linha">
+                <form method="post" action="/api/historico-pessoa" class="em-linha" data-no-lugar="historico-ficha historico-lacos" data-chave={`versao-${v.id}`} data-fica>
                   <input type="hidden" name="pessoa" value={pessoa.id} />
                   <input type="hidden" name="versao" value={v.id} />
                   <button class="botao botao--leve" type="submit">Restaurar esta versão</button>
@@ -113,7 +115,7 @@ const vazio = fichas.length === 0 && lacos.length === 0;
 
   {
     lacos.length > 0 && (
-      <section class="painel">
+      <section class="painel" data-regiao="historico-lacos">
         <h2>Laços que mudaram ou saíram</h2>
         <p class="dica">Cada linha mostra o laço como era antes da mudança. Restaurar põe o laço de volta como estava.</p>
         <ul class="linhas">
@@ -130,7 +132,7 @@ const vazio = fichas.length === 0 && lacos.length === 0;
                 </div>
                 <p class="dica">Antes: {detalhe}</p>
                 {todos.some((i) => i.id === a) && todos.some((i) => i.id === b) && (
-                  <form method="post" action="/api/historico-pessoa" class="em-linha">
+                  <form method="post" action="/api/historico-pessoa" class="em-linha" data-no-lugar="historico-ficha historico-lacos" data-chave={`versao-${v.id}`} data-fica>
                     <input type="hidden" name="pessoa" value={pessoa.id} />
                     <input type="hidden" name="versao" value={v.id} />
                     <button class="botao botao--leve" type="submit">Restaurar este laço</button>
