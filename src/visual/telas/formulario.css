@@ -1615,7 +1615,7 @@
 }
 /* Dentro do cartão de um laço, a pergunta desce a um título menor, sem serifa: o que está mais fundo
    na página não fala mais alto que a parte que o contém ("Laços") */
-/* Cada linha de "Adicionar o que aconteceu depois" ("Depois", "E depois"), na edição e no cadastro do
+/* Cada linha de "Contar o que aconteceu depois" ("Depois", "E depois"), na edição e no cadastro do
    casal, tem um título de seção pequeno, como "Quem vê": o grande era demais para o contexto (observação
    do Gui, 18/11/2026) */
 .pagina-de-formulario .fases-depois__linha > legend {
@@ -2089,7 +2089,8 @@
   display: grid;
   gap: 0.1em;
 }
-.pagina-de-formulario .grupo-de-lacos .laco > :is(.fases, .dica, form.acoes),
+/* "Ver o laço" também, na coluna do nome, e não embaixo do retrato (E12 da QA de UX) */
+.pagina-de-formulario .grupo-de-lacos .laco > :is(.fases, .dica, form.acoes, .laco__ver),
 .pagina-de-formulario .grupo-de-lacos .laco--casal > .editar > summary {
   margin-left: calc(3rem + var(--e-4));
 }
@@ -2670,10 +2671,20 @@
 .pagina-de-formulario .reconhece__frase [hidden] {
   display: none;
 }
+/* No celular, a caixa vira um recuo com o fio à esquerda: no "Adicionar" aberto ela era a terceira caixa
+   seguida (o cartão do grupo, o do "Adicionar" e ela), apertava os campos e cortava o exemplo do nome do
+   laço (E5 da QA de UX). O conteúdo que troca continua recuado e à vista; a caixa volta a partir de 40rem */
 .pagina-de-formulario .reconhece__troca {
-  padding: var(--e-4) var(--e-5) var(--e-5);
-  border-radius: var(--raio-bloco);
-  background: var(--papel-recuo);
+  padding: var(--e-2) 0 var(--e-2) var(--e-4);
+  border-left: var(--traco) solid var(--fio);
+}
+@media (min-width: 40rem) {
+  .pagina-de-formulario .reconhece__troca {
+    padding: var(--e-4) var(--e-5) var(--e-5);
+    border-left: 0;
+    border-radius: var(--raio-bloco);
+    background: var(--papel-recuo);
+  }
 }
 .pagina-de-formulario .reconhece__painel {
   display: grid;
