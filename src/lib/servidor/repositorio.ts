@@ -3419,24 +3419,31 @@ export async function acrescentarFotos(memoriaId: string, itens: { id: number; l
  * das duas sobe, para a aba de "Editar memória" aberta antes receber 409 em vez de gravar uma lista de fotos velha
  * (revisão MEM-44, ponto 4). Devolve se a foto mudou de memória.
  */
-export async function moverFoto(fotoId: number, origem: string, destino: string): Promise<boolean> {
+export async function moverFoto(fotoId: number, origem: { id: string; versao: number }, destino: { id: string; versao: number }): Promise<boolean> {
+  // As duas memórias precisam estar como a rota as leu (revisão do Codex no PR 253, ponto 3): a versão de cada uma
+  // é a lida, publicada e fora da lixeira. Quem saiu de "Quem estava", a memória que voltou a rascunho ou mudou
+  // por outra edição recusa o lote, e a pessoa tenta de novo com a página relida. A lixeira não sobe a versão,
+  // então ela é conferida à parte.
+  const comoLidas = `(SELECT COUNT(*) FROM memorias WHERE situacao = 'publicada' AND excluida_em IS NULL
+      AND ((id = ?3 AND versao = ?4) OR (id = ?2 AND versao = ?5))) = 2`;
   const [mudou] = await db().batch([
     db()
       .prepare(
         `UPDATE fotos SET memoria_id = ?2, principal = 0,
            ordem = COALESCE((SELECT MAX(ordem) FROM fotos WHERE memoria_id = ?2 AND removida_em IS NULL), -1) + 1
-         WHERE id = ?1 AND memoria_id = ?3 AND removida_em IS NULL AND relato_id IS NULL`,
+         WHERE id = ?1 AND memoria_id = ?3 AND removida_em IS NULL AND relato_id IS NULL AND ${comoLidas}`,
       )
-      .bind(fotoId, destino, origem),
-    // As versões só sobem se a foto chegou ao destino: o pedido que perdeu a corrida não muda nada
+      .bind(fotoId, destino.id, origem.id, origem.versao, destino.versao),
+    // As versões só sobem se este pedido levou a foto: as duas ainda estão na versão lida e a foto chegou ao
+    // destino. O segundo pedido para o mesmo destino já encontra as versões novas e não muda nada (ponto 4).
     db()
       .prepare(
-        `UPDATE memorias SET versao = versao + 1 WHERE id IN (?1, ?2)
-           AND EXISTS (SELECT 1 FROM fotos WHERE id = ?3 AND memoria_id = ?2 AND removida_em IS NULL)`,
+        `UPDATE memorias SET versao = versao + 1 WHERE ((id = ?3 AND versao = ?4) OR (id = ?2 AND versao = ?5))
+           AND EXISTS (SELECT 1 FROM fotos WHERE id = ?1 AND memoria_id = ?2 AND removida_em IS NULL)`,
       )
-      .bind(origem, destino, fotoId),
-    comandoDaPrincipal(origem),
-    comandoDaPrincipal(destino),
+      .bind(fotoId, destino.id, origem.id, origem.versao, destino.versao),
+    comandoDaPrincipal(origem.id),
+    comandoDaPrincipal(destino.id),
   ]);
   return (mudou?.meta?.changes ?? 0) > 0;
 }
