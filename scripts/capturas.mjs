@@ -59,7 +59,16 @@ const abrirLaco = async (pagina) => {
 const abrirTipo = async (pagina) => {
   await pagina.locator('details.tipo-da-lista:has(input[name="id"][value="viagem"]) > summary').click();
 };
+// No celular, os filtros moram na segunda etapa do cartão “Como ver e filtrar” (linha C); no computador, no painel
+// "Filtrar" da fileira
 const abrirFiltros = async (pagina) => {
+  const comoVer = pagina.locator('button.como-ver');
+  if (await comoVer.isVisible()) {
+    await comoVer.click();
+    await pagina.locator('[data-abrir-filtros]').click();
+    await pagina.waitForTimeout(300);
+    return;
+  }
   await pagina.locator('.filtros > summary').click();
 };
 
@@ -107,6 +116,33 @@ const focoNoTitulo = async (pagina) => {
   await pagina.keyboard.press('Shift+Tab');
   await pagina.keyboard.press('Tab');
 };
+// A ordem: no computador, o menu da fileira; no celular, ela mora no cartão “Como ver e filtrar”
+const abrirOrdem = async (pagina) => {
+  const menu = pagina.locator('details.ordenar[data-menu="ordem"] > summary');
+  if (await menu.isVisible()) return menu.click();
+  await pagina.locator('button.como-ver').click();
+  await pagina.waitForTimeout(300);
+};
+// A árvore: "Ajustar a árvore", no painel do mapa
+const abrirAjustesDaArvore = async (pagina) => {
+  const ajustar = pagina.locator('details[data-painel] > summary');
+  if (!(await ajustar.isVisible())) await pagina.locator('[data-abrir-painel], .pm__abrir, button:has-text("Ajustes")').first().click();
+  await ajustar.click();
+};
+// Modo TV: "Só as fotos", em Ajustes
+const soAsFotos = async (pagina) => {
+  await pagina.locator('details:has([data-palco-so-fotos]) > summary').first().click();
+  await pagina.locator('[data-palco-so-fotos]').first().click();
+  // E fecha Ajustes, para a captura mostrar as fotos sozinhas
+  await pagina.evaluate(() => document.querySelector('details[data-palco-ajustes]')?.removeAttribute('open'));
+};
+// Abre a galeria pela foto e espera a foto inteira chegar
+const abrirGaleria = (seletor) => async (pagina) => {
+  await pagina.locator(`${seletor}[data-galeria]`).first().click();
+  await pagina.locator('dialog.galeria[open]').waitFor();
+  await pagina.evaluate(() => Promise.all([...document.querySelectorAll('dialog.galeria[open] img')].filter((i) => i.getClientRects().length > 0).map((i) => Promise.race([i.decode().catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))]))));
+  await pagina.waitForTimeout(200);
+};
 const PAGINAS = [
   // A carta é vista como Elizete, que a recebe. O painel, a linha do tempo e a memória, como Giovanna,
   // que está em duas famílias, vê todos os capítulos e ainda não contou o Natal de 2025.
@@ -118,9 +154,11 @@ const PAGINAS = [
   // O trecho com um capítulo dentro de outro (Natais na Vó Vivica, dentro de Natais) e as épocas
   { nome: 'explorar-1-linha-capitulos', url: '/explorar', como: 'giovanna', larguras: TODAS, desde: '#ano-2006', corte: 9000 },
   { nome: 'explorar-1-linha-familia', url: '/explorar?nucleo=bayara-nascimento', como: 'giovanna', larguras: TODAS, corte: 4000 },
+  // A família com duas marcadas: as memórias de qualquer uma delas, e a assinatura junta os sobrenomes
+  { nome: 'explorar-1-linha-duas-familias', url: '/explorar?nucleo=bayara-nascimento&nucleo=bracarense', como: 'giovanna', larguras: TODAS, corte: 4000 },
   { nome: 'explorar-2-filtros-abertos', url: '/explorar', como: 'giovanna', larguras: TODAS, corte: 3200, antes: abrirFiltros },
   { nome: 'explorar-2-filtros-ligados', url: '/explorar?tipo=viagem&foto=1', como: 'giovanna', larguras: TODAS, corte: 1300 },
-  { nome: 'explorar-2-ordem-aberta', url: '/explorar', como: 'giovanna', larguras: TODAS, corte: 1300, antes: (pagina) => pagina.locator('.ordenar > summary').click() },
+  { nome: 'explorar-2-ordem-aberta', url: '/explorar', como: 'giovanna', larguras: TODAS, corte: 1300, antes: abrirOrdem },
   { nome: 'explorar-2-filtrado', url: '/explorar?tipo=viagem&foto=1&ordem=contadas', como: 'giovanna', larguras: TODAS },
   { nome: 'explorar-2-antigas', url: '/explorar?ordem=antigas&capitulo=natais', como: 'giovanna', larguras: TODAS, corte: 5000 },
   { nome: 'explorar-2-sem-resultado', url: '/explorar?tipo=viagem&decada=1950', como: 'giovanna', larguras: TODAS },
@@ -132,10 +170,17 @@ const PAGINAS = [
   { nome: 'explorar-4-modo-tv', url: '/explorar?ver=tv&m=2025-natal', como: 'giovanna', larguras: TODAS },
   // "Passar sozinho" ligado em 15 segundos e pausado, para a captura não trocar de memória
   { nome: 'explorar-4-modo-tv-passando', url: '/explorar?ver=tv&m=2025-natal&passar=15&pausa=1', como: 'giovanna', larguras: TODAS },
+  // As três animações do modo TV (Álbum, Revelação e Mesa) e "Só as fotos", em Ajustes. As capturas rodam com
+  // movimento reduzido, então mostram onde cada animação termina
+  { nome: 'explorar-4-modo-tv-revelacao', url: '/explorar?ver=tv&m=2025-natal&mov=b', como: 'giovanna', larguras: TODAS },
+  { nome: 'explorar-4-modo-tv-mesa', url: '/explorar?ver=tv&m=2025-natal&mov=c', como: 'giovanna', larguras: TODAS },
+  { nome: 'explorar-4-modo-tv-so-as-fotos', url: '/explorar?ver=tv&m=2025-natal', como: 'giovanna', larguras: TODAS, antes: soAsFotos },
   { nome: 'explorar-4-modo-tv-sem-foto', url: '/explorar?ver=tv&m=2026-primeira-noite-em-casa', como: 'giovanna', larguras: TODAS },
   { nome: 'explorar-5-ao-acaso', url: '/explorar?ver=acaso&m=1994-festa-de-aniversario', como: 'giovanna', larguras: TODAS },
   { nome: 'explorar-6-memoria', url: '/memorias/2025-natal', como: 'giovanna', larguras: TODAS },
   { nome: 'explorar-6-memoria-com-fotos', url: '/memorias/1994-festa-de-aniversario', como: 'giovanna', larguras: TODAS },
+  // A galeria aberta pela foto-chave, e a da página da pessoa, aberta por uma foto de "Nas palavras de"
+  { nome: 'explorar-6-memoria-galeria', url: '/memorias/1994-festa-de-aniversario', como: 'giovanna', larguras: TODAS, depois: abrirGaleria('.polaroid__foto') },
   { nome: 'explorar-6-memoria-sem-foto', url: '/memorias/2026-primeira-noite-em-casa', como: 'giovanna', larguras: TODAS },
   // Fase 3, grupo "pessoal": o painel (a carta na primeira visita e uma visita seguinte, na véspera de
   // Natal), a carta, a conta, a página da pessoa e o sistema. CAPTURAS_SO=^pessoal npm run capturas -- tirar <pasta>
@@ -149,6 +194,8 @@ const PAGINAS = [
   { nome: 'pessoal-4-pessoa-voce', url: '/pessoas/giovanna', como: 'giovanna', larguras: TODAS },
   { nome: 'pessoal-4-pessoa-parente', url: '/pessoas/vo-bela', como: 'giovanna', larguras: TODAS },
   { nome: 'pessoal-4-pessoa-bicho', url: '/pessoas/chico', como: 'giovanna', larguras: TODAS },
+  // A galeria da página da pessoa, aberta por uma foto de "Nas palavras de"
+  { nome: 'pessoal-4-pessoa-galeria', url: '/pessoas/giovanna', como: 'gui', larguras: TODAS, depois: abrirGaleria('.msg__foto a') },
   { nome: 'pessoal-4-pessoa-de-fora', url: '/pessoas/ex-caio-amigo', como: 'gui', larguras: TODAS },
   // Fase 3, grupo "familia": capítulos, tema, pessoas e árvore, nas três larguras.
   // Para tirar só elas: CAPTURAS_SO=^familia npm run capturas -- tirar <pasta>
@@ -171,7 +218,7 @@ const PAGINAS = [
   { nome: 'familia-5-arvore', url: '/arvore', larguras: TODAS },
   { nome: 'familia-5-arvore-foco', url: '/arvore', larguras: TODAS, antes: (pagina) => pagina.locator('.mapa a.no[data-id="elizete"]').dispatchEvent('click') },
   { nome: 'familia-5-arvore-ramo', url: '/arvore', larguras: TODAS, antes: (pagina) => pagina.locator('.no__ramo').first().dispatchEvent('click') },
-  { nome: 'familia-5-arvore-ajustes', url: '/arvore', larguras: TODAS, antes: (pagina) => pagina.locator('.mapa__painel > summary').click() },
+  { nome: 'familia-5-arvore-ajustes', url: '/arvore', larguras: TODAS, antes: abrirAjustesDaArvore },
   // Ajustes depois da fase 3 (docs/historico/visual-ate-2026-11-17.md, "Ajustes depois da fase 3"): a lista no Explorar e na
   // página da pessoa, as formas de ver da pessoa, "Quem aparece" no capítulo e o foco no título.
   // Para tirar só elas: CAPTURAS_SO=^ajustes npm run capturas -- tirar <pasta>
@@ -266,6 +313,7 @@ async function tirar(pasta) {
   mkdirSync(pasta, { recursive: true });
   const navegador = await chromium.launch();
   const filtro = process.env.CAPTURAS_SO ? new RegExp(process.env.CAPTURAS_SO) : null;
+  const falharam = [];
   for (const largura of LARGURAS) {
     const contexto = await navegador.newContext({
       viewport: { width: largura.width, height: largura.height },
@@ -282,7 +330,16 @@ async function tirar(pasta) {
       const endereco = `${BASE}/como/${p.como ?? 'gui'}?volta=${encodeURIComponent(p.url)}`;
       // A primeira visita a uma página no servidor local pode demorar enquanto ele compila
       await pagina.goto(endereco, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => pagina.goto(endereco, { waitUntil: 'networkidle', timeout: 60000 }));
-      if (p.antes) await p.antes(pagina);
+      // Um passo de "antes" que não acha o que tocar (a tela mudou) não derruba as outras capturas: a página fica
+      // de fora, e a lista das que falharam sai no fim, com erro
+      if (p.antes) {
+        try {
+          await p.antes(pagina);
+        } catch (erro) {
+          falharam.push(`${p.nome}--${largura.nome}: ${erro.message.split('\n')[0]}`);
+          continue;
+        }
+      }
       await pagina.evaluate(() => document.fonts.ready);
       // Sem a barra de ferramentas do Astro, que só existe no servidor local
       await pagina.evaluate(() => document.querySelector('astro-dev-toolbar')?.remove());
@@ -319,6 +376,10 @@ async function tirar(pasta) {
     await contexto.close();
   }
   await navegador.close();
+  if (falharam.length) {
+    console.error(`\nFicaram de fora (o passo de antes falhou):\n${falharam.join('\n')}`);
+    process.exitCode = 1;
+  }
 }
 
 async function comparar(antes, depois) {

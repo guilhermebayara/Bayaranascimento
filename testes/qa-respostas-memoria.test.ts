@@ -95,7 +95,9 @@ describe('P54: quem já contou (desde a MEM-30, a caixa do pé no lugar do convi
 
 describe('P55: a galeria', () => {
   it('fecha ao tocar no fundo, e não ao tocar na foto, na legenda ou num controle', () => {
-    expect(pagina).toMatch(/caixa\.addEventListener\('click', \(evento\) => \{\s*if \(evento\.target instanceof Element && !evento\.target\.closest\('img, figcaption, button, \[data-galeria-conta\]'\)\) caixa\.close\(\);/);
+    // A galeria virou peça (revisão visual, 7/12/2026): o script mora em src/lib/cliente/galeria.ts, e fechar
+    // passa pelo caminho da foto que volta ao lugar
+    expect(ler('src/lib/cliente/galeria.ts')).toMatch(/caixa\.addEventListener\('click', \(evento\) => \{\s*if \(evento\.target instanceof Element && !evento\.target\.closest\('img, figcaption, button, \[data-galeria-conta\]'\)\) void fechar\(\);/);
   });
 });
 

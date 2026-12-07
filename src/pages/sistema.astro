@@ -25,6 +25,7 @@ import Proximidade from '../components/visual/Proximidade.astro';
 import Segmentado from '../components/visual/Segmentado.astro';
 import PilulaDeFamilia from '../components/visual/PilulaDeFamilia.astro';
 import Polaroid from '../components/visual/Polaroid.astro';
+import Galeria from '../components/visual/Galeria.astro';
 import Rabisco from '../components/visual/Rabisco.astro';
 import Simbolo from '../components/visual/Simbolo.astro';
 import Barra from '../components/visual/Barra.astro';
@@ -396,7 +397,7 @@ const razao = (a: string, b: string) => contraste(a, b).toFixed(1).replace('.', 
             {
               comMonte && (
                 <div style={estiloDoTipo(comMonte.tipo)}>
-                  <Polaroid id={comMonte.id} fotos={comMonte.fotos} legenda={legendaLugarAno(comMonte.lugar, comMonte.ano)} alt="" forma />
+                  <Polaroid id={comMonte.id} fotos={comMonte.fotos} legenda={legendaLugarAno(comMonte.lugar, comMonte.ano)} alt="" forma galeria />
                 </div>
               )
             }
@@ -411,6 +412,13 @@ const razao = (a: string, b: string) => contraste(a, b).toFixed(1).replace('.', 
             )}
           </div>
           <p class="ficha suave">A foto-chave, com as outras atrás e a forma de cor do tipo. Memória sem foto ganha o mesmo cartão, com o ícone do tipo.</p>
+        </article>
+        <article class="sis__peca">
+          <h3 class="rotulo">Galeria (nova)</h3>
+          {/* A galeria das fotos da memória de exemplo: tocar na foto revelada acima abre a foto inteira, que cresce
+              de onde estava. Onde não há acervo de exemplo, ela fica vazia, como a foto */}
+          <Galeria fotos={comMonte?.fotos ?? []} rotulo="Fotos da memória de exemplo" />
+          <p class="ficha suave">A foto inteira, uma de cada vez, sem sair da página. Toque na foto revelada acima: ela cresce de onde estava e volta para lá ao fechar. Com movimento reduzido, aparece pronta.</p>
         </article>
 
         <article class="sis__peca">
@@ -786,6 +794,8 @@ const razao = (a: string, b: string) => contraste(a, b).toFixed(1).replace('.', 
 <script>
   import { ligarMenus } from '../lib/cliente/menus';
   import { ligarProximidades } from '../lib/cliente/proximidade';
+  import { ligarGaleria } from '../lib/cliente/galeria';
   ligarMenus();
+  ligarGaleria();
   ligarProximidades();
 </script>

@@ -34,7 +34,7 @@ describe('a memória, o relato e a foto', () => {
     expect(conversa).toContain('<dialog class="papo-folha" data-folha-acoes aria-label="Ações da mensagem">');
     expect(pagina).not.toContain('<MenuDeAcoes rotulo={`Mais ações da foto ${n + 1}`}>');
     expect(readFileSync('src/components/memoria/Parede.astro', 'utf-8')).not.toContain('MenuDeAcoes');
-    expect(pagina).toMatch(/<span class="galeria__acoes">[\s\S]*Baixar a foto/);
+    expect(pagina.slice(pagina.indexOf('<Galeria fotos={memoria.fotos}'))).toMatch(/^[\s\S]*?Baixar a foto[\s\S]*?<\/Galeria>/);
     expect(pagina).toContain('ligarMenus();');
   });
   it('compartilhar e sugerir saíram do pé da página e moram no menu da memória', () => {

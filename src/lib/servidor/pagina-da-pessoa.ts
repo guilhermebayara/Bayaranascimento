@@ -3,6 +3,7 @@
 // olha, a família de perto, os laços, os relatos e os áudios que a pessoa contou, o lugar dela no
 // círculo de quem olha (só ele vê) e as memórias com ela. As regras sem banco estão em
 // src/lib/pagina-da-pessoa.ts.
+import type { Copias } from '../copias-das-fotos';
 import { duracaoEmTexto } from '../audios';
 import { nomeDaProximidade } from '../circulo';
 import { formatarData, jaFaleceu, vidaSemRotulo } from '../datas';
@@ -132,6 +133,22 @@ export async function montarPaginaDaPessoa(usuario: Usuario, pessoaId: string, m
     .map((r) => ({ ...r, trecho: trechoDoRelato(r.texto, 180), mensagens: conversa.get(r.id) ?? [] }))
     .filter((r) => r.mensagens.length > 0)
     .sort((a, b) => Number(comAudio(b.id)) - Number(comAudio(a.id)));
+  // As fotos dos relatos abrem a galeria da página, na ordem em que aparecem (a foto que amplia no lugar,
+  // fase 4 da revisão visual). A mesma foto em dois relatos é uma foto só na galeria
+  const fotoPorId = new Map(publicadas.flatMap((m) => m.fotos.map((f) => [f.id, { ...f, memoriaId: m.id, memoriaTitulo: m.titulo }] as const)));
+  const naGaleria = new Map<number, number>();
+  const fotosDaGaleria: { chave: string; legenda: string | null; copias: Copias | null; memoriaId: string; memoriaTitulo: string }[] = [];
+  for (const r of relatos) {
+    r.mensagens = r.mensagens.map((m) => {
+      const foto = m.foto && fotoPorId.get(m.foto.id);
+      if (!m.foto || !foto) return m;
+      if (!naGaleria.has(foto.id)) {
+        naGaleria.set(foto.id, fotosDaGaleria.length);
+        fotosDaGaleria.push({ chave: foto.chave, legenda: foto.legenda, copias: foto.copias ?? null, memoriaId: foto.memoriaId, memoriaTitulo: foto.memoriaTitulo });
+      }
+      return { ...m, foto: { ...m.foto, galeria: naGaleria.get(foto.id)! } };
+    });
+  }
   // A ficha e os laços têm portas separadas na página (MEM-72): podeFicha abre "Editar a ficha"
   const podeFicha = podeEditarIntegrante(usuario, pessoa, comAcesso).ok;
   const podeEditar = podeFicha || podeMexerEmLaco(usuario, [pessoa]).ok;
@@ -247,6 +264,7 @@ export async function montarPaginaDaPessoa(usuario: Usuario, pessoaId: string, m
     genteNosLacos,
     audios,
     relatos,
+    fotosDaGaleria,
     todasComEla,
     publicadas,
     periodo,

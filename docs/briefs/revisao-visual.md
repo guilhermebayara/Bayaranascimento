@@ -1,6 +1,8 @@
 # Revisão visual: movimento, detalhes e o aparelho
 
-Situação: brief escrito em 7/12/2026 pelo coordenador, a partir da fila ("Decidido, a construir"), de `docs/visual.md` ("Movimento", "O que ficou de fora do sistema, de propósito" e "O que falta") e do código. A construção espera a aprovação do Gui. Decisão do Gui de 7/12: construir antes do Natal tudo o que der, com a QA primeiro. As fases 1 a 3 da revisão do zero (decisões de 16/11) estão no site. Faltam as fases 4 e 5.
+Situação em 7/12/2026, à tarde: a foto que amplia no lugar e a limpeza foram construídas em `tst-revisao-visual` (a galeria virou a peça `Galeria.astro` e entrou em "Nas palavras de", na página da pessoa, a única tela em que a foto ainda não ampliava). Falta a frase que acende, à espera do conceito, e o roteiro da fase 5, que é do Gui.
+
+Brief escrito em 7/12/2026 pelo coordenador, a partir da fila ("Decidido, a construir"), de `docs/visual.md` ("Movimento", "O que ficou de fora do sistema, de propósito" e "O que falta") e do código. A construção espera a aprovação do Gui. Decisão do Gui de 7/12: construir antes do Natal tudo o que der, com a QA primeiro. As fases 1 a 3 da revisão do zero (decisões de 16/11) estão no site. Faltam as fases 4 e 5.
 
 ## O que falta, em duas partes
 

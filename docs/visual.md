@@ -122,7 +122,7 @@ Entram:
 
 - o cartão que aparece com um esmaecer curto;
 - a sanfona que abre empurrando o conteúdo;
-- a foto que amplia ao toque e fecha ao tocar fora;
+- a foto que amplia ao toque e fecha ao tocar fora: ela cresce do lugar onde estava até a ampliação, e volta para lá ao fechar (a peça Galeria);
 - o item da barra de décadas que acende;
 - a foto de quem faleceu, que passa do tom suave para a cor, devagar, com o mouse em cima, com o foco do teclado ou com o toque no retrato grande da página da pessoa;
 - uma frase de abertura que acende palavra por palavra como na home do bayara.design: acompanha a rolagem natural, não prende a página e aparece pronta com movimento reduzido.
@@ -165,6 +165,7 @@ O CSS está em `src/visual/` e os componentes em `src/components/visual/`. A pá
 | Um título grande que nunca parte no meio da palavra | `h1.titulo-que-cabe`, em `pecas.css` | Com `style="--letras: N"`, de `letrasDaMaiorPalavra`, e um pai com `container-type: inline-size`: o título encolhe até a maior palavra caber |
 | O M sozinho | `Monograma.astro` | `<Monograma />` mostra o da serifa em uso; `corte="pequeno"` abaixo de uns 32 px. O tamanho vem do `font-size` de quem envolve (a altura é `1em`) e a cor, do `color` |
 | A foto-chave de uma memória | `Polaroid.astro` | `id`, `fotos`, `legenda` (de `legendaLugarAno`), `tipo`. `forma` põe a forma de cor atrás, `monte={false}` tira as fotos de trás, `cedo` para a foto do alto da página, `galeria` na página da memória, `soOnde` para só baixar a foto onde a regra de mídia vale. Em volta, um elemento com `style={estiloDoTipo(tipo)}`, que dá a cor |
+| A foto inteira, sem sair da página | `Galeria.astro` | `<Galeria fotos rotulo>`; as ações de cada foto aberta vão como função, `{(foto, n) => ...}`. Quem abre é um link `data-galeria="<n>"` com `href` para a imagem: sem script, ele leva à foto. A página chama `ligarGaleria()`, de `src/lib/cliente/galeria.ts`. Hoje na memória e em "Nas palavras de", na página da pessoa |
 | Data e lugar | `Carimbo.astro` | `<Carimbo itens={[carimboDaData(memoria), memoria.lugar]} />`. Item vazio não entra |
 | O tipo de momento | `Etiqueta.astro` | `<Etiqueta tipo={id} rotulo={nome} />` |
 | Um período ou uma data aproximada | `Pilula.astro` | `<Pilula>2018–2020</Pilula>` ("2018-2020", "por volta de 1994") |
@@ -312,11 +313,10 @@ A regra de quem escolhe está em ["Tipos de momento"](regras/formularios.md#tipo
 ### O que ficou de fora do sistema, de propósito
 
 - **O cartão do painel** (`.cartao`) mora em `telas/painel.css`. Como peça, ele passava por cima da cor do cartão "contar", porque o CSS da tela é carregado antes do CSS das peças.
-- **A galeria de fotos** (o `<dialog>` da página da memória) está em `telas/memoria.css` e no script da própria página. Vira peça quando uma segunda tela precisar ampliar foto.
 - **A linha do tempo** (trilhos, épocas, faixa de décadas, o ano parado) é da tela, em `telas/linha.css`. Só o sinal do capítulo virou peça.
 - **Camadas do CSS** (`@layer`): não são usadas, porque as telas dependem da ordem dos arquivos, e com elas a altura de várias telas muda. A regra é a de "A ordem do CSS", abaixo. Vale tentar numa branch só para isso, com `npm run capturas -- comparar` de todas as telas.
 - **Tocador de áudio próprio.** As mensagens de áudio da conversa, na memória, na janela do relato e em "Nas palavras de", na página da pessoa, têm o tocar próprio do balão (`conversa/Mensagem.astro`, `telas/conversa.css`), com o tocador do aparelho como reserva sem script.
-- **Os efeitos da fase 4:** a frase que acende e a foto que amplia no lugar.
+- **O efeito da fase 4 que falta:** a frase que acende, à espera do conceito do projeto de chats (onde ela mora, o texto e o desenho).
 - **Modo escuro.** A decisão é claro, sem fundo escuro.
 
 ### Cuidados que custaram tempo
@@ -548,7 +548,7 @@ Sem script, os links levam tudo no endereço (`tamanho`, `passar`, `pausa`, `mov
 
 A ação principal fica também no alto, como atalho, para quem chega querendo contar ("Contar como foi", ou "Contar mais" para quem já mandou mensagem): ela desce até a caixa da conversa (`#contar`) e põe o foco no campo.
 
-**Galeria:** tocar em qualquer foto (da abertura, da parede ou de um relato) abre a galeria na própria página: a foto inteira, sem corte, com margem branca de ampliação, a legenda, "Foto 2 de 6" e os controles com nome escrito ("Anterior", "Próxima", "Fechar"). As fotos ficam numa fila que rola para o lado com a rolagem do próprio aparelho e encaixa em cada foto: no celular a foto acompanha o dedo e a seguinte entra, como no álbum de fotos do celular. Os botões e as setas do teclado fazem a mesma passagem, e a galeria abre subindo um pouco; com movimento reduzido, tudo troca sem deslizar. Fecha pelo Esc, pelo voltar do aparelho e pelo toque no fundo, sem sair da página. Sem script, cada foto é um link para a imagem. É um `<dialog>` no papel da página. Embaixo da legenda, reagir à foto (memória com mais de uma foto) e "Baixar a foto" (Gui, 1º/12, MEM-30: a parede fica sem símbolo), com um respiro embaixo para o círculo do coração não encostar na borda da fila.
+**Galeria:** tocar em qualquer foto (da abertura, da parede ou de um relato) abre a galeria na própria página: a foto inteira, sem corte, com margem branca de ampliação, a legenda, "Foto 2 de 6" e os controles com nome escrito ("Anterior", "Próxima", "Fechar"). As fotos ficam numa fila que rola para o lado com a rolagem do próprio aparelho e encaixa em cada foto: no celular a foto acompanha o dedo e a seguinte entra, como no álbum de fotos do celular. Os botões e as setas do teclado fazem a mesma passagem. Aberta por um toque, a foto amplia no lugar (fase 4 da revisão visual, 7/12): ela sai de onde estava, com a inclinação e o corte da foto pequena, e cresce até a foto inteira enquanto o papel chega em volta; ao fechar, por qualquer caminho, ela volta ao lugar da foto da vez, se ele estiver à vista. A foto grande começa a chegar no toque, e a que demora mais de 350 ms só aparece. Pelo teclado, a galeria abre subindo um pouco; com movimento reduzido, tudo aparece e troca pronto, sem deslizar. Fecha pelo Esc, pelo voltar do aparelho e pelo toque no fundo, sem sair da página. Sem script, cada foto é um link para a imagem. É um `<dialog>` no papel da página, a peça `Galeria.astro`. Embaixo da legenda, reagir à foto (memória com mais de uma foto) e "Baixar a foto" (Gui, 1º/12, MEM-30: a parede fica sem símbolo), com um respiro embaixo para o círculo do coração não encostar na borda da fila.
 
 ### Página da pessoa
 
@@ -560,7 +560,7 @@ A ação principal fica também no alto, como atalho, para quem chega querendo c
 - **Os números** numa linha de três, o número em serifa e o nome em mono, cada um levando à parte dele. **As ações** embaixo: o botão cheio só na memória nova; as outras como texto, quebrando linha.
 - **A frase de abertura** em serifa, no tamanho da abertura.
 - **A cor da família, com medida** (Gui, 18/11: a página inteira em cor seria demais): a capa, o ponto de cada idade e o fio das mensagens.
-- **Nas palavras de:** cada relato com a memória de onde veio em mono, colada nos balões, e as mensagens da conversa (`conversa/Mensagem.astro`, `telas/conversa.css`), com o fio da cor viva à esquerda. Os áudios tocam com a onda (`ligarAudioDaMensagem`).
+- **Nas palavras de:** cada relato com a memória de onde veio em mono, colada nos balões, e as mensagens da conversa (`conversa/Mensagem.astro`, `telas/conversa.css`), com o fio da cor viva à esquerda. Os áudios tocam com a onda (`ligarAudioDaMensagem`). Tocar numa foto abre a galeria na própria página (a peça Galeria), com as fotos dos relatos na ordem em que aparecem, cada uma com “Ver a memória” e “Baixar a foto”.
 - **A vida pela idade:** cada idade é um título `t-3` com os anos e a conta em mono colados nele; cada memória é uma linha com a foto revelada pequena e reta (sem monte), a data e a idade em mono, o título em serifa e o lugar. **A linha do tempo**, na coluna, é mais simples que a do Explorar: o ano em `--t-titulo-1`, numa coluna de 3 das 12, a foto pequena à esquerda do texto, sem o ano parado e sem a faixa de décadas. **O mural** tem três fotos por linha (quatro na tela grande). A troca de forma de ver é a do Explorar (`explorar-troca.ts`), e cada linha tem `data-chave` para se mover no lugar. Os controles são os das listas (“Como ver e filtrar” e a fileira, com “Pela idade” no segmento).
 - **"Família e laços"**, no fim, em colunas (duas a partir de 40rem, três no computador, quatro na tela grande), com a peça Gente e "Ver o laço" embaixo do casal e dos laços do coração.
 
@@ -669,20 +669,15 @@ Origem: [histórico, "Linha do tempo, capítulo e laço"](historico/visual-ate-2
 
 **Da fase 4 (movimento e detalhes)**
 
-- A frase que acende palavra por palavra e a foto que amplia no lugar ("O que ficou de fora do sistema, de propósito").
+- A frase que acende palavra por palavra, à espera do conceito do projeto de chats (onde ela mora, o texto e o desenho, no celular e na TV). A foto que amplia no lugar foi construída em 7/12.
 
 **Da fase 5 (QA visual no aparelho)**
 
-- **No iPhone de verdade:** os controles do Explorar (o cartão “Como ver e filtrar” no Explorar, no capítulo, no tema, na pessoa e em `/capitulos`, o segmento rolando para o lado sem script, o cartão dos filtros, o seletor da ordem por cima da faixa de décadas e o toque fora que o fecha); a troca com movimento do Explorar, a rolagem devolvida e o voltar pelo gesto; a linha do tempo depois de uma troca (a faixa de décadas e o ano parados); o modo TV com "Só as fotos"; a galeria da memória; a linha do tempo na página da pessoa e do tema; a lista; o gesto de dois dedos na árvore e a nitidez dela no zoom (também no Safari do computador); o mapa encostado no pé da tela (se o Safari desenha a banda atrás das barras); os formulários (teclado do aparelho, a frase da nova memória e a data por toque, a fila de décadas rolando para o lado, a zona de perigo, a gravação de áudio); o recorte do retrato; a tela de tipos.
+- **No iPhone de verdade:** os controles do Explorar (o cartão “Como ver e filtrar” no Explorar, no capítulo, no tema, na pessoa e em `/capitulos`, o segmento rolando para o lado sem script, o cartão dos filtros, o seletor da ordem por cima da faixa de décadas e o toque fora que o fecha); a troca com movimento do Explorar, a rolagem devolvida e o voltar pelo gesto; a linha do tempo depois de uma troca (a faixa de décadas e o ano parados); o modo TV com "Só as fotos"; a galeria da memória e a de "Nas palavras de", com a foto que amplia no lugar (se ela sai e volta ao lugar certo com a página rolada e com o aparelho virado); a linha do tempo na página da pessoa e do tema; a lista; o gesto de dois dedos na árvore e a nitidez dela no zoom (também no Safari do computador); o mapa encostado no pé da tela (se o Safari desenha a banda atrás das barras); os formulários (teclado do aparelho, a frase da nova memória e a data por toque, a fila de décadas rolando para o lado, a zona de perigo, a gravação de áudio); o recorte do retrato; a tela de tipos.
 - **Numa TV de verdade, com controle:** o modo TV (inclusive "Só as fotos" e "Tela cheia" e os 5 segundos dos controles, que são um ponto de partida), o painel e a busca do mapa, e os formulários em 1920 px.
 - **Na homologação, com o espelho da produção:** a árvore, as páginas de pessoa e a lista de pessoas com o formato real da família.
 - **Com alguém mais velho:** a aba do ano no mural. Se passar batida, a saída combinada é o ano na margem de toda foto.
 - **O que nenhuma tela mostrou ainda:** o envio de foto nova (também chegando à frase da nova memória), a gravação de áudio, o recorte do retrato com uma foto e o histórico com alterações.
 - Na pinça, o ponto entre os dedos desvia alguns pixels quando os dois dedos não se movem juntos: o zoom é feito em torno do meio dos dedos a cada movimento, sem acompanhar o deslocamento do meio.
-
-**Limpeza**
-
-- Separar os testes das telas do `describe('conceito')`, em `testes/visual.test.ts`.
-- Refazer as capturas da árvore em `docs/visual/fase-3/familia/` (mostram o cartão de bichinho antigo) e as do Explorar em `docs/visual/fase-3/explorar/` (desatualizadas para o modo TV, a família e o mural), e pôr na lista de `scripts/capturas.mjs` "Só as fotos", as três animações e a família com duas marcadas.
 
 Origem: [histórico, "O que falta"](historico/visual-ate-2026-11-17.md#o-que-falta); ["Estado do grupo 1"](historico/visual-ate-2026-11-17.md#estado-do-grupo-1-para-a-próxima-sessão-seguir-sem-a-conversa); ["Parte 3"](historico/visual-ate-2026-11-17.md#parte-3-a-árvore-nítida-no-zoom-o-cartão-de-bicho-e-a-conferência-final); ["Quadro do mapa"](historico/visual-ate-2026-11-17.md#quadro-do-mapa-árvore-e-círculo); ["Tipos: paleta e ícones"](historico/visual-ate-2026-11-17.md#tipos-paleta-e-ícones).

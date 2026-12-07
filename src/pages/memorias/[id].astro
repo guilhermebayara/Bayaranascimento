@@ -20,7 +20,8 @@ import TarjaDoDiscreto from '../../components/visual/TarjaDoDiscreto.astro';
 import Recado from '../../components/visual/Recado.astro';
 import { fraseDosRelatosQueEsperam } from '../../lib/avisos';
 import Polaroid from '../../components/visual/Polaroid.astro';
-import { enderecoDaFoto, fontesDaFoto } from '../../lib/copias-das-fotos';
+import Galeria from '../../components/visual/Galeria.astro';
+import { enderecoDaFoto } from '../../lib/copias-das-fotos';
 import { memoriaDoCapitulo } from '../../lib/capitulos';
 import { recolheQuemEstava } from '../../lib/memoria';
 import { pedidosDosRelatos } from '../../lib/servidor/pedido-do-relato';
@@ -428,51 +429,21 @@ const porPedido = Astro.url.searchParams.get('por') ?? '';
 
   </article>
 
-  {/* A galeria: a foto inteira, uma de cada vez, sem sair da página. As fotos ficam numa fila que
-      rola para o lado com a rolagem do próprio aparelho: a foto acompanha o dedo e a seguinte entra,
-      como no álbum de fotos do celular. Sem script, cada foto continua sendo um link para a imagem. */}
-  {
-    memoria.fotos.length > 0 && (
-      <dialog class="galeria" data-galeria-caixa aria-label="Fotos desta memória">
-        <div class="galeria__topo">
-          <p class="rotulo" data-galeria-conta aria-live="polite" />
-          <button type="button" class="galeria__fechar" data-galeria-fechar>
-            Fechar
-          </button>
-        </div>
-        <ul class="galeria__fila" data-galeria-fila>
-          {memoria.fotos.map((foto, n) => (
-            <li class="galeria__quadro">
-              <figure>
-                <img {...fontesDaFoto(foto, 'inteira')} alt={foto.legenda ?? ''} loading="lazy" decoding="async" />
-                <figcaption>
-                  <span class="galeria__legenda">{foto.legenda ?? ''}</span>
-                  {/* Na foto aberta: reagir (memória com mais de uma foto, como na parede de antes) e baixar
-                      (escolha 2 do Gui, 1º/12: a parede fica sem símbolo nenhum) */}
-                  <span class="galeria__acoes">
-                    {publicada && outrasFotos && (
-                      <Reacoes memoria={memoria.id} alvo="foto" alvoId={foto.id} marcas={reacoes.get(`foto:${foto.id}`)} eu={usuario.pessoa} nome={nome} volta={`/memorias/${memoria.id}#foto-${foto.id}`} sobre={`a foto ${n + 1}`} />
-                    )}
-                    <a class="acao" href={enderecoDaFoto(foto.chave)} download>
-                      Baixar a foto
-                    </a>
-                  </span>
-                </figcaption>
-              </figure>
-            </li>
-          ))}
-        </ul>
-        <div class="galeria__passos">
-          <button type="button" class="galeria__passo galeria__passo--antes" data-galeria-passo="-1">
-            Anterior
-          </button>
-          <button type="button" class="galeria__passo galeria__passo--depois" data-galeria-passo="1">
-            Próxima
-          </button>
-        </div>
-      </dialog>
-    )
-  }
+  {/* A galeria: a foto inteira, uma de cada vez, sem sair da página (a peça Galeria). Sem script, cada foto
+      continua sendo um link para a imagem. Na foto aberta: reagir (memória com mais de uma foto, como na
+      parede de antes) e baixar (escolha 2 do Gui, 1º/12: a parede fica sem símbolo nenhum) */}
+  <Galeria fotos={memoria.fotos} rotulo="Fotos desta memória">
+    {(foto: (typeof memoria.fotos)[number], n: number) => (
+      <>
+        {publicada && outrasFotos && (
+          <Reacoes memoria={memoria.id} alvo="foto" alvoId={foto.id} marcas={reacoes.get(`foto:${foto.id}`)} eu={usuario.pessoa} nome={nome} volta={`/memorias/${memoria.id}#foto-${foto.id}`} sobre={`a foto ${n + 1}`} />
+        )}
+        <a class="acao" href={enderecoDaFoto(foto.chave)} download>
+          Baixar a foto
+        </a>
+      </>
+    )}
+  </Galeria>
 
   <nav class="vizinhas miolo" aria-label="Outras memórias">
     {
@@ -527,6 +498,7 @@ const porPedido = Astro.url.searchParams.get('por') ?? '';
   import { ligarMenus } from '../../lib/cliente/menus';
   import { ligarReacoes } from '../../lib/cliente/reacoes';
   import { ligarConversaEmGrupo } from '../../lib/cliente/grupo';
+  import { ligarGaleria } from '../../lib/cliente/galeria';
   // As reações no lugar, sem recarregar, e os menus dos três pontos
   ligarReacoes();
   ligarMenus();
@@ -549,97 +521,6 @@ const porPedido = Astro.url.searchParams.get('por') ?? '';
     });
   }
 
-  // A galeria de fotos da memória. Abre na foto tocada e mostra a imagem inteira. As fotos ficam
-  // numa fila que rola para o lado: no toque, a foto acompanha o dedo e para na seguinte (é a
-  // rolagem do próprio aparelho, com encaixe); os botões e as setas do teclado fazem a mesma
-  // passagem, deslizando. O botão de voltar do aparelho fecha a galeria em vez de sair da página.
-  const caixa = document.querySelector<HTMLDialogElement>('[data-galeria-caixa]');
-  const fila = caixa?.querySelector<HTMLElement>('[data-galeria-fila]');
-  if (caixa && fila && typeof caixa.showModal === 'function') {
-    const total = fila.children.length;
-    const conta = caixa.querySelector<HTMLElement>('[data-galeria-conta]')!;
-    const passos = [...caixa.querySelectorAll<HTMLButtonElement>('[data-galeria-passo]')];
-    const calmo = matchMedia('(prefers-reduced-motion: reduce)');
-    let atual = 0;
-    // Para onde a fila está indo, enquanto desliza por um botão ou pelo teclado
-    let destino = 0;
-    let deslizando = 0;
-    let noHistorico = false;
-
-    const anotar = () => {
-      conta.textContent = total > 1 ? `Foto ${atual + 1} de ${total}` : 'Foto';
-      for (const b of passos) {
-        b.hidden = total < 2;
-        // Na ponta, o botão só fica apagado (aria-disabled): desligado de verdade, ele engoliria as
-        // setas do teclado de quem está com o foco nele
-        b.setAttribute('aria-disabled', String(Number(b.dataset.galeriaPasso) < 0 ? destino === 0 : destino === total - 1));
-      }
-    };
-    const ir = (n: number, deslizar = true) => {
-      destino = Math.max(0, Math.min(total - 1, n));
-      const suave = deslizar && !calmo.matches;
-      clearTimeout(deslizando);
-      if (suave) deslizando = window.setTimeout(() => (deslizando = 0), 700);
-      else {
-        deslizando = 0;
-        atual = destino;
-      }
-      fila.scrollTo({ left: destino * fila.clientWidth, behavior: suave ? 'smooth' : 'instant' });
-      anotar();
-    };
-    // A foto da vez é a que está no meio da fila: vale para o dedo, para o botão e para o teclado
-    fila.addEventListener(
-      'scroll',
-      () => {
-        const n = Math.round(fila.scrollLeft / Math.max(1, fila.clientWidth));
-        if (n === atual) return;
-        atual = n;
-        if (!deslizando) destino = n;
-        anotar();
-      },
-      { passive: true },
-    );
-    const abrir = (n: number) => {
-      if (!caixa.open) {
-        caixa.showModal();
-        history.pushState({ galeria: true }, '');
-        noHistorico = true;
-      }
-      ir(n, false);
-    };
-
-    document.addEventListener('click', (evento) => {
-      const link = evento.target instanceof Element ? evento.target.closest<HTMLAnchorElement>('a[data-galeria]') : null;
-      // Abrir em outra aba continua funcionando: o link leva à imagem
-      if (!link || evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
-      evento.preventDefault();
-      abrir(Number(link.dataset.galeria));
-    });
-    caixa.querySelector('[data-galeria-fechar]')?.addEventListener('click', () => caixa.close());
-    // Tocar ou clicar no fundo, fora da foto, da legenda e dos controles, fecha a galeria (P55 do
-    // QA de design de 17/11/2026). Arrastar para passar de foto não é clique, e não fecha.
-    caixa.addEventListener('click', (evento) => {
-      if (evento.target instanceof Element && !evento.target.closest('img, figcaption, button, [data-galeria-conta]')) caixa.close();
-    });
-    for (const b of passos) b.addEventListener('click', () => ir(destino + Number(b.dataset.galeriaPasso)));
-    caixa.addEventListener('keydown', (evento) => {
-      if (evento.key !== 'ArrowRight' && evento.key !== 'ArrowLeft') return;
-      evento.preventDefault();
-      ir(destino + (evento.key === 'ArrowRight' ? 1 : -1));
-    });
-    // Se a tela muda de tamanho ou vira, a foto da vez continua no lugar
-    addEventListener('resize', () => caixa.open && ir(atual, false));
-    // Fechada pelo botão ou pelo Esc: desfaz a entrada que a galeria pôs no histórico
-    caixa.addEventListener('close', () => {
-      if (!noHistorico) return;
-      noHistorico = false;
-      history.back();
-    });
-    // O voltar do aparelho, com a galeria aberta, fecha a galeria
-    addEventListener('popstate', () => {
-      if (!caixa.open) return;
-      noHistorico = false;
-      caixa.close();
-    });
-  }
+  // A galeria de fotos da memória (a peça Galeria): abre na foto tocada, que cresce do lugar onde estava
+  ligarGaleria();
 </script>
