@@ -1,0 +1,49 @@
+---
+// A prévia da carta de Natal (E18 da QA de UX): "Ver como fica", na edição da carta, manda o texto que está
+// nos campos para esta página, numa aba nova, e ela mostra a carta como chega a quem abre, com a saudação
+// com o nome de quem administra, as assinaturas à mão e as polaroids. Nada é gravado: a carta salva continua
+// a de antes até "Salvar carta". Só os administradores, e só pelo formulário do próprio site.
+import '../../../visual/telas/painel.css';
+import Visual from '../../../layouts/Visual.astro';
+import Carta from '../../../components/Carta.astro';
+import Recado from '../../../components/visual/Recado.astro';
+import { mesmaOrigem } from '../../../lib/servidor/http';
+import { fotosDaCarta, obterCarta } from '../../../lib/servidor/repositorio';
+import { enderecosDaSala } from '../../../lib/servidor/tv';
+
+const { usuario } = Astro.locals;
+if (!usuario.admin) return new Response('Página não encontrada', { status: 404 });
+// Aberta direto pelo endereço, sem o texto, a prévia leva de volta à edição
+if (Astro.request.method !== 'POST') return Astro.redirect('/admin/carta');
+if (!mesmaOrigem(Astro.request)) return new Response('Pedido recusado.', { status: 403 });
+
+const dados = await Astro.request.formData();
+// O texto como "Salvar carta" guardaria (src/pages/api/painel.ts)
+const texto = String(dados.get('texto') ?? '').replace(/\r\n/g, '\n').trim().slice(0, 10000);
+const assinatura = String(dados.get('assinatura') ?? '').trim().slice(0, 200);
+const salva = await obterCarta();
+// O carimbo diz o ano da carta: o da salva, ou o de agora para a primeira
+const escritaEm = salva?.escritaEm ?? new Date().toISOString();
+const fotos = await fotosDaCarta(usuario);
+// Como na primeira visita (src/pages/index.astro): "Abrir o acervo" e "Ver na TV"
+const naTv = (await enderecosDaSala()).natais;
+---
+
+<Visual titulo="Prévia da carta" secao="administracao" familia="tudo">
+  <div class="miolo carta__previa">
+    <Recado>Prévia da carta, ainda sem salvar. Cada pessoa vê o próprio nome na saudação. Feche esta aba para voltar à edição.</Recado>
+  </div>
+  {
+    texto && assinatura ? (
+      <Carta para={usuario.nome} carta={{ texto, assinatura, escritaEm }} fotos={fotos} acao={{ href: '/', texto: 'Abrir o acervo' }}>
+        <a class="acao" href={naTv}>
+          Ver na TV
+        </a>
+      </Carta>
+    ) : (
+      <div class="miolo">
+        <Recado erro>{texto ? 'Diga quem assina a carta.' : 'Escreva o texto da carta.'}</Recado>
+      </div>
+    )
+  }
+</Visual>
