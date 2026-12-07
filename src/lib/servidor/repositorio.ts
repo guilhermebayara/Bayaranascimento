@@ -865,7 +865,7 @@ export interface RelatoVistoNaLista {
  * está na lista fica de fora aqui mesmo (porId). Com o acervo cheio, a lista de ids custava mais linhas lidas do
  * que a tabela inteira: cada consulta lia a lista toda de novo (sessão D2, 3/12/2026).
  */
-async function completar(memorias: Memoria[], usuario: Usuario, vistos?: RelatoVistoNaLista[], inteiras = false): Promise<Memoria[]> {
+async function completar(memorias: Memoria[], usuario: Usuario, vistos?: RelatoVistoNaLista[], inteiras = false, mesmaVersao?: Memoria): Promise<Memoria[]> {
   if (memorias.length === 0) return memorias;
   // A contagem de relatos deixa de fora o de quem a pessoa não vê (ver veORelato)
   const naoVe = await pessoasQueONaoVe(usuario);
@@ -874,7 +874,7 @@ async function completar(memorias: Memoria[], usuario: Usuario, vistos?: RelatoV
   const comIds = (consulta: D1PreparedStatement) => (inteiras ? consulta : consulta.bind(ids));
   // Lidas inteiras, as linhas vêm na ordem da tabela: a ordem por memória é a mesma da leitura pela lista
   const ordem = (colunas: string) => (inteiras ? ` ORDER BY ${colunas}` : '');
-  const [nucleos, integrantes, fotos, relatos, capitulos, temas] = await db().batch<Record<string, unknown>>([
+  const [nucleos, integrantes, fotos, relatos, capitulos, temas, versaoAgora] = await db().batch<Record<string, unknown>>([
     comIds(db().prepare(`SELECT memoria_id, nucleo_id FROM memoria_nucleos WHERE ${dentro('memoria_id')}${ordem('memoria_id, nucleo_id')}`)),
     comIds(db().prepare(`SELECT memoria_id, integrante_id FROM memoria_integrantes WHERE ${dentro('memoria_id')}${ordem('memoria_id, integrante_id')}`)),
     comIds(db().prepare(`SELECT * FROM fotos WHERE removida_em IS NULL AND ${dentro('memoria_id')} ORDER BY principal DESC, ordem, id`)),
@@ -891,7 +891,10 @@ async function completar(memorias: Memoria[], usuario: Usuario, vistos?: RelatoV
       ),
     ),
     comIds(db().prepare(`SELECT memoria_id, tema_id FROM tema_memorias WHERE ${dentro('memoria_id')}${ordem('memoria_id, rowid')}`)),
+    // `mesmaVersao`: a versão de agora, no mesmo lote das famílias, para obterMemoria conferir com a da linha
+    ...(mesmaVersao ? [db().prepare('SELECT versao FROM memorias WHERE id = ?').bind(mesmaVersao.id)] : []),
   ]);
+  if (mesmaVersao && Number(versaoAgora?.results[0]?.versao) !== mesmaVersao.versao) throw new LeituraPartida();
   const porId = new Map(memorias.map((m) => [m.id, m]));
   // As fotos que vieram com um relato que a pessoa não vê também ficam de fora: ele foi escrito, com elas,
   // para quem via a memória antes de ela ser ampliada (ver estaNoPublicoDoRelato)
@@ -1339,13 +1342,27 @@ export async function vizinhasDaMemoria(usuario: Usuario, memoria: Pick<Memoria,
 
 /** Uma memória, se o usuário puder vê-la. Quem não pode recebe o mesmo que para uma memória inexistente. */
 export async function obterMemoria(usuario: Usuario, id: string): Promise<Memoria | undefined> {
-  const linha = await db()
-    .prepare(`SELECT m.* FROM memorias m WHERE m.id = ?2 AND ${FILTRO_VISIVEL}`)
-    .bind(usuario.pessoa, id)
-    .first<Record<string, unknown>>();
-  if (!linha) return undefined;
-  return (await completar([lerMemoria(linha)], usuario))[0];
+  // A linha da memória e as famílias, as pessoas e as fotos saem de duas leituras. Se outro pedido gravou a
+  // memória entre as duas, a versão lida no fim é outra, e a leitura recomeça: uma memória lida meio antes e
+  // meio depois juntaria a visibilidade antiga com as famílias novas, e a etiqueta de uma memória aberta
+  // viraria, no histórico, um público que ela nunca teve (revisão de outra família do PR #241, ponto 4)
+  for (let vez = 1; ; vez++) {
+    const linha = await db()
+      .prepare(`SELECT m.* FROM memorias m WHERE m.id = ?2 AND ${FILTRO_VISIVEL}`)
+      .bind(usuario.pessoa, id)
+      .first<Record<string, unknown>>();
+    if (!linha) return undefined;
+    const memoria = lerMemoria(linha);
+    try {
+      return (await completar([memoria], usuario, undefined, false, memoria))[0];
+    } catch (erro) {
+      if (!(erro instanceof LeituraPartida) || vez >= 3) throw erro;
+    }
+  }
 }
+
+/** A memória mudou entre a leitura da linha e a das famílias (obterMemoria lê de novo). */
+class LeituraPartida extends Error {}
 
 export async function idsDeMemorias(): Promise<Set<string>> {
   const { results } = await db().prepare('SELECT id FROM memorias').all<{ id: string }>();
