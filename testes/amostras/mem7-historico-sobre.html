@@ -142,7 +142,7 @@
     
   
 
-  <section class="painel">
+  <section class="painel" data-regiao="historico-ficha">
         <h2>Alterações na ficha</h2>
         <p class="dica">Restaurar traz de volta a ficha e a foto de retrato. As famílias ficam como estão hoje.</p>
         <ul class="linhas">
@@ -158,7 +158,7 @@
                       <dd>vazio</dd>
                     </div>
                 </dl>
-              <form method="post" action="/api/historico-pessoa" class="em-linha">
+              <form method="post" action="/api/historico-pessoa" class="em-linha" data-no-lugar="historico-ficha historico-lacos" data-chave="versao-1" data-fica>
                   <input type="hidden" name="pessoa" value="gui">
                   <input type="hidden" name="versao" value="1">
                   <button class="botao botao--leve" type="submit">Restaurar esta versão</button>

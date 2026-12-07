@@ -28,6 +28,13 @@ describe('a página do relato', () => {
     expect(pagina).toContain('Ver a conversa');
   });
 
+  it('descartar o rascunho leva à memória com o recado de pronto (recarregamentos, 7/12/2026)', () => {
+    // A rota volta para a página do relato, que leva à memória quando não há mais rascunho: o recado ia embora
+    // no caminho, e a pessoa chegava à memória sem saber se tinha descartado
+    expect(pagina).toContain("(['ok', 'erro'] as const).flatMap(");
+    expect(pagina).toContain('?por=${encodeURIComponent(por)}${recadoQueVeio.join(\'\')}#contar`');
+  });
+
   it('o título diz de quem é o relato (P5)', () => {
     expect(pagina).toContain("const tituloDaPagina = por === usuario.pessoa ? 'Meu relato' : `Relato de ${nome(por)}`;");
     expect(pagina).toContain('<Pagina titulo={tituloDaPagina}');

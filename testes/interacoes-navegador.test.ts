@@ -202,4 +202,69 @@ describe.skipIf(!base)('interações no navegador', () => {
       await Promise.all([autora.close(), citada.close(), outra.close()]);
     }
   }, 30_000);
+  // Recarregamentos (docs/historico/briefs/recarregamentos.md, 7/12/2026): no histórico da pessoa, restaurar grava no
+  // lugar. A página não recarrega, a rolagem fica, o recado de pronto aparece junto do botão e o foco volta
+  // para ele. Sem script, o formulário comum recarrega, com o recado no alto.
+  it('o histórico da pessoa restaura no lugar, e sem script recarrega', async () => {
+    const url = (caminho: string) => new URL(caminho, base).href;
+    const pessoa = 'ex-dona-fatima';
+    const comScript = await navegador.newContext({ viewport: { width: 390, height: 600 }, reducedMotion: 'reduce' });
+    const semScript = await navegador.newContext({ viewport: { width: 390, height: 600 }, javaScriptEnabled: false });
+    try {
+      for (const contexto of [comScript, semScript]) await contexto.addCookies([{ name: 'como', value: 'gui', url: base }]);
+      // Três mudanças no apelido, pela própria ficha: o histórico ganha versões para restaurar
+      const edicao = await comScript.newPage();
+      await edicao.goto(url(`/pessoas/${pessoa}/editar`));
+      const original = await edicao.locator('form[data-ficha] [name="apelido"]').inputValue();
+      const mudar = (apelido: string) =>
+        edicao.evaluate(async (valor: string) => {
+          const form = document.querySelector<HTMLFormElement>('form[data-ficha]')!;
+          const dados = new FormData(form);
+          dados.set('apelido', valor);
+          return (await fetch(form.action, { method: 'POST', body: dados })).status;
+        }, apelido);
+      for (const apelido of ['Recarga um', 'Recarga dois', 'Recarga três']) expect(await mudar(apelido)).toBe(200);
+
+      const pagina = await comScript.newPage();
+      await pagina.goto(url(`/pessoas/${pessoa}/historico`));
+      await pagina.evaluate(() => ((window as any).__semRecarregar = true));
+      const botoes = pagina.getByRole('button', { name: 'Restaurar esta versão' });
+      expect(await botoes.count()).toBeGreaterThan(1);
+      const alvo = botoes.nth(1);
+      await alvo.scrollIntoViewIfNeeded();
+      const chave = await alvo.evaluate((b: HTMLElement) => b.closest('form')!.dataset.chave);
+      const antes = await pagina.locator('form[data-chave]').count();
+      const altura = await alvo.evaluate((b: HTMLElement) => b.getBoundingClientRect().top);
+      await alvo.focus();
+      await pagina.keyboard.press('Enter');
+      await pagina.waitForFunction(() => !document.querySelector('form[aria-busy]'));
+      const depois = await pagina.evaluate((c: string) => {
+        const form = document.querySelector<HTMLFormElement>(`form[data-chave="${c}"]`);
+        return {
+          semRecarregar: Boolean((window as any).__semRecarregar),
+          altura: form?.querySelector('button')?.getBoundingClientRect().top ?? -1,
+          linha: form?.querySelector('[data-linha-de-estado]')?.textContent?.trim() ?? '',
+          foco: document.activeElement === form?.querySelector('button'),
+          versoes: document.querySelectorAll('form[data-chave]').length,
+        };
+      }, chave!);
+      expect(depois.semRecarregar).toBe(true);
+      // O botão fica no mesmo ponto da tela, mesmo com a linha nova acima dele
+      expect(Math.abs(depois.altura - altura)).toBeLessThan(2);
+      expect(depois.linha).toContain('Versão restaurada');
+      expect(depois.foco).toBe(true);
+      // A versão que estava no ar entrou na lista: ela foi trocada no lugar
+      expect(depois.versoes).toBe(antes + 1);
+
+      const reserva = await semScript.newPage();
+      await reserva.goto(url(`/pessoas/${pessoa}/historico`));
+      await Promise.all([reserva.waitForNavigation(), reserva.getByRole('button', { name: 'Restaurar esta versão' }).first().click()]);
+      expect(new URL(reserva.url()).pathname).toBe(`/pessoas/${pessoa}/historico`);
+      expect(await reserva.locator('[data-recados]').first().textContent()).toContain('Versão restaurada');
+
+      expect(await mudar(original)).toBe(200);
+    } finally {
+      await Promise.all([comScript.close(), semScript.close()]);
+    }
+  }, 60_000);
 });
