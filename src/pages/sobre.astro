@@ -1,40 +1,34 @@
 ---
 // O Sobre (linha G, direção GA, Gui, 8/12): o que o cartão Sobre mostra, para quem chega sem script ou pelo
-// endereço, e embaixo o que mudou em cada versão do site, lido de docs/changelog.md. O recado do Início
-// ("O Ipê-amarelo floresceu") traz para cá, em "O que mudou". Não lê nada do acervo.
+// endereço, e embaixo o que mudou em cada versão, lido de docs/changelog.md. Tem duas abas (Gui, 8/12), no
+// segmento das formas de ver: “Memórias”, o site, e “Verso”, o sistema visual (/sobre?de=verso), cada uma com a
+// ficha e o que mudou da sua série. Cada aba tem endereço próprio: o cartão do Verso leva direto à dele, e tudo
+// funciona sem script. O recado do Início ("O Ipê-amarelo floresceu") traz para cá, em "O que mudou". Não lê nada
+// do acervo.
 import Visual from '../layouts/Visual.astro';
 import FichaDoSobre from '../components/visual/FichaDoSobre.astro';
+import OQueMudou from '../components/OQueMudou.astro';
 import changelog from '../../docs/changelog.md?raw';
-import { entradasDoSite } from '../lib/versao';
+import { entradasDoSite, entradasDoVerso } from '../lib/versao';
 import { versaoDoPedido } from '../lib/servidor/versao-do-pedido';
 
 const versao = versaoDoPedido(Astro.url);
-const entradas = entradasDoSite(changelog);
+const de = Astro.url.searchParams.get('de') === 'verso' ? 'verso' : 'site';
+const entradas = de === 'verso' ? entradasDoVerso(changelog) : entradasDoSite(changelog);
+const abas = [
+  { de: 'site', texto: 'Memórias', href: '/sobre' },
+  { de: 'verso', texto: 'Verso', href: '/sobre?de=verso' },
+] as const;
 ---
 
-<Visual titulo="Sobre o Memórias" secao="conta" rodape="metade">
+<Visual titulo={de === 'verso' ? 'Sobre o Verso' : 'Sobre o Memórias'} secao="conta" rodape="metade">
   <div class="pagina-curta pagina-sobre miolo">
-    <FichaDoSobre versao={versao} idDoTitulo="sobre-titulo" nivel={1} />
-    <section class="pagina-sobre__mudou" id="o-que-mudou" aria-labelledby="o-que-mudou-titulo">
-      <h2 class="rotulo" id="o-que-mudou-titulo">O que mudou</h2>
-      <ol class="pagina-sobre__versoes">
-        {
-          entradas.map((e) => (
-            <li class="pagina-sobre__versao">
-              <h3 class="serifa t-3">
-                {e.nome} <span class="pagina-sobre__numero">{e.numero}</span>
-              </h3>
-              <p class="pagina-sobre__data">{e.data}</p>
-              {e.linhas.filter((l) => l.tipo === 'paragrafo').map((l) => <p>{l.texto}</p>)}
-              {e.linhas.some((l) => l.tipo === 'item') && (
-                <ul>
-                  {e.linhas.filter((l) => l.tipo === 'item').map((l) => <li>{l.texto}</li>)}
-                </ul>
-              )}
-            </li>
-          ))
-        }
-      </ol>
-    </section>
+    <div class="pagina-sobre__abre">
+      <nav class="segmento pagina-sobre__abas" aria-label="Sobre o quê">
+        {abas.map((a) => <a href={a.href} aria-current={a.de === de ? 'page' : undefined}>{a.texto}</a>)}
+      </nav>
+      <FichaDoSobre de={de} versao={versao} idDoTitulo="sobre-titulo" nivel={1} />
+    </div>
+    <OQueMudou entradas={entradas} />
   </div>
 </Visual>

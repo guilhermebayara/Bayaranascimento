@@ -595,7 +595,16 @@ main {
 .pagina-curta__abre > * {
   margin: 0;
 }
-/* A página do Sobre (linha G): a ficha do cartão no alto e, embaixo, o que mudou em cada versão */
+/* A página do Sobre (linha G): a ficha do cartão no alto e, embaixo, o que mudou em cada versão. No alto, as
+   abas “Memórias” e “Verso”, no segmento, centradas sobre a ficha e mais perto dela que do que mudou (Gui, 8/12) */
+.pagina-sobre__abre {
+  display: grid;
+  gap: var(--e-5);
+}
+.pagina-sobre__abas {
+  justify-self: center;
+}
+
 .pagina-sobre__mudou {
   display: grid;
   gap: var(--e-3);

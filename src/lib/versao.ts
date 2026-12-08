@@ -45,6 +45,9 @@ export const VERSO = { versao: '1.1.0', nome: 'Urucum', arte: '/versao/verso-uru
 /** A frase do Sobre, escrita pelo Gui (8/12) */
 export const FRASE_DO_SOBRE = 'O acervo das famílias Bayara e Bracarense, contado por quem estava lá.';
 
+/** A frase do Sobre do Verso: a ideia que dá nome ao sistema (docs/regras/site.md, "Versão e nomes") */
+export const FRASE_DO_VERSO = 'O verso da foto, onde alguém escreveu quem estava e quando.';
+
 export interface Versao {
   /** "1.0.0" */
   numero: string;
@@ -110,11 +113,16 @@ const simples = (texto: string) =>
     .trim();
 
 /**
- * As entradas do site em docs/changelog.md (a seção "## Site"), da mais nova para a mais antiga. Cada entrada
- * abre com "### 1.0.0 Ipê (8/12/2026)".
+ * As entradas de uma série em docs/changelog.md, da mais nova para a mais antiga: a do site (a seção "## Site") ou
+ * a do Verso ("## Verso, o sistema visual"). Cada entrada abre com "### 1.0.0 Ipê (8/12/2026)".
  */
-export function entradasDoSite(markdown: string): EntradaDoChangelog[] {
-  const secao = markdown.split(/^## /m).find((s) => s.startsWith('Site'));
+export const entradasDoSite = (markdown: string): EntradaDoChangelog[] => entradasDaSerie(markdown, 'Site');
+
+/** As entradas do Verso, para a página /sobre, na aba Verso, aonde o Sobre do Verso leva (Gui, 8/12) */
+export const entradasDoVerso = (markdown: string): EntradaDoChangelog[] => entradasDaSerie(markdown, 'Verso');
+
+function entradasDaSerie(markdown: string, serie: 'Site' | 'Verso'): EntradaDoChangelog[] {
+  const secao = markdown.split(/^## /m).find((s) => s.startsWith(serie));
   if (!secao) return [];
   const entradas: EntradaDoChangelog[] = [];
   for (const bloco of secao.split(/^### /m).slice(1)) {
