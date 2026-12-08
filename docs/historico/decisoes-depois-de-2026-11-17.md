@@ -714,6 +714,16 @@ Pedido do Gui em GUI-361. A regra ficou em [`regras/site.md`](../regras/site.md)
 - **A medida:** do M ao ícone de Início vão os mesmos 32 px que vão do fim de “Início” ao ícone de Memórias (`--e-4` do fim do item, `--e-1` da fileira e `--e-3` do começo do outro). O M ficou do tamanho de antes e na mesma altura dos itens. O nome do site continua no `aria-label` do link, para o leitor de tela, e a peça `.topo__nome` saiu do código.
 - **O cartão Família** continua nascendo embaixo do item, porque a posição dele é lida do item na hora de abrir (`cartoes.ts`).
 
+## Correção da MEM-65: o menu do computador num trilho (8/12)
+
+Decisão do Gui em 8/12, no projeto do coordenador, olhando a linha F do canvas (https://claude.ai/artifact/CMVNstJMjbDXYW9U9tGZCm#artboard-F2-trilho; a F0 mostra o topo de antes). As regras ficaram em [`regras/site.md`](../regras/site.md), no item “No computador e na TV”, e em [`visual.md`](../visual.md), no topo do computador e na lupa.
+
+- **O que a correção desfaz.** O prompt da MEM-65 (GUI-361) levou dois pedidos como decididos, tirar a palavra “Memórias” do lado do M e encostar o menu no M, mas o Gui queria só o primeiro. O monograma sozinho fica como está; o menu encostado sai.
+- **O vão.** O M volta a ficar separado da navegação, com 40 px até o trilho, em toda largura a partir de 62rem: o fim da marca (`--e-4`) e o vão próprio (`--e-5`), descontado o vão da fileira. Ele deixa de ser o primeiro item.
+- **O trilho.** Início, Memórias e Família ficam numa cápsula com o fundo `--papel-recuo` e 4 px de respiro por dentro. A marcada continua a pílula pastel com contorno em tinta, agora dentro do trilho. Os itens passaram de `--tinta-suave` para `--tinta`, com peso 500 e o mesmo tamanho: sem nada marcado, como na conta, o menu se lê pelo próprio trilho.
+- **O Procurar.** Saiu a pílula branca com sombra: ele ganhou o fundo do trilho, sem sombra, e o peso do menu. “Contar uma memória” é o único elemento cheio da direita. A amostra da lupa na página do sistema acompanha.
+- **O que não mudou:** o sino, o retrato, o nome a partir de 100rem e o celular. O cartão Família continua nascendo embaixo do item, porque a posição é lida do item na hora de abrir (`cartoes.ts`); conferido em 1280 e 1920 px.
+
 ## MEM-67
 
 Os ajustes do QA de UX de 6/12/2026 (MEM-66, relatório em [`docs/ux/fluxos.md`](../ux/fluxos.md), fluxos 4, 5 e 6 e "Achados por peso"), decididos pelo Gui em 6/12, em [GUI-363](https://linear.app/gui-bayara/issue/GUI-363/mem-67-ajustes-do-qa-de-ux-carta-publicacao-capitulo-e-icone). Os outros achados da espera (E1 a E19) ficaram numa linha de [`decisoes.md`](../decisoes.md), "Decidido, a construir"; D3, D5 e D7 vão para um estudo de coesão no chat, e o cadastro de pessoa e laço, a edição de pessoa e a Administração, para a MEM-68.
