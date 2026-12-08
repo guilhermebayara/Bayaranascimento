@@ -91,7 +91,8 @@ describe('a página, depois das observações do Gui (18/11/2026)', () => {
     // Gui, 8/12): a versão simples da coluna saiu, e na coluna só muda quanto o ano ocupa
     expect(css).not.toMatch(/verbete__vida--linha/);
     expect(pagina).toMatch(/<Linha [^>]*trilhos=\{false\} decadas \/>/);
-    expect(css).toMatch(/\.verbete__vida \.ano > \.ano__cabeca \{\s*grid-column: 1 \/ span 3;/);
+    expect(pagina).toMatch(/<section class:list=\{\['verbete__vida', 'linha-na-coluna',/);
+    expect(readFileSync('src/visual/telas/linha.css', 'utf-8')).toMatch(/\.linha-na-coluna \.ano > \.ano__cabeca \{\s*grid-column: 1 \/ span 3;/);
     expect(css).toMatch(/\.verbete__vida \.mural,\s*\.verbete__vida \.mural\[data-tamanho\] \{\s*--colunas: 3;/);
     expect(css).not.toMatch(/verbete__vida--mural\s*\{\s*grid-column: 1 \/ -1/);
   });

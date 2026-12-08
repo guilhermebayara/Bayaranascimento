@@ -78,6 +78,14 @@ describe('as faixas das fases', () => {
     expect(pagina).toMatch(/formas: FORMAS_DA_PESSOA\.map/);
     expect(pagina).toMatch(/tv: publicadas > 0 \? `\/explorar\?pessoa=\$\{a\.id\}&pessoa=\$\{b\.id\}&ver=tv` : undefined/);
     expect(pagina).toMatch(/data-explorar>/);
+    // Nas colunas da página da pessoa (Gui, 8/12): a capa de 1 a 4, as fases e as memórias de 6 a 12, na coluna
+    const css = readFileSync('src/visual/telas/laco.css', 'utf-8');
+    expect(css).toMatch(/\.laco-pagina \.laco-pagina__capa \{\s*grid-column: 1 \/ span 4;/);
+    expect(css).toMatch(/\.laco-pagina \.laco-pagina__corpo \{\s*grid-column: 6 \/ -1;/);
+    expect(pagina).toMatch(/<section class="laco-pagina__memorias linha-na-coluna"/);
+    expect(pagina.indexOf('class="laco-pagina__memorias')).toBeLessThan(pagina.indexOf('</article>'));
+    // O título não parte no meio da palavra
+    expect(pagina).toMatch(/titulo-que-cabe" style=\{`--letras: \$\{letrasDaMaiorPalavra\(titulo\)\}`\}/);
     // Quem já faleceu é dito ao leitor de tela ao lado do nome
     expect(pagina).toMatch(/jaFaleceu\(i\) && <span class="so-leitor">já faleceu<\/span>/);
     // Os textos de situação continuam vindo da regra (ex-casal.ts), e não da página

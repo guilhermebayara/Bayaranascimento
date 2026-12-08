@@ -845,7 +845,7 @@ describe('ajustes: lista, formas de ver da pessoa, quem aparece e o link do tít
     expect(troca).toMatch(/if \(endereco\.pathname \+ endereco\.search === ondeEstava\) return;/);
     const pessoa = fonte('pages/pessoas/[id]/index.astro');
     // A página da pessoa (sessão L): a região da vida em memórias troca no lugar, pela idade, na linha do tempo e no mural
-    expect(pessoa).toMatch(/<section class:list=\{\['verbete__vida', `verbete__vida--\$\{forma\}`\]\} aria-labelledby="memorias-com" data-explorar>/);
+    expect(pessoa).toMatch(/<section class:list=\{\['verbete__vida', 'linha-na-coluna', `verbete__vida--\$\{forma\}`\]\} aria-labelledby="memorias-com" data-explorar>/);
     expect(pessoa).toMatch(/formas: FORMAS_DA_VIDA\.map\(\(f\) => \(\{ opcao: f, nome: nomeDaFormaDaVida\(f, comIdade\), href: `\$\{enderecoDaVida\(pessoa\.id, f, daOrdem\)\}#memorias-com`/);
     expect(pessoa).toMatch(/import \{ ligarTroca \} from '\.\.\/\.\.\/\.\.\/lib\/cliente\/explorar-troca';\s*ligarTroca\(\);/);
   });

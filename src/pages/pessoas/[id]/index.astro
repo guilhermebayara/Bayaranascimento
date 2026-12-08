@@ -404,7 +404,7 @@ const letrasDoParentesco = (t: string) => Math.max(letrasDaMaiorPalavra(t), Math
       {/* A vida em memórias. A região troca de conteúdo sem recarregar a página, como no Explorar
           (explorar-troca.ts): pela idade (o padrão), a linha do tempo e o mural. No computador, as três
           ficam na coluna da direita, ao lado da coluna da pessoa, adaptadas à largura dela */}
-      <section class:list={['verbete__vida', `verbete__vida--${forma}`]} aria-labelledby="memorias-com" data-explorar>
+      <section class:list={['verbete__vida', 'linha-na-coluna', `verbete__vida--${forma}`]} aria-labelledby="memorias-com" data-explorar>
         <header class="vida__abre miolo">
           <h2 class="t-2" id="memorias-com">
             {p.ehMinha ? 'Sua vida em memórias' : `A vida de ${chamar} em memórias`}

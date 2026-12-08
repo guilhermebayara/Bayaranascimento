@@ -473,18 +473,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* A linha do tempo é a do Explorar, inteira (uma linha do tempo só, Gui, 19/11 e 8/12): na coluna, o ano fica
-     com três das doze partes e as memórias ganham o resto, para a foto e o título não apertarem */
-  .verbete__vida .ano > .ano__cabeca {
-    grid-column: 1 / span 3;
-  }
-  .verbete__vida .ano > :is(.ano__itens, .ano__passa) {
-    grid-column: 4 / -1;
-  }
-  /* No tablet deitado, a gaveta do ano parado acompanha a coluna do ano (ver html.pino-novo, em linha.css) */
-  html.pino-novo .verbete__vida .parada__ano {
-    width: calc((100% - 2 * var(--margem) - 11 * var(--calha)) / 12 * 3 + 2 * var(--calha));
-  }
   /* O mural na coluna: menos fotos por linha, como no tema */
   .verbete__vida .mural,
   .verbete__vida .mural[data-tamanho] {
