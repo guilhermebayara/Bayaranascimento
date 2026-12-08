@@ -1,12 +1,12 @@
 ---
 // O selo da versão do Verso, o sistema visual (Gui, 8/12), no alto da página do sistema: a mesma gramática do selo
-// do site (SeloDaVersao.astro), com o pigmento no lugar da árvore. O círculo leva o pastel e, dentro dele, um ponto
-// no vivo da cor do pigmento (Urucum: terracota). Não abre nada: é só a etiqueta da versão.
+// do site (SeloDaVersao.astro), com a arte do pigmento no lugar da árvore: o verso de uma foto revelada com o
+// pigmento passado à mão (Urucum, em public/versao/verso-urucum.svg). Não abre nada: é só a etiqueta da versão.
 import { VERSO } from '../../lib/versao';
 ---
 
 <p class="selo-versao selo-versao--verso">
-  <span class="selo-versao__icone selo-versao__icone--pigmento" aria-hidden="true"><span class="selo-versao__pigmento"></span></span>
+  <span class="selo-versao__icone"><img class="arte-versao" src={VERSO.arte} alt="" width="256" height="256" decoding="async" /></span>
   <span class="selo-versao__nome">Verso {VERSO.nome}</span>
   <span class="selo-versao__numero">{VERSO.versao}</span>
 </p>

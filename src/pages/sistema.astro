@@ -32,11 +32,11 @@ import Barra from '../components/visual/Barra.astro';
 import ItemDaBarra from '../components/visual/ItemDaBarra.astro';
 import CartaoDaNavegacao from '../components/visual/CartaoDaNavegacao.astro';
 import ItemDoCartao from '../components/visual/ItemDoCartao.astro';
-import Copa from '../components/visual/Copa.astro';
+import ArteDaVersao from '../components/visual/ArteDaVersao.astro';
 import SeloDaVersao from '../components/visual/SeloDaVersao.astro';
 import SeloDoVerso from '../components/visual/SeloDoVerso.astro';
 import FichaDoSobre from '../components/visual/FichaDoSobre.astro';
-import { FLORES_DO_IPE, VERSAO_DO_SITE } from '../lib/versao';
+import { FLORES_DO_IPE, VERSAO_DO_SITE, VERSO } from '../lib/versao';
 import BotaoDeSimbolo from '../components/visual/BotaoDeSimbolo.astro';
 import Recado from '../components/visual/Recado.astro';
 import LinhaDeEstado from '../components/visual/LinhaDeEstado.astro';
@@ -681,20 +681,24 @@ const razao = (a: string, b: string) => contraste(a, b).toFixed(1).replace('.', 
 
         <article class="sis__peca sis__peca--larga">
           <h3 class="rotulo">A versão: o ícone, o selo e o Sobre · nova</h3>
-          <p class="sis__copas">
+          <p class="sis__artes">
             {FLORES_DO_IPE.map((f) => (
-              <span class="sis__copa">
-                <Copa cor={f.cor} />
+              <span class="sis__arte">
+                <ArteDaVersao arte={f.arte} />
                 <span class="ficha suave">{f.nome}</span>
               </span>
             ))}
+            <span class="sis__arte">
+              <img class="arte-versao" src={VERSO.arte} alt="" width="256" height="256" decoding="async" />
+              <span class="ficha suave">Verso {VERSO.nome}</span>
+            </span>
           </p>
           <p>
             <SeloDaVersao versao={VERSAO_DO_SITE} />
           </p>
           <FichaDoSobre versao={VERSAO_DO_SITE} idDoTitulo="sis-sobre-titulo" />
           <p class="ficha suave">
-            O ícone Copa: o ipê com a copa em massa de cor e contorno em tinta, os galhos nus subindo por dentro. A forma não muda; só a cor da copa, a flor de cada versão menor. O selo mora no rodapé e abre o Sobre, que usa o material dos cartões da navegação e, na TV, cresce na mesma proporção.
+            As artes da versão: o ipê inteiro como objeto solto, com os galhos da família à mostra no meio da copa e o tapete de flores caídas no chão. A forma não muda; só a flor, uma por versão menor. O Verso tem a dele, o verso de uma foto com o pigmento passado à mão. As artes têm cor fixa e entram sem círculo atrás. O selo mora no rodapé e abre o Sobre, que usa o material dos cartões da navegação e, na TV, cresce na mesma proporção.
           </p>
         </article>
 

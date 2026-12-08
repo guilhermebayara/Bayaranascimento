@@ -22,7 +22,7 @@ import Polaroid from '../components/visual/Polaroid.astro';
 import { fontesDaFoto } from '../lib/copias-das-fotos';
 import Rabisco from '../components/visual/Rabisco.astro';
 import Recado from '../components/visual/Recado.astro';
-import Copa from '../components/visual/Copa.astro';
+import ArteDaVersao from '../components/visual/ArteDaVersao.astro';
 import Simbolo from '../components/visual/Simbolo.astro';
 import { COOKIE_DA_VERSAO_VISTA, marcaDaVersao, mostraORecadoDaVersao } from '../lib/versao';
 import { versaoDoPedido, versaoSimuladaDoPedido } from '../lib/servidor/versao-do-pedido';
@@ -256,7 +256,7 @@ const erro = Astro.url.searchParams.get('erro');
       <div class="miolo painel__versao">
         <a class="versao-nova" href="/sobre#o-que-mudou">
           <span class="versao-nova__icone">
-            <Copa cor={versao.flor.cor} />
+            <ArteDaVersao arte={versao.flor.arte} />
           </span>
           <span class="versao-nova__texto">
             <span class="versao-nova__titulo">O {versao.flor.nome} floresceu</span>
