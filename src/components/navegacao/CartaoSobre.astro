@@ -1,0 +1,27 @@
+---
+// O cartão Sobre (linha G, direção GA, Gui, 8/12): o mesmo material dos cartões da navegação, aberto pelo selo do
+// rodapé e pela última linha do cartão Você. No celular nasce embaixo, como o cartão Família; no computador fica
+// no meio da tela; na TV cresce na mesma proporção. Sem itens, o foco do teclado e do controle começa no
+// "Fechar" (src/lib/cliente/cartoes.ts). Sem script, quem abre é um link para /sobre.
+import Simbolo from '../visual/Simbolo.astro';
+import FichaDoSobre from '../visual/FichaDoSobre.astro';
+import type { Versao } from '../../lib/versao';
+
+interface Props {
+  versao: Versao;
+}
+
+const { versao } = Astro.props;
+---
+
+<dialog class="cartao-nav cartao-nav--sobre" id="cartao-sobre" aria-labelledby="cartao-sobre-titulo" data-cartao="sobre">
+  <div class="cartao-nav__corpo cartao-sobre">
+    <div class="cartao-sobre__alto">
+      <button class="cartao-nav__fechar" type="button" data-fechar-cartao>
+        <Simbolo id="fechar" />
+        Fechar
+      </button>
+    </div>
+    <FichaDoSobre versao={versao} idDoTitulo="cartao-sobre-titulo" />
+  </div>
+</dialog>

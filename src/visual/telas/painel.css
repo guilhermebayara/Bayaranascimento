@@ -508,6 +508,69 @@
 .painel__recado {
   padding-top: var(--e-5);
 }
+/* O recado da versão nova (linha G, Gui, 8/12): uma vez por MENOR, com o ícone na cor da flor nova, levando ao
+   que mudou. Um bilhete de canto pequeno, como foto; o ícone sobre o papel recuado, em carimbo. */
+.painel__versao {
+  padding-top: var(--e-5);
+}
+.versao-nova {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  max-width: 30rem;
+  min-height: 4.5rem;
+  padding: 0.875rem var(--e-4);
+  border-radius: var(--raio-moldura);
+  background: var(--branco);
+  box-shadow: var(--sombra-bilhete);
+  color: var(--tinta);
+  text-decoration: none;
+}
+.versao-nova__icone {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: var(--raio-carimbo);
+  background: var(--papel-recuo);
+  font-size: 2.5rem;
+}
+.versao-nova__texto {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+.versao-nova__titulo {
+  font-weight: 600;
+  line-height: 1.25;
+}
+.versao-nova__detalhe {
+  color: var(--tinta-suave);
+  font-size: var(--t-pequeno);
+}
+.versao-nova__seta {
+  flex: none;
+  font-size: 1.25rem;
+}
+.versao-nova__seta .simbolo {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+@media (hover: hover) {
+  .versao-nova:hover .versao-nova__titulo {
+    text-decoration: underline;
+    text-decoration-thickness: var(--traco);
+    text-underline-offset: 0.25em;
+  }
+}
+.versao-nova:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 2px;
+}
+
 /* Separado do convite por espaço e um fio, com o rótulo "Teste" */
 .painel__teste {
   margin-top: var(--e-8);

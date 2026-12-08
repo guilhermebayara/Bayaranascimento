@@ -1,0 +1,24 @@
+---
+// O ícone da versão (linha G, desenho "Copa", Gui, 8/12): o ipê com a copa como massa de cor, contorno em tinta, e
+// os galhos nus em forquilha subindo por dentro dela. A forma nunca muda de uma versão para outra; só a cor da
+// copa, que é a flor da MENOR (src/lib/versao.ts). É enfeite para o leitor de tela: quem usa põe o nome. O tamanho
+// vem do font-size de quem envolve.
+import { corDaCopa, type CorDaCopa } from '../../lib/versao';
+
+interface Props {
+  cor: CorDaCopa;
+}
+
+const { cor } = Astro.props;
+---
+
+<svg class="copa" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style={`--copa: ${corDaCopa(cor)}`} data-copa={cor}>
+  <ellipse class="copa__massa" cx="24" cy="18" rx="19" ry="12.5" />
+  <path d="M24 43V29" />
+  <path d="M24 29 15 19.5 12.5 13" />
+  <path d="M15 19.5 18.5 11.5" />
+  <path d="M24 29 33 19.5 35.5 13" />
+  <path d="M33 19.5 29.5 11.5" />
+  <path d="M24 29V9" />
+  <path d="M17 43h14" />
+</svg>

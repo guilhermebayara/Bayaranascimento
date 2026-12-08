@@ -1,4 +1,4 @@
-// Os cartões da navegação (MEM-50): Família, Você e o sino. Seguem a folha da busca (busca.ts,
+// Os cartões da navegação (MEM-50): Família, Você, o sino e o Sobre (linha G). Seguem a folha da busca (busca.ts,
 // ligarFolhaDeBusca): o <dialog> do navegador, a página embaixo sem rolar, o "Fechar", o Esc, o toque fora e
 // o voltar do aparelho fechando o cartão, e o foco voltando a quem abriu. Sem script, quem abre é um link
 // para a página com o mesmo conteúdo (/familia, /conta, /avisos), e nada disto roda.
@@ -31,10 +31,16 @@ export function ligarCartoes(): void {
     const outro = aberto();
     if (outro && outro !== alvo) {
       trocando = true;
+      // O evento "close" chega depois, fora deste instante: a marca no próprio cartão diz que ele saiu para dar
+      // lugar a outro, e a entrada do histórico fica para o cartão novo
+      outro.dataset.trocando = '';
       outro.close();
       trocando = false;
     }
-    quemAbriu = { id, elemento: de, porToque };
+    // Aberto de dentro de outro cartão (o Sobre, pela última linha do cartão Você), o foco volta, ao fechar, a quem
+    // abriu o primeiro: o item de dentro some com o cartão dele
+    const volta = outro && outro.contains(de) && quemAbriu ? quemAbriu.elemento : de;
+    quemAbriu = { id, elemento: volta, porToque };
     // No computador, o cartão desce de quem abriu: o Família, alinhado ao item; o sino e o Você, ao canto deles
     const caixa = de.getBoundingClientRect();
     alvo.style.setProperty('--cartao-topo', `${Math.round(caixa.bottom + 8)}px`);
@@ -48,8 +54,12 @@ export function ligarCartoes(): void {
       alvo.tabIndex = -1;
       alvo.focus({ preventScroll: true });
     } else {
-      // O foco vai ao primeiro item, e não ao "Fechar": quem usa o teclado já começa no que veio buscar
-      alvo.querySelector<HTMLElement>('.cartao-nav__corpo a[href], .cartao-nav__corpo button:not([data-fechar-cartao])')?.focus();
+      // O foco vai ao primeiro item, e não ao "Fechar": quem usa o teclado já começa no que veio buscar. O cartão
+      // sem itens (o Sobre) começa no "Fechar", também pelo controle da TV (linha G, Gui, 8/12)
+      (
+        alvo.querySelector<HTMLElement>('.cartao-nav__corpo a[href], .cartao-nav__corpo button:not([data-fechar-cartao])') ??
+        alvo.querySelector<HTMLElement>('[data-fechar-cartao]')
+      )?.focus();
     }
   };
 
@@ -76,6 +86,10 @@ export function ligarCartoes(): void {
     });
     // Fechar por dentro (Fechar, Esc, o toque fora) tira a entrada que o cartão somou; o foco volta a quem abriu
     c.addEventListener('close', () => {
+      if (c.dataset.trocando !== undefined) {
+        delete c.dataset.trocando;
+        return;
+      }
       if (trocando) return;
       if (temAEntrada()) history.back();
       const volta = quemAbriu?.elemento.isConnected ? quemAbriu.elemento : document.querySelector<HTMLElement>(`[data-abrir-cartao="${quemAbriu?.id}"]`);
@@ -85,7 +99,7 @@ export function ligarCartoes(): void {
     // Um link do cartão leva a outra página no lugar da entrada do cartão: voltar de lá volta a esta página,
     // com o cartão fechado, num toque só
     c.addEventListener('click', (evento) => {
-      const link = evento.target instanceof Element ? evento.target.closest<HTMLAnchorElement>('a[href]:not([data-fechar-cartao]):not([data-abrir-busca])') : null;
+      const link = evento.target instanceof Element ? evento.target.closest<HTMLAnchorElement>('a[href]:not([data-fechar-cartao]):not([data-abrir-busca]):not([data-abrir-cartao])') : null;
       if (!link || evento.defaultPrevented || !semModificador(evento) || !temAEntrada()) return;
       evento.preventDefault();
       location.replace(link.href);

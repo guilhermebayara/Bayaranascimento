@@ -159,6 +159,24 @@ somar(problemasDaBusca(ler, versionados));
 // com teste em testes/guarda-formularios.test.ts.
 for (const problema of problemasDosFormularios(ler, versionados)) falhar(problema);
 
+// 17. O simulador de versão (linha G, Gui, 8/12): "?versao=1.1.0" mostra o selo, o Sobre e o recado do Início de uma
+// flor que ainda não entrou. Ele nunca vale na produção: versaoSimulada (src/lib/versao.ts) recusa a produção logo
+// no começo, e só src/lib/servidor/versao-do-pedido.ts lê a "versao" do endereço, passando o ambiente do pedido.
+{
+  const regra = ler('src/lib/versao.ts').replace(/\/\*[\s\S]*?\*\//g, '');
+  if (!/export function versaoSimulada\([^)]*\)[^{]*\{\s*if \(ambiente === 'producao'\) return undefined;/.test(regra)) {
+    falhar("src/lib/versao.ts: versaoSimulada começa recusando a produção (if (ambiente === 'producao') return undefined;).");
+  }
+  const pedido = ler('src/lib/servidor/versao-do-pedido.ts');
+  if (!/versaoSimulada\(url\.searchParams\.get\('versao'\), ambiente\(\)\)/.test(pedido)) {
+    falhar("src/lib/servidor/versao-do-pedido.ts: o simulador de versão recebe o ambiente do pedido (versaoSimulada(url.searchParams.get('versao'), ambiente())).");
+  }
+  for (const arquivo of versionados.filter((a) => /^src\/.*\.(ts|astro|mjs|js)$/.test(a) && a !== 'src/lib/servidor/versao-do-pedido.ts' && a !== 'src/lib/versao.ts')) {
+    const codigo = ler(arquivo).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    if (/\.(get|getAll|has)\(\s*['"`]versao['"`]\s*\)|\bversaoSimulada\(/.test(codigo)) falhar(`${arquivo}: só src/lib/servidor/versao-do-pedido.ts lê a "versao" do endereço (o simulador de versão).`);
+  }
+}
+
 if (falhas.length) {
   console.error('Guarda da produção: algo que protege o acervo real foi quebrado.\n');
   for (const f of falhas) console.error(`- ${f}`);

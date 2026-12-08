@@ -22,6 +22,10 @@ import Polaroid from '../components/visual/Polaroid.astro';
 import { fontesDaFoto } from '../lib/copias-das-fotos';
 import Rabisco from '../components/visual/Rabisco.astro';
 import Recado from '../components/visual/Recado.astro';
+import Copa from '../components/visual/Copa.astro';
+import Simbolo from '../components/visual/Simbolo.astro';
+import { COOKIE_DA_VERSAO_VISTA, marcaDaVersao, mostraORecadoDaVersao } from '../lib/versao';
+import { versaoDoPedido, versaoSimuladaDoPedido } from '../lib/servidor/versao-do-pedido';
 import Retrato from '../components/visual/Retrato.astro';
 import PortaDaSala from '../components/painel/PortaDaSala.astro';
 import { ehDiaDaSala } from '../lib/sala';
@@ -64,8 +68,8 @@ import {
 import { corDoNucleo, diaMesCurto, estiloDoTipo, legendaLugarAno, nomeDaDecada } from '../lib/visual';
 
 // Os endereços antigos da linha do tempo ("/?nucleo=...") continuam funcionando. Os recados de uma
-// ação ("?ok=", "?erro=") são do painel e ficam aqui. "hoje" só vale fora da produção (abaixo).
-const DO_PAINEL = ['ok', 'erro', 'hoje'];
+// ação ("?ok=", "?erro=") são do painel e ficam aqui. "hoje" e "versao" só valem fora da produção (abaixo).
+const DO_PAINEL = ['ok', 'erro', 'hoje', 'versao'];
 if ([...Astro.url.searchParams.keys()].some((k) => !DO_PAINEL.includes(k))) return Astro.redirect(`/explorar${Astro.url.search}`, 301);
 
 const { usuario } = Astro.locals;
@@ -223,6 +227,15 @@ const rascunhoDoRodape =
         detalhe: fraseDoRascunho(rascunhos, usuario.pessoa, nomeVisto),
       }
     : undefined;
+// O recado da versão nova (linha G, Gui, 8/12): quando uma versão menor faz o Ipê florescer, o Início mostra uma
+// vez, neste aparelho, "O Ipê-amarelo floresceu", que leva ao que mudou. O cookie lembra a versão já anunciada.
+// Com o simulador ("?versao=" com a versão, fora da produção), o recado aparece sempre e o cookie não muda.
+const versao = versaoDoPedido(Astro.url);
+const versaoSimulada = Boolean(versaoSimuladaDoPedido(Astro.url));
+const versaoNova = versaoSimulada ? versao.floresceu : mostraORecadoDaVersao(versao, Astro.cookies.get(COOKIE_DA_VERSAO_VISTA)?.value);
+// Com a carta da primeira visita na tela, o recado espera a próxima ida ao Início
+const recadoDaVersao = versaoNova && !cartaNoAlto;
+if (recadoDaVersao && !versaoSimulada) Astro.cookies.set(COOKIE_DA_VERSAO_VISTA, marcaDaVersao(versao), { path: '/', maxAge: 60 * 60 * 24 * 400, sameSite: 'lax', httpOnly: true });
 const ok = Astro.url.searchParams.get('ok');
 const erro = Astro.url.searchParams.get('erro');
 ---
@@ -236,6 +249,24 @@ const erro = Astro.url.searchParams.get('erro');
       </div>
     ) : (
       <p data-recados hidden />
+    )
+  }
+  {
+    recadoDaVersao && (
+      <div class="miolo painel__versao">
+        <a class="versao-nova" href="/sobre#o-que-mudou">
+          <span class="versao-nova__icone">
+            <Copa cor={versao.flor.cor} />
+          </span>
+          <span class="versao-nova__texto">
+            <span class="versao-nova__titulo">O {versao.flor.nome} floresceu</span>
+            <span class="versao-nova__detalhe">O que mudou no site nesta versão</span>
+          </span>
+          <span class="versao-nova__seta">
+            <Simbolo id="seguir" />
+          </span>
+        </a>
+      </div>
     )
   }
   {

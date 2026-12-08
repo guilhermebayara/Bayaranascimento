@@ -1,0 +1,20 @@
+---
+// O selo da versão no rodapé (linha G, direção GA "Carimbo", Gui, 8/12): uma pílula com contorno de fio, sem
+// fundo, com o ícone num círculo pastel, o nome da flor em grotesca e o número em mono. No computador fica à
+// direita da linha "Acervo privado da família…"; no celular, embaixo dela, antes da assinatura. Abre o cartão
+// Sobre; sem script, leva à página /sobre, com o mesmo conteúdo. Não compete com "Contar uma memória".
+import Copa from './Copa.astro';
+import { corDaCopa, type Versao } from '../../lib/versao';
+
+interface Props {
+  versao: Versao;
+}
+
+const { versao } = Astro.props;
+---
+
+<a class="selo-versao" href="/sobre" data-abrir-cartao="sobre" aria-label={`Sobre o Memórias: versão ${versao.flor.nome}, ${versao.numero}`}>
+  <span class="selo-versao__icone" style={`--copa: ${corDaCopa(versao.flor.cor)}`}><Copa cor={versao.flor.cor} /></span>
+  <span class="selo-versao__nome">{versao.flor.nome}</span>
+  <span class="selo-versao__numero">{versao.numero}</span>
+</a>
