@@ -10,7 +10,7 @@ As regras em vigor moram em `docs/regras/`, um arquivo por assunto. `docs/deciso
 - **Sessão de QA** lê tudo, inclusive o histórico, e segue `docs/qa.md`. **Sessão de QA de UX**, aberta só quando o Gui pedir, segue `docs/qa-ux.md`: avalia os fluxos e arruma a interface nos padrões do sistema visual que existe (`docs/visual.md`), sem julgar a aparência.
 - Decisão nova entra no arquivo do assunto, em `docs/regras/`, já como regra. Onde a regra foi decisão do Gui, fica a marca curta "(Gui, 23/11)"; a origem e o que mudou vão para o histórico (`docs/historico/decisoes-depois-de-2026-11-17.md`).
 - `docs/painel.md` traz a situação do projeto, o que espera o Gui, as decisões que pesam agora e as regras de trabalho; quem escreve é o coordenador do Memórias. As regras comuns a todos os projetos do Gui (Linear, coordenador, peso dos achados, ferramentas) moram em https://github.com/guilhermebayara/gestao.
-- Outros documentos: `docs/publicar.md` (Cloudflare e computador), `docs/copia-no-drive.md` (a cópia do acervo e o espelho), `docs/sessoes.md` (cuidados que já custaram tempo), `docs/drive.md` (a pasta do projeto no Drive), `docs/critica.md` (a ficha de crítica e de QA de design, com o foco nos formulários) e `docs/briefs/`.
+- Outros documentos: `docs/publicar.md` (Cloudflare e computador), `docs/copia-no-drive.md` (a cópia do acervo e o espelho), `docs/changelog.md` (o que mudou em cada versão do site e do Verso), `docs/sessoes.md` (cuidados que já custaram tempo), `docs/drive.md` (a pasta do projeto no Drive), `docs/critica.md` (a ficha de crítica e de QA de design, com o foco nos formulários) e `docs/briefs/`.
 
 ## Como o trabalho acontece
 
