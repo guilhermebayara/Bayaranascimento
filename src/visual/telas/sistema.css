@@ -422,3 +422,16 @@
 .sis__peca > .barra {
   max-width: 32rem;
 }
+
+/* As cinco copas do Ipê lado a lado, cada uma com o nome da flor */
+.sis__copas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-5);
+  font-size: 3rem;
+}
+.sis__copa {
+  display: grid;
+  justify-items: center;
+  gap: var(--e-2);
+}

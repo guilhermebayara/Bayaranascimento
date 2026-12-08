@@ -344,6 +344,15 @@ html:has(dialog[open]) {
   .cartao-nav--sino {
     width: 30rem;
   }
+  /* O Sobre fica no meio da tela, e não desce de quem abriu (linha G, Gui, 8/12) */
+  .cartao-nav--sobre {
+    --cartao-origem: center;
+    inset: 0;
+    width: 25rem;
+    height: fit-content;
+    margin: auto;
+    max-height: calc(100dvh - 2 * var(--e-6));
+  }
   .cartao-nav .barra {
     display: none;
   }
@@ -355,6 +364,11 @@ html:has(dialog[open]) {
   }
 }
 @media (min-width: 100rem) {
+  /* Na TV, o Sobre cresce na mesma proporção, por inteiro (linha G, Gui, 8/12) */
+  .cartao-nav--sobre {
+    --sobre: 1.6;
+    width: 40rem;
+  }
   .topo__voce-nome {
     display: block;
   }
@@ -518,13 +532,17 @@ main {
   gap: var(--e-3) var(--e-5);
   margin: var(--e-2) 0 0;
 }
+/* A linha do acervo e o selo da versão (linha G, Gui, 8/12): no celular, o selo embaixo da linha, antes da
+   assinatura; no computador, à direita dela */
 .rodape__linha {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--e-3);
-  min-height: var(--toque);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--e-3);
   margin: 0 0 var(--e-6);
+}
+.rodape__acervo {
+  margin: 0;
   font-size: var(--t-pequeno);
   color: var(--tinta-suave);
 }
@@ -548,6 +566,13 @@ main {
     grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
     gap: var(--e-3);
   }
+  .rodape__linha {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--e-5);
+    min-height: var(--toque);
+  }
   .continuar__acoes {
     grid-column: 2;
     grid-row: 1 / span 2;
@@ -569,6 +594,38 @@ main {
 }
 .pagina-curta__abre > * {
   margin: 0;
+}
+/* A página do Sobre (linha G): a ficha do cartão no alto e, embaixo, o que mudou em cada versão */
+.pagina-sobre__mudou {
+  display: grid;
+  gap: var(--e-3);
+}
+.pagina-sobre__mudou > h2 {
+  margin: 0;
+}
+.pagina-sobre__versoes {
+  display: grid;
+  gap: var(--e-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pagina-sobre__versao > * {
+  margin: 0;
+}
+.pagina-sobre__versao > * + * {
+  margin-top: var(--e-2);
+}
+.pagina-sobre__versao ul {
+  padding-left: 1.2em;
+  list-style: disc;
+}
+.pagina-sobre__numero,
+.pagina-sobre__data {
+  font-family: var(--mono);
+  font-size: var(--t-ficha);
+  letter-spacing: 0.04em;
+  color: var(--tinta-suave);
 }
 @media (min-width: 62rem) {
   .pagina-curta {

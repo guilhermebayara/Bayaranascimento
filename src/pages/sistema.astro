@@ -32,6 +32,10 @@ import Barra from '../components/visual/Barra.astro';
 import ItemDaBarra from '../components/visual/ItemDaBarra.astro';
 import CartaoDaNavegacao from '../components/visual/CartaoDaNavegacao.astro';
 import ItemDoCartao from '../components/visual/ItemDoCartao.astro';
+import Copa from '../components/visual/Copa.astro';
+import SeloDaVersao from '../components/visual/SeloDaVersao.astro';
+import FichaDoSobre from '../components/visual/FichaDoSobre.astro';
+import { FLORES_DO_IPE, VERSAO_DO_SITE } from '../lib/versao';
 import BotaoDeSimbolo from '../components/visual/BotaoDeSimbolo.astro';
 import Recado from '../components/visual/Recado.astro';
 import LinhaDeEstado from '../components/visual/LinhaDeEstado.astro';
@@ -670,6 +674,25 @@ const razao = (a: string, b: string) => contraste(a, b).toFixed(1).replace('.', 
           </ul>
           <p class="ficha suave">
             O cartão da navegação: Família, Você e o sino. É o diálogo do navegador, como a folha da busca, com o “Fechar”, o Esc e o voltar do aparelho; a página embaixo não rola. Cresce de onde nasceu e, com movimento reduzido, aparece pronto. Cada item diz em uma linha o que há dentro. Sem script, quem abre o cartão leva a uma página com os mesmos itens.
+          </p>
+        </article>
+
+        <article class="sis__peca sis__peca--larga">
+          <h3 class="rotulo">A versão: o ícone, o selo e o Sobre · nova</h3>
+          <p class="sis__copas">
+            {FLORES_DO_IPE.map((f) => (
+              <span class="sis__copa">
+                <Copa cor={f.cor} />
+                <span class="ficha suave">{f.nome}</span>
+              </span>
+            ))}
+          </p>
+          <p>
+            <SeloDaVersao versao={VERSAO_DO_SITE} />
+          </p>
+          <FichaDoSobre versao={VERSAO_DO_SITE} idDoTitulo="sis-sobre-titulo" />
+          <p class="ficha suave">
+            O ícone Copa: o ipê com a copa em massa de cor e contorno em tinta, os galhos nus subindo por dentro. A forma não muda; só a cor da copa, a flor de cada versão menor. O selo mora no rodapé e abre o Sobre, que usa o material dos cartões da navegação e, na TV, cresce na mesma proporção.
           </p>
         </article>
 

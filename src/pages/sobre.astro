@@ -1,0 +1,40 @@
+---
+// O Sobre (linha G, direção GA, Gui, 8/12): o que o cartão Sobre mostra, para quem chega sem script ou pelo
+// endereço, e embaixo o que mudou em cada versão do site, lido de docs/changelog.md. O recado do Início
+// ("O Ipê-amarelo floresceu") traz para cá, em "O que mudou". Não lê nada do acervo.
+import Visual from '../layouts/Visual.astro';
+import FichaDoSobre from '../components/visual/FichaDoSobre.astro';
+import changelog from '../../docs/changelog.md?raw';
+import { entradasDoSite } from '../lib/versao';
+import { versaoDoPedido } from '../lib/servidor/versao-do-pedido';
+
+const versao = versaoDoPedido(Astro.url);
+const entradas = entradasDoSite(changelog);
+---
+
+<Visual titulo="Sobre o Memórias" secao="conta" rodape="metade">
+  <div class="pagina-curta pagina-sobre miolo">
+    <FichaDoSobre versao={versao} idDoTitulo="sobre-titulo" nivel={1} />
+    <section class="pagina-sobre__mudou" id="o-que-mudou" aria-labelledby="o-que-mudou-titulo">
+      <h2 class="rotulo" id="o-que-mudou-titulo">O que mudou</h2>
+      <ol class="pagina-sobre__versoes">
+        {
+          entradas.map((e) => (
+            <li class="pagina-sobre__versao">
+              <h3 class="serifa t-3">
+                {e.nome} <span class="pagina-sobre__numero">{e.numero}</span>
+              </h3>
+              <p class="pagina-sobre__data">{e.data}</p>
+              {e.linhas.filter((l) => l.tipo === 'paragrafo').map((l) => <p>{l.texto}</p>)}
+              {e.linhas.some((l) => l.tipo === 'item') && (
+                <ul>
+                  {e.linhas.filter((l) => l.tipo === 'item').map((l) => <li>{l.texto}</li>)}
+                </ul>
+              )}
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+  </div>
+</Visual>

@@ -2,7 +2,7 @@
 
 O que vale para construir: a direção, o nível de qualidade, o sistema e como usá-lo, e a regra de cada tela como ela é hoje. A análise das referências está no documento "Direção visual: análise das referências" (Claude Docs: https://claude.ai/artifact/RtLSAGbAbnsRVpHsFXzcxw). O relato das fases 1 a 3, dos grupos de telas e das partes de ajuste está em [`historico/visual-ate-2026-11-17.md`](historico/visual-ate-2026-11-17.md), linkado no fim de cada seção.
 
-O sistema visual se chama **Verso** (Gui, 8/12), versão **1.0.0 "Urucum"**, na série de pigmentos do Brasil. A regra de nomes e de versão está em [`regras/site.md`](regras/site.md#versão-e-nomes-gui-8-12).
+O sistema visual se chama **Verso** (Gui, 8/12), versão **1.0.0 "Urucum"**, na série de pigmentos do Brasil. A regra de nomes e de versão está em [`regras/site.md`](regras/site.md#versão-e-nomes-gui-812).
 
 A ideia em uma frase: um álbum de família editado. Papel claro, títulos em serifa macia, legendas pequenas em mono com lugar e ano, foto tratada como objeto (polaroid, monte de fotos, retrato recortado) e movimento discreto, que qualquer pessoa entende sem pensar.
 
@@ -363,6 +363,20 @@ MEM-50, conceito B3 escolhido pelo Gui (3/12; canvas https://claude.ai/artifact/
 - **O rodapé** abre com "Para você continuar", em rótulo mono, e os itens em cartões brancos com a sombra do bilhete (o ícone num quadrado pastel, o nome, o detalhe em uma linha e a seta), depois "Sua página" e "Contar uma memória". No computador, os itens ficam à esquerda e as ações à direita. Embaixo, a linha "Acervo privado da família…" e a assinatura.
 - A faixa de teste do alto (telas e "Ver como") só existe fora da produção.
 - **A lupa "Procurar"** (aplicação da E2): no celular, mora na barra; no computador, é a pílula com a palavra no fundo do trilho do menu (`--papel-recuo`), sem sombra, antes de "Contar uma memória" (Gui, 8/12). Em toda página, menos no modo TV. Ver "A busca".
+
+### A versão: o ícone, o selo e o Sobre
+
+Linha G do canvas (https://claude.ai/artifact/CMVNstJMjbDXYW9U9tGZCm), direção GA "Carimbo" com o ícone "Copa" da direção B (Gui, 8/12). Peças em `src/components/visual/Copa.astro`, `SeloDaVersao.astro` e `FichaDoSobre.astro`, o cartão em `src/components/navegacao/CartaoSobre.astro`, o estilo em `pecas.css` ("A versão") e a regra em [`regras/site.md`](regras/site.md#versão-e-nomes-gui-812).
+
+- **O ícone Copa:** o ipê com a copa como massa de cor e contorno em tinta (caixa de 48, traço de 2,4) e os galhos nus em forquilha subindo por dentro dela. A forma nunca muda de uma versão para outra: só a cor da copa, o pastel da flor (`--copa`): verde na 1.0 (em folha), manteiga, rosa, uva e o branco da moldura nas flores seguintes. Funciona como silhueta em 16 px.
+- **O selo** (`.selo-versao`), no rodapé de toda página: uma pílula com contorno de 1 px em `--fio`, sem fundo, com o ícone num círculo pastel, o nome da flor em grotesca 600 e o número em mono `--tinta-suave`. No computador fica à direita da linha "Acervo privado da família…"; no celular, embaixo dela, antes da assinatura. Abre o Sobre e não compete com "Contar uma memória", que continua o único elemento cheio.
+- **O círculo atrás do ícone,** no selo e no Sobre, é o pastel da flor clareado com o branco (`--copa-fundo`), para a copa, no pastel cheio, continuar sendo a massa de cor que se destaca. No Sobre ele leva o contorno de 2 px em tinta.
+- **O cartão Sobre** usa o material dos cartões da navegação (branco, o fio, a sombra, `--raio-barra`), sem título no alto: só "Fechar" à direita. Embaixo, centrados, o ícone grande (112 px), "Memórias" em serifa, a flor e o número, a linha "Sistema visual Verso 1.0 · Urucum" em mono maiúscula, um fio curto de 40 px e a frase do Gui. No celular nasce embaixo, como o cartão Família; no computador fica no meio da tela, com 25rem; na TV (100rem) tudo cresce 1,6 vez por `--sobre`, com 40rem, e o foco do controle começa no "Fechar". O modo TV (palco) não tem rodapé, selo nem Sobre.
+- **Na última linha do cartão Você,** depois de um fio, "Sobre o Memórias" com "Versão Ipê, 1.0.0" embaixo e o ícone sobre o papel recuado, no quadrado dos ícones do cartão.
+- **O recado do Início** (`.versao-nova`, em `telas/painel.css`): um bilhete branco de canto de moldura, com o ícone na cor da flor nova num quadrado de papel recuado de canto de carimbo, "O Ipê-amarelo floresceu" e "O que mudou no site nesta versão" embaixo, e a seta.
+- **A página `/sobre`** traz a ficha do Sobre no alto e, embaixo, "O que mudou", uma entrada por versão, com o nome em serifa e o número e a data em mono.
+
+Origem: [histórico, "A versão 1.0.0, o selo e o Sobre"](historico/decisoes-depois-de-2026-11-17.md#a-versão-100-o-selo-e-o-sobre-812).
 
 ### A busca
 

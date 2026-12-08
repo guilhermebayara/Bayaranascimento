@@ -1,0 +1,28 @@
+---
+// O que o Sobre mostra (linha G, direção GA, Gui, 8/12): o ícone grande num círculo pastel com contorno em
+// tinta, "Memórias", a flor e o número da versão, a linha do sistema visual e a frase do Gui. Serve ao cartão
+// Sobre (CartaoSobre.astro) e à página /sobre, para quem está sem script.
+import Copa from './Copa.astro';
+import { FRASE_DO_SOBRE, corDaCopa, linhaDoVerso, type Versao } from '../../lib/versao';
+
+interface Props {
+  versao: Versao;
+  /** O id do título, para o cartão se rotular por ele */
+  idDoTitulo: string;
+  /** O nível do título: h2 no cartão, h1 na página */
+  nivel?: 1 | 2;
+}
+
+const { versao, idDoTitulo, nivel = 2 } = Astro.props;
+const Titulo = nivel === 1 ? 'h1' : 'h2';
+---
+
+<div class="ficha-sobre">
+  <span class="ficha-sobre__icone" style={`--copa: ${corDaCopa(versao.flor.cor)}`}><Copa cor={versao.flor.cor} /></span>
+  <Titulo class="ficha-sobre__titulo" id={idDoTitulo}>Memórias</Titulo>
+  <p class="ficha-sobre__versao">
+    {versao.flor.nome} <span class="ficha-sobre__numero">{versao.numero}</span>
+  </p>
+  <p class="ficha-sobre__verso">{linhaDoVerso()}</p>
+  <p class="ficha-sobre__frase">{FRASE_DO_SOBRE}</p>
+</div>

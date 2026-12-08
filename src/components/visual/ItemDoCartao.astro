@@ -6,19 +6,26 @@ import type { IdDoSimbolo } from '../../visual/simbolos';
 
 interface Props {
   href: string;
-  simbolo: IdDoSimbolo;
+  /** O símbolo do item. Sem ele, o ícone vem do encaixe "icone" (o ícone da versão, no item do Sobre) */
+  simbolo?: IdDoSimbolo;
   nome: string;
   descricao: string;
   /** Ao lado, em mono: as pendências, por exemplo */
   extra?: string;
   atual?: boolean;
+  /** O item abre outro cartão no lugar deste (data-abrir-cartao), em vez de levar a outra página */
+  abrir?: string;
 }
 
-const { href, simbolo, nome, descricao, extra, atual = false } = Astro.props;
+const { href, simbolo, nome, descricao, extra, atual = false, abrir } = Astro.props;
 ---
 
-<a class="cartao-nav__item" href={href} aria-current={atual ? 'page' : undefined}>
-  <span class="cartao-nav__icone"><Simbolo id={simbolo} /></span>
+<a class="cartao-nav__item" href={href} aria-current={atual ? 'page' : undefined} data-abrir-cartao={abrir}>
+  {simbolo ? (
+    <span class="cartao-nav__icone"><Simbolo id={simbolo} /></span>
+  ) : (
+    <span class="cartao-nav__icone cartao-nav__icone--copa"><slot name="icone" /></span>
+  )}
   <span class="cartao-nav__texto">
     <span class="cartao-nav__nome">{nome}</span>
     <span class="cartao-nav__descricao">{descricao}</span>

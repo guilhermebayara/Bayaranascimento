@@ -28,6 +28,10 @@ import '../visual/telas/busca.css';
 import '../visual/telas/avisos.css';
 import Simbolo from '../components/visual/Simbolo.astro';
 import CaixaDeBusca from '../components/busca/CaixaDeBusca.astro';
+import SeloDaVersao from '../components/visual/SeloDaVersao.astro';
+import Copa from '../components/visual/Copa.astro';
+import CartaoSobre from '../components/navegacao/CartaoSobre.astro';
+import { versaoDoPedido } from '../lib/servidor/versao-do-pedido';
 import ResultadoDaBusca from '../components/busca/ResultadoDaBusca.astro';
 
 interface Props {
@@ -125,6 +129,8 @@ const nomeDe = (id: string) => {
 };
 const itensFamilia = itensDaFamilia(temPagina);
 const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href, caminho, secao, secoes);
+// A versão do site (src/lib/versao.ts): no selo do rodapé, no cartão Sobre e na última linha do cartão Você
+const versao = versaoDoPedido(Astro.url);
 ---
 
 <!doctype html>
@@ -306,6 +312,14 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
               </li>
             )}
           </ul>
+          {/* A última linha, depois de um fio (linha G, Gui, 8/12): abre o mesmo Sobre do selo do rodapé */}
+          <ul class="cartao-nav__lista cartao-nav__lista--sobre">
+            <li>
+              <ItemDoCartao href="/sobre" nome="Sobre o Memórias" descricao={`Versão ${versao.flor.nome}, ${versao.numero}`} abrir="sobre" atual={caminho === '/sobre'}>
+                <Copa slot="icone" cor={versao.flor.cor} />
+              </ItemDoCartao>
+            </li>
+          </ul>
         </CartaoDaNavegacao>
       )
     }
@@ -328,6 +342,7 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
         </CartaoDaNavegacao>
       )
     }
+    {!palco && <CartaoSobre versao={versao} />}
     {
       comBusca && caminho !== '/busca' && (
         <dialog class="folha-busca" aria-label="Procurar nas memórias">
@@ -409,7 +424,12 @@ const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href,
               </p>
             )}
           </section>
-          <p class="rodape__linha">Acervo privado da família. Você entrou como {usuario.nome}.</p>
+          {/* A linha do acervo e o selo da versão (linha G, direção GA, Gui, 8/12): lado a lado no computador; no
+              celular, o selo embaixo dela, antes da assinatura */}
+          <div class="rodape__linha">
+            <p class="rodape__acervo">Acervo privado da família. Você entrou como {usuario.nome}.</p>
+            <SeloDaVersao versao={versao} />
+          </div>
           <Assinatura sobrenomes={assinatura.sobrenomes} />
         </footer>
       )
