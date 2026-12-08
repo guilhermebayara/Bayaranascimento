@@ -424,7 +424,7 @@ const letrasDoParentesco = (t: string) => Math.max(letrasDaMaiorPalavra(t), Math
             <Mural memorias={memorias} ordem={ordem} tamanho={TAMANHO_PADRAO} fotos={fotosDoMural} />
           </div>
         ) : forma === 'linha' ? (
-          <Linha memorias={memorias} capitulos={await listarCapitulos(usuario)} integrantes={p.integrantes} nucleos={p.nucleos} ordem={ordem} trilhos={false} />
+          <Linha memorias={memorias} capitulos={await listarCapitulos(usuario)} integrantes={p.integrantes} nucleos={p.nucleos} ordem={ordem} trilhos={false} decadas />
         ) : (
           <VidaPorIdade memorias={memorias} nascimentoAno={pessoa.nascimentoAno} />
         )}

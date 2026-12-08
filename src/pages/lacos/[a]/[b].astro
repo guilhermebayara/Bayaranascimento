@@ -1,15 +1,22 @@
 ---
 // A página do laço (onda 2, decisão do Gui de 17/11/2026). A ideia da tela (docs/visual.md): a história
 // dos dois, contada como um capítulo. À esquerda, a capa: os dois retratos, o nome dos dois, o período e
-// o que um é do outro (parada, no computador com mouse). À direita, as fases do casal em sanfona e as
-// memórias dos dois como marcos numerados. Só o que quem olha vê: as duas pessoas, o casal (com a regra
-// de quem vê) e as memórias dela. Regras em src/lib/pagina-do-laco.ts.
+// o que um é do outro (parada, no computador com mouse). À direita, as fases do casal em sanfona. Embaixo,
+// na largura toda, as memórias dos dois na linha do tempo do Explorar, com o mural e a lista, como no tema e
+// no capítulo (uma linha do tempo só, Gui, 19/11 e 8/12). Só o que quem olha vê: as duas pessoas, o casal
+// (com a regra de quem vê) e as memórias dela. Regras em src/lib/pagina-do-laco.ts.
+import '../../../visual/telas/linha.css';
+import '../../../visual/telas/explorar.css';
+import '../../../visual/telas/lista.css';
 import '../../../visual/telas/capitulo.css';
 import '../../../visual/telas/laco.css';
 import Visual from '../../../layouts/Visual.astro';
-import Carimbo from '../../../components/visual/Carimbo.astro';
+import Linha from '../../../components/explorar/Linha.astro';
+import Lista from '../../../components/explorar/Lista.astro';
+import Mural from '../../../components/explorar/Mural.astro';
+import CartaoDaNavegacao from '../../../components/visual/CartaoDaNavegacao.astro';
+import BarraDeNavegacao from '../../../components/navegacao/BarraDeNavegacao.astro';
 import Pilula from '../../../components/visual/Pilula.astro';
-import Polaroid from '../../../components/visual/Polaroid.astro';
 import Retrato from '../../../components/visual/Retrato.astro';
 import Sanfona from '../../../components/visual/Sanfona.astro';
 import Vazio from '../../../components/visual/Vazio.astro';
@@ -18,17 +25,20 @@ import { enderecoDoLaco, faixasDasFases, memoriasDasFases, periodoDoLaco } from 
 import { situacaoDoCasal } from '../../../lib/ex-casal';
 import { FASES, Familia, lacoParaODono, periodosDasFases, possessivo, type Tratamento } from '../../../lib/parentesco';
 import { enderecoDoRetrato } from '../../../lib/retratos';
-import { carimboDaData, estiloDoTipo, listaCurta } from '../../../lib/visual';
+import { FORMAS_DA_PESSOA, NOMES_DAS_FORMAS, TAMANHO_PADRAO, fotosDoMuralNoEndereco, lerFormaDaPessoa, lerFotosDoMural, mostraRascunho } from '../../../lib/explorar';
+import { controlesDaListaHtml, lerOrdemDaLista, ordemNoEndereco, quaisFotosHtml } from '../../../lib/explorar-html';
 import { coresDasPessoas } from '../../../lib/familias';
 import {
   comoOsExesAparecem,
   familiasDe,
+  listarCapitulos,
   listarCasais,
   listarFiliacoes,
   listarIntegrantesQueVe,
   listarLacosDoCoracao,
   listarMemorias,
   listarNucleos,
+  memoriasComAudio,
   obterCasalDoPar,
 } from '../../../lib/servidor/repositorio';
 
@@ -62,8 +72,8 @@ const anoAtual = new Date().getUTCFullYear();
 const faixas = casal ? faixasDasFases(casal.fases, anoAtual) : [];
 const memorias = maisRecentesPrimeiro((await listarMemorias(usuario)).filter((m) => m.integrantes.includes(a.id) && m.integrantes.includes(b.id)));
 const periodo = periodoDoLaco(faixas, memorias.map((m) => m.ano));
-const ordem = (await listarNucleos()).map((n) => n.id);
-const corDe = coresDasPessoas(integrantes, casais, ordem);
+const nucleos = await listarNucleos();
+const corDe = coresDasPessoas(integrantes, casais, nucleos.map((n) => n.id));
 const retratoDe = (i: typeof a) => (i.retrato ? enderecoDoRetrato(i.retrato) : null);
 const titulo = `${chamar(a)} e ${chamar(b)}`;
 // A fase decide a situação (decisões do Gui, 18/11/2026): juntos, namorando, hoje amigos ou não estão mais juntos
@@ -75,10 +85,6 @@ const paraQuemOlha = (i: typeof a) => {
   const r = paraVoce.find((p) => p.i.id === i.id)?.r;
   return [r ? possessivo(r, i.tratamento) : i.id === usuario.pessoa ? 'você' : null, anosDeVida(i) || null].filter(Boolean).join(' · ');
 };
-const nomeDe = (id: string) => {
-  const i = integrantes.find((x) => x.id === id);
-  return i ? chamar(i) : undefined;
-};
 
 // As fases em sanfona: o ano grande, o nome da fase e o período; dentro, as memórias dos dois naquele
 // tempo. Abre a fase mais recente que tem memória; sem nenhuma, todas chegam fechadas. A fase sem ano
@@ -89,10 +95,32 @@ const fases = (casal?.fases ?? []).map((f, n) => ({ f, quando: periodos[n], memo
 const aberta = fases.reduce((ultima, x, n) => (x.memorias.length > 0 ? n : ultima), -1);
 const semAnos = fases.length > 0 && fases.every((x) => !x.f.inicioAno);
 
-// Os marcos: as memórias dos dois, das mais recentes para as mais antigas, como no capítulo. O número
-// é a posição na história, contada do começo.
-const marcos = memorias.map((m, i) => ({ m, numero: memorias.length - i }));
-const digitos = Math.max(2, String(marcos.length).length);
+// As memórias dos dois: a linha do tempo do Explorar, que é o padrão, o mural e a lista, com a ordem, como na
+// página do tema (Gui, 8/12). A escolha fica no endereço ("ver"); o rascunho só aparece na linha do tempo e na
+// lista de quem escreveu. A numeração dos marcos saiu de vez.
+const forma = lerFormaDaPessoa(Astro.url.searchParams);
+const ordemDaLista = lerOrdemDaLista(Astro.url.searchParams);
+const fotosDoMural = lerFotosDoMural(Astro.url.searchParams);
+const naOrdem = ordemDaLista === 'antigas' ? [...memorias].reverse() : memorias;
+const daForma = mostraRascunho(forma) ? naOrdem : naOrdem.filter((m) => m.situacao !== 'rascunho');
+const publicadas = memorias.filter((m) => m.situacao !== 'rascunho').length;
+const enderecoDaForma = (f: (typeof FORMAS_DA_PESSOA)[number], mais: Record<string, string | undefined> = {}) => {
+  const p = new URLSearchParams();
+  if (f !== 'linha') p.set('ver', f);
+  for (const [nome, valor] of Object.entries(mais)) if (valor) p.set(nome, valor);
+  return `${enderecoDoLaco(a.id, b.id)}${p.size > 0 ? `?${p}` : ''}`;
+};
+const SIMBOLOS = { linha: 'linha-do-tempo', mural: 'memorias', lista: 'lista' } as const;
+const daOrdem = ordemNoEndereco(ordemDaLista);
+const controles = controlesDaListaHtml({
+  rotulo: 'Como ver · as memórias dos dois',
+  formas: FORMAS_DA_PESSOA.map((f) => ({ opcao: f, nome: NOMES_DAS_FORMAS[f], href: `${enderecoDaForma(f, daOrdem)}#titulo-memorias`, atual: f === forma, simbolo: SIMBOLOS[f] })),
+  ordem: ordemDaLista,
+  enderecoDaOrdem: (o) => `${enderecoDaForma(forma, { ...ordemNoEndereco(o), ...(forma === 'mural' ? fotosDoMuralNoEndereco(fotosDoMural) : {}) })}#titulo-memorias`,
+  // O modo TV com as duas pessoas juntas: o filtro "pessoas" do Explorar pede que a memória tenha todas
+  tv: publicadas > 0 ? `/explorar?pessoa=${a.id}&pessoa=${b.id}&ver=tv` : undefined,
+  extra: forma === 'mural' ? quaisFotosHtml(fotosDoMural, (f) => `${enderecoDaForma('mural', { ...fotosDoMuralNoEndereco(f), ...daOrdem })}#titulo-memorias`) : '',
+});
 ---
 
 <Visual titulo={titulo} nucleos={[...new Set([...familiasDe(a), ...familiasDe(b)])]} secao="arvore">
@@ -125,8 +153,8 @@ const digitos = Math.max(2, String(marcos.length).length);
       )}
     </header>
 
-    <div class="laco-pagina__corpo">
-      {fases.length > 0 && (
+    {fases.length > 0 && (
+      <div class="laco-pagina__corpo">
         <section class:list={['laco-pagina__tempo', { 'laco-pagina__tempo--sem-anos': semAnos }]} aria-labelledby="titulo-tempo">
           <h2 class="rotulo suave" id="titulo-tempo">
             No tempo
@@ -154,42 +182,46 @@ const digitos = Math.max(2, String(marcos.length).length);
             ))}
           </div>
         </section>
-      )}
-
-      <section class="laco-pagina__memorias" aria-labelledby="titulo-memorias">
-        <h2 class="rotulo suave" id="titulo-memorias">
-          As memórias dos dois
-        </h2>
-        {memorias.length === 0 ? (
-          <Vazio frase={`Ainda não há memória com ${chamar(a)} e ${chamar(b)} juntos.`} />
-        ) : (
-          <ol class="marcos" reversed>
-            {marcos.map(({ m, numero }) => {
-              const outros = m.integrantes.filter((id) => id !== a.id && id !== b.id).map(nomeDe).filter((n): n is string => Boolean(n));
-              return (
-                <li class="marco" style={estiloDoTipo(m.tipo)}>
-                  <span class="marco__numero serifa" aria-hidden="true">
-                    {String(numero).padStart(digitos, '0')}
-                  </span>
-                  <div class="marco__texto">
-                    <p>
-                      <Carimbo itens={[carimboDaData(m), m.lugar]} />
-                    </p>
-                    <h3 class="marco__titulo serifa t-3">
-                      <a href={`/memorias/${m.id}`}>{m.titulo}</a>
-                    </h3>
-                    {outros.length > 0 && <p class="ficha suave">Com {listaCurta(outros, 4)}</p>}
-                  </div>
-                  {/* A foto vai sem legenda: o lugar e o ano já estão no carimbo ao lado */}
-                  <a class="marco__foto" href={`/memorias/${m.id}`} tabindex="-1" aria-hidden="true">
-                    <Polaroid id={m.id} fotos={m.fotos} legenda="" tipo={m.tipo} monte={false} alt="" largura="(min-width: 1600px) 210px, (min-width: 1000px) 135px, 80px" />
-                  </a>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
-    </div>
+      </div>
+    )}
   </article>
+
+  {/* As memórias dos dois, na largura toda, como no capítulo e no tema. A região troca de conteúdo sem
+      recarregar a página, como no Explorar (explorar-troca.ts) */}
+  <section class="capitulo__memorias laco-pagina__memorias" aria-labelledby="titulo-memorias" data-explorar>
+    <div class="capitulo__memorias-abre miolo">
+      <h2 class="serifa t-2" id="titulo-memorias">
+        As memórias dos dois
+      </h2>
+      {memorias.length > 1 && <Fragment set:html={controles} />}
+    </div>
+    {daForma.length === 0 ? (
+      <div class="miolo">
+        <Vazio frase={`Ainda não há memória com ${chamar(a)} e ${chamar(b)} juntos.`} />
+      </div>
+    ) : forma === 'mural' ? (
+      <div class="linha linha--mural capitulo__explorar">
+        <Mural memorias={daForma} ordem={ordemDaLista} tamanho={TAMANHO_PADRAO} fotos={fotosDoMural} />
+      </div>
+    ) : forma === 'lista' ? (
+      <div class="linha linha--lista capitulo__explorar">
+        <Lista memorias={daForma} capitulos={await listarCapitulos(usuario)} integrantes={integrantes} ordem={ordemDaLista} comAudio={await memoriasComAudio(usuario)} />
+      </div>
+    ) : (
+      <Linha memorias={daForma} capitulos={await listarCapitulos(usuario)} integrantes={integrantes} nucleos={nucleos} ordem={ordemDaLista} trilhos={false} decadas />
+    )}
+  </section>
+
+  {/* "Como ver e filtrar" no celular: o mesmo cartão do Explorar, que nasce da barra */}
+  <CartaoDaNavegacao id="como-ver" titulo="Como ver e filtrar">
+    <div class="como-ver__corpo" data-como-ver-corpo />
+    <BarraDeNavegacao slot="base" secao="explorar" caminho={Astro.url.pathname} volta={encodeURIComponent(Astro.url.pathname + Astro.url.search)} noCartao="memorias" />
+  </CartaoDaNavegacao>
 </Visual>
+
+<script>
+  // Trocar a forma de ver e a ordem não recarrega a página nem tira a pessoa do lugar, como no Explorar.
+  // Sem script, cada opção é um link comum, que volta a esta parte da página.
+  import { ligarTroca } from '../../../lib/cliente/explorar-troca';
+  ligarTroca();
+</script>

@@ -120,7 +120,7 @@ const controles = controlesDaListaHtml({
           <Lista memorias={memorias} capitulos={todos} integrantes={await listarIntegrantesQueVe(usuario)} ordem={ordem} comAudio={await memoriasComAudio(usuario)} />
         </div>
       ) : (
-        <Linha memorias={memorias} capitulos={todos} integrantes={await listarIntegrantesQueVe(usuario)} nucleos={await listarNucleos()} ordem={ordem} trilhos={false} />
+        <Linha memorias={memorias} capitulos={todos} integrantes={await listarIntegrantesQueVe(usuario)} nucleos={await listarNucleos()} ordem={ordem} trilhos={false} decadas />
       )}
     </section>
   </article>

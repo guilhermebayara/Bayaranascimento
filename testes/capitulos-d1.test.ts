@@ -6,7 +6,6 @@ import {
   coresDosCapitulosNoBanco,
   listarCapitulos,
   memoriasDoCapitulo,
-  memoriasDosMarcos,
   resumosDosCapitulos,
 } from '../src/lib/servidor/repositorio';
 
@@ -50,9 +49,4 @@ it.each(['gui', 'giovanna', 'elizete', 'lucas-magno'])('Capítulos no D1, como %
   expect(cores.has('natais')).toBe(true);
   expect(memorias.length).toBeGreaterThan(0);
   expect(resumos.get('natais')?.memorias).toBe(memorias.length);
-  const epoca = capitulos.find((capitulo) => capitulo.id === 'os-anos-90')!;
-  for (const capitulo of [natais!, epoca]) {
-    const marcos = await memoriasDosMarcos(usuario!, capitulo, capitulos);
-    expect(marcos.map((m) => m.id)).toEqual((await memoriasDoCapitulo(usuario!, capitulo, capitulos)).map((m) => m.id));
-  }
 });

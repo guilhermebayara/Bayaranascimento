@@ -36,7 +36,7 @@ describe('memória', () => {
 
 describe('capítulos', () => {
   it('46-N7: a primeira forma de ver se chama "Linha do tempo", como na página da pessoa', () => {
-    expect(NOMES_DAS_FORMAS_DO_CAPITULO.marcos).toBe('Linha do tempo');
+    expect(NOMES_DAS_FORMAS_DO_CAPITULO.linha).toBe('Linha do tempo');
   });
   it('46-N9: em "Aconteceu neste período", a marca vai em "em parte"', () => {
     expect(detalheDoCruzamento('parte')).toBe('em parte neste período');

@@ -2,13 +2,13 @@
  * A página do laço. A ideia forte: a história dos dois, contada como um capítulo. A capa tem os dois
  * retratos lado a lado, o nome dos dois, o período e o que um é do outro; no computador com mouse ela
  * fica parada à esquerda. À direita, as fases do casal em sanfona (o ano grande, o nome da fase e a
- * data; abre uma de cada vez) e as memórias dos dois como marcos numerados, os mesmos do capítulo
- * (telas/capitulo.css, que a página importa antes deste arquivo).
+ * data; abre uma de cada vez). Embaixo, na largura toda, as memórias dos dois na linha do tempo do
+ * Explorar, com as peças do capítulo (telas/capitulo.css, que a página importa antes deste arquivo).
  */
 
 .laco-pagina {
   row-gap: var(--e-8);
-  padding-block: var(--e-6) var(--e-9);
+  padding-top: var(--e-6);
 }
 
 /* --- A capa ------------------------------------------------------------------------------------ */
@@ -53,7 +53,7 @@
   font-weight: 550;
 }
 
-/* --- O corpo: as fases e os marcos ------------------------------------------------------------- */
+/* --- O corpo: as fases ---------------------------------------------------------------------------- */
 
 .laco-pagina__corpo {
   display: grid;
@@ -61,8 +61,7 @@
   align-content: start;
   min-width: 0;
 }
-.laco-pagina__fases,
-.laco-pagina__memorias > .marcos {
+.laco-pagina__fases {
   margin-top: var(--e-3);
 }
 /* A sanfona cabe numa coluna estreita: o ano e o nome numa linha, a data embaixo do nome */
@@ -77,8 +76,16 @@
   margin-left: 0;
   font-size: var(--t-corpo);
 }
+/* --- As memórias dos dois: a linha do tempo, o mural e a lista do Explorar, como no capítulo --------- */
+
+.laco-pagina__memorias {
+  padding-bottom: var(--e-9);
+}
+.laco-pagina__memorias .capitulo__explorar :is(.mural, .lista) {
+  padding-top: var(--e-5);
+}
 /* A frase de quando não há memória fica colada no título dela, sem o respiro de página vazia */
-.laco-pagina__memorias > .vazio {
+.laco-pagina__memorias .vazio {
   padding-block: var(--e-4) 0;
 }
 /* Casal sem data nenhuma: a coluna do ano sai, e o nome da fase começa na margem */
@@ -114,7 +121,7 @@
 
 @media (min-width: 62rem) {
   .laco-pagina {
-    padding-block: var(--e-8) var(--e-9);
+    padding-top: var(--e-8);
   }
   .laco-pagina .laco-pagina__capa {
     grid-column: 1 / span 5;
@@ -131,7 +138,7 @@
   }
 }
 
-/* No computador com mouse, a capa fica parada enquanto as fases e os marcos rolam, quando a janela
+/* No computador com mouse, a capa fica parada enquanto as fases rolam, quando a janela
    tem altura para ela inteira. No toque, nada fica preso (docs/visual.md, "Peças paradas no alto"). */
 @media (min-width: 62rem) and (min-height: 45rem) and (hover: hover) and (pointer: fine) {
   .laco-pagina .laco-pagina__capa {

@@ -1,8 +1,8 @@
 /*
  * Capítulos. A ideia forte: abertura de capítulo de livro. A lista é um sumário; a página de cada
- * capítulo tem no alto o título, o período e a abertura e, embaixo, na largura toda, os marcos
- * numerados, com a data e o lugar em mono (linha C, MEM-51). A cor do capítulo, a mesma do
- * trilho dele na linha do tempo, marca o ponto de cada linha do sumário e o número de cada marco.
+ * capítulo tem no alto o título, o período e a abertura e, embaixo, na largura toda, as memórias na
+ * linha do tempo do Explorar, sem trilhos (linha C, MEM-51; uma linha do tempo só, Gui, 8/12). A cor do
+ * capítulo, a mesma do trilho dele na linha do tempo, marca o ponto de cada linha do sumário.
  * A página do tema usa o mesmo sumário.
  */
 
@@ -226,8 +226,7 @@
 .capitulo__memorias-abre > .controles--lista {
   margin-top: var(--e-4);
 }
-.capitulo__memorias > .miolo > .vazio,
-.capitulo__memorias > .marcos {
+.capitulo__memorias > .miolo > .vazio {
   margin-top: var(--e-5);
 }
 /* O mural e a lista são do Explorar e trazem a própria margem */
@@ -265,89 +264,12 @@
   margin-top: var(--e-3);
 }
 
-/* --- Os marcos numerados ----------------------------------------------------------------------- */
-
-.marcos {
-  border-top: 1px solid var(--fio);
-}
-.marco {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 5.5rem;
-  grid-template-areas:
-    'numero foto'
-    'texto foto';
-  align-items: start;
-  gap: var(--e-2) var(--e-5);
-  padding-block: var(--e-5) var(--e-6);
-  border-bottom: 1px solid var(--fio);
-}
-/* O número do marco: grande, em serifa, com um traço na cor do capítulo por baixo */
-.marco__numero {
-  grid-area: numero;
-  justify-self: start;
-  padding-bottom: 0.08em;
-  border-bottom: 0.1875rem solid var(--trilho-ponto, var(--vivo));
-  font-size: var(--t-titulo-1);
-  font-variant-numeric: lining-nums;
-  line-height: 0.9;
-}
-.marco__texto {
-  grid-area: texto;
-  display: grid;
-  gap: var(--e-2);
-  min-width: 0;
-  margin-top: var(--e-2);
-}
-.marco__titulo a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--toque);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-.marco__titulo a:hover {
-  text-decoration: underline;
-  text-decoration-thickness: var(--traco);
-  text-underline-offset: 0.14em;
-}
-.marco__sinais {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--e-1) var(--e-4);
-}
-.marco__foto {
-  grid-area: foto;
-  display: block;
-  margin-top: var(--e-1);
-  text-decoration: none;
-}
-/* Quando o carimbo não cabe numa linha, ele quebra antes do ponto: o ponto abre a segunda linha
-   em vez de sobrar no fim da primeira */
-.marco .carimbo > :not(:last-child)::after {
-  content: none;
-}
-.marco .carimbo > :not(:first-child)::before {
-  content: '·';
-  margin-right: 0.7em;
-}
-
 /* --- A página do tema -------------------------------------------------------------------------- */
 
 /* O mesmo desenho do capítulo (linha C, MEM-51): as peças são as do capítulo (capitulo__capa,
    capitulo__memorias), e só o espaço de cima é do tema */
 .tema {
   padding-block: var(--e-7) var(--e-9);
-}
-
-@media (min-width: 40rem) {
-  .marco {
-    grid-template-columns: 5rem minmax(0, 1fr) 7.5rem;
-    grid-template-areas: 'numero texto foto';
-    column-gap: var(--e-5);
-  }
-  .marco__texto {
-    margin-top: 0;
-  }
 }
 
 @media (min-width: 62rem) {
@@ -385,30 +307,15 @@
     grid-column: 9 / -1;
     padding-top: var(--e-4);
   }
-  /* Os marcos em duas colunas, para a largura toda não esticar cada linha */
-  .marcos {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--calha);
-    border-top: 0;
-  }
-  .marco {
-    grid-template-columns: 5rem minmax(0, 1fr) 8rem;
-    column-gap: var(--e-5);
-    padding-block: var(--e-6) var(--e-7);
-    border-top: 1px solid var(--fio);
-    border-bottom: 0;
+  /* A linha do tempo do Explorar: a faixa de décadas é da linha, e não da fileira de controles, e desce um
+     passo. No celular, o vão abaixo de “Como ver e filtrar” já é o de toda lista (explorar.css) */
+  .capitulo__memorias > .linha {
+    margin-top: var(--e-5);
   }
 }
 
 @media (min-width: 100rem) {
   .capitulo__abre {
     grid-column: 1 / span 6;
-  }
-  .marcos {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .marco {
-    grid-template-columns: 5.5rem minmax(0, 1fr) 9rem;
   }
 }

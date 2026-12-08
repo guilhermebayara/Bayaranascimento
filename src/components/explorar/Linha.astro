@@ -1,5 +1,5 @@
 ---
-// A linha do tempo do Explorar, das páginas da pessoa, do capítulo e do tema. O desenho mora em
+// A linha do tempo do Explorar, das páginas da pessoa, do capítulo, do laço e do tema. O desenho mora em
 // src/lib/explorar-html.ts (linhaHtml), o mesmo que o celular usa para desenhar o Explorar a partir da lista
 // leve (sessão D2): aqui ficam só a ponte da memória completa para ele e o script da linha.
 import { linhaHtml } from '../../lib/explorar-html';
@@ -19,6 +19,8 @@ interface Props {
   ordem: Ordem;
   /** os trilhos, as épocas e a faixa de décadas aparecem (mostraTrilhos, em src/lib/explorar.ts) */
   trilhos: boolean;
+  /** a faixa de décadas aparece mesmo sem os trilhos (PropsDaLinha.decadas, em src/lib/explorar-html.ts) */
+  decadas?: boolean;
   /** para limpar os filtros, quando nada passa neles */
   limpar?: string;
   /**
@@ -30,11 +32,11 @@ interface Props {
   motivos?: Map<string, Motivo[]>;
 }
 
-const { memorias, capitulos, integrantes, nucleos, ordem, trilhos, limpar, fecho, motivos } = Astro.props;
+const { memorias, capitulos, integrantes, nucleos, ordem, trilhos, decadas, limpar, fecho, motivos } = Astro.props;
 const { tipos } = Astro.locals;
 const capa = Astro.slots.has('capa') ? await Astro.slots.render('capa') : '';
 const vazio = Astro.slots.has('vazio') ? await Astro.slots.render('vazio') : undefined;
-const { html } = linhaHtml({ memorias: memorias.map(memoriaDaTela), capitulos, pessoas: integrantes, nucleos, tipos, ordem, trilhos, limpar, fecho, motivos, capa, vazio });
+const { html } = linhaHtml({ memorias: memorias.map(memoriaDaTela), capitulos, pessoas: integrantes, nucleos, tipos, ordem, trilhos, decadas, limpar, fecho, motivos, capa, vazio });
 ---
 
 <Fragment set:html={html} />
