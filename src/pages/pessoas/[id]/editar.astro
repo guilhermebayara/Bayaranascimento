@@ -17,6 +17,7 @@ import CampoData from '../../../components/CampoData.astro';
 import Retrato from '../../../components/visual/Retrato.astro';
 import LinhaDeEstado from '../../../components/visual/LinhaDeEstado.astro';
 import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
+import { LINHA } from '../../../lib/linha-de-estado';
 import { formatarData, jaFaleceu, vidaSemRotulo } from '../../../lib/datas';
 import { enderecoDoRetrato } from '../../../lib/retratos';
 import { coresDasPessoas, mostraParentesDeFora } from '../../../lib/familias';
@@ -161,6 +162,8 @@ const guiado = recemCadastrada && podeLacos && passo !== 'outro';
 const enderecoDoPasso = (p: string, r: Ramo = ramo) => `/pessoas/${pessoa.id}/editar?novo=1&passo=${p}&ramo=${r}`;
 const proximoPasso = (p: string): string => (PASSOS.indexOf(p) + 1 < PASSOS.length ? PASSOS[PASSOS.indexOf(p) + 1] : 'fim');
 const passoAnterior = (p: string): string | undefined => (PASSOS.indexOf(p) > 0 ? PASSOS[PASSOS.indexOf(p) - 1] : pessoa.tipo === 'bicho' ? undefined : 'inicio');
+// "Voltar" está em toda pergunta: a anterior ou, na única do bichinho, a página dele
+const voltarDoGuia = passoAnterior(passo) ? enderecoDoPasso(passoAnterior(passo)!) : `/pessoas/${pessoa.id}`;
 // A trilha da pessoa nova tem sempre duas marcas, "Quem é" e "Laços", do cadastro ao fim do guiado, como a
 // regra diz; as perguntas são contadas dentro de "Laços" ("pergunta 2 de 3"). Antes, a trilha crescia de
 // duas para quatro e para seis marcas (resposta 11A do Gui à crítica dos formulários, 30/11/2026).
@@ -442,20 +445,20 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
               </div>
             </>
           )}
-          {/* Uma ação principal por tela: antes de adicionar alguém, é "Adicionar"; depois, "Continuar".
-              Seguir fica na mesma linha da ação principal, à vista, e não no pé, longe da pergunta
-              (observação do Gui, 18/11/2026) */}
-          <BarraDeAcoes class="acoes--pergunta">
-            {passoAnterior(passo) && <a class="botao botao--leve acoes__saida" href={enderecoDoPasso(passoAnterior(passo)!)}>Voltar</a>}
-            <button class={jaNoPasso(passo).length > 0 ? 'botao botao--leve' : 'botao'} type="submit">Adicionar</button>
-            <a class={jaNoPasso(passo).length > 0 ? 'botao' : 'botao botao--leve'} href={enderecoDoPasso(proximoPasso(passo))} data-seguir>Continuar</a>
+          {/* Adicionar mais alguém é da pergunta, e fica nela, logo abaixo dos campos, em ação de texto. A barra
+              tem só "Voltar" e "Continuar", que guarda o que estiver preenchido e nunca troca de peso (Gui, 8/12:
+              "Adicionar" cheio na barra parecia concluir a pessoa, e o peso trocava depois do primeiro) */}
+          <p class="guia__adicionar">
+            <button class="acao" type="submit" data-adicionar>Guardar e adicionar mais alguém</button>
+          </p>
+          <BarraDeAcoes voltar={voltarDoGuia} estado={LINHA.pergunta}>
+            <a class="botao" href={enderecoDoPasso(proximoPasso(passo))} data-seguir>Continuar</a>
           </BarraDeAcoes>
         </form>
         )}
-        {/* Sem formulário nesta pergunta (parentes de quem já é das famílias), seguir é a ação principal */}
+        {/* Sem formulário nesta pergunta (parentes de quem já é das famílias), a mesma barra */}
         {passo === 'parentes' && !deFora && (
-          <BarraDeAcoes class="acoes--guia">
-            {passoAnterior(passo) && <a class="botao botao--leve acoes__saida" href={enderecoDoPasso(passoAnterior(passo)!)}>Voltar</a>}
+          <BarraDeAcoes voltar={voltarDoGuia} estado={LINHA.pergunta}>
             <a class="botao" href={enderecoDoPasso(proximoPasso(passo))} data-seguir>Continuar</a>
           </BarraDeAcoes>
         )}
@@ -1419,8 +1422,11 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
   // para um endereço só, o da pergunta, então os dois passos são do script. Sem script, fica como está.
   for (const form of document.querySelectorAll<HTMLFormElement>('form.guia__form')) {
     const seguir = form.querySelector<HTMLAnchorElement>('a[data-seguir]');
-    const adicionar = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const adicionar = form.querySelector<HTMLButtonElement>('button[data-adicionar]');
     if (!seguir || !adicionar) continue;
+    // Com o script, "Continuar" guarda: a linha de estado diz isso
+    const lugarDaLinha = form.querySelector<HTMLElement>('[data-linha-de-estado="acoes"]');
+    if (lugarDaLinha) linhaFixa(lugarDaLinha).repouso('pendente', LINHA.perguntaGuarda);
     const valor = (nome: string) => (form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${nome}"]:not(:disabled)`)?.value ?? '').trim();
     const pendente = () => Boolean(valor('pessoa') || valor('nomeNovo') || valor('nomeDoLaco'));
     let seguindo = false;

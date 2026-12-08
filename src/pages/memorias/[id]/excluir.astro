@@ -1,6 +1,8 @@
 ---
 // Excluir é uma ação séria: esta página existe para a pessoa confirmar antes.
 import Pagina from '../../../components/formularios/Pagina.astro';
+import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
+import { nadaAinda } from '../../../lib/linha-de-estado';
 import { formatarData } from '../../../lib/datas';
 import { podeExcluirMemoria } from '../../../lib/servidor/permissoes';
 import { voceOuOsOutrosAdmins } from '../../../lib/servidor/conteudo';
@@ -15,6 +17,7 @@ if (!podeExcluirMemoria(usuario, memoria).ok) return Astro.redirect(voltarPara);
 
 const relatos = (await listarRelatos(usuario, memoria.id)).filter((r) => r.situacao === 'publicada').length;
 const titulo = rascunho ? 'Descartar rascunho' : 'Excluir memória';
+const acao = rascunho ? 'Descartar rascunho' : 'Excluir e mandar para a lixeira';
 // Quem pode recuperar, do ponto de vista de quem está excluindo: "você, a Giovanna ou o Lucas Magno"
 const quemRestaura = voceOuOsOutrosAdmins(usuario.pessoa, await listarIntegrantes());
 // Aprovado pelo Gui em 17/11/2026 (pergunta 8 do PR do grupo "formularios"): a linha pequena acima do título e os textos novos da abertura
@@ -41,11 +44,13 @@ const quemRestaura = voceOuOsOutrosAdmins(usuario.pessoa, await listarIntegrante
         </>
       )
     }
-    <form method="post" action="/api/lixeira" class="acoes">
+    <form method="post" action="/api/lixeira">
       <input type="hidden" name="acao" value="excluir" />
       <input type="hidden" name="memoria" value={memoria.id} />
-      <button class="botao botao--perigo" type="submit">{rascunho ? 'Descartar rascunho' : 'Excluir e mandar para a lixeira'}</button>
-      <a class="botao botao--leve" href={voltarPara}>Cancelar</a>
+      {/* A mesma barra de todo formulário (Gui, 8/12): "Voltar" à esquerda e o perigo no lugar da principal */}
+      <BarraDeAcoes voltar={voltarPara} estado={nadaAinda(acao, { mudou: true })}>
+        <button class="botao botao--perigo" type="submit">{acao}</button>
+      </BarraDeAcoes>
     </form>
   </section>
 </Pagina>

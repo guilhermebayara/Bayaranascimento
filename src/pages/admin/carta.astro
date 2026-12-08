@@ -1,5 +1,6 @@
 ---
 import BarraDeAcoes from '../../components/formularios/BarraDeAcoes.astro';
+import { nadaAinda } from '../../lib/linha-de-estado';
 // A carta de Natal, escrita pelos administradores no próprio site (docs/regras/inicio.md, "Início (painel pessoal)").
 // Fica no banco, nunca no repositório. Cada versão salva é uma linha nova, e vale a mais recente.
 import Pagina from '../../components/formularios/Pagina.astro';
@@ -42,10 +43,9 @@ const quem = carta ? integrantes.find((i) => i.id === carta.escritaPor) : undefi
     </label>
     {/* "Ver a carta salva" mora aqui, com a versão de que fala, e a barra fica com "Ver como fica" e "Salvar carta" */}
     {carta && <p class="dica">Última versão salva por {quem ? (quem.apelido ?? quem.nome) : carta.escritaPor} em {carta.escritaEm.slice(0, 10).split('-').reverse().join('/')}. <a href="/carta">Ver a carta salva</a></p>}
-    <BarraDeAcoes>
-      <a class="botao botao--leve acoes__saida" href="/admin">Voltar</a>
+    <BarraDeAcoes voltar="/admin" estado={nadaAinda('Salvar carta', { mudou: true })}>
       {/* A carta como chega a quem abre, com o que está nos campos, numa aba nova e sem salvar (E18 da QA de UX) */}
-      <button type="submit" class="botao botao--leve" formaction="/admin/carta/previa" formtarget="_blank" formnovalidate>
+      <button slot="secundaria" type="submit" class="botao" formaction="/admin/carta/previa" formtarget="_blank" formnovalidate>
         Ver como fica
       </button>
       <button type="submit" class="botao">Salvar carta</button>

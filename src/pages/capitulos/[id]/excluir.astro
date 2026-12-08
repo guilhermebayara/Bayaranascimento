@@ -1,6 +1,8 @@
 ---
 // Excluir um capítulo passa pela mesma confirmação de excluir uma memória (decisão do Gui, 16/11/2026).
 import Pagina from '../../../components/formularios/Pagina.astro';
+import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
+import { nadaAinda } from '../../../lib/linha-de-estado';
 import { voceOuOsOutrosAdmins } from '../../../lib/servidor/conteudo';
 import { listarCapitulos, listarIntegrantes } from '../../../lib/servidor/repositorio';
 
@@ -21,11 +23,13 @@ const quemRestaura = voceOuOsOutrosAdmins(usuario.pessoa, await listarIntegrante
     <h2>{capitulo.titulo}</h2>
     <p>O capítulo sai do site para toda a família. As memórias dele continuam no acervo, só deixam de estar reunidas.</p>
     <p>Nada é apagado de vez: o capítulo vai para a lixeira, e {quemRestaura} {quemRestaura === 'você' ? 'pode' : 'podem'} restaurar como estava.</p>
-    <form method="post" action="/api/capitulos" class="acoes">
+    <form method="post" action="/api/capitulos">
       <input type="hidden" name="acao" value="excluir" />
       <input type="hidden" name="id" value={capitulo.id} />
-      <button class="botao botao--perigo" type="submit">Excluir capítulo</button>
-      <a class="botao botao--leve" href={voltarPara}>Cancelar</a>
+      {/* A mesma barra de todo formulário (Gui, 8/12): "Voltar" à esquerda e o perigo no lugar da principal */}
+      <BarraDeAcoes voltar={voltarPara} estado={nadaAinda('Excluir capítulo', { mudou: true })}>
+        <button class="botao botao--perigo" type="submit">Excluir capítulo</button>
+      </BarraDeAcoes>
     </form>
   </section>
 </Pagina>

@@ -23,11 +23,28 @@ const COM_A_BARRA: [string, number][] = [
   ['src/pages/memorias/[id]/recado.astro', 1],
   ['src/pages/memorias/[id]/sugerir.astro', 1],
   ['src/pages/memorias/[id]/fotos.astro', 1],
+  ['src/pages/memorias/[id]/mover-foto.astro', 1],
+  ['src/pages/memorias/[id]/excluir.astro', 1],
+  ['src/pages/pessoas/[id]/excluir.astro', 1],
+  ['src/pages/capitulos/[id]/excluir.astro', 1],
 ];
 
 describe('a barra de ações', () => {
-  it('é a mesma peça da barra de navegação, com a linha de estado colada em cima', () => {
-    expect(barra).toMatch(/<Barra tipo="acoes" rotulo="Ações do formulário" class="barra-de-acoes">\s*<slot name="estado" \/>\s*<div class:list=\{\['acoes', 'barra-de-acoes__botoes', classe\]\}>/);
+  it('é a mesma peça da barra de navegação, com a linha de estado sempre em cima (Gui, 8/12)', () => {
+    expect(barra).toMatch(/<Barra tipo="acoes" rotulo="Ações do formulário" class="barra-de-acoes">\s*<LinhaDeEstado lugar="acoes" estado=\{tipoDoEstado\} texto=\{estado\} \/>/);
+    // A linha nunca nasce escondida: ela está à vista em todo formulário
+    expect(barra).not.toMatch(/<LinhaDeEstado[^>]*escondida/);
+    expect(barra).not.toContain('<slot name="estado"');
+  });
+  it('três lugares fixos: “Voltar” à esquerda, a secundária colada na principal e a principal à direita', () => {
+    const botoes = barra.slice(barra.indexOf('barra-de-acoes__botoes'));
+    const voltar = botoes.indexOf('>Voltar</a>');
+    const secundaria = botoes.indexOf('barra-de-acoes__secundaria');
+    const principal = botoes.indexOf('barra-de-acoes__principal');
+    expect(voltar).toBeGreaterThan(0);
+    expect(secundaria).toBeGreaterThan(voltar);
+    expect(principal).toBeGreaterThan(secundaria);
+    expect(css).toMatch(/\.barra-de-acoes__secundaria > \.botao \{\s*background: transparent;\s*box-shadow: inset 0 0 0 var\(--traco\) var\(--tinta\);/);
   });
   it('fica presa embaixo pela regra da barra que flutua, e a tela de formulário não mostra a barra de navegação', () => {
     expect(barra).not.toMatch(/flutuante=\{false\}/);
@@ -41,20 +58,43 @@ describe('a barra de ações', () => {
   it('sem script, ela fica no fim do formulário, no lugar dela', () => {
     expect(pagina).toMatch(/<noscript>[\s\S]*\.pagina-de-formulario \.barra-de-acoes \{ position: static !important;[\s\S]*<\/noscript>/);
   });
-  it.each(COM_A_BARRA)('%s usa a barra, com o mesmo “Voltar” à esquerda', (caminho, quantas) => {
+  it.each(COM_A_BARRA)('%s usa a barra, com “Voltar”, a linha de estado e um só botão cheio que não troca de peso', (caminho, quantas) => {
     const fonte = ler(caminho);
-    const barras = [...fonte.matchAll(/<BarraDeAcoes[^>]*>([\s\S]*?)<\/BarraDeAcoes>/g)];
+    const barras = [...fonte.matchAll(/<BarraDeAcoes([^>]*)>([\s\S]*?)<\/BarraDeAcoes>/g)];
     expect(barras.length).toBe(quantas);
-    for (const [, dentro] of barras) {
-      // "Voltar" vem antes de qualquer outra ação, e se chama só "Voltar"
-      const primeiraAcao = dentro.replace(/<LinhaDeEstado[^>]*\/>/, '').match(/<(a|button)\b[^>]*>([^<]*)<\/\1>/);
-      expect(primeiraAcao?.[2].trim()).toBe('Voltar');
+    for (const [, atributos, dentro] of barras) {
+      // "Voltar" e a linha vêm do componente: a tela só diz para onde e o que a linha diz em repouso
+      expect(atributos).toMatch(/\bvoltar=/);
+      expect(atributos).toMatch(/\bestado=/);
+      expect(dentro).not.toMatch(/>\s*Voltar\s*</);
+      expect(dentro).not.toContain('<LinhaDeEstado');
+      // Nada de botão em texto nem de peso que depende do estado
+      expect(dentro).not.toContain('botao--leve');
+      expect(dentro).not.toMatch(/class=\{/);
+      // No máximo uma secundária
+      expect((dentro.match(/slot="secundaria"/g) ?? []).length).toBeLessThanOrEqual(1);
     }
   });
   it('a linha de estado da memória nova mora na barra, e não mais no alto', () => {
     const nova = ler('src/pages/nova.astro');
     expect(nova).not.toContain('lugar="alto"');
-    expect(nova).toContain('<LinhaDeEstado slot="estado" lugar="acoes" escondida />');
+    expect(nova).toMatch(/<BarraDeAcoes [^>]*estado=\{memoria \? LINHA\.rascunhoAberto : LINHA\.semNada\}[^>]*etapas>/);
+  });
+  it('na primeira etapa da memória nova, “Voltar” sai da tela; nas outras, volta uma etapa', () => {
+    expect(barra).toContain('data-etapa-sair={etapas || undefined}');
+    const etapas = ler('src/lib/cliente/etapas.ts');
+    expect(etapas).toContain('if (sair && voltar) sair.hidden = atual !== 0;');
+  });
+  it('passo com outro depois diz “Continuar”, com a seta; o verbo de fim só no último (Gui, 8/12)', () => {
+    const ficha = ler('src/components/FichaDoIntegrante.astro');
+    expect(ficha).toContain('<button class="botao" type="submit" data-continuar>Continuar</button>');
+    expect(ficha).not.toMatch(/>Cadastrar pessoa</);
+    expect(css).toMatch(/\.botao\[data-continuar\]::after/);
+  });
+  it('“Adicionar” do guiado de laços sai da barra e fica na pergunta, em ação de texto (Gui, 8/12)', () => {
+    const editar = ler('src/pages/pessoas/[id]/editar.astro');
+    expect(editar).toContain('<button class="acao" type="submit" data-adicionar>Guardar e adicionar mais alguém</button>');
+    for (const [, , dentro] of editar.matchAll(/<BarraDeAcoes([^>]*)>([\s\S]*?)<\/BarraDeAcoes>/g)) expect(dentro).not.toContain('Adicionar');
   });
 });
 

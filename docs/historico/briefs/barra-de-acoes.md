@@ -41,3 +41,7 @@ O componente passa a receber a saída, a principal e a secundária por proprieda
 ## O que precisa do Gui
 
 As perguntas vão em cartões, na thread. Esta proposta muda duas decisões dele: "Adicionar" cheio até alguém ser adicionado (18/11) e a linha de estado só quando a pessoa mexe, em "Editar memória" e no capítulo (30/11).
+
+## Decidido
+
+Em 8/12 o Gui escolheu a opção recomendada nas quatro perguntas: "Adicionar" vai para a pergunta, passo com outro depois diz "Continuar →", a linha de estado fica em todo formulário e as exclusões entram na barra. Construído na branch `tst-barra-acoes`.

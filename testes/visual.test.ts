@@ -724,8 +724,8 @@ describe('grupo formularios', () => {
     const css = readFileSync(new URL('../src/visual/telas/formulario.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.pagina-de-formulario \[hidden\]\s*\{\s*display:\s*none !important;/);
     expect(css).toMatch(/:focus-visible\s*\{\s*outline:\s*0;\s*background-color:\s*var\(--papel-recuo\);\s*box-shadow:\s*0 3px 0 var\(--tinta\);/);
-    // Voltar à esquerda; o rascunho e a principal à direita
-    expect(css).toMatch(/\.acoes--etapas \[data-etapa-voltar\]\s*\{\s*margin-right:\s*auto;/);
+    // Voltar à esquerda; a principal à direita
+    expect(css).toMatch(/\.barra-de-acoes__voltar\s*\{\s*flex-shrink: 0;\s*margin-right:\s*auto;/);
   });
 
   it('na tela é "família", e não "núcleo" (decisão do Gui, 16/11/2026)', () => {

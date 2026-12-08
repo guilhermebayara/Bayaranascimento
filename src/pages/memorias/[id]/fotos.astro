@@ -1,6 +1,6 @@
 ---
-import LinhaDeEstado from '../../../components/visual/LinhaDeEstado.astro';
 import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
+import { nadaAinda } from '../../../lib/linha-de-estado';
 // "Acrescentar fotos" (resposta do Gui ao PR #51, 17/11/2026): um atalho para quem vê a memória mandar
 // fotos sem escrever relato, pela mesma peça do passo de fotos do relato (src/lib/cliente/fotos.ts). A
 // foto entra no fim da ordem, sem trocar a principal, e só entram fotos que a própria pessoa enviou
@@ -36,10 +36,7 @@ if (memoria.situacao === 'rascunho') return Astro.redirect(`/nova?id=${memoria.i
       </noscript>
     </fieldset>
 
-    <BarraDeAcoes>
-      {/* A linha de estado do envio, na barra de ações, como nas outras telas de formulário (MEM-62) */}
-      <LinhaDeEstado slot="estado" lugar="acoes" escondida />
-      <a class="botao botao--leve acoes__saida" href={`/memorias/${memoria.id}`}>Voltar</a>
+    <BarraDeAcoes voltar={`/memorias/${memoria.id}`} estado={nadaAinda('Acrescentar fotos')}>
       <button type="submit" class="botao" data-salvar>Acrescentar fotos</button>
     </BarraDeAcoes>
   </form>

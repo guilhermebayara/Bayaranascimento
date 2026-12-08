@@ -4,6 +4,8 @@
 // vai para a lixeira, com volta: some do site na hora, as memórias ficam, ela sai de "Quem estava" e
 // dos laços, e os relatos que ela contou continuam com o nome, sem link.
 import Pagina from '../../../components/formularios/Pagina.astro';
+import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
+import { nadaAinda } from '../../../lib/linha-de-estado';
 import { pessoasComAcesso } from '../../../lib/servidor/acesso';
 import { voceOuOsOutrosAdmins } from '../../../lib/servidor/conteudo';
 import { podeExcluirPessoa, podePedirExclusao } from '../../../lib/servidor/permissoes';
@@ -15,6 +17,7 @@ if (!pessoa) return new Response('Pessoa não encontrada', { status: 404 });
 const voltarPara = `/pessoas/${pessoa.id}/editar`;
 const alvo = { id: pessoa.id, acessa: (await pessoasComAcesso()).has(pessoa.id) };
 const excluir = podeExcluirPessoa(usuario, alvo).ok;
+const acao = excluir ? 'Excluir e mandar para a lixeira' : 'Pedir a exclusão';
 if (!excluir && !podePedirExclusao(usuario, alvo).ok) return Astro.redirect(voltarPara);
 const pedido = await pedidoAbertoDeExclusao(pessoa.id);
 if (pedido && !excluir) return Astro.redirect(voltarPara);
@@ -52,10 +55,10 @@ const ela = pessoa.tratamento === 'ela' ? 'ela' : pessoa.tratamento === 'ele' ? 
           </label>
         )
       }
-      <p class="acoes">
-        <button class="botao botao--perigo" type="submit">{excluir ? 'Excluir e mandar para a lixeira' : 'Pedir a exclusão'}</button>
-        <a class="botao botao--leve" href={voltarPara}>Cancelar</a>
-      </p>
+      {/* A mesma barra de todo formulário (Gui, 8/12): "Voltar" à esquerda e o perigo no lugar da principal */}
+      <BarraDeAcoes voltar={voltarPara} estado={nadaAinda(acao, { mudou: true })}>
+        <button class="botao botao--perigo" type="submit">{acao}</button>
+      </BarraDeAcoes>
     </form>
   </section>
 </Pagina>

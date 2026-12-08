@@ -6,6 +6,7 @@
 import '../../../visual/telas/editar-memoria.css';
 import Pagina from '../../../components/formularios/Pagina.astro';
 import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
+import { nadaAinda } from '../../../lib/linha-de-estado';
 import { textoDaBusca } from '../../../lib/capitulos';
 import { fontesDaFoto } from '../../../lib/copias-das-fotos';
 import { formatarData } from '../../../lib/datas';
@@ -61,8 +62,7 @@ const paraBuscar = (m: (typeof destinos)[number]) => textoDaBusca(m.integrantes.
         </fieldset>
       )
     }
-    <BarraDeAcoes>
-      <a class="botao botao--leve acoes__saida" href={`/memorias/${origem.id}/editar`}>Voltar</a>
+    <BarraDeAcoes voltar={`/memorias/${origem.id}/editar`} estado={destinos.length > 0 ? nadaAinda('Mover foto') : 'Nenhuma memória para onde mover'}>
       {destinos.length > 0 && <button type="submit" class="botao">Mover foto</button>}
     </BarraDeAcoes>
   </form>

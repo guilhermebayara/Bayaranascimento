@@ -425,24 +425,15 @@
 }
 /* A seta só em "Continuar" (resposta 9A do Gui à crítica dos formulários, 30/11/2026): ela diz que há
    mais uma etapa. Os botões de fim ("Publicar relato", "Publicar memória", "Salvar", "Criar capítulo",
-   "Cadastrar pessoa", "Voltar para a memória") ficam sem ela. No guiado de laços, o "Continuar" é o
-   link de seguir (data-seguir). */
+   "Enviar o recado") ficam sem ela. No guiado de laços, o "Continuar" é o link de seguir (data-seguir);
+   na pessoa nova, o envio de "Quem é" (data-continuar). */
 .pagina-de-formulario .botao::after {
   content: none;
 }
 .pagina-de-formulario .botao[data-etapa-continuar]::after,
-.pagina-de-formulario .botao[data-seguir]:not(.botao--leve)::after {
+.pagina-de-formulario .botao[data-continuar]::after,
+.pagina-de-formulario .botao[data-seguir]::after {
   content: '→';
-}
-/* Ações de etapa: "Voltar" à esquerda e a principal à direita ("Continuar", "Publicar memória"). Na
-   correção, "Voltar para a memória" em texto à esquerda e "Salvar" à direita (MEM-24) */
-.pagina-de-formulario .acoes--etapas {
-  justify-content: flex-end;
-  padding-top: var(--e-5);
-  border-top: 1px solid var(--fio);
-}
-.pagina-de-formulario .acoes--etapas [data-etapa-voltar] {
-  margin-right: auto;
 }
 /* O recado do envio: o que está acontecendo e o que deu errado */
 .pagina-de-formulario .situacao {
@@ -1188,19 +1179,6 @@
   gap: var(--e-2) var(--e-6);
 }
 
-/* Com "Continuar" na tela, ele é a ação principal: o envio que está sempre à mão ("Salvar",
-   "Salvar capítulo") fica em contorno. Na última etapa, volta a ser o botão cheio.
-   Aprovado pelo Gui em 17/11/2026 (pergunta 2 do PR do grupo "formularios"). */
-/* O botão cheio é sempre o da ponta: na correção da memória, o envio em contorno vem antes do
-   "Continuar" (resposta do Gui à P135 do QA de design, 17/11/2026). A regra vale nas duas ordens. */
-.pagina-de-formulario .acoes--etapas:has([data-etapa-continuar]:not([hidden])) .botao[type='submit']:not(.botao--leve) {
-  background: transparent;
-  box-shadow: inset 0 0 0 var(--traco) var(--tinta);
-  color: var(--tinta);
-}
-.pagina-de-formulario .acoes--etapas:has([data-etapa-continuar]:not([hidden])) .botao[type='submit']:not(.botao--leve)::after {
-  content: none;
-}
 
 /* O que o script esconde fica escondido, mesmo onde este arquivo dá um display. Sem JavaScript, o
    esqueleto da página mostra de volta os blocos que dependem de uma escolha. */
@@ -1578,25 +1556,16 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 0.3em;
 }
-/* A ação da pergunta e seguir em frente, lado a lado, logo embaixo dos campos (observação do Gui,
-   18/11/2026: o seguir da pergunta, hoje "Continuar", ficava no pé, longe dela) */
-.pagina-de-formulario .acoes--pergunta {
-  justify-content: flex-start;
-}
-/* "Voltar" à esquerda e, quando a pergunta não tem formulário, o caminho para a próxima à direita */
-.pagina-de-formulario .acoes--guia {
-  justify-content: flex-end;
-  padding-top: var(--e-5);
-  border-top: 1px solid var(--fio);
-}
-.pagina-de-formulario .acoes--guia > :first-child:not(:only-child) {
-  margin-right: auto;
-}
 .pagina-de-formulario a.botao {
   text-align: center;
 }
 
 /* --- Um formulário dentro de uma parte (adicionar laço, a pergunta do guiado) --------------------- */
+
+/* "Guardar e adicionar mais alguém": ação da pergunta, colada nos campos (Gui, 8/12) */
+.pagina-de-formulario .guia__adicionar {
+  margin: var(--e-4) 0 0;
+}
 
 .pagina-de-formulario :is(.casal, .editar__caixa form) {
   display: grid;
@@ -2810,10 +2779,6 @@
 .pagina-de-formulario .em-frase__indice {
   margin: 0;
 }
-/* A saída em texto fica do lado de sempre, o esquerdo: "Voltar", "Voltar para a memória" */
-.pagina-de-formulario .acoes--etapas .acoes__saida {
-  margin-right: auto;
-}
 /* Sem script (4A): o recado fica no lugar do formulário, na coluna dele */
 .pagina-de-formulario > .sem-script {
   margin-top: var(--e-5);
@@ -2942,11 +2907,48 @@
   padding: 0;
   border: 0;
 }
-.pagina-de-formulario .barra-de-acoes__botoes > :is(.acoes__saida, [data-etapa-voltar]) {
+/* Os três lugares da barra, iguais em todo formulário (Gui, 8/12): "Voltar" à esquerda, a principal cheia à
+   direita e, colada nela, no máximo uma secundária em contorno. Nenhum botão troca de peso conforme o estado. */
+.pagina-de-formulario .barra-de-acoes__voltar {
+  flex-shrink: 0;
   margin-right: auto;
 }
-.pagina-de-formulario .barra-de-acoes__botoes > .botao:not(.botao--leve) {
-  white-space: nowrap;
+.pagina-de-formulario :is(.barra-de-acoes__principal, .barra-de-acoes__secundaria) {
+  display: contents;
+}
+/* O rótulo fica numa linha; só o que não cabe ao lado de "Voltar" ("Excluir e mandar para a lixeira", em
+   390 px) quebra, em vez de empurrar "Voltar" para fora da barra */
+.pagina-de-formulario .barra-de-acoes__botoes .botao {
+  min-width: 0;
+  text-wrap: balance;
+}
+.pagina-de-formulario .barra-de-acoes__principal > .botao {
+  text-align: center;
+}
+/* No celular, a secundária ganha a linha de cima, inteira: "Voltar" e a principal continuam no lugar de sempre */
+.pagina-de-formulario .barra-de-acoes__botoes:has(.barra-de-acoes__secundaria) {
+  flex-wrap: wrap;
+}
+.pagina-de-formulario .barra-de-acoes__secundaria > .botao {
+  order: -1;
+  flex: 1 0 100%;
+}
+@media (min-width: 40rem) {
+  .pagina-de-formulario .barra-de-acoes__botoes:has(.barra-de-acoes__secundaria) {
+    flex-wrap: nowrap;
+  }
+  .pagina-de-formulario .barra-de-acoes__secundaria > .botao {
+    order: 0;
+    flex: 0 1 auto;
+  }
+}
+.pagina-de-formulario .barra-de-acoes__secundaria > .botao {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--traco) var(--tinta);
+  color: var(--tinta);
+}
+.pagina-de-formulario .barra-de-acoes__secundaria > .botao::after {
+  content: none;
 }
 /* O campo com foco e o fim da página nunca ficam atrás da barra: --barra-de-acoes é a altura dela, que o
    script de Pagina.astro mede. Antes dele, a da barra com a linha de estado: no celular a linha ocupa duas

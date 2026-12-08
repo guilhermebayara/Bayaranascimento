@@ -1,5 +1,6 @@
 ---
 import BarraDeAcoes from './formularios/BarraDeAcoes.astro';
+import { LINHA } from '../lib/linha-de-estado';
 // Formulário da ficha de um integrante. Serve para cadastrar e para editar.
 import CampoData from './CampoData.astro';
 import CampoRetrato from './CampoRetrato.astro';
@@ -246,9 +247,10 @@ const primeiraQueFalta = apelidos.faltam[0] ?? 'familia';
         <a class="botao botao--leve" href={`/pessoas/${i.id}`}>Cancelar</a>
       </div>
     ) : (
-      <BarraDeAcoes>
-        <a class="botao botao--leve acoes__saida" href="/pessoas">Voltar</a>
-        <button class="botao" type="submit">Cadastrar pessoa</button>
+      <BarraDeAcoes voltar="/pessoas" estado={LINHA.pessoaNova}>
+        {/* "Continuar": a pessoa nova tem dois passos, "Quem é" e "Laços", e o verbo de fim só vem no último
+            (Gui, 8/12: "Cadastrar pessoa" no passo 1 parecia concluir) */}
+        <button class="botao" type="submit" data-continuar>Continuar</button>
       </BarraDeAcoes>
     )
   }

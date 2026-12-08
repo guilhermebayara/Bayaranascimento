@@ -10,8 +10,8 @@ import Pagina from '../../../components/formularios/Pagina.astro';
 import CampoData from '../../../components/CampoData.astro';
 import QuemEstava from '../../../components/QuemEstava.astro';
 import Segmentado from '../../../components/visual/Segmentado.astro';
-import LinhaDeEstado from '../../../components/visual/LinhaDeEstado.astro';
 import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
+import { nadaAinda } from '../../../lib/linha-de-estado';
 import ZonaDePerigo from '../../../components/visual/ZonaDePerigo.astro';
 import SemScript from '../../../components/formularios/SemScript.astro';
 import { fontesDaFoto } from '../../../lib/copias-das-fotos';
@@ -285,9 +285,7 @@ const naoMexeNasFotos = e.soDados;
           de ações fica presa embaixo da janela, em todo aparelho (MEM-50, parte 2) */}
       <SemScript />
       <div class="editar__barra" hidden data-espera-o-script>
-        <BarraDeAcoes>
-          <LinhaDeEstado slot="estado" lugar="acoes" escondida />
-          <a class="botao botao--leve acoes__saida" href={`/memorias/${m.id}`}>Voltar</a>
+        <BarraDeAcoes voltar={`/memorias/${m.id}`} estado={nadaAinda('Salvar', { mudou: true })}>
           <button type="submit" class="botao" data-salvar>Salvar</button>
         </BarraDeAcoes>
       </div>
@@ -330,7 +328,7 @@ const naoMexeNasFotos = e.soDados;
     const linha = linhaFixa(form.querySelector<HTMLElement>('[data-linha-de-estado]')!);
     const botao = form.querySelector<HTMLButtonElement>('[data-salvar]')!;
 
-    // A linha só aparece quando a pessoa mexe: "Você mudou esta memória · falta salvar"
+    // Em repouso, a linha diz "Nada mudou ainda"; quando a pessoa mexe, "Você mudou esta memória · falta salvar"
     let mexeu = false;
     const mudou = () => {
       mexeu = true;

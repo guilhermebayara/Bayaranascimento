@@ -327,9 +327,10 @@ describe('cadastro guiado', () => {
     expect(fonte('src/pages/pessoas/[id]/editar.astro')).toMatch(/const volta = guiado \? `\$\{enderecoDoPasso\(passo\)\}&no=guia#guia`/);
   });
 
-  it('uma ação principal por tela', () => {
+  it('uma ação principal por tela, que não troca de peso (Gui, 8/12)', () => {
     const editar = fonte('src/pages/pessoas/[id]/editar.astro');
-    expect(editar).toContain("class={jaNoPasso(passo).length > 0 ? 'botao botao--leve' : 'botao'} type=\"submit\">Adicionar");
+    expect(editar).not.toContain("class={jaNoPasso(passo).length > 0");
+    expect(editar).toContain('<a class="botao" href={enderecoDoPasso(proximoPasso(passo))} data-seguir>Continuar</a>');
   });
 });
 
@@ -383,10 +384,11 @@ describe('salto por década', () => {
 describe('cadastro de laços depois da sessão H', () => {
   const editar = fonte('src/pages/pessoas/[id]/editar.astro');
   const css = readFileSync('src/visual/telas/formulario.css', 'utf8');
-  it('o seguir da pergunta ("Continuar") fica na linha da ação principal, na barra de ações (MEM-50, parte 2)', () => {
-    const acoes = editar.slice(editar.indexOf('<BarraDeAcoes class="acoes--pergunta">'), editar.indexOf('</form>', editar.indexOf('<BarraDeAcoes class="acoes--pergunta">')));
-    expect(acoes).toContain('>Adicionar</button>');
-    expect(acoes).toContain('data-seguir>Continuar</a>');
+  it('o seguir da pergunta ("Continuar") fica na barra de ações, e adicionar mais alguém fica na pergunta (Gui, 8/12)', () => {
+    const inicio = editar.indexOf('data-adicionar>Guardar e adicionar mais alguém</button>');
+    const acoes = editar.slice(inicio, editar.indexOf('</form>', inicio));
+    expect(inicio).toBeGreaterThan(0);
+    expect(acoes).toMatch(/<BarraDeAcoes voltar=\{voltarDoGuia\}[^>]*>\s*<a class="botao" href=\{enderecoDoPasso\(proximoPasso\(passo\)\)\} data-seguir>Continuar<\/a>/);
   });
   it('laço do coração: os campos mudam de propósito, e a tela diz o que muda (correção do Gui, 18/11/2026)', () => {
     const doCoracao = editar.slice(editar.indexOf("{g.novo.laco === 'coracao' && podeLacos && ("), editar.indexOf("{g.novo.laco === 'resumido' && ("));

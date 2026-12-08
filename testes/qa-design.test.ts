@@ -96,8 +96,8 @@ describe('formulários em etapas', () => {
     // guarda sem recarregar; a linha morou no cartão da frase (30/11) e agora fica colada na barra de ações,
     // no mesmo lugar em todo formulário
     const nova = ler('src/pages/nova.astro');
-    const barra = nova.slice(nova.indexOf('<BarraDeAcoes class="acoes--etapas">'), nova.indexOf('</BarraDeAcoes>'));
-    expect(barra).toContain('<LinhaDeEstado slot="estado" lugar="acoes" escondida />');
+    const barra = nova.slice(nova.indexOf('<BarraDeAcoes '), nova.indexOf('</BarraDeAcoes>'));
+    expect(barra).toContain('estado={memoria ? LINHA.rascunhoAberto : LINHA.semNada}');
     expect(nova).toContain("linha.repouso('guardado', LINHA.rascunho, { dizer: !primeiraGravacao });");
     expect(nova).toContain('if (primeiraGravacao) linha.mostrar(\'feito\', LINHA.primeiraVez);');
     expect(nova).not.toContain('form.prepend(recado);');
