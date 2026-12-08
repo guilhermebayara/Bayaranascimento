@@ -7,10 +7,12 @@ import pacote from '../package.json';
 import {
   FLORES_DO_IPE,
   FRASE_DO_SOBRE,
+  FRASE_DO_VERSO,
   VERSAO_DO_SITE,
   VERSO,
   enderecoDaArte,
   entradasDoSite,
+  entradasDoVerso,
   lerVersao,
   linhaDoVerso,
   marcaDaVersao,
@@ -133,10 +135,40 @@ describe('o selo, o Sobre e o cartão Você', () => {
   });
   it('o Sobre é um cartão da navegação, fora do modo TV, e a página /sobre traz o mesmo e o que mudou', () => {
     expect(esqueleto).toMatch(/\{!palco && <CartaoSobre versao=\{versao\} \/>\}/);
-    expect(ler('src/components/navegacao/CartaoSobre.astro')).toMatch(/<dialog class="cartao-nav cartao-nav--sobre"[^>]*data-cartao="sobre">/);
+    const cartao = ler('src/components/navegacao/CartaoSobre.astro');
+    expect(cartao).toMatch(/<dialog class="cartao-nav cartao-nav--sobre"[^>]*data-cartao=\{id\}>/);
+    expect(cartao).toMatch(/const id = de === 'verso' \? 'verso' : 'sobre';/);
     const pagina = ler('src/pages/sobre.astro');
-    expect(pagina).toMatch(/<FichaDoSobre versao=\{versao\} idDoTitulo="sobre-titulo" nivel=\{1\} \/>/);
-    expect(pagina).toMatch(/id="o-que-mudou"/);
+    expect(pagina).toMatch(/<FichaDoSobre de=\{de\} versao=\{versao\} idDoTitulo="sobre-titulo" nivel=\{1\} \/>/);
+    expect(pagina).toMatch(/<OQueMudou entradas=\{entradas\} \/>/);
+    expect(ler('src/components/OQueMudou.astro')).toMatch(/id="o-que-mudou"/);
+  });
+  it('do cartão Sobre dá para ir à página /sobre: o do site à aba Memórias, o do Verso à aba Verso (Gui, 8/12)', () => {
+    const cartao = ler('src/components/navegacao/CartaoSobre.astro');
+    expect(cartao).toMatch(/href: '\/sobre#o-que-mudou', texto: 'Ver o que mudou em cada versão'/);
+    expect(cartao).toMatch(/href: '\/sobre\?de=verso#o-que-mudou', texto: 'Ver o que mudou no Verso'/);
+    expect(cartao).toMatch(/<p class="cartao-sobre__mudou"><a class="acao acao--quieta" href=\{mudou\.href\}>\{mudou\.texto\}<\/a><\/p>/);
+    const pagina = ler('src/pages/sobre.astro');
+    expect(pagina).toMatch(/<nav class="segmento pagina-sobre__abas" aria-label="Sobre o quê">/);
+    expect(pagina).toMatch(/\{ de: 'site', texto: 'Memórias', href: '\/sobre' \}/);
+    expect(pagina).toMatch(/\{ de: 'verso', texto: 'Verso', href: '\/sobre\?de=verso' \}/);
+    expect(pagina).toMatch(/de === 'verso' \? entradasDoVerso\(changelog\) : entradasDoSite\(changelog\)/);
+  });
+  it('o “Fechar” do Sobre não cresce com o cartão na TV: fica do tamanho do dos outros cartões (Gui, 8/12)', () => {
+    expect(ler('src/visual/pecas.css')).not.toMatch(/\.cartao-nav--sobre \.cartao-nav__fechar/);
+  });
+  it('o selo do Verso abre o Sobre do Verso, no mesmo cartão; sem script, leva à aba Verso da /sobre', () => {
+    const selo = ler('src/components/visual/SeloDoVerso.astro');
+    expect(selo).toMatch(/<a class="selo-versao selo-versao--verso" href="\/sobre\?de=verso" data-abrir-cartao="verso"/);
+    const sistema = ler('src/pages/sistema.astro');
+    expect(sistema).toMatch(/<CartaoSobre de="verso" \/>/);
+    expect(FRASE_DO_VERSO).toBe('O verso da foto, onde alguém escreveu quem estava e quando.');
+    const ficha = ler('src/components/visual/FichaDoSobre.astro');
+    expect(ficha).toMatch(/>Verso<\/Titulo>/);
+    expect(ficha).toMatch(/\{FRASE_DO_VERSO\}/);
+    const changelog = ler('docs/changelog.md');
+    expect(entradasDoVerso(changelog)[0]!.numero).toBe(VERSO.versao);
+    expect(entradasDoSite(changelog)[0]!.numero).toBe(VERSAO_DO_SITE.numero);
   });
   it('no celular nasce embaixo; no computador fica no meio; na TV cresce na mesma proporção', () => {
     const css = ler('src/visual/estrutura.css');
@@ -148,6 +180,8 @@ describe('o selo, o Sobre e o cartão Você', () => {
   it('sem itens no cartão, o foco do teclado e do controle começa no “Fechar”', () => {
     const cartoes = ler('src/lib/cliente/cartoes.ts');
     expect(cartoes).toMatch(/\?\?\s*alvo\.querySelector<HTMLElement>\('\[data-fechar-cartao\]'\)/);
+    // O link para o que mudou, embaixo do Sobre, não toma o lugar do “Fechar”
+    expect(cartoes).toMatch(/alvo\.classList\.contains\('cartao-nav--sobre'\) \? null :/);
     // O item que abre outro cartão não é seguido como link
     expect(cartoes).toMatch(/:not\(\[data-abrir-cartao\]\)/);
   });

@@ -56,8 +56,9 @@ export function ligarCartoes(): void {
     } else {
       // O foco vai ao primeiro item, e não ao "Fechar": quem usa o teclado já começa no que veio buscar. O cartão
       // sem itens (o Sobre) começa no "Fechar", também pelo controle da TV (linha G, Gui, 8/12)
+      // O Sobre só tem, depois da ficha, o link para o que mudou: o foco começa no "Fechar" mesmo assim
       (
-        alvo.querySelector<HTMLElement>('.cartao-nav__corpo a[href], .cartao-nav__corpo button:not([data-fechar-cartao])') ??
+        (alvo.classList.contains('cartao-nav--sobre') ? null : alvo.querySelector<HTMLElement>('.cartao-nav__corpo a[href], .cartao-nav__corpo button:not([data-fechar-cartao])')) ??
         alvo.querySelector<HTMLElement>('[data-fechar-cartao]')
       )?.focus();
     }

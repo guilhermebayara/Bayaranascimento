@@ -1,27 +1,49 @@
 ---
-// O que o Sobre mostra (linha G, direção GA, Gui, 8/12): a arte grande da árvore, solta, "Memórias", a flor e o número da versão, a linha do sistema visual e a frase do Gui. Serve ao cartão
-// Sobre (CartaoSobre.astro) e à página /sobre, para quem está sem script.
+// O que o Sobre mostra (linha G, direção GA, Gui, 8/12): a arte grande, solta, o nome, a versão, uma linha em mono e
+// uma frase. Serve a dois Sobres, no mesmo desenho: o do site (a árvore, "Memórias", a flor e o número, a linha do
+// sistema visual e a frase do Gui), no cartão Sobre e na página /sobre; e o do Verso (Gui, 8/12), aberto pelo selo
+// do Verso na página do sistema: a arte do pigmento, "Verso", o pigmento e o número, "Sistema visual do Memórias"
+// e a ideia que dá nome ao sistema.
 import ArteDaVersao from './ArteDaVersao.astro';
-import { FRASE_DO_SOBRE, linhaDoVerso, type Versao } from '../../lib/versao';
+import { FRASE_DO_SOBRE, FRASE_DO_VERSO, VERSO, linhaDoVerso, type Versao } from '../../lib/versao';
 
 interface Props {
-  versao: Versao;
+  /** O Sobre do site (o padrão) ou o do Verso */
+  de?: 'site' | 'verso';
+  /** A versão do site; o Sobre do Verso não usa */
+  versao?: Versao;
   /** O id do título, para o cartão se rotular por ele */
   idDoTitulo: string;
   /** O nível do título: h2 no cartão, h1 na página */
   nivel?: 1 | 2;
 }
 
-const { versao, idDoTitulo, nivel = 2 } = Astro.props;
+const { de = 'site', versao, idDoTitulo, nivel = 2 } = Astro.props;
 const Titulo = nivel === 1 ? 'h1' : 'h2';
 ---
 
-<div class="ficha-sobre">
-  <span class="ficha-sobre__icone"><ArteDaVersao arte={versao.flor.arte} /></span>
-  <Titulo class="ficha-sobre__titulo" id={idDoTitulo}>Memórias</Titulo>
-  <p class="ficha-sobre__versao">
-    {versao.flor.nome} <span class="ficha-sobre__numero">{versao.numero}</span>
-  </p>
-  <p class="ficha-sobre__verso">{linhaDoVerso()}</p>
-  <p class="ficha-sobre__frase">{FRASE_DO_SOBRE}</p>
-</div>
+{
+  de === 'verso' ? (
+    <div class="ficha-sobre ficha-sobre--verso">
+      <span class="ficha-sobre__icone"><img class="arte-versao" src={VERSO.arte} alt="" width="256" height="256" decoding="async" /></span>
+      <Titulo class="ficha-sobre__titulo" id={idDoTitulo}>Verso</Titulo>
+      <p class="ficha-sobre__versao">
+        {VERSO.nome} <span class="ficha-sobre__numero">{VERSO.versao}</span>
+      </p>
+      <p class="ficha-sobre__verso">Sistema visual do Memórias</p>
+      <p class="ficha-sobre__frase">{FRASE_DO_VERSO}</p>
+    </div>
+  ) : (
+    versao && (
+      <div class="ficha-sobre">
+        <span class="ficha-sobre__icone"><ArteDaVersao arte={versao.flor.arte} /></span>
+        <Titulo class="ficha-sobre__titulo" id={idDoTitulo}>Memórias</Titulo>
+        <p class="ficha-sobre__versao">
+          {versao.flor.nome} <span class="ficha-sobre__numero">{versao.numero}</span>
+        </p>
+        <p class="ficha-sobre__verso">{linhaDoVerso()}</p>
+        <p class="ficha-sobre__frase">{FRASE_DO_SOBRE}</p>
+      </div>
+    )
+  )
+}

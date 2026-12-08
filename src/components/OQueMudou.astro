@@ -1,0 +1,35 @@
+---
+// "O que mudou": as entradas de uma série do changelog (docs/changelog.md), da mais nova para a mais antiga. Na
+// página /sobre, as do site na aba Memórias e as do Verso na aba Verso (Gui, 8/12).
+import type { EntradaDoChangelog } from '../lib/versao';
+
+interface Props {
+  entradas: EntradaDoChangelog[];
+  /** O título da seção */
+  titulo?: string;
+}
+
+const { entradas, titulo = 'O que mudou' } = Astro.props;
+---
+
+<section class="pagina-sobre__mudou" id="o-que-mudou" aria-labelledby="o-que-mudou-titulo">
+  <h2 class="rotulo" id="o-que-mudou-titulo">{titulo}</h2>
+  <ol class="pagina-sobre__versoes">
+    {
+      entradas.map((e) => (
+        <li class="pagina-sobre__versao">
+          <h3 class="serifa t-3">
+            {e.nome} <span class="pagina-sobre__numero">{e.numero}</span>
+          </h3>
+          <p class="pagina-sobre__data">{e.data}</p>
+          {e.linhas.filter((l) => l.tipo === 'paragrafo').map((l) => <p>{l.texto}</p>)}
+          {e.linhas.some((l) => l.tipo === 'item') && (
+            <ul>
+              {e.linhas.filter((l) => l.tipo === 'item').map((l) => <li>{l.texto}</li>)}
+            </ul>
+          )}
+        </li>
+      ))
+    }
+  </ol>
+</section>
