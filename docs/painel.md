@@ -12,7 +12,7 @@ Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o
 - **A rodada de 7/12 à noite** (PR 256), sem migração: os testes de navegador todos no GitHub (PR 246), a medição com o acervo cheio (PR 249), a espera do QA de UX na pessoa e na administração (PRs 250 e 251), o esmaecimento só no modo TV (PR 252), mover foto para outra memória (PRs 253 e 255, revisados pelo Codex) e a memória restrita a duas famílias que mostra as duas (PR 254). Conferida com build de 3227 testes, os 88 testes de navegador e a gestalt locais, e a conferência do GitHub por disparo manual na `homologa`: a do PR ficou presa na fila sem abrir job.
 - Branches: `tst-mover-foto-revisao` (PR 255, já juntado) pode ser apagada.
 - **Estudo de coesão da interface:** continua no projeto de chats, partindo dos achados da MEM-66. O coordenador recebe o link do artefato escolhido e a decisão, e só então constrói. D3, D5 e D7 já vieram (MEM-72, na produção); o resto fica para janeiro, e direção nova fica fora.
-- **Em espera** (linhas no "a construir"): os achados E1 a E19 da QA de UX; a CPU da busca do capítulo com o acervo cheio; `observability.traces` desligado no `wrangler.jsonc`.
+- **QA de UX de 6/12:** os 19 achados da espera (E1 a E19) estão resolvidos, o E4 na MEM-68; nenhum fica aberto. **Em espera** (linhas no "a construir"): a CPU da busca do capítulo com o acervo cheio; `observability.traces` desligado no `wrangler.jsonc`.
 - **Documentos da Giovanna e do Magno:** em dia com as quatro rodadas de 7/12 nos três.
 - Próximo número livre: MEM-74.
 
