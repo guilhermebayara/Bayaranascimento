@@ -1,6 +1,6 @@
 # Uma linha do tempo só, a do Explorar
 
-Brief escrito em 8/12/2026, a partir da fila ("Decidido, a construir"), de `docs/regras/capitulos.md`, `docs/regras/pessoa.md`, `docs/regras/integrantes.md`, `docs/visual.md` ("A linha do tempo") e do código na `homologa`. Construção autorizada pelo Gui em 8/12 ("Escrever o brief e construir"), com parada para ele aprovar este brief antes de construir (regra do CLAUDE.md para item grande sem brief). Não precisa de conceito novo dos chats: o desenho é o que já existe no Explorar.
+Brief escrito em 8/12/2026, a partir da fila ("Decidido, a construir"), de `docs/regras/capitulos.md`, `docs/regras/pessoa.md`, `docs/regras/integrantes.md`, `docs/visual.md` ("A linha do tempo") e do código na `homologa`. Construção autorizada pelo Gui em 8/12 ("Escrever o brief e construir"), aprovado por ele em 8/12 nas três perguntas abaixo (regra do CLAUDE.md para item grande sem brief). Não precisa de conceito novo dos chats: o desenho é o que já existe no Explorar.
 
 ## A decisão (Gui, 19/11/2026)
 
@@ -30,11 +30,13 @@ Uma linha do tempo só, a do Explorar, que se ajusta à largura disponível. Val
 - A árvore, o Explorar e a ordem das memórias (`maisRecentesPrimeiro`).
 - Desempenho: a linha completa vem da lista leve em partes (D2). Capítulo e laço com muita memória precisam usar o mesmo caminho, e a conferência de consultas (`scripts/desempenho/conferir-consultas.mjs`) roda antes e depois.
 
-## Perguntas ao Gui
+## Decisões do Gui (8/12)
 
-1. **Trilhos e épocas na página do capítulo.** (a) Sem trilhos e sem época, como o tema (recomendada: o cabeçalho do capítulo já traz o título, o período e a cor, e o trilho de um capítulo só repetiria isso). (b) Com o trilho do próprio capítulo e o chão da época, como no Explorar.
-2. **A numeração dos marcos.** (a) Some de vez (recomendada, é o que a decisão de 19/11 diz). (b) Fica como pequeno número "memória 12 de 40" na ficha, só no capítulo e no laço.
-3. **A pessoa em "Pela idade".** (a) Continua o padrão; a linha completa é a opção (recomendada). (b) A linha completa vira o padrão.
+1. **Trilhos e épocas na página do capítulo:** sem trilhos e sem época, como o tema.
+2. **A numeração dos marcos:** some de vez, no capítulo e no laço.
+3. **A pessoa:** "Pela idade" continua o padrão; a linha do tempo completa é a opção.
+
+Com as três respostas e o merge deste brief, a construção está liberada.
 
 ## Peso e modelo
 
