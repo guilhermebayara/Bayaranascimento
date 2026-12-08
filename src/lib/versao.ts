@@ -1,40 +1,46 @@
 // A versão do site e do sistema visual (docs/regras/site.md, "Versão e nomes", Gui, 8/12), e o que o selo do
 // rodapé, o cartão Sobre, a última linha do cartão Você e o recado do Início mostram (conceito da linha G,
-// direção GA "Carimbo" com o ícone Copa, Gui, 8/12).
+// direção GA "Carimbo", Gui, 8/12; o ícone é a arte do ipê da rodada 3 das artes das versões, Gui, 8/12).
 //
 // A versão do site tem uma fonte só: o "version" do package.json. A thread que faz a rodada para a main sobe o
 // número lá, e tudo o que mostra a versão lê daqui. O changelog (docs/changelog.md) precisa ter a entrada da
 // versão: testes/versao.test.ts confere.
 import pacote from '../../package.json';
 
-/** As cores das copas: o pastel da paleta de cada flor (tokens.css) */
-export type CorDaCopa = 'verde' | 'manteiga' | 'rosa' | 'uva' | 'branco';
+/**
+ * As artes do Ipê, uma por flor (public/versao/ipe-<arte>.svg): o ipê inteiro como objeto solto, com cor fixa,
+ * degradês e filtros. A forma é a mesma em todas; só a flor muda (Gui, 8/12).
+ */
+export type ArteDaFlor = 'folha' | 'amarelo' | 'rosa' | 'roxo' | 'branco';
 
 export interface Flor {
   /** O nome que aparece: "Ipê", "Ipê-amarelo" */
   nome: string;
-  /** A cor da copa no ícone */
-  cor: CorDaCopa;
+  /** A arte da árvore nesta flor */
+  arte: ArteDaFlor;
 }
 
 /** O nome de cada MAIOR, na série de árvores brasileiras. A próxima entra com o Gui, quando houver uma 2.0. */
 export const NOMES_DA_MAIOR: Record<number, string> = { 1: 'Ipê' };
 
 /**
- * As flores do Ipê, uma por MENOR (Gui, 8/12): a 1.0 é o Ipê em folha, em verde-pastel; cada versão menor faz a
- * árvore florescer numa cor da paleta. A ordem é a do conceito (linha G); o coordenador pode trocá-la antes de
+ * As flores do Ipê, uma por MENOR (Gui, 8/12): a 1.0 é o Ipê em folha, com folhas; cada versão menor faz a
+ * árvore florescer numa cor. A ordem é a do conceito (linha G); o coordenador pode trocá-la antes de
  * cada rodada, e registra a escolha em docs/regras/site.md. Acabando as flores, a MENOR segue só com o número.
  */
 export const FLORES_DO_IPE: readonly Flor[] = [
-  { nome: 'Ipê', cor: 'verde' },
-  { nome: 'Ipê-amarelo', cor: 'manteiga' },
-  { nome: 'Ipê-rosa', cor: 'rosa' },
-  { nome: 'Ipê-roxo', cor: 'uva' },
-  { nome: 'Ipê-branco', cor: 'branco' },
+  { nome: 'Ipê', arte: 'folha' },
+  { nome: 'Ipê-amarelo', arte: 'amarelo' },
+  { nome: 'Ipê-rosa', arte: 'rosa' },
+  { nome: 'Ipê-roxo', arte: 'roxo' },
+  { nome: 'Ipê-branco', arte: 'branco' },
 ];
 
-/** O sistema visual tem numeração própria (docs/visual.md, no alto): Verso, série de pigmentos do Brasil */
-export const VERSO = { versao: '1.0.0', nome: 'Urucum' } as const;
+/**
+ * O sistema visual tem numeração própria (docs/visual.md, no alto): Verso, série de pigmentos do Brasil. A arte é
+ * o verso de uma foto revelada com o pigmento passado à mão; um pigmento novo troca só a cor e o gesto do traço.
+ */
+export const VERSO = { versao: '1.0.0', nome: 'Urucum', arte: '/versao/verso-urucum.svg' } as const;
 
 /** A frase do Sobre, escrita pelo Gui (8/12) */
 export const FRASE_DO_SOBRE = 'O acervo das famílias Bayara e Bracarense, contado por quem estava lá.';
@@ -62,8 +68,8 @@ export function lerVersao(numero: string): Versao | undefined {
   const menor = Number(m[2]);
   const arvore = NOMES_DA_MAIOR[maior] ?? `Versão ${maior}`;
   // As flores são as do Ipê. Uma árvore nova (2.0) ganha as dela quando entrar; até lá, fica em folha.
-  const flores = maior === 1 ? FLORES_DO_IPE : [{ nome: arvore, cor: 'verde' as const }];
-  const flor = flores[menor] ?? { nome: arvore, cor: flores[flores.length - 1]!.cor };
+  const flores = maior === 1 ? FLORES_DO_IPE : [{ nome: arvore, arte: 'folha' as const }];
+  const flor = flores[menor] ?? { nome: arvore, arte: flores[flores.length - 1]!.arte };
   return { numero, maior, menor, arvore, flor, floresceu: menor > 0 && menor < flores.length };
 }
 
@@ -73,8 +79,8 @@ export const VERSAO_DO_SITE: Versao = lerVersao(pacote.version)!;
 /** "Sistema visual Verso 1.0 · Urucum": a MAIOR.MENOR e o nome do pigmento */
 export const linhaDoVerso = (): string => `Sistema visual Verso ${VERSO.versao.split('.').slice(0, 2).join('.')} · ${VERSO.nome}`;
 
-/** A variável da cor da copa, para o estilo do ícone (--copa) */
-export const corDaCopa = (cor: CorDaCopa): string => (cor === 'branco' ? 'var(--branco)' : `var(--${cor}-pastel)`);
+/** O endereço da arte de uma flor, servido de public/versao/ */
+export const enderecoDaArte = (arte: ArteDaFlor): string => `/versao/ipe-${arte}.svg`;
 
 /** A chave do cookie que lembra a última versão anunciada no Início, neste aparelho */
 export const COOKIE_DA_VERSAO_VISTA = 'versao-vista';

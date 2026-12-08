@@ -1,0 +1,17 @@
+---
+// A arte da versão (rodada 3 das artes das versões, Gui, 8/12): o ipê inteiro como objeto solto, com galhos que
+// afinam, luz na casca, a copa em duas camadas e o tapete de flores caídas no chão. Tem cor fixa, degradês e
+// filtros, e mora em public/versao/: o CSS não pinta nada nela. A forma é a mesma em todas as versões do Ipê; só
+// a flor muda (src/lib/versao.ts). Vai como imagem, e não dentro da página, porque os ids dos degradês de duas
+// artes se cruzariam onde aparecem juntas (/sistema), e o navegador guarda o arquivo de uma página para outra. É
+// enfeite para o leitor de tela: quem usa põe o nome. O tamanho vem do font-size de quem envolve.
+import { enderecoDaArte, type ArteDaFlor } from '../../lib/versao';
+
+interface Props {
+  arte: ArteDaFlor;
+}
+
+const { arte } = Astro.props;
+---
+
+<img class="arte-versao" src={enderecoDaArte(arte)} alt="" width="256" height="256" decoding="async" data-arte={arte} />

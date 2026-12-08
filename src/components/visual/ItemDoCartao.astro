@@ -24,7 +24,7 @@ const { href, simbolo, nome, descricao, extra, atual = false, abrir } = Astro.pr
   {simbolo ? (
     <span class="cartao-nav__icone"><Simbolo id={simbolo} /></span>
   ) : (
-    <span class="cartao-nav__icone cartao-nav__icone--copa"><slot name="icone" /></span>
+    <span class="cartao-nav__icone cartao-nav__icone--arte"><slot name="icone" /></span>
   )}
   <span class="cartao-nav__texto">
     <span class="cartao-nav__nome">{nome}</span>

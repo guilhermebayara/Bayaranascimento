@@ -1,7 +1,7 @@
-// A versão do site e o que a mostra (docs/regras/site.md, "Versão e nomes"; conceito da linha G, direção GA com o
-// ícone Copa, Gui, 8/12): a fonte única no package.json, as flores do Ipê, o selo do rodapé, o cartão Sobre, a
+// A versão do site e o que a mostra (docs/regras/site.md, "Versão e nomes"; conceito da linha G, direção GA, com
+// as artes do Ipê, Gui, 8/12): a fonte única no package.json, as flores do Ipê, o selo do rodapé, o cartão Sobre, a
 // última linha do cartão Você, o recado do Início e o simulador de versão, que nunca vale na produção.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import pacote from '../package.json';
 import {
@@ -9,6 +9,7 @@ import {
   FRASE_DO_SOBRE,
   VERSAO_DO_SITE,
   VERSO,
+  enderecoDaArte,
   entradasDoSite,
   lerVersao,
   linhaDoVerso,
@@ -46,21 +47,33 @@ describe('a versão tem uma fonte só', () => {
 });
 
 describe('as flores do Ipê', () => {
-  it('1.0 é o Ipê em folha, em verde; cada MENOR floresce numa cor da paleta', () => {
-    expect(FLORES_DO_IPE.map((f) => [f.nome, f.cor])).toEqual([
-      ['Ipê', 'verde'],
-      ['Ipê-amarelo', 'manteiga'],
+  it('1.0 é o Ipê em folha; cada MENOR floresce numa cor, e cada flor tem a sua arte', () => {
+    expect(FLORES_DO_IPE.map((f) => [f.nome, f.arte])).toEqual([
+      ['Ipê', 'folha'],
+      ['Ipê-amarelo', 'amarelo'],
       ['Ipê-rosa', 'rosa'],
-      ['Ipê-roxo', 'uva'],
+      ['Ipê-roxo', 'roxo'],
       ['Ipê-branco', 'branco'],
     ]);
-    const tokens = ler('src/visual/tokens.css');
-    for (const f of FLORES_DO_IPE) expect(tokens, f.cor).toMatch(f.cor === 'branco' ? /--branco:/ : new RegExp(`--${f.cor}-pastel:`));
+    for (const f of FLORES_DO_IPE) {
+      expect(enderecoDaArte(f.arte)).toBe(`/versao/ipe-${f.arte}.svg`);
+      expect(existsSync(new URL(`../public${enderecoDaArte(f.arte)}`, import.meta.url)), f.arte).toBe(true);
+    }
+    expect(existsSync(new URL(`../public${VERSO.arte}`, import.meta.url))).toBe(true);
+  });
+  it('as artes têm cor fixa e chegam limpas: sem script, sem endereço de fora e sem o manifesto de origem', () => {
+    for (const arquivo of [...FLORES_DO_IPE.map((f) => enderecoDaArte(f.arte)), VERSO.arte]) {
+      const svg = ler(`public${arquivo}`);
+      expect(svg, arquivo).toMatch(/^<svg /);
+      expect(svg, arquivo).not.toMatch(/<script|<foreignObject|<metadata|https?:\/\/(?!www\.w3\.org)|currentColor|var\(--/i);
+      // Abaixo de 64 KB, para o selo do rodapé não pesar na página
+      expect(svg.length, arquivo).toBeLessThan(64 * 1024);
+    }
   });
   it('a CORREÇÃO não muda a flor; a 1.0 não floresce; acabando as flores, fica o nome da árvore', () => {
     expect(lerVersao('1.0.0')!.flor.nome).toBe('Ipê');
     expect(lerVersao('1.0.0')!.floresceu).toBe(false);
-    expect(lerVersao('1.1.0')!.flor).toEqual({ nome: 'Ipê-amarelo', cor: 'manteiga' });
+    expect(lerVersao('1.1.0')!.flor).toEqual({ nome: 'Ipê-amarelo', arte: 'amarelo' });
     expect(lerVersao('1.1.3')!.flor.nome).toBe('Ipê-amarelo');
     expect(lerVersao('1.1.3')!.floresceu).toBe(true);
     expect(lerVersao('1.5.0')!.flor.nome).toBe('Ipê');
@@ -79,11 +92,11 @@ describe('o recado do Início', () => {
     expect(mostraORecadoDaVersao(lerVersao('1.1.1')!, '1.1')).toBe(false);
     expect(mostraORecadoDaVersao(lerVersao('1.0.0')!, undefined)).toBe(false);
   });
-  it('diz que a flor floresceu, com o ícone na cor nova, leva ao que mudou e não aparece com a carta', () => {
+  it('diz que a flor floresceu, com a arte da flor nova, leva ao que mudou e não aparece com a carta', () => {
     const inicio = ler('src/pages/index.astro');
     expect(inicio).toMatch(/const recadoDaVersao = versaoNova && !cartaNoAlto;/);
     expect(inicio).toMatch(/<a class="versao-nova" href="\/sobre#o-que-mudou">/);
-    expect(inicio).toMatch(/<Copa cor=\{versao\.flor\.cor\} \/>/);
+    expect(inicio).toMatch(/<ArteDaVersao arte=\{versao\.flor\.arte\} \/>/);
     expect(inicio).toMatch(/O \{versao\.flor\.nome\} floresceu/);
     expect(inicio).toMatch(/O que mudou no site nesta versão/);
     // O simulador mostra sem gravar a marca
@@ -104,12 +117,15 @@ describe('o selo, o Sobre e o cartão Você', () => {
     const regra = (nome: string) => pecas.slice(pecas.indexOf(`${nome} {`), pecas.indexOf('}', pecas.indexOf(`${nome} {`)));
     expect(regra('.selo-versao')).toMatch(/box-shadow: inset 0 0 0 1px var\(--fio\)/);
     expect(regra('.selo-versao')).not.toMatch(/background/);
+    // A arte entra solta, sem o círculo pastel atrás (Gui, 8/12)
+    expect(regra('.selo-versao__icone')).not.toMatch(/background|border-radius/);
+    expect(regra('.ficha-sobre__icone')).not.toMatch(/background|box-shadow/);
     expect(regra('.selo-versao__numero')).toMatch(/font-family: var\(--mono\)[\s\S]*color: var\(--tinta-suave\)/);
   });
-  it('o Sobre mostra o ícone, “Memórias”, a versão, a linha do Verso e a frase do Gui', () => {
+  it('o Sobre mostra a arte, “Memórias”, a versão, a linha do Verso e a frase do Gui', () => {
     expect(FRASE_DO_SOBRE).toBe('O acervo das famílias Bayara e Bracarense, contado por quem estava lá.');
     const ficha = ler('src/components/visual/FichaDoSobre.astro');
-    expect(ficha).toMatch(/<Copa cor=\{versao\.flor\.cor\} \/>/);
+    expect(ficha).toMatch(/<ArteDaVersao arte=\{versao\.flor\.arte\} \/>/);
     expect(ficha).toMatch(/>Memórias<\/Titulo>/);
     expect(ficha).toMatch(/\{versao\.flor\.nome\} <span class="ficha-sobre__numero">\{versao\.numero\}<\/span>/);
     expect(ficha).toMatch(/\{linhaDoVerso\(\)\}/);

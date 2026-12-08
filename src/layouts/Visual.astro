@@ -29,7 +29,7 @@ import '../visual/telas/avisos.css';
 import Simbolo from '../components/visual/Simbolo.astro';
 import CaixaDeBusca from '../components/busca/CaixaDeBusca.astro';
 import SeloDaVersao from '../components/visual/SeloDaVersao.astro';
-import Copa from '../components/visual/Copa.astro';
+import ArteDaVersao from '../components/visual/ArteDaVersao.astro';
 import CartaoSobre from '../components/navegacao/CartaoSobre.astro';
 import { versaoDoPedido } from '../lib/servidor/versao-do-pedido';
 import ResultadoDaBusca from '../components/busca/ResultadoDaBusca.astro';
@@ -316,7 +316,7 @@ const versao = versaoDoPedido(Astro.url);
           <ul class="cartao-nav__lista cartao-nav__lista--sobre">
             <li>
               <ItemDoCartao href="/sobre" nome="Sobre o Memórias" descricao={`Versão ${versao.flor.nome}, ${versao.numero}`} abrir="sobre" atual={caminho === '/sobre'}>
-                <Copa slot="icone" cor={versao.flor.cor} />
+                <ArteDaVersao slot="icone" arte={versao.flor.arte} />
               </ItemDoCartao>
             </li>
           </ul>
