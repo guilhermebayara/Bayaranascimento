@@ -40,7 +40,7 @@ export const FLORES_DO_IPE: readonly Flor[] = [
  * O sistema visual tem numeração própria (docs/visual.md, no alto): Verso, série de pigmentos do Brasil. A arte é
  * o verso de uma foto revelada com o pigmento passado à mão; um pigmento novo troca só a cor e o gesto do traço.
  */
-export const VERSO = { versao: '1.0.0', nome: 'Urucum', arte: '/versao/verso-urucum.svg' } as const;
+export const VERSO = { versao: '1.1.0', nome: 'Urucum', arte: '/versao/verso-urucum.svg' } as const;
 
 /** A frase do Sobre, escrita pelo Gui (8/12) */
 export const FRASE_DO_SOBRE = 'O acervo das famílias Bayara e Bracarense, contado por quem estava lá.';
@@ -76,7 +76,7 @@ export function lerVersao(numero: string): Versao | undefined {
 /** A versão do site agora, a do package.json */
 export const VERSAO_DO_SITE: Versao = lerVersao(pacote.version)!;
 
-/** "Sistema visual Verso 1.0 · Urucum": a MAIOR.MENOR e o nome do pigmento */
+/** "Sistema visual Verso 1.1 · Urucum": a MAIOR.MENOR e o nome do pigmento */
 export const linhaDoVerso = (): string => `Sistema visual Verso ${VERSO.versao.split('.').slice(0, 2).join('.')} · ${VERSO.nome}`;
 
 /** O endereço da arte de uma flor, servido de public/versao/ */

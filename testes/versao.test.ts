@@ -42,7 +42,7 @@ describe('a versão tem uma fonte só', () => {
   });
   it('o Verso de visual.md é o mesmo do código', () => {
     expect(ler('docs/visual.md')).toContain(`versão **${VERSO.versao} "${VERSO.nome}"**`);
-    expect(linhaDoVerso()).toBe('Sistema visual Verso 1.0 · Urucum');
+    expect(linhaDoVerso()).toBe('Sistema visual Verso 1.1 · Urucum');
   });
 });
 
