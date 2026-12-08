@@ -1116,6 +1116,26 @@ html.pino-novo .parada__ano[data-vazia] {
   }
 }
 
+/* A linha do tempo numa coluna (.linha-na-coluna): a da pessoa e a do laço, ao lado da coluna da capa. É a mesma
+   linha, inteira (uma linha do tempo só, Gui, 8/12): só o ano fica com três das doze partes, e as memórias ganham o
+   resto, para a foto e o título não apertarem */
+@media (min-width: 62rem) {
+  /* A faixa de décadas é da linha, e não da fileira de controles: desce um passo */
+  .linha-na-coluna > .linha {
+    margin-top: var(--e-5);
+  }
+  .linha-na-coluna .ano > .ano__cabeca {
+    grid-column: 1 / span 3;
+  }
+  .linha-na-coluna .ano > :is(.ano__itens, .ano__passa) {
+    grid-column: 4 / -1;
+  }
+  /* No tablet deitado, a gaveta do ano parado acompanha a coluna do ano */
+  html.pino-novo .linha-na-coluna .parada__ano {
+    width: calc((100% - 2 * var(--margem) - 11 * var(--calha)) / 12 * 3 + 2 * var(--calha));
+  }
+}
+
 /* Na tela grande cabem seis trilhos, e o título do capítulo ganha mais espaço */
 @media (min-width: 100rem) {
   .linha {

@@ -473,47 +473,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* A linha do tempo na coluna estreita, mais simples que a do Explorar (pedido do Gui, 18/11/2026):
-     o ano menor, numa coluna curta, e as memórias ao lado */
-  .verbete__vida--linha .ano > .ano__cabeca {
-    grid-column: 1 / span 3;
-  }
-  .verbete__vida--linha .ano > :is(.ano__itens, .ano__passa) {
-    grid-column: 4 / -1;
-  }
-  .verbete__vida--linha .ano__numero {
-    font-size: var(--t-titulo-1);
-    margin-bottom: var(--e-2);
-  }
-  .verbete__vida--linha .ano {
-    padding-top: var(--e-7);
-  }
-  .verbete__vida--linha .entrada {
-    padding-bottom: var(--e-7);
-  }
-  /* A memória com foto: a foto pequena à esquerda e o texto ocupando o resto */
-  .verbete__vida--linha .entrada--com-foto {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    column-gap: var(--calha);
-  }
-  .verbete__vida--linha .entrada--com-foto .entrada__foto,
-  .verbete__vida--linha .entrada--com-foto:nth-child(even) .entrada__foto {
-    width: 100%;
-    margin: 0;
-  }
-  .verbete__vida--linha .entrada--com-foto .entrada__quando {
-    margin-top: var(--e-4);
-  }
-  .verbete__vida--linha .entrada--com-foto .entrada__titulo {
-    font-size: var(--t-titulo-3);
-  }
-  .verbete__vida--linha .entrada--so-texto {
-    max-width: none;
-  }
-  /* O ano parado e a faixa de décadas são da linha do tempo da página inteira: aqui, o ano rola junto */
-  .verbete__vida--linha :is(.parada, .decadas) {
-    display: none;
-  }
   /* O mural na coluna: menos fotos por linha, como no tema */
   .verbete__vida .mural,
   .verbete__vida .mural[data-tamanho] {

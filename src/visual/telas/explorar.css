@@ -1689,7 +1689,6 @@ html:not(.com-troca) .filtros__acoes .so-com-troca {
   html.com-troca .vida__abre ~ .linha > .mural {
     padding-top: 0;
   }
-  html.com-troca .capitulo__memorias-abre ~ .marcos,
   html.com-troca .vida__abre ~ .vida {
     margin-top: 0;
   }

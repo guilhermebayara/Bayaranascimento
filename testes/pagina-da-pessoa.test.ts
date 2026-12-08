@@ -87,7 +87,12 @@ describe('a página, depois das observações do Gui (18/11/2026)', () => {
     expect(pagina).toMatch(/adiantar\(new URL\(link\.href\)\)/);
   });
   it('a linha do tempo e o mural cabem na coluna, ao lado do quadro', () => {
-    expect(css).toMatch(/\.verbete__vida--linha \.ano__numero \{\s*font-size: var\(--t-titulo-1\);/);
+    // A linha do tempo é a do Explorar, inteira, com a faixa de décadas e o ano parado (uma linha do tempo só,
+    // Gui, 8/12): a versão simples da coluna saiu, e na coluna só muda quanto o ano ocupa
+    expect(css).not.toMatch(/verbete__vida--linha/);
+    expect(pagina).toMatch(/<Linha [^>]*trilhos=\{false\} decadas \/>/);
+    expect(pagina).toMatch(/<section class:list=\{\['verbete__vida', 'linha-na-coluna',/);
+    expect(readFileSync('src/visual/telas/linha.css', 'utf-8')).toMatch(/\.linha-na-coluna \.ano > \.ano__cabeca \{\s*grid-column: 1 \/ span 3;/);
     expect(css).toMatch(/\.verbete__vida \.mural,\s*\.verbete__vida \.mural\[data-tamanho\] \{\s*--colunas: 3;/);
     expect(css).not.toMatch(/verbete__vida--mural\s*\{\s*grid-column: 1 \/ -1/);
   });

@@ -361,12 +361,11 @@ describe('como se referir de quem entra pelo nome novo', () => {
 describe('linha do tempo', () => {
   it('mais recentes primeiro, em todas as páginas que mostram a linha do tempo', () => {
     // No visual novo, a linha do tempo é a do Explorar (explorar/Linha.astro), que recebe as memórias
-    // já na ordem: a pessoa e o tema entregam das mais recentes para as mais antigas, e os marcos do
-    // capítulo seguem a mesma ordem
+    // já na ordem: a pessoa, o tema, o capítulo e o laço entregam das mais recentes para as mais antigas
     expect((fonte('src/pages/pessoas/[id]/index.astro') + fonte('src/lib/servidor/pagina-da-pessoa.ts'))).toMatch(/listarMemorias\(usuario, \{ integrante: pessoa\.id(, comRascunhos: true)? \}\),[\s\S]*?todasComEla: Memoria\[\] = comEla\.reverse\(\)/);
     // Linha C (MEM-51): a ordem pode ser invertida em "Como ver e filtrar"; sem escolha, as mais recentes
     expect(fonte('src/pages/temas/[id].astro')).toMatch(/const todasDoTema = ordem === 'antigas' \? doTema : \[\.\.\.doTema\]\.reverse\(\);/);
-    expect(fonte('src/pages/capitulos/[id]/index.astro')).toContain('maisRecentesPrimeiro(memorias)');
+    expect(fonte('src/pages/capitulos/[id]/index.astro')).toContain('maisRecentesPrimeiro(completas)');
     expect(lerOrdemDaLista(new URLSearchParams(''))).toBe('recentes');
   });
 });

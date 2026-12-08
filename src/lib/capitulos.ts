@@ -269,22 +269,23 @@ export function lerTemas(texto: string): string[] {
 // --- A página do capítulo (respostas do Gui ao QA de design de 17/11/2026) ----------------------
 
 /**
- * As formas de ver as memórias na página do capítulo (P69): os marcos numerados, que são o padrão,
- * e o mural e a lista do Explorar. A escolha fica no endereço, em `ver`, como na página da pessoa.
+ * As formas de ver as memórias na página do capítulo (P69): a linha do tempo do Explorar, que é o padrão,
+ * o mural e a lista. A escolha fica no endereço, em `ver`, como na página da pessoa. Os marcos numerados
+ * saíram (uma linha do tempo só, Gui, 19/11 e 8/12): o endereço antigo `?ver=marcos` cai na linha do tempo.
  */
-export const FORMAS_DO_CAPITULO = ['marcos', 'mural', 'lista'] as const;
+export const FORMAS_DO_CAPITULO = ['linha', 'mural', 'lista'] as const;
 export type FormaDoCapitulo = (typeof FORMAS_DO_CAPITULO)[number];
-export const NOMES_DAS_FORMAS_DO_CAPITULO: Record<FormaDoCapitulo, string> = { marcos: 'Linha do tempo', mural: 'Mural de fotos', lista: 'Lista' };
+export const NOMES_DAS_FORMAS_DO_CAPITULO: Record<FormaDoCapitulo, string> = { linha: 'Linha do tempo', mural: 'Mural de fotos', lista: 'Lista' };
 
 export function lerFormaDoCapitulo(p: URLSearchParams): FormaDoCapitulo {
   const ver = p.get('ver');
-  return FORMAS_DO_CAPITULO.find((f) => f === ver) ?? 'marcos';
+  return FORMAS_DO_CAPITULO.find((f) => f === ver) ?? 'linha';
 }
 
-/** O endereço da página do capítulo em cada forma de ver. Os marcos, que são o padrão, não vão no endereço. */
-export function enderecoDoCapitulo(id: string, forma: FormaDoCapitulo = 'marcos', mais: Record<string, string | undefined> = {}): string {
+/** O endereço da página do capítulo em cada forma de ver. A linha do tempo, que é o padrão, não vai no endereço. */
+export function enderecoDoCapitulo(id: string, forma: FormaDoCapitulo = 'linha', mais: Record<string, string | undefined> = {}): string {
   const p = new URLSearchParams();
-  if (forma !== 'marcos') p.set('ver', forma);
+  if (forma !== 'linha') p.set('ver', forma);
   for (const [nome, valor] of Object.entries(mais)) if (valor) p.set(nome, valor);
   return `/capitulos/${id}${p.size > 0 ? `?${p}` : ''}`;
 }

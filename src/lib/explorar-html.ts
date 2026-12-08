@@ -365,6 +365,11 @@ export interface PropsDaLinha {
   ordem: Ordem;
   /** os trilhos, as épocas e a faixa de décadas aparecem (mostraTrilhos, em src/lib/explorar.ts) */
   trilhos: boolean;
+  /**
+   * A faixa de décadas aparece mesmo sem os trilhos: as páginas da pessoa, do tema, do capítulo e do laço têm a
+   * lista inteira, na ordem do tempo, só sem os trilhos (uma linha do tempo só, Gui, 19/11 e 8/12). Sem isto, segue `trilhos`.
+   */
+  decadas?: boolean;
   /** para limpar os filtros, quando nada passa neles */
   limpar?: string;
   /** o fecho, depois da última memória */
@@ -513,7 +518,7 @@ export function linhaHtml(p: PropsDaLinha, parte: Parte = {}): { html: string; b
   const montada = montagemDaLinha(p);
   const { anos, decadas, montagem } = montada;
   const faixa =
-    p.trilhos && decadas.length > 1
+    (p.decadas ?? p.trilhos) && decadas.length > 1
       ? `<nav class="decadas" aria-label="Ir para a década"><div class="decadas__dentro miolo"><ul>${decadas.map((d, i) => `<li${at('data-decada', d)}${at('data-aqui', i === 0 ? '' : undefined)}><a${at('href', `#decada-${d}`)}>${d}</a></li>`).join('')}</ul></div></nav>`
       : '';
   const dados = JSON.stringify(Object.fromEntries(montagem.capitulos.map((c) => [c.id, { titulo: c.titulo, periodo: c.periodo, estilo: estiloDoCapitulo(c.cor) }]))).replace(/</g, '\\u003c');

@@ -20,7 +20,6 @@ const { readFileSync } = (await import(/* @vite-ignore */ fs)) as { readFileSync
 const ler = (caminho: string) => readFileSync(new URL(`../${caminho.replace(/\[/g, '%5B').replace(/\]/g, '%5D')}`, import.meta.url), 'utf8');
 
 const css = ler('src/visual/telas/capitulo.css');
-const telaGrande = css.slice(css.indexOf('@media (min-width: 100rem)'));
 const capitulo = (c: Partial<Capitulo>): Capitulo =>
   ({ id: 'c', titulo: 'C', modo: 'reunido', inicio: null, fim: null, dentroDe: null, temas: [], pessoas: [], familias: [], nucleos: [], visibilidade: 'todos', abertura: '', ...c }) as Capitulo;
 
@@ -97,14 +96,17 @@ describe('a página do capítulo', () => {
     expect(css).toMatch(/\.capitulo__indices \{\s*grid-column: 9 \/ -1;/);
   });
   it('P69: a forma de ver fica na própria página, com o atalho para o modo TV', () => {
-    expect(FORMAS_DO_CAPITULO).toEqual(['marcos', 'mural', 'lista']);
+    expect(FORMAS_DO_CAPITULO).toEqual(['linha', 'mural', 'lista']);
     expect(NOMES_DAS_FORMAS_DO_CAPITULO.mural).toBe('Mural de fotos');
     // 46-N7: a primeira forma tem o nome da página da pessoa
-    expect(NOMES_DAS_FORMAS_DO_CAPITULO.marcos).toBe('Linha do tempo');
-    expect(lerFormaDoCapitulo(new URLSearchParams(''))).toBe('marcos');
+    expect(NOMES_DAS_FORMAS_DO_CAPITULO.linha).toBe('Linha do tempo');
+    expect(lerFormaDoCapitulo(new URLSearchParams(''))).toBe('linha');
     expect(lerFormaDoCapitulo(new URLSearchParams('ver=lista'))).toBe('lista');
-    // O que não é forma de ver do capítulo cai nos marcos
-    expect(lerFormaDoCapitulo(new URLSearchParams('ver=tv'))).toBe('marcos');
+    // O que não é forma de ver do capítulo cai na linha do tempo, e o endereço antigo dos marcos também
+    // (uma linha do tempo só, Gui, 8/12)
+    expect(lerFormaDoCapitulo(new URLSearchParams('ver=tv'))).toBe('linha');
+    expect(lerFormaDoCapitulo(new URLSearchParams('ver=marcos'))).toBe('linha');
+    expect(enderecoDoCapitulo('natais', 'linha')).toBe('/capitulos/natais');
     expect(enderecoDoCapitulo('natais')).toBe('/capitulos/natais');
     expect(enderecoDoCapitulo('natais', 'mural')).toBe('/capitulos/natais?ver=mural');
     expect(pagina).not.toContain('Ver no Explorar');
@@ -113,9 +115,11 @@ describe('a página do capítulo', () => {
     expect(pagina).toMatch(/tv: [^\n]*`\/explorar\?capitulo=\$\{capitulo\.id\}&ver=tv`/);
     expect(pagina).toMatch(/data-explorar>/);
     expect(pagina).toMatch(/import \{ ligarTroca \} from '\.\.\/\.\.\/\.\.\/lib\/cliente\/explorar-troca';\s*ligarTroca\(\);/);
-    // No mural e na lista o rascunho não entra, como no Explorar
-    expect(pagina).toMatch(/<Mural memorias=\{publicadas\}/);
-    expect(pagina).toMatch(/<Lista memorias=\{publicadas\}/);
+    // As três formas leem as mesmas memórias, só as publicadas que a pessoa vê (memoriasDoCapitulo)
+    expect(pagina).toMatch(/memoriasDoCapitulo\(usuario, capitulo, capitulos\)/);
+    expect(pagina).not.toMatch(/memoriasDosMarcos/);
+    expect(pagina).toMatch(/<Mural memorias=\{memorias\}/);
+    expect(pagina).toMatch(/<Lista memorias=\{memorias\}/);
   });
   it('P70: o capítulo de dentro diz de qual faz parte acima do título', () => {
     expect(abre).toMatch(/maior && \(\s*<a class="capitulo__maior rotulo" href=\{`\/capitulos\/\$\{maior\.id\}`\}>\s*Capítulo de “\{maior\.titulo\}”/);
@@ -129,20 +133,18 @@ describe('a página do capítulo', () => {
     expect(tituloDasMemorias(capitulo({}), 4)).toBe('Memórias do capítulo');
     expect(tituloDasMemorias(capitulo({}), 0)).toBe('Memórias');
   });
-  it('P72: a foto do marco vai sem legenda, e o carimbo quebra antes do ponto', () => {
-    expect(pagina).toMatch(/<Polaroid id=\{m\.id\} fotos=\{m\.fotos\} legenda="" tipo=\{m\.tipo\}/);
-    expect(css).toMatch(/\.marco \.carimbo > :not\(:last-child\)::after \{\s*content: none;/);
-    expect(css).toMatch(/\.marco \.carimbo > :not\(:first-child\)::before \{\s*content: '·';/);
-  });
   it('P73 e 46-N9: "Aconteceu neste período" diz só a exceção, que é o "em parte"', () => {
     expect(detalheDoCruzamento('inteiro')).toBeUndefined();
     expect(detalheDoCruzamento('parte')).toBe('em parte neste período');
     expect(pagina).toContain('detalhe={detalheDoCruzamento(como)}');
   });
-  it('P74: na tela grande, as memórias vão na largura toda, em colunas, e a foto do marco cresce', () => {
-    expect(css).toMatch(/\.marcos \{\s*display: grid;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-    expect(telaGrande).toMatch(/\.marcos \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
-    expect(telaGrande).toMatch(/\.marco \{\s*grid-template-columns: 5\.5rem minmax\(0, 1fr\) 9rem;/);
+  it('uma linha do tempo só (Gui, 19/11 e 8/12): a do Explorar, sem trilhos e sem época, com a faixa de décadas', () => {
+    expect(pagina).toMatch(/<Linha memorias=\{memorias\} capitulos=\{outrosCapitulos\} [^>]*trilhos=\{false\} decadas \/>/);
+    // Sem numeração: os marcos saíram de vez, da página e do CSS
+    expect(pagina).not.toMatch(/class="marcos|marco__numero|numero: lista\.length/);
+    expect(css).not.toMatch(/\.marcos?\b|\.marco__/);
+    // O endereço antigo #marcos continua chegando às memórias
+    expect(pagina).toMatch(/<h2 class="serifa t-2" id="marcos">/);
   });
 });
 

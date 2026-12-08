@@ -1,5 +1,5 @@
 // A página do laço (onda 2, decisão do Gui de 17/11/2026): a história das duas pessoas, com as fases do
-// casal em sanfona e as memórias dos dois como marcos. Regras em src/lib/pagina-do-laco.ts; a página só
+// casal em sanfona e as memórias dos dois na linha do tempo do Explorar (uma linha do tempo só, Gui, 8/12). Regras em src/lib/pagina-do-laco.ts; a página só
 // mostra o que quem olha vê.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -65,12 +65,27 @@ describe('as faixas das fases', () => {
     expect(pagina).toMatch(/modos\.has\(b\.id\)[\s\S]*?status: 404/);
     expect(pagina).not.toMatch(/lerCasais|listarIntegrantes\(\)/);
   });
-  it('o desenho: capa com os dois retratos, fases em sanfona (uma aberta por vez) e marcos numerados', () => {
+  it('o desenho: capa com os dois retratos, fases em sanfona (uma aberta por vez) e a linha do tempo do Explorar', () => {
     const pagina = readFileSync('src/pages/lacos/[a]/[b].astro', 'utf-8');
     // As peças do sistema, e não marcação solta
-    for (const peca of ['Retrato', 'Pilula', 'Sanfona', 'Carimbo', 'Polaroid', 'Vazio']) expect(pagina, peca).toContain(`<${peca} `.trim());
+    for (const peca of ['Retrato', 'Pilula', 'Sanfona', 'Linha', 'Mural', 'Lista', 'Vazio']) expect(pagina, peca).toContain(`<${peca} `.trim());
     expect(pagina).toMatch(/<Sanfona [^>]*grupo="fases-do-laco"/);
-    expect(pagina).toMatch(/<ol class="marcos" reversed>/);
+    // A mesma linha do tempo da pessoa, do tema e do capítulo, sem trilhos e sem numeração
+    expect(pagina).toMatch(/<Linha memorias=\{daForma\} [^>]*trilhos=\{false\} decadas \/>/);
+    expect(pagina).not.toMatch(/class="marcos|marco__numero/);
+    expect(readFileSync('src/visual/telas/laco.css', 'utf-8')).not.toMatch(/\.marcos?\b/);
+    // Os controles da pessoa (linha, mural, lista e ordem), e o modo TV com as duas pessoas juntas
+    expect(pagina).toMatch(/formas: FORMAS_DA_PESSOA\.map/);
+    expect(pagina).toMatch(/tv: publicadas > 0 \? `\/explorar\?pessoa=\$\{a\.id\}&pessoa=\$\{b\.id\}&ver=tv` : undefined/);
+    expect(pagina).toMatch(/data-explorar>/);
+    // Nas colunas da página da pessoa (Gui, 8/12): a capa de 1 a 4, as fases e as memórias de 6 a 12, na coluna
+    const css = readFileSync('src/visual/telas/laco.css', 'utf-8');
+    expect(css).toMatch(/\.laco-pagina \.laco-pagina__capa \{\s*grid-column: 1 \/ span 4;/);
+    expect(css).toMatch(/\.laco-pagina \.laco-pagina__corpo \{\s*grid-column: 6 \/ -1;/);
+    expect(pagina).toMatch(/<section class="laco-pagina__memorias linha-na-coluna"/);
+    expect(pagina.indexOf('class="laco-pagina__memorias')).toBeLessThan(pagina.indexOf('</article>'));
+    // O título não parte no meio da palavra
+    expect(pagina).toMatch(/titulo-que-cabe" style=\{`--letras: \$\{letrasDaMaiorPalavra\(titulo\)\}`\}/);
     // Quem já faleceu é dito ao leitor de tela ao lado do nome
     expect(pagina).toMatch(/jaFaleceu\(i\) && <span class="so-leitor">já faleceu<\/span>/);
     // Os textos de situação continuam vindo da regra (ex-casal.ts), e não da página

@@ -2,8 +2,8 @@
  * A página do laço. A ideia forte: a história dos dois, contada como um capítulo. A capa tem os dois
  * retratos lado a lado, o nome dos dois, o período e o que um é do outro; no computador com mouse ela
  * fica parada à esquerda. À direita, as fases do casal em sanfona (o ano grande, o nome da fase e a
- * data; abre uma de cada vez) e as memórias dos dois como marcos numerados, os mesmos do capítulo
- * (telas/capitulo.css, que a página importa antes deste arquivo).
+ * data; abre uma de cada vez) e as memórias dos dois na linha do tempo do Explorar, nas colunas da
+ * página da pessoa (Gui, 8/12), com as peças do capítulo (telas/capitulo.css, importado antes deste).
  */
 
 .laco-pagina {
@@ -24,10 +24,15 @@
 .laco-pagina__dois .pessoa {
   min-height: var(--toque);
 }
+/* A capa declara a largura em que o título cabe (titulo-que-cabe, em pecas.css): na coluna de quatro partes, o
+   nome mais longo encolhe em vez de partir no meio da palavra */
+.laco-pagina__capa {
+  container-type: inline-size;
+  min-width: 0;
+}
 .laco-pagina__titulo {
   margin-top: var(--e-6);
   margin-left: -0.04em;
-  overflow-wrap: anywhere;
 }
 /* O segundo nome não se parte do "e": "Tia Cida" numa linha, "e Tio Paulo" na outra, quando não cabe */
 .laco-pagina__e {
@@ -53,16 +58,17 @@
   font-weight: 550;
 }
 
-/* --- O corpo: as fases e os marcos ------------------------------------------------------------- */
+/* --- O corpo: as fases ---------------------------------------------------------------------------- */
 
+/* As fases e as memórias são dois grupos: o vão entre eles é o dobro do que fica entre o título das memórias e
+   os controles (gestalt) */
 .laco-pagina__corpo {
   display: grid;
-  gap: var(--e-8);
+  gap: var(--e-9);
   align-content: start;
   min-width: 0;
 }
-.laco-pagina__fases,
-.laco-pagina__memorias > .marcos {
+.laco-pagina__fases {
   margin-top: var(--e-3);
 }
 /* A sanfona cabe numa coluna estreita: o ano e o nome numa linha, a data embaixo do nome */
@@ -77,8 +83,17 @@
   margin-left: 0;
   font-size: var(--t-corpo);
 }
+/* --- As memórias dos dois: a linha do tempo, o mural e a lista do Explorar, como na pessoa ------------ */
+
+/* Como "Sua vida em memórias": a região sai da margem da página, e as peças de dentro trazem a margem delas */
+.laco-pagina__memorias {
+  margin-inline: calc(-1 * var(--margem));
+}
+.laco-pagina__memorias .capitulo__explorar :is(.mural, .lista) {
+  padding-top: var(--e-5);
+}
 /* A frase de quando não há memória fica colada no título dela, sem o respiro de página vazia */
-.laco-pagina__memorias > .vazio {
+.laco-pagina__memorias .vazio {
   padding-block: var(--e-4) 0;
 }
 /* Casal sem data nenhuma: a coluna do ano sai, e o nome da fase começa na margem */
@@ -116,11 +131,23 @@
   .laco-pagina {
     padding-block: var(--e-8) var(--e-9);
   }
+  /* O mural na coluna: menos fotos por linha, como na página da pessoa */
+  .laco-pagina__memorias .mural,
+  .laco-pagina__memorias .mural[data-tamanho] {
+    --colunas: 3;
+  }
+  .laco-pagina__memorias .mural[data-tamanho='pequenas'] {
+    --colunas: 4;
+  }
+  .laco-pagina__memorias .mural[data-tamanho='grandes'] {
+    --colunas: 2;
+  }
+  /* As colunas da página da pessoa: a capa de 1 a 4, e as fases e as memórias de 6 a 12 */
   .laco-pagina .laco-pagina__capa {
-    grid-column: 1 / span 5;
+    grid-column: 1 / span 4;
   }
   .laco-pagina .laco-pagina__corpo {
-    grid-column: 7 / -1;
+    grid-column: 6 / -1;
   }
   .laco-pagina__dois {
     grid-template-columns: repeat(2, minmax(0, 9.5rem));
@@ -131,7 +158,7 @@
   }
 }
 
-/* No computador com mouse, a capa fica parada enquanto as fases e os marcos rolam, quando a janela
+/* No computador com mouse, a capa fica parada enquanto as fases rolam, quando a janela
    tem altura para ela inteira. No toque, nada fica preso (docs/visual.md, "Peças paradas no alto"). */
 @media (min-width: 62rem) and (min-height: 45rem) and (hover: hover) and (pointer: fine) {
   .laco-pagina .laco-pagina__capa {
@@ -142,6 +169,16 @@
 }
 
 @media (min-width: 100rem) {
+  .laco-pagina .laco-pagina__capa {
+    grid-column: 1 / span 3;
+  }
+  .laco-pagina .laco-pagina__corpo {
+    grid-column: 5 / -1;
+  }
+  .laco-pagina__memorias .mural,
+  .laco-pagina__memorias .mural[data-tamanho] {
+    --colunas: 4;
+  }
   .laco-pagina__dois {
     grid-template-columns: repeat(2, minmax(0, 12rem));
   }

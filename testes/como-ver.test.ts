@@ -166,7 +166,6 @@ describe('o vão abaixo de “Como ver e filtrar”', () => {
       'html.com-troca .capitulo__memorias-abre ~ .capitulo__explorar > :is(.lista, .mural)',
       'html.com-troca :is(.capitulo__memorias-abre, .vida__abre) ~ .linha > .linha__trilho > .ano:first-of-type',
       'html.com-troca .vida__abre ~ .linha > .mural',
-      'html.com-troca .capitulo__memorias-abre ~ .marcos',
       'html.com-troca .vida__abre ~ .vida',
     ])
       expect(celular).toContain(seletor);
@@ -225,12 +224,12 @@ describe('“Como ver e filtrar” em toda lista', () => {
   it('no celular, o botão “Como ver e filtrar” vai na largura inteira, mesmo com um resumo curto', () => {
     expect(css).toMatch(/@media \(max-width: 61\.99rem\) \{[\s\S]*?\.linha__capa--explorar \.controles \{\s*align-self: stretch;/);
   });
-  it('a ordem escolhida vale em todas as formas de ver da lista, inclusive nos marcos e pela idade', () => {
+  it('a ordem escolhida vale em todas as formas de ver da lista, inclusive pela idade', () => {
     for (const caminho of listas) {
       const fonte = ler(caminho);
       expect(fonte, caminho).toMatch(/lerOrdemDaLista\(Astro\.url\.searchParams\)/);
       expect(fonte, caminho).not.toMatch(/ordem="recentes"/);
     }
-    expect(ler('src/pages/capitulos/[id]/index.astro')).toMatch(/<ol class="marcos miolo" reversed=\{ordem === 'recentes'\}>/);
+    expect(ler('src/pages/capitulos/[id]/index.astro')).toMatch(/const memorias = ordem === 'antigas' \? \[\.\.\.recentes\]\.reverse\(\) : recentes;/);
   });
 });

@@ -272,7 +272,9 @@ describe('Explorar: linha do tempo, mural, lista e modo TV', () => {
     // docs/regras/explorar.md, "Explorar": fora disso, o capítulo vem escrito em cada memória
     const linha = desenhoDaLinha;
     expect(linha).toMatch(/at\('data-filtrando', p\.trilhos \? undefined : ''\)/);
-    expect(linha).toMatch(/p\.trilhos && decadas\.length > 1\s*\?/);
+    // A faixa de décadas segue os trilhos no Explorar; as páginas com a lista inteira pedem a faixa sem os trilhos
+    expect(linha).toMatch(/\(p\.decadas \?\? p\.trilhos\) && decadas\.length > 1\s*\?/);
+    expect(montagemDoExplorar).not.toMatch(/decadas:/);
     expect(montagemDoExplorar).toMatch(/\n {6}trilhos: resultado\.trilhos,\n/);
     // Em "Mais antigas primeiro", o trilho acaba, embaixo, no fim do capítulo, e não no começo
     expect(linha).toMatch(/pontaDeBaixo = paraOPresente \? 'Fim' : 'Começo'/);
@@ -643,10 +645,10 @@ describe('grupo familia', () => {
     expect(topo).toMatch(/marca\('\/familia', SECOES_DA_FAMILIA\)/);
   });
 
-  it('o capítulo: marcos numerados na ordem de toda linha do tempo, e nada dele fica parado', () => {
+  it('o capítulo: a linha do tempo do Explorar na ordem de toda linha do tempo, e nada dele fica parado', () => {
     const pagina = fonte('capitulos/[id]/index.astro');
-    // O número de cada marco é o da ordem do tempo, mesmo com a ordem invertida (linha C, MEM-51)
-    expect(pagina).toMatch(/const marcos = naOrdem\(maisRecentesPrimeiro\(memorias\)\.map\(\(m, i, lista\) => \(\{ m, numero: lista\.length - i \}\)\)\);/);
+    // Das mais recentes, ou ao contrário (linha C, MEM-51); sem a numeração dos marcos (Gui, 8/12)
+    expect(pagina).toMatch(/const recentes = maisRecentesPrimeiro\(completas\);/);
     expect(pagina).toContain('nomeDoModo(capitulo)');
     // A cor do capítulo é a do trilho dele na linha do tempo
     expect(pagina).toMatch(/style=\{cor === undefined \? undefined : estiloDoCapitulo\(cor\)\}/);
@@ -843,7 +845,7 @@ describe('ajustes: lista, formas de ver da pessoa, quem aparece e o link do tít
     expect(troca).toMatch(/if \(endereco\.pathname \+ endereco\.search === ondeEstava\) return;/);
     const pessoa = fonte('pages/pessoas/[id]/index.astro');
     // A página da pessoa (sessão L): a região da vida em memórias troca no lugar, pela idade, na linha do tempo e no mural
-    expect(pessoa).toMatch(/<section class:list=\{\['verbete__vida', `verbete__vida--\$\{forma\}`\]\} aria-labelledby="memorias-com" data-explorar>/);
+    expect(pessoa).toMatch(/<section class:list=\{\['verbete__vida', 'linha-na-coluna', `verbete__vida--\$\{forma\}`\]\} aria-labelledby="memorias-com" data-explorar>/);
     expect(pessoa).toMatch(/formas: FORMAS_DA_VIDA\.map\(\(f\) => \(\{ opcao: f, nome: nomeDaFormaDaVida\(f, comIdade\), href: `\$\{enderecoDaVida\(pessoa\.id, f, daOrdem\)\}#memorias-com`/);
     expect(pessoa).toMatch(/import \{ ligarTroca \} from '\.\.\/\.\.\/\.\.\/lib\/cliente\/explorar-troca';\s*ligarTroca\(\);/);
   });
@@ -999,8 +1001,8 @@ describe('o tema e o capítulo, na linha C', () => {
       expect(pagina).not.toContain('linha--coluna');
     }
     expect(ler('telas/lista.css')).not.toContain('linha--coluna');
-    // Os marcos do capítulo ganham colunas na tela grande, para a linha não esticar
-    expect(css).toMatch(/\.marcos \{\s*display: grid;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    // E a linha do tempo é a do Explorar, inteira, nas três páginas (uma linha do tempo só, Gui, 8/12)
+    for (const pagina of [tema, capitulo]) expect(pagina).toMatch(/<Linha [^>]*trilhos=\{false\} decadas \/>/);
   });
   it('o título nunca quebra no meio da palavra: ele encolhe até a maior palavra caber', () => {
     expect(tema).toMatch(/class="capitulo__titulo serifa t-1 titulo-que-cabe" style=\{`--letras: \$\{letrasDaMaiorPalavra\(tema\.nome\)\}`\}/);
