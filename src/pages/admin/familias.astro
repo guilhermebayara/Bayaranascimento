@@ -1,5 +1,6 @@
 ---
 import BarraDeAcoes from '../../components/formularios/BarraDeAcoes.astro';
+import { nadaAinda } from '../../lib/linha-de-estado';
 // Os sobrenomes de cada família, para a assinatura do nome (docs/visual.md, "Assinatura do nome").
 // Aparência mínima mantida (Gui, 07/12).
 import Pagina from '../../components/formularios/Pagina.astro';
@@ -37,8 +38,7 @@ const outros = outrosAdmins(usuario.pessoa, await listarIntegrantes());
           <input type="text" name={`sobrenomes-${n.id}`} value={n.sobrenomes.join(', ')} maxlength="200" required />
         </label>
       ))}
-      <BarraDeAcoes>
-        <a class="botao botao--leve acoes__saida" href="/admin">Voltar</a>
+      <BarraDeAcoes voltar="/admin" estado={nadaAinda('Salvar famílias', { mudou: true })}>
         <button class="botao" type="submit">Salvar famílias</button>
       </BarraDeAcoes>
     </form>

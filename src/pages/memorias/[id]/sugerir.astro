@@ -1,5 +1,6 @@
 ---
 import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
+import { nadaAinda } from '../../../lib/linha-de-estado';
 // Sugerir uma correção dos dados da memória (onda 2, decisão do Gui de 17/11/2026), para quem a criou e
 // quem está nela. Ninguém muda a memória de outra pessoa: quem recebe decide. O recado sobre um relato é
 // outra ação, com página própria (recado.astro), que parte do menu do relato (observação do Gui de
@@ -86,8 +87,7 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
             <span>Por quê? <small>(opcional)</small></span>
             <textarea name="texto" rows="3" maxlength="2000" placeholder="Ex.: acho que foi em 1998, no ano em que a Vó mudou"></textarea>
           </label>
-          <BarraDeAcoes>
-            <a class="botao botao--leve acoes__saida" href={`/memorias/${memoria.id}`}>Voltar</a>
+          <BarraDeAcoes voltar={`/memorias/${memoria.id}`} estado={nadaAinda('Enviar a sugestão')}>
             <button class="botao" type="submit">Enviar a sugestão</button>
           </BarraDeAcoes>
         </form>

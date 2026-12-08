@@ -1,5 +1,6 @@
 ---
 import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
+import { nadaAinda } from '../../../lib/linha-de-estado';
 // A edição do capítulo numa página e um "Salvar" (resposta 3 do Gui no conceito dos formulários, proposta A,
 // 30/11/2026; MEM-23). As memórias vêm antes de "Sobre o capítulo", que fica recolhido numa linha com o valor
 // ("Natais · reunido · Mudar"), e as duas partes vão num pedido só, gravado num lote só
@@ -10,7 +11,6 @@ import BarraDeAcoes from '../../../components/formularios/BarraDeAcoes.astro';
 import Pagina from '../../../components/formularios/Pagina.astro';
 import FichaDoCapitulo from '../../../components/FichaDoCapitulo.astro';
 import ZonaDePerigo from '../../../components/visual/ZonaDePerigo.astro';
-import LinhaDeEstado from '../../../components/visual/LinhaDeEstado.astro';
 import { ordemDeMarcar, textoDaBusca } from '../../../lib/capitulos';
 import { formatarData } from '../../../lib/datas';
 import { podeEditarCapitulo, podeEditarMemoria } from '../../../lib/servidor/permissoes';
@@ -118,9 +118,7 @@ const temOQueSalvar = minhas.length > 0 || podeFicha.ok;
     {/* Um "Salvar" para a página inteira: as memórias e "Sobre o capítulo", num pedido só */}
     {
       temOQueSalvar && (
-        <BarraDeAcoes class="acoes--etapas">
-          <LinhaDeEstado slot="estado" lugar="acoes" escondida />
-          <a class="botao botao--leve acoes__saida" href={`/capitulos/${capitulo.id}`}>Voltar</a>
+        <BarraDeAcoes voltar={`/capitulos/${capitulo.id}`} estado={nadaAinda('Salvar', { mudou: true })}>
           <button class="botao" type="submit">Salvar</button>
         </BarraDeAcoes>
       )
@@ -148,15 +146,18 @@ const temOQueSalvar = minhas.length > 0 || podeFicha.ok;
   import { LINHA } from '../../../lib/linha-de-estado';
   import { linhaFixa } from '../../../lib/cliente/estado-envios';
 
-  // A linha de estado: capítulo não tem rascunho, e a linha só aparece quando a pessoa mexe, como na correção
-  // da memória ("Você mudou este capítulo · falta salvar"). A busca das memórias não muda o capítulo.
+  // A linha de estado: capítulo não tem rascunho. Em repouso, "Nada mudou ainda"; quando a pessoa mexe, como na
+  // correção da memória, "Você mudou este capítulo · falta salvar". A busca das memórias não muda o capítulo.
   const pagina = document.querySelector<HTMLFormElement>('[data-edicao-do-capitulo]');
   const lugarDaLinha = pagina?.querySelector<HTMLElement>('[data-linha-de-estado]');
   if (pagina && lugarDaLinha) {
     const linha = linhaFixa(lugarDaLinha);
+    let jaMexeu = false;
     const mexeu = (evento: Event) => {
       if (evento.target instanceof HTMLInputElement && evento.target.type === 'search') return;
-      if (linha.el.hidden) linha.repouso('pendente', LINHA.capituloMudou);
+      if (jaMexeu) return;
+      jaMexeu = true;
+      linha.repouso('pendente', LINHA.capituloMudou);
     };
     pagina.addEventListener('input', mexeu);
     pagina.addEventListener('change', mexeu);

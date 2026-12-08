@@ -30,6 +30,7 @@ Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o
 - **Sem congelamento antes do Natal (Gui, 7/12):** entra tudo que der, na ordem: a QA primeiro, depois "menos recarregamentos" e a revisão visual.
 - **`nucleos:` (Gui, 7/12):** corrigido no PR 241, com a revisão de outra família.
 - **Marcas de provisório (Gui, 7/12):** decididas, todas mantidas como estão (PR 242).
+- **A barra de ações igual em todo formulário (Gui, 8/12):** "Voltar" à esquerda, a principal cheia à direita, no máximo uma secundária em contorno, nada troca de peso, e a linha de estado sempre à vista; o que é do conteúdo ("Guardar e adicionar mais alguém") fica no conteúdo. Regra em `regras/formularios.md`; na `homologa` pelo PR 277.
 - **Login do dia 25:** pronto desde 30/11. O segredo `ACESSOS` se confere na linha "Acessos" depois de cada edição.
 
 ## Regras de trabalho

@@ -1,23 +1,45 @@
 ---
-// A barra de ações dos formulários (MEM-50, parte 2; docs/visual.md, "A barra de ações"): a mesma peça da
-// barra de navegação (Barra.astro), com "Voltar" à esquerda, a ação principal da etapa ou da tela à direita
-// e a linha de estado colada em cima, no mesmo papel. Com o script, ela fica presa embaixo da janela, em todo
-// aparelho, no lugar da barra de navegação (que a tela de formulário não mostra); o campo com foco nunca fica
-// atrás dela (scroll-padding-bottom, em formulario.css). Sem o script, ela fica no fim do formulário, no lugar
-// dela (o estilo do <noscript>, em Pagina.astro).
+// A barra de ações dos formulários (MEM-50, parte 2; regra da barra igual em todo formulário, Gui, 8/12;
+// docs/regras/formularios.md, "A barra de ações"). A mesma peça da barra de navegação (Barra.astro), com três
+// lugares que nunca trocam de peso:
+// - à esquerda, "Voltar", em texto, em toda tela e em todo passo (o href é a saída da tela; nas etapas da
+//   memória nova, o script troca pelo passo anterior a partir do segundo);
+// - à direita, a ação principal, cheia, uma só por tela (o slot padrão). "Continuar →" quando há outro passo
+//   depois; o verbo do que acontece no último passo ou na tela única;
+// - colada à esquerda da principal, no máximo uma ação secundária, sempre em contorno (o slot "secundaria").
+// Em cima, a linha de estado, sempre à vista, em todo formulário. O que é da pergunta ou do conteúdo (como
+// adicionar mais uma pessoa no guiado de laços) fica no conteúdo, e não aqui.
+// Com o script, a barra fica presa embaixo da janela, em todo aparelho; o campo com foco nunca fica atrás dela
+// (scroll-padding-bottom, em formulario.css). Sem o script, ela fica no fim do formulário (Pagina.astro).
 import Barra from '../visual/Barra.astro';
+import LinhaDeEstado from '../visual/LinhaDeEstado.astro';
 
 interface Props {
-  /** Classes a mais na fila dos botões (acoes--etapas, nos formulários com etapas) */
-  class?: string;
+  /** Para onde "Voltar" leva: a saída da tela, ou do primeiro passo de um fluxo com etapas */
+  voltar: string;
+  /** O que a linha de estado diz em repouso (o script da tela pode trocar) */
+  estado: string;
+  /** O estado com que a linha nasce (o ponto de cor) */
+  tipoDoEstado?: 'pendente' | 'guardado';
+  /** As etapas da memória nova: "Voltar" volta um passo, pelo script, a partir do segundo */
+  etapas?: boolean;
 }
 
-const { class: classe } = Astro.props;
+const { voltar, estado, tipoDoEstado = 'pendente', etapas = false } = Astro.props;
 ---
 
 <Barra tipo="acoes" rotulo="Ações do formulário" class="barra-de-acoes">
-  <slot name="estado" />
-  <div class:list={['acoes', 'barra-de-acoes__botoes', classe]}>
-    <slot />
+  <LinhaDeEstado lugar="acoes" estado={tipoDoEstado} texto={estado} />
+  <div class="acoes barra-de-acoes__botoes">
+    <a class="botao botao--leve barra-de-acoes__voltar" href={voltar} data-etapa-sair={etapas || undefined}>Voltar</a>
+    {etapas && <button type="button" class="botao botao--leve barra-de-acoes__voltar" data-etapa-voltar hidden>Voltar</button>}
+    {Astro.slots.has('secundaria') && (
+      <span class="barra-de-acoes__secundaria">
+        <slot name="secundaria" />
+      </span>
+    )}
+    <span class="barra-de-acoes__principal">
+      <slot />
+    </span>
   </div>
 </Barra>

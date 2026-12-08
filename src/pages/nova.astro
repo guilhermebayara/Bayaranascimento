@@ -15,8 +15,8 @@ import { pessoasComAcesso } from '../lib/servidor/acesso';
 import { podeEditarMemoria, podeExcluirMemoria, podeRemoverFoto } from '../lib/servidor/permissoes';
 import ZonaDePerigo from '../components/visual/ZonaDePerigo.astro';
 import Segmentado from '../components/visual/Segmentado.astro';
-import LinhaDeEstado from '../components/visual/LinhaDeEstado.astro';
 import BarraDeAcoes from '../components/formularios/BarraDeAcoes.astro';
+import { LINHA } from '../lib/linha-de-estado';
 import SemScript from '../components/formularios/SemScript.astro';
 import { familiasDe, listarAudiosDosRelatos, listarCapitulos, listarCasais, contarMemoriasPorTipo, listarFiliacoes, listarIntegrantesQueVe, listarNucleos, listarRelatos, listarTemasVisiveis, obterMemoria } from '../lib/servidor/repositorio';
 
@@ -421,9 +421,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         se edita em "Editar memória" (MEM-43), numa tela só, com "Salvar" */}
     {/* A barra de ações (MEM-50, parte 2): "Voltar", a ação da etapa e a linha de estado colada em cima, com o
         rascunho que cada "Continuar" guarda (antes, a linha morava no alto, com a frase) */}
-    <BarraDeAcoes class="acoes--etapas">
-      <LinhaDeEstado slot="estado" lugar="acoes" escondida />
-      <button type="button" class="botao botao--leve" data-etapa-voltar>Voltar</button>
+    <BarraDeAcoes voltar={memoria ? '/conta#rascunhos' : '/'} estado={memoria ? LINHA.rascunhoAberto : LINHA.semNada} tipoDoEstado={memoria ? 'guardado' : 'pendente'} etapas>
       <button type="button" class="botao" data-etapa-continuar>Continuar</button>
       <button type="submit" class="botao" data-salvar="publicada" data-so-no-fim>Publicar memória</button>
     </BarraDeAcoes>

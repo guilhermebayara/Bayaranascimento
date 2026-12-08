@@ -69,6 +69,8 @@ export function montarEtapas(form: HTMLElement, aoEntrar?: (indice: number, seca
   form.classList.add('com-etapas');
 
   const voltar = form.querySelector<HTMLButtonElement>('[data-etapa-voltar]');
+  // Na primeira etapa, "Voltar" sai da tela (o link da barra de ações); nas outras, volta uma etapa
+  const sair = form.querySelector<HTMLElement>('[data-etapa-sair]');
   const continuar = form.querySelector<HTMLButtonElement>('[data-etapa-continuar]');
   const soNoFim = [...form.querySelectorAll<HTMLElement>('[data-so-no-fim]')];
   // O botão diz sempre "Continuar", também na etapa opcional ainda vazia: quem avisa que ela pode ficar
@@ -110,6 +112,7 @@ export function montarEtapas(form: HTMLElement, aoEntrar?: (indice: number, seca
     });
     contagem.textContent = `Etapa ${atual + 1} de ${secoes.length}: ${secoes[atual].dataset.etapa}`;
     if (voltar) voltar.hidden = atual === 0;
+    if (sair && voltar) sair.hidden = atual !== 0;
     if (continuar) continuar.hidden = atual === secoes.length - 1;
     for (const el of soNoFim) el.hidden = atual !== secoes.length - 1;
     aoEntrar?.(atual, secoes[atual]);

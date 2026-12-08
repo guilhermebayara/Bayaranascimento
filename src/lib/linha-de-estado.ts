@@ -30,6 +30,11 @@ export const LINHA = {
   // A edição do capítulo e o cartão aberto de um laço na edição da pessoa (respostas 3 e 4 do conceito; MEM-23)
   capituloMudou: 'Você mudou este capítulo · falta salvar',
   lacoMudou: 'Você mudou este laço · falta salvar',
+  // A linha em repouso nas telas sem rascunho (barra igual em todo formulário, Gui, 8/12): ela está sempre à
+  // vista e diz o que o botão principal faz
+  pessoaNova: 'Nada guardado ainda · “Continuar” cadastra a pessoa e leva aos laços',
+  pergunta: '“Continuar” segue para a próxima pergunta',
+  perguntaGuarda: '“Continuar” guarda o que estiver preenchido e segue',
   // Falhas
   etapaFalhou: `Esta etapa não foi guardada. O site não respondeu agora. ${CONTINUA_AQUI}`,
   etapaSemRede: 'Sem conexão. O que você escreveu continua aqui e vai sozinho quando a internet voltar.',
@@ -42,3 +47,6 @@ export const LINHA = {
   // Sem script (4A): a página traz este recado de saída, e o script o troca pela caixa quando carrega
   semScript: 'O site ainda não terminou de carregar. Toque para tentar de novo.',
 } as const;
+
+/** O repouso das telas que gravam uma vez, sem rascunho: "Nada guardado ainda · vale quando tocar em “Salvar carta”" */
+export const nadaAinda = (rotulo: string, { mudou = false } = {}) => `${mudou ? 'Nada mudou ainda' : 'Nada guardado ainda'} · vale quando tocar em “${rotulo}”`;

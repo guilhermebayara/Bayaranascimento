@@ -78,16 +78,17 @@ describe('Nova memória: as etapas', () => {
     const editar = ler('src/pages/memorias/[id]/editar.astro');
     const barra = editar.slice(editar.indexOf('<div class="editar__barra"'), editar.indexOf('</form>'));
     // MEM-50, parte 2: a barra de ações, com o mesmo "Voltar" de todo formulário
-    expect(barra).toContain('<a class="botao botao--leve acoes__saida" href={`/memorias/${m.id}`}>Voltar</a>');
+    expect(barra).toContain('<BarraDeAcoes voltar={`/memorias/${m.id}`}');
     expect(barra).toContain('<button type="submit" class="botao" data-salvar>Salvar</button>');
     expect(barra).not.toContain('data-etapa-continuar');
     expect(barra).not.toContain('data-etapa-voltar');
     // No caminho (memória nova ou rascunho), "Voltar", "Continuar" e, só no fim, "Publicar memória"
-    const caminho = nova.slice(nova.indexOf('<BarraDeAcoes class="acoes--etapas">'), nova.indexOf('</form>'));
-    expect(caminho.indexOf('data-etapa-voltar')).toBeLessThan(caminho.indexOf('data-etapa-continuar'));
+    // "Voltar" vem do componente (BarraDeAcoes.astro), com o passo anterior nas etapas (Gui, 8/12)
+    const caminho = nova.slice(nova.indexOf('<BarraDeAcoes '), nova.indexOf('</form>'));
+    expect(caminho).toMatch(/<BarraDeAcoes [^>]*\betapas>/);
     expect(caminho.indexOf('Publicar memória')).toBeGreaterThan(caminho.indexOf('data-etapa-continuar'));
     expect(caminho).not.toContain('Salvar rascunho');
-    expect(css).toMatch(/\.pagina-de-formulario \.acoes--etapas \.acoes__saida \{\s*margin-right: auto;/);
+    expect(css).toMatch(/\.pagina-de-formulario \.barra-de-acoes__voltar \{\s*flex-shrink: 0;\s*margin-right: auto;/);
   });
 });
 
