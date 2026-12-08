@@ -192,10 +192,24 @@ describe('o que o Gui corrigiu no iPhone', () => {
     expect(css).not.toContain('.topo__nome');
     expect(topo).toMatch(/<a class="topo__marca" href="\/" aria-label="Memórias Bayara e Bracarense, página inicial">/);
   });
-  it('no computador, Início, Memórias e Família colados ao M, com o vão de um item para o outro (Gui, 6/12)', () => {
+  it('no computador, o M separado do trilho por 40 px, e o menu num trilho de papel recuado (Gui, 8/12)', () => {
+    // Correção da MEM-65: o M deixa de ser o primeiro item da fileira. O fim da marca (--e-4) e o vão
+    // próprio (--e-5) somam 40 px, sem o vão da fileira, em toda largura
     expect(css).toMatch(/@media \(min-width: 62rem\) \{[\s\S]*?\.topo__marca \{\s*min-width: 0;\s*margin-right: 0;\s*padding-inline-end: var\(--e-4\);/);
-    expect(css).toMatch(/\.topo__nav \{[^}]*margin-inline: calc\(var\(--e-1\) - var\(--topo-vao\)\) auto;/);
+    expect(css).toMatch(/\.topo__nav \{[^}]*margin-inline: calc\(var\(--e-5\) - var\(--topo-vao\)\) auto;/);
+    expect(css).toMatch(/\.topo__nav \{[^}]*padding: var\(--e-1\);[^}]*border-radius: var\(--raio-pilula\);[^}]*background: var\(--papel-recuo\);/);
     expect(css).toMatch(/\.topo__item \{[^}]*padding-inline: var\(--e-3\) var\(--e-4\);/);
+    // Os itens em tinta, com peso 500: o menu se lê pelo próprio trilho, mesmo sem nada marcado
+    expect(css).toMatch(/\.topo__item \{[^}]*color: var\(--tinta\);[^}]*font-weight: 500;/);
+    expect(css).toMatch(/\.topo__item\[aria-current\] \{\s*background: var\(--pastel\);\s*box-shadow: inset 0 0 0 2px var\(--tinta\);/);
+  });
+  it('no computador, “Procurar” no fundo do trilho, sem sombra: “Contar uma memória” é o único cheio da direita (Gui, 8/12)', () => {
+    const busca = ler('src/visual/telas/busca.css');
+    const procurar = busca.match(/@media \(min-width: 62rem\) \{\s*\.topo__procurar \{([^}]*)\}/)?.[1] ?? '';
+    expect(procurar).toContain('background: var(--papel-recuo);');
+    expect(procurar).toContain('font-weight: 500;');
+    expect(procurar).not.toContain('box-shadow');
+    expect(procurar).not.toContain('--branco');
   });
   it('“Como ver e filtrar” fica no grupo do título, com o dobro do vão antes das décadas', () => {
     // O vão de baixo é do grupo do botão, e não do botão (Gui, 4/12): ver testes/como-ver.test.ts, "O vão abaixo"
