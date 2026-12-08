@@ -2215,3 +2215,19 @@ h1.titulo-que-cabe {
   background: var(--papel-recuo);
   font-size: 2.125rem;
 }
+/* O selo do Verso, na página do sistema: a mesma pílula, com o pigmento no lugar da árvore (um ponto no vivo da
+   cor sobre o pastel dela). Etiqueta, sem toque. */
+.selo-versao--verso {
+  margin: 0;
+  width: fit-content;
+}
+.selo-versao__icone--pigmento {
+  --copa-fundo: var(--terracota-pastel);
+}
+.selo-versao__pigmento {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: var(--raio-pilula);
+  background: var(--terracota-vivo);
+  box-shadow: 0 0 0 1.5px var(--tinta);
+}

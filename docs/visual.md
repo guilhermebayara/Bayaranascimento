@@ -305,7 +305,7 @@ A regra de quem escolhe está em ["Tipos de momento"](regras/formularios.md#tipo
 
 ### A página do sistema fica
 
-`/sistema` é a referência do projeto para o Gui, em todos os ambientes, inclusive no site de verdade.
+`/sistema` é a referência do projeto para o Gui, em todos os ambientes, inclusive no site de verdade. Ela se chama **Verso**, o nome do sistema (Gui, 8/12): no alto, "O sistema visual do Memórias", o título "Verso" e, embaixo dele, o selo do Verso (`SeloDoVerso.astro`), na gramática do selo do site, com um ponto de pigmento urucum no lugar da copa, "Verso Urucum" e o número em mono. O selo do Verso não abre nada. No cartão Você, a linha da página diz "Verso, o sistema visual".
 
 - Na produção e na homologação, só os administradores abrem (para os outros, 404), com um link em "Cuidar do acervo". Nas prévias e no computador, abre para todos.
 - Mostra o sistema com conteúdo fixo da própria página, nunca com dados do acervo. Fora das prévias, onde a peça pede foto, a página usa um quadro desenhado; nas prévias pode usar o Chico e a Karol. A trava está em `temAcervoDeExemplo()` (`src/lib/servidor/ambiente.ts`), conferida em `testes/sistema.test.ts` e na guarda da produção.

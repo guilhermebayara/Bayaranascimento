@@ -412,7 +412,7 @@ export function administracao(usuario: { admin: boolean }, onde: { podeEspelhar:
     },
     { tema: 'ferramentas', rotulo: 'Transcrição automática', href: '/admin/transcricao', situacao: situacao && (situacao.transcricao === 'ligada' ? 'ligada' : 'desligada') },
     { tema: 'ferramentas', rotulo: 'Cópias menores das fotos', href: '/admin/copias-das-fotos', situacao: situacao && 'para as fotos de antes' },
-    { tema: 'ferramentas', rotulo: 'Sistema visual', href: '/sistema', situacao: situacao && 'tokens e peças' },
+    { tema: 'ferramentas', rotulo: 'Verso, o sistema visual', href: '/sistema', situacao: situacao && 'tokens e peças' },
     { rotulo: 'Baixar cópia do acervo', href: '/api/copia', baixar: true, emPartes: true },
     ...(onde.copiaParaOEspelho ? [{ rotulo: 'Baixar cópia para o espelho', href: '/api/copia-para-o-espelho', baixar: true }] : []),
     ...(onde.podeEspelhar ? [{ tema: 'ferramentas', rotulo: 'Espelho da produção', href: '/admin/espelho', situacao: situacao && 'só na homologação' }] : []),

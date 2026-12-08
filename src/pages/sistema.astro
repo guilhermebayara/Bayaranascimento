@@ -34,6 +34,7 @@ import CartaoDaNavegacao from '../components/visual/CartaoDaNavegacao.astro';
 import ItemDoCartao from '../components/visual/ItemDoCartao.astro';
 import Copa from '../components/visual/Copa.astro';
 import SeloDaVersao from '../components/visual/SeloDaVersao.astro';
+import SeloDoVerso from '../components/visual/SeloDoVerso.astro';
 import FichaDoSobre from '../components/visual/FichaDoSobre.astro';
 import { FLORES_DO_IPE, VERSAO_DO_SITE } from '../lib/versao';
 import BotaoDeSimbolo from '../components/visual/BotaoDeSimbolo.astro';
@@ -101,11 +102,12 @@ const razao = (a: string, b: string) => contraste(a, b).toFixed(1).replace('.', 
 
 ---
 
-<Visual titulo="Sistema" secao="conceito" rodape="metade">
+<Visual titulo="Verso, o sistema visual" secao="conceito" rodape="metade">
   <div class="sobre sis miolo">
     <header class="sobre__abre">
-      <p class="rotulo suave">Revisão visual do zero · fase 2, o sistema</p>
-      <h1 class="t-1">Sistema</h1>
+      <p class="rotulo suave">O sistema visual do Memórias</p>
+      <h1 class="t-1">Verso</h1>
+      <SeloDoVerso />
       <p class="sobre__texto">
         O que o conceito aprovado usa, arrumado para as outras telas usarem igual: a marca, as fontes, as cores, as medidas e as peças. As telas do conceito já
         são montadas com estas peças e continuam como foram aprovadas.
