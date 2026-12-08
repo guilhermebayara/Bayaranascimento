@@ -14,6 +14,12 @@
 
 Origem: [histórico, "Estrutura"](../historico/decisoes-ate-2026-11-17.md#estrutura); ["Princípios"](../historico/decisoes-ate-2026-11-17.md#princípios); ["Origem"](../historico/decisoes-ate-2026-11-17.md#origem).
 
+## Versão e nomes (Gui, 8/12)
+
+- A numeração é MAIOR.MENOR.CORREÇÃO, a regra comum em https://github.com/guilhermebayara/gestao (`painel-gestao.md`, "Versões"). Neste site, cada rodada para a `main` com funcionalidade nova sobe a MENOR; rodada só de conserto sobe a CORREÇÃO; só uma mudança de conceito ou do jeito de usar sobe a MAIOR.
+- **A versão atual é 1.0.0** (Gui, 8/12). O motivo, nas palavras dele: "1.0.0 agora pq já vai entrar pra uso eu mago e giovanna pra alimentar até o natal". O uso diário já começou com os três, então não cabe mais 0.x.
+- **Só a MAIOR ganha nome.** A série é de árvores brasileiras (Gui, 8/12), em ordem de entrada: a 1.0 é **Ipê**. As seguintes saem da mesma série, escolhidas pelo coordenador com o Gui quando houver uma 2.0.
+
 ## Como o site funciona
 
 - Toda página é montada para a pessoa logada, e é isso que esconde o que é restrito a um núcleo. Por isso as páginas com conteúdo restrito não podem ser estáticas.
