@@ -36,6 +36,7 @@ import ArteDaVersao from '../components/visual/ArteDaVersao.astro';
 import SeloDaVersao from '../components/visual/SeloDaVersao.astro';
 import SeloDoVerso from '../components/visual/SeloDoVerso.astro';
 import FichaDoSobre from '../components/visual/FichaDoSobre.astro';
+import CartaoSobre from '../components/navegacao/CartaoSobre.astro';
 import { FLORES_DO_IPE, VERSAO_DO_SITE, VERSO } from '../lib/versao';
 import BotaoDeSimbolo from '../components/visual/BotaoDeSimbolo.astro';
 import Recado from '../components/visual/Recado.astro';
@@ -817,7 +818,9 @@ const razao = (a: string, b: string) => contraste(a, b).toFixed(1).replace('.', 
       </div>
     </section>
     </div>
+
   </div>
+  <CartaoSobre de="verso" />
 </Visual>
 
 <script>

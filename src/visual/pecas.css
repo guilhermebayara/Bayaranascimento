@@ -2117,9 +2117,11 @@ h1.titulo-que-cabe {
   display: flex;
   justify-content: flex-end;
 }
-.cartao-nav--sobre .cartao-nav__fechar {
-  min-height: calc(var(--toque) * var(--sobre));
-  padding-inline: calc(var(--e-3) * var(--sobre));
+/* O "Fechar" não cresce com o cartão na TV: fica do tamanho do dos outros cartões (Gui, 8/12) */
+/* Embaixo da frase, o link para o que mudou em cada versão: um grupo à parte, com o vão do fio em dobro */
+.cartao-sobre__mudou {
+  margin: calc(2.5rem * var(--sobre)) 0 0;
+  text-align: center;
   font-size: calc(var(--t-pequeno) * var(--sobre));
 }
 .ficha-sobre {
