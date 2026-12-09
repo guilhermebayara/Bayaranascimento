@@ -104,7 +104,7 @@ export function ligarQuemEstava(raiz: HTMLElement, cadastrar?: (nome: string) =>
     if (achados.length === 0) {
       const vazio = document.createElement('p');
       vazio.className = 'dica';
-      vazio.textContent = 'Ninguém com esse nome no acervo.';
+      vazio.textContent = 'Ninguém com esse nome para marcar.';
       itens.unshift(vazio);
     }
     resultados.replaceChildren(...itens);

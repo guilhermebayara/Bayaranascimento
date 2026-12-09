@@ -677,6 +677,22 @@ export async function listarIntegrantesQueVe(usuario: Usuario): Promise<Integran
 }
 
 /**
+ * Quem a pessoa pode marcar em "Quem estava?" (nova memória e "Editar memória") e em "De quem é" (capítulo). Segue
+ * a busca (docs/regras/integrantes.md, "Como Fulano aparece para você"; QA do Codex, A2, 9/12): o ex que ela
+ * deixou discreto ou fora não aparece para marcar. Quem já estava marcado continua na memória, porque a API
+ * mantém essa marca numa edição (`exesForaDoSeletor`).
+ */
+export async function listarIntegrantesParaMarcar(usuario: Usuario): Promise<Integrante[]> {
+  const [integrantes, fora] = await Promise.all([listarIntegrantesQueVe(usuario), exesForaDoSeletor(usuario)]);
+  return fora.size === 0 ? integrantes : integrantes.filter((i) => !fora.has(i.id));
+}
+
+/** Os exes que a pessoa deixou discreto ou fora, que o seletor de "Quem estava?" não oferece. */
+export async function exesForaDoSeletor(usuario: Usuario): Promise<Set<string>> {
+  return new Set((await comoOsExesAparecem(usuario)).keys());
+}
+
+/**
  * O retrato desta chave pode ser entregue? Só o retrato atual de alguém que a pessoa logada vê. O
  * retrato trocado ou tirado não é entregue a ninguém: o arquivo fica no bucket, e a chave, nas versões.
  */

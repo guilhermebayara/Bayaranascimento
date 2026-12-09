@@ -27,6 +27,7 @@ import {
   listarCapitulos,
   idsDeMemorias,
   codigosOcupadosDePessoas,
+  exesForaDoSeletor,
   listarIntegrantesQueVe,
   listarNucleos,
   obterFotos,
@@ -335,8 +336,10 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
     if (!id) return erro(400, 'Uma das pessoas marcadas não existe no acervo.');
     if (!integrantes.includes(id)) integrantes.push(id);
   }
-  // Numa edição, quem já estava marcado e a pessoa não vê continua: o formulário nem mostrou essa marca
-  for (const id of anterior?.integrantes ?? []) if (!marcaveis.has(id) && !integrantes.includes(id)) integrantes.push(id);
+  // Numa edição, quem já estava marcado e a pessoa não vê continua: o formulário nem mostrou essa marca. Vale
+  // também para o ex que ela deixou discreto ou fora, que o seletor não oferece (QA do Codex, A2, 9/12)
+  const foraDoSeletor = anterior?.integrantes.length ? await exesForaDoSeletor(usuario) : new Set<string>();
+  for (const id of anterior?.integrantes ?? []) if ((!marcaveis.has(id) || foraDoSeletor.has(id)) && !integrantes.includes(id)) integrantes.push(id);
 
   // Fotos: entram as que a pessoa acabou de enviar e as que já eram desta memória. Sem a lista, ficam as que
   // a memória tem agora, lidas nesta tentativa (anterior é lido de novo a cada vez)

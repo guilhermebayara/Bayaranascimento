@@ -266,7 +266,7 @@ describe('C1: quem só existe num laço privado de outra pessoa some em todo lug
     expect(fonte('src/pages/pessoas/[id]/index.astro')).toMatch(/if \(!p\) return new Response\([^)]*status: 404/);
   });
   it('numa edição, a marca que a pessoa não vê continua', () => {
-    expect(fonte('src/pages/api/memorias.ts')).toContain('for (const id of anterior?.integrantes ?? []) if (!marcaveis.has(id)');
+    expect(fonte('src/pages/api/memorias.ts')).toContain('for (const id of anterior?.integrantes ?? []) if ((!marcaveis.has(id) || foraDoSeletor.has(id))');
     expect(fonte('src/pages/api/capitulos.ts')).toContain('(atual?.pessoas ?? []).filter((p) => !marcaveis.has(p)');
   });
   it('a memória e o histórico não mostram o nome', () => {

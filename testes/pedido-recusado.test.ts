@@ -1302,6 +1302,20 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(impressao()).toBe(antes);
   });
 
+  it('/api/memorias: com o ex discreto marcado, que o formulário não mostra, o pedido recusado não mexe em nada (QA do Codex, A2, 9/12)', async () => {
+    const sql = (texto: string, ...v: (string | number)[]) => banco.sqlite.prepare(texto).run(...v);
+    sql(`INSERT INTO integrantes (id, nome, criado_por) VALUES ('t-pr-ex', 'Ex Recusado', 'elizete')`);
+    const casal = Number(sql(`INSERT INTO casais (a_id, b_id, visibilidade, criado_por) VALUES ('elizete', 't-pr-ex', 'todos', 'elizete')`).lastInsertRowid);
+    sql(`INSERT INTO casal_fases (casal_id, tipo, ordem) VALUES (?, 'namoro', 0), (?, 'separacao', 1)`, casal, casal);
+    sql(`INSERT INTO ex_para_mim (dono_id, pessoa_id, modo) VALUES ('elizete', 't-pr-ex', 'discreto')`);
+    sql(`INSERT OR IGNORE INTO memoria_integrantes (memoria_id, integrante_id) VALUES ('recusas', 'elizete'), ('recusas', 't-pr-ex')`);
+    const antes = impressao();
+    const ficha = { id: 'recusas', titulo: 'Pedidos recusados', ano: 1991, tipo, pessoas: ['elizete'] };
+    expect((await salvar(elizete, { ...ficha, visibilidade: 'nucleos', nucleos: ['bayara-nascimento'] })).status).toBe(403);
+    expect((await salvar(elizete, { ...ficha, pessoas: ['elizete', 'nao-existe'] })).status).toBe(400);
+    expect(impressao()).toBe(antes);
+  });
+
   it('/api/memorias (MEM-41): restringir a uma família de que quem criou não é membro é recusado sem mudar nada, também na escolha do rascunho e sem a lista', async () => {
     // Uma memória aberta a todos com a etiqueta das três famílias (a Elizete é só da Bayara Nascimento)
     const aberta = await salvar(elizete, { titulo: 'MEM-41 recusada', ano: 2020, tipo, situacao: 'publicada', pessoas: ['elizete', 'lucas-magno'], envio: 'MEM-41 recusada' });

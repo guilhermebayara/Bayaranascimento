@@ -22,6 +22,11 @@ export interface PreenchidoDaMemoria {
   aproximada?: boolean;
   lugar: string;
   pessoas: string[];
+  /**
+   * Quantas pessoas já marcadas o formulário não mostra (quem a pessoa não vê, o ex que ela deixou discreto ou fora):
+   * a marca continua na memória, então "quem estava" não ficou sem ninguém (revisão do PR 292, ponto 4)
+   */
+  pessoasEscondidas?: number;
   /** quantas fotos */
   fotos: number;
   /** se há relato escrito ou gravado */
@@ -91,7 +96,7 @@ export function fraseDaMemoria(p: PreenchidoDaMemoria, etapaDe: Partial<Record<P
 export function oQueFicouSem(p: PreenchidoDaMemoria, etapaDe: Partial<Record<ParteDaFrase, number>>): { parte: ParteDaFrase; texto: string }[] {
   const faltas: [ParteDaFrase, boolean, string][] = [
     ['lugar', !p.lugar.trim(), 'lugar'],
-    ['pessoas', p.pessoas.length === 0, 'quem estava'],
+    ['pessoas', p.pessoas.length === 0 && !p.pessoasEscondidas, 'quem estava'],
     ['fotos', p.fotos === 0, 'fotos'],
     ['relato', !p.relato, 'relato'],
     ['capitulo', p.capitulos.length === 0, 'capítulo'],
