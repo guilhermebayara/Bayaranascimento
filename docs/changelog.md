@@ -4,6 +4,14 @@ O que mudou em cada versão, do mais novo para o mais antigo. Duas séries, cada
 
 ## Site
 
+### 1.0.2 Ipê (9/12/2026)
+
+- O Sobre ganha embaixo o link “Ver o que mudou em cada versão”, e o botão “Fechar” dele fica do tamanho dos outros na TV.
+- A página do Sobre tem duas abas, Memórias e Verso, cada uma com o que mudou na sua série.
+- Todo formulário tem a mesma barra embaixo: “Voltar” à esquerda e o botão principal à direita, sempre no mesmo lugar, e em cima dela uma linha que diz em que pé está o que você fez.
+- Excluir uma memória, um capítulo ou uma pessoa também usa essa barra, com “Voltar” no lugar de “Cancelar”.
+- Passo que leva a outro passo diz “Continuar”; o último diz o que acontece, como “Publicar memória” ou “Salvar”.
+
 ### 1.0.1 Ipê (8/12/2026)
 
 - O selo do rodapé, o Sobre e o cartão do seu retrato trazem a arte do ipê inteiro, no lugar do ícone antigo, sem o círculo atrás.
@@ -16,6 +24,10 @@ O uso diário começou: o Gui, a Giovanna e o Magno alimentam o acervo até o Na
 - No cartão do seu retrato, a última linha também abre o Sobre.
 
 ## Verso, o sistema visual
+
+### 1.1.1 Urucum (9/12/2026)
+
+A barra de ações dos formulários fica igual em toda tela: “Voltar” à esquerda, a ação principal cheia à direita e, quando há, uma secundária em contorno ao lado dela, sem troca de peso. A linha de estado fica sempre à vista. O selo do Verso abre o Sobre do Verso, no mesmo cartão do Sobre do site.
 
 ### 1.1.0 Urucum (8/12/2026)
 
