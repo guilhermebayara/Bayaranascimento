@@ -6,7 +6,7 @@ import Vazio from '../../../components/visual/Vazio.astro';
 import { formatarData, formatarMomento } from '../../../lib/datas';
 import { linhasDasFotosMovidas, outrasMemorias, type FotoMovida } from '../../../lib/fotos-movidas';
 import { alcanceDaCorrecao, podeRestaurarFoto, podeVerVersao } from '../../../lib/servidor/permissoes';
-import { listarFotosRemovidas, listarIntegrantes, listarRelatos, listarVersoes, obterMemoria, pessoasQueONaoVe, type Memoria, type Relato, nomesDasPessoasExcluidas } from '../../../lib/servidor/repositorio';
+import { listarFotosRemovidas, listarIntegrantes, listarRelatos, listarVersoes, obterMemoria, pessoasQueONaoVe, titulosDasMemorias, type Memoria, type Relato, nomesDasPessoasExcluidas } from '../../../lib/servidor/repositorio';
 import { tipoDaMemoria } from '../../../lib/tipos';
 
 const { usuario, tipos } = Astro.locals;
@@ -53,11 +53,9 @@ const soAsMinhas = minhasFotos.every((f) => f.enviadaPor === usuario.pessoa);
 // As fotos que mudaram de memória (F3.1 do QA do Codex, 9/12): todos que veem o histórico veem a linha, e a outra
 // memória só aparece pelo título para quem a vê hoje (src/lib/fotos-movidas.ts)
 const versoesDasMovidas = await listarVersoes<FotoMovida>('foto-movida', memoria.id);
-const visiveis = new Map<string, string>();
-for (const id of outrasMemorias(memoria.id, versoesDasMovidas)) {
-  const outra = await obterMemoria(usuario, id);
-  if (outra) visiveis.set(outra.id, outra.titulo);
-}
+// Uma leitura só, com a regra de quem vê (fora da lixeira): a memória que foi para a lixeira no meio não passa
+// (revisão do Codex no PR 291, ponto 1)
+const visiveis = await titulosDasMemorias(usuario, outrasMemorias(memoria.id, versoesDasMovidas));
 const movidas = linhasDasFotosMovidas(memoria.id, versoesDasMovidas, visiveis, usuario.pessoa, nome);
 const vazio = linhas.length === 0 && relatos.every((r) => r.versoes.length === 0) && minhasFotos.length === 0 && movidas.length === 0;
 // Aprovado pelo Gui em 17/11/2026 (pergunta 8 do PR do grupo "formularios"): a linha pequena acima do título e os textos novos da abertura

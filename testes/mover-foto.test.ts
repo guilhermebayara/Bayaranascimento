@@ -90,11 +90,11 @@ describe('o histórico das duas memórias (F3.1 do QA do Codex, 9/12)', async ()
   it('a página busca o título só das memórias que a pessoa vê, e a linha conta como alteração', () => {
     const pagina = ler('src/pages/memorias/[id]/historico.astro');
     expect(pagina).toContain("listarVersoes<FotoMovida>('foto-movida', memoria.id)");
-    expect(pagina).toContain('const outra = await obterMemoria(usuario, id);');
+    expect(pagina).toContain('const visiveis = await titulosDasMemorias(usuario, outrasMemorias(memoria.id, versoesDasMovidas));');
     expect(pagina).toContain('&& movidas.length === 0;');
     // O lote grava a linha nas duas memórias, e apagar de vez leva as linhas da memória apagada
     const repositorio = ler('src/lib/servidor/repositorio.ts');
-    expect(repositorio).toContain("SELECT 'foto-movida', m.id, json_object('foto', ?1, 'de', ?3, 'para', ?2), ?6 FROM memorias m");
+    expect(repositorio).toContain("SELECT 'foto-movida', m.id, json_object('foto', ?1, 'de', ?3, 'para', ?2, 'pedido', ?7), ?6 FROM memorias m\n         WHERE m.id IN (?3, ?2) AND ${vaiMover}");
     expect(repositorio).toContain("tipo IN ('memoria', 'foto-movida') AND item_id = ?1");
   });
 });
