@@ -17,7 +17,8 @@ const { readFileSync } = (await import(/* @vite-ignore */ fs)) as { readFileSync
 const env = vi.hoisted(() => ({ AMBIENTE: 'previa' as string, DB: undefined as unknown, FOTOS: undefined as unknown }));
 vi.mock('cloudflare:workers', () => ({ env }));
 vi.mock('astro:middleware', () => ({ defineMiddleware: <T>(f: T) => f }));
-env.FOTOS = { list: async () => ({ objects: [], truncated: false }), delete: async () => undefined, put: async () => undefined, get: async () => null, head: async () => null };
+const bucketFalso = { list: async () => ({ objects: [], truncated: false }), delete: async () => undefined, put: vi.fn(async () => undefined), get: async () => null, head: async () => null };
+env.FOTOS = bucketFalso;
 
 describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () => {
   const { criarD1 } = await import('./apoio/d1');
@@ -2101,5 +2102,189 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     };
     expect(await destino('/?hoje=2026-12-24')).toBe('/?hoje=2026-12-24');
     for (const fora of ['https://exemplo.com/?hoje=2026-12-24', '//exemplo.com', '/admin', '/?hoje=amanha']) expect(await destino(fora)).toBe('/');
+  });
+
+  describe('/api/ajustes', async () => {
+    const rota = await import('../src/pages/api/ajustes');
+    it('quem não administra não muda os centros nem a transcrição', async () => {
+      const antes = impressao();
+      for (const acao of ['centros-padrao', 'transcricao-desligar']) {
+        expect((await formulario(rota, '/api/ajustes', elizete, { acao })).erro).not.toBeNull();
+        expect(impressao()).toBe(antes);
+      }
+    });
+    it('ação desconhecida e centro inexistente são recusados', async () => {
+      const gui = usuarioDe('gui');
+      const antes = impressao();
+      expect((await formulario(rota, '/api/ajustes', gui, { acao: 'desconhecida' })).erro).toBe('Ação desconhecida.');
+      expect(impressao()).toBe(antes);
+      expect((await formulario(rota, '/api/ajustes', gui, { acao: 'centros', centro: 'pessoa-inexistente' })).erro).toBe('Escolha pelo menos uma pessoa com pais, filhos ou casal no acervo.');
+      expect(impressao()).toBe(antes);
+    });
+  });
+
+  describe('/api/apelidos', async () => {
+    const rota = await import('../src/pages/api/apelidos');
+    it('quem não vê recebe a mesma resposta de quem não existe', async () => {
+      banco.sqlite.prepare("INSERT INTO integrantes (id, nome, tipo, tratamento) VALUES ('zz-apelido-privado', 'Pessoa privada', 'pessoa', 'ela')").run();
+      banco.sqlite.prepare("INSERT INTO lacos_coracao (dono_id, pessoa_id, nome, papel, proximidade, privado) VALUES ('gui', 'zz-apelido-privado', 'Pessoa privada', 'primo', 1, 1)").run();
+      const antes = impressao();
+      const escondida = await formulario(rota, '/api/apelidos', elizete, { pessoa: 'zz-apelido-privado', apelido: 'Segredo' });
+      const ausente = await formulario(rota, '/api/apelidos', elizete, { pessoa: 'pessoa-inexistente', apelido: 'Segredo' });
+      expect(escondida).toEqual(ausente);
+      expect(escondida.erro).toBe('Pessoa não encontrada.');
+      expect(impressao()).toBe(antes);
+    });
+    it('apelido longo e apelido de si mesmo são recusados', async () => {
+      const antes = impressao();
+      expect((await formulario(rota, '/api/apelidos', elizete, { pessoa: 'gui', apelido: 'x'.repeat(41) })).erro).toBe('O apelido tem no máximo 40 letras.');
+      expect(impressao()).toBe(antes);
+      expect((await formulario(rota, '/api/apelidos', elizete, { pessoa: 'elizete', apelido: 'Outra' })).erro).toBe('Pessoa não encontrada.');
+      expect(impressao()).toBe(antes);
+    });
+    it('o pedido não escolhe o dono do apelido', async () => {
+      const antes = impressao();
+      const r = await formulario(rota, '/api/apelidos', elizete, { pessoa: 'pessoa-inexistente', dono: 'gui', apelido: 'De outro dono' });
+      expect(r.erro).toBe('Pessoa não encontrada.');
+      expect(impressao()).toBe(antes);
+    });
+  });
+
+  describe('/api/circulo', async () => {
+    const rota = await import('../src/pages/api/circulo');
+    const json = async (corpo: Record<string, unknown>) => {
+      const request = new Request('http://localhost/api/circulo', { method: 'POST', headers: { Origin: 'http://localhost', 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+      const resposta = await rota.POST({ request, locals: { usuario: elizete } } as never);
+      return { status: resposta.status, erro: (await resposta.json() as { erro?: string }).erro };
+    };
+    it('a pessoa fora do círculo é recusada por JSON e por formulário', async () => {
+      const antes = impressao();
+      expect(await json({ pessoa: 'pessoa-inexistente', valor: 50 })).toEqual({ status: 404, erro: 'Essa pessoa não está no seu círculo.' });
+      expect(impressao()).toBe(antes);
+      expect((await formulario(rota, '/api/circulo', elizete, { pessoa: 'pessoa-inexistente', posicao: '50', posicaoAntes: '51' })).erro).toBe('Essa pessoa não está no seu círculo.');
+      expect(impressao()).toBe(antes);
+    });
+    it('valor e ângulo fora da faixa ou sem número são recusados', async () => {
+      const { montarCirculo } = await import('../src/lib/servidor/circulo');
+      const pessoa = (await montarCirculo(elizete))!.dentro[0]!.id;
+      const antes = impressao();
+      for (const valor of [-1, 101, 'sem número']) {
+        expect(await json({ pessoa, valor })).toEqual({ status: 400, erro: 'A proximidade vai de 0 a 100.' });
+        expect(impressao()).toBe(antes);
+      }
+      for (const angulo of [-181, 361, 'sem número']) {
+        expect(await json({ pessoa, valor: 50, angulo })).toEqual({ status: 400, erro: 'Lugar desconhecido.' });
+        expect(impressao()).toBe(antes);
+      }
+      expect((await formulario(rota, '/api/circulo', elizete, { pessoa, posicao: 'sem número', posicaoAntes: '50' })).erro).not.toBeNull();
+      expect(impressao()).toBe(antes);
+    });
+  });
+
+  describe('/api/fotos-de-exemplo', async () => {
+    const rota = await import('../src/pages/api/fotos-de-exemplo');
+    const enviar = async () => {
+      const dados = new FormData();
+      dados.set('foto', new File(['arquivo diferente'], 'chico-1.jpg', { type: 'image/jpeg' }));
+      return rota.POST({ request: new Request('http://localhost/api/fotos-de-exemplo', { method: 'POST', body: dados }) } as never);
+    };
+    it.each(['producao', 'homologa'])('%s recusa sem escrever no bucket', async (ambiente) => {
+      const anterior = env.AMBIENTE;
+      env.AMBIENTE = ambiente;
+      vi.stubEnv('DEV', false);
+      const doAmbiente = env as typeof env & { DB_HOMOLOGA?: unknown; FOTOS_HOMOLOGA?: unknown };
+      if (ambiente === 'homologa') { doAmbiente.DB_HOMOLOGA = banco; doAmbiente.FOTOS_HOMOLOGA = bucketFalso; }
+      bucketFalso.put.mockClear();
+      const antes = impressao();
+      try {
+        const { noPedido } = await import('../src/lib/servidor/ambiente');
+        const resposta = await noPedido(new Request(ambiente === 'homologa' ? 'https://homologa.memorias.bayara.com.br/api/fotos-de-exemplo' : 'http://localhost/api/fotos-de-exemplo'), enviar);
+        expect(resposta.status).toBe(404);
+        expect(bucketFalso.put).not.toHaveBeenCalled();
+        expect(impressao()).toBe(antes);
+      } finally { env.AMBIENTE = anterior; doAmbiente.DB_HOMOLOGA = undefined; doAmbiente.FOTOS_HOMOLOGA = undefined; vi.unstubAllEnvs(); }
+    });
+    it('SHA-256 diferente do exemplo recusa sem escrever no bucket', async () => {
+      bucketFalso.put.mockClear();
+      const antes = impressao();
+      const resposta = await enviar();
+      expect(resposta.status).toBe(400);
+      expect((await resposta.json() as { erro: string }).erro).toContain('não é o arquivo de exemplos/fotos/');
+      expect(bucketFalso.put).not.toHaveBeenCalled();
+      expect(impressao()).toBe(antes);
+    });
+  });
+
+  describe('/api/nucleos', async () => {
+    const rota = await import('../src/pages/api/nucleos');
+    it('quem não administra é recusado', async () => {
+      const antes = impressao();
+      expect((await formulario(rota, '/api/nucleos', elizete, { 'sobrenomes-bayara-nascimento': 'Novo' })).erro).toBe('Só os administradores cuidam das famílias.');
+      expect(impressao()).toBe(antes);
+    });
+    it('um sobrenome inválido no meio recusa o conjunto inteiro', async () => {
+      const familias = banco.sqlite.prepare('SELECT id FROM nucleos ORDER BY id LIMIT 3').all() as { id: string }[];
+      expect(familias.length).toBeGreaterThanOrEqual(2);
+      const campos = Object.fromEntries(familias.map((f, i) => [`sobrenomes-${f.id}`, i === 1 ? '123' : 'Sobrenome Novo']));
+      const antes = impressao();
+      expect((await formulario(rota, '/api/nucleos', usuarioDe('gui'), campos)).erro).toContain('não parece um sobrenome');
+      expect(impressao()).toBe(antes);
+    });
+  });
+
+  describe('/api/pessoas-excluidas', async () => {
+    const rota = await import('../src/pages/api/pessoas-excluidas');
+    it('excluir, restaurar, pedir e recusar por quem não pode deixam o banco igual', async () => {
+      const antes = impressao();
+      for (const campos of [
+        { acao: 'excluir', pessoa: 'vo-bela' },
+        { acao: 'restaurar', pessoa: 'vo-bela' },
+        { acao: 'pedir', pessoa: 'gui' },
+        { acao: 'recusar', pedido: '999999' },
+      ]) {
+        expect((await formulario(rota, '/api/pessoas-excluidas', elizete, campos)).erro).not.toBeNull();
+        expect(impressao()).toBe(antes);
+      }
+    });
+    it('pessoa não vista e pessoa fora da lixeira recebem a recusa', async () => {
+      const antes = impressao();
+      const gui = usuarioDe('gui');
+      expect((await formulario(rota, '/api/pessoas-excluidas', elizete, { acao: 'pedir', pessoa: 'zz-apelido-privado' })).erro).toBe('Pessoa não encontrada.');
+      expect(impressao()).toBe(antes);
+      expect((await formulario(rota, '/api/pessoas-excluidas', gui, { acao: 'restaurar', pessoa: 'vo-bela' })).erro).toBe('Pessoa não encontrada na lixeira.');
+      expect(impressao()).toBe(antes);
+    });
+  });
+
+  describe('/api/transcricao', async () => {
+    const rota = await import('../src/pages/api/transcricao');
+    const enviar = async (audio: number) => rota.POST({
+      request: new Request('http://localhost/api/transcricao', { method: 'POST', headers: { Origin: 'http://localhost', 'Content-Type': 'application/json' }, body: JSON.stringify({ audio }) }),
+      locals: { usuario: elizete },
+    } as never);
+    it('desligada responde 404 sem gravar', async () => {
+      const antes = impressao();
+      expect((await enviar(123456)).status).toBe(404);
+      expect(impressao()).toBe(antes);
+    });
+    it('ligada no teste, recusa áudio que a pessoa não enviou nem registrou', async () => {
+      const anterior = (env as typeof env & { AI?: unknown }).AI;
+      (env as typeof env & { AI?: unknown }).AI = { run: vi.fn() };
+      const { salvarAjuste, registrarAudio } = await import('../src/lib/servidor/repositorio');
+      const { AJUSTE_DA_TRANSCRICAO } = await import('../src/lib/transcricao');
+      const gui = usuarioDe('gui');
+      const audio = await registrarAudio({ chave: 'teste/audio-alheio.m4a', tipo: 'audio/mp4', tamanho: 10, duracao: 2, memoriaId: null }, gui);
+      await salvarAjuste(AJUSTE_DA_TRANSCRICAO, true, gui);
+      const antes = impressao();
+      try {
+        const resposta = await enviar(audio);
+        expect(resposta.status).toBe(404);
+        expect(await resposta.json()).toEqual({ erro: 'Áudio não encontrado.' });
+        expect(impressao()).toBe(antes);
+      } finally {
+        await salvarAjuste(AJUSTE_DA_TRANSCRICAO, false, gui);
+        (env as typeof env & { AI?: unknown }).AI = anterior;
+      }
+    });
   });
 });
