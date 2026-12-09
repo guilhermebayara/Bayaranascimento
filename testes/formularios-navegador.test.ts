@@ -413,4 +413,57 @@ describe.skipIf(!B)('formulários no navegador (MEM-21)', () => {
     await Promise.all([pais.waitForURL(/passo=casal/), pais.click('form.guia__form a[data-seguir]')]);
     expect(pedidos).toBe(0);
   }, 60_000);
+
+  it('QA do Codex, 9/12: em 390 px, a lista de sugestões dos centros nunca cobre “Salvar os centros”', async () => {
+    const gui = await como('gui');
+    const p = await gui.abrir('/admin/arvore');
+    await p.waitForLoadState('networkidle');
+    const campos = p.locator('[data-centros] .busca__campo');
+    for (let i = 0; i < (await campos.count()); i++) {
+      // Sem rolar antes: o campo fica onde a página abre, o mais perto possível da barra
+      await campos.nth(i).focus();
+      await p.waitForTimeout(400);
+      const medida = await p.evaluate(() => {
+        const lista = document.activeElement!.parentElement!.querySelector('.busca__lista')!;
+        const barra = document.querySelector('.barra-de-acoes')!.getBoundingClientRect();
+        const botao = document.querySelector('.barra-de-acoes button[type=submit]')!;
+        const caixa = botao.getBoundingClientRect();
+        return { aberta: !(lista as HTMLElement).hidden, fimDaLista: lista.getBoundingClientRect().bottom, inicioDaLista: lista.getBoundingClientRect().top, barra: barra.top, noBotao: document.elementFromPoint(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2) === botao };
+      });
+      expect(medida.aberta).toBe(true);
+      expect(medida.inicioDaLista).toBeGreaterThanOrEqual(0);
+      expect(medida.fimDaLista).toBeLessThanOrEqual(medida.barra);
+      expect(medida.noBotao).toBe(true);
+      await p.keyboard.press('Escape');
+      await p.locator('h1').click();
+      await p.evaluate(() => scrollTo(0, 0));
+    }
+  }, 60_000);
+
+  it('QA do Codex, 9/12 (7.1): o texto da carta tocado na parte de cima sai de trás da barra', async () => {
+    const gui = await como('gui');
+    const p = await gui.abrir('/admin/carta');
+    await p.waitForLoadState('networkidle');
+    const texto = p.locator('textarea[name="texto"]');
+    const antes = (await texto.boundingBox())!;
+    const barra = await p.evaluate(() => document.querySelector('.barra-de-acoes')!.getBoundingClientRect().top);
+    // O caso do relatório: o campo começa acima da barra e termina atrás dela
+    expect(antes.y).toBeLessThan(barra);
+    expect(antes.y + antes.height).toBeGreaterThan(barra);
+    await p.touchscreen.tap(antes.x + 40, antes.y + 10);
+    await p.waitForTimeout(800);
+    const depois = (await texto.boundingBox())!;
+    expect(await p.evaluate(() => (document.activeElement as HTMLTextAreaElement).name)).toBe('texto');
+    expect(depois.y + depois.height).toBeLessThanOrEqual(barra);
+  }, 60_000);
+
+  it('QA do Codex, 9/12 (7.2): depois de salvar, a linha presa embaixo diz que salvou', async () => {
+    const gui = await como('gui');
+    const p = await gui.abrir('/admin/familias');
+    await p.waitForLoadState('networkidle');
+    await Promise.all([p.waitForURL(/\/admin\/familias/), p.waitForEvent('load'), p.locator('.barra-de-acoes button[type=submit]').last().click()]);
+    const linha = p.locator('.barra-de-acoes [data-linha-de-estado]');
+    expect(await linha.getAttribute('data-estado')).toBe('guardado');
+    expect(await linha.locator('[data-estado-texto]').textContent()).toContain('atualizados');
+  }, 60_000);
 });
