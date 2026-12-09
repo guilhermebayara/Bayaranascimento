@@ -112,6 +112,28 @@ describe.skipIf(!(await temSqlite()))('“Quem estava?” sem o ex discreto ou f
     expect(daGiovanna.dados.nomes['t-qe-rui']).toBe('Rui Quemestava');
   });
 
+  it('o rascunho com o ex já marcado: o id não vai às famílias da página, e o resumo não diz que ficou sem quem estava (revisão do PR 292, pontos 1 e 4)', async () => {
+    const r = await pedir(gui, { titulo: 'Rascunho só com o Rui', ano: 2016, tipo: 'causo', situacao: 'rascunho', pessoas: ['t-qe-rui'] });
+    expect(r.status).toBe(201);
+    const html = await renderizar('src/pages/nova.astro', gui, `/nova?id=${r.corpo.id as string}`);
+    // Fora do seletor, o nome pode aparecer onde a regra deixa (como em “Quem está contando”, para quem não acessa)
+    const { bloco } = doSeletor(html);
+    expect(bloco).not.toContain('t-qe-rui');
+    expect(bloco).not.toContain('Rui Quemestava');
+    const familias = JSON.parse(html.match(/data-familias-pessoas[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? '{}') as Record<string, string[]>;
+    expect(Object.keys(familias).length).toBeGreaterThan(0);
+    expect(Object.keys(familias)).not.toContain('t-qe-rui');
+    expect(html).toMatch(/data-pessoas-escondidas="1"/);
+    const { oQueFicouSem } = await import('../src/lib/frase-da-memoria');
+    const vazio = { titulo: 'x', lugar: '', pessoas: [], fotos: 0, relato: false, capitulos: [], soFamilias: null };
+    expect(oQueFicouSem({ ...vazio, pessoasEscondidas: 1 }, { pessoas: 2 }).map((f) => f.parte)).not.toContain('pessoas');
+    expect(oQueFicouSem(vazio, { pessoas: 2 }).map((f) => f.parte)).toContain('pessoas');
+    // E a busca que não acha ninguém diz o que é verdade para todos: ninguém para marcar, sem afirmar que não está no acervo
+    const cliente = await import('node:fs').then((fs) => fs.readFileSync('src/lib/cliente/quem-estava.ts', 'utf8'));
+    expect(cliente).toContain("'Ninguém com esse nome para marcar.'");
+    expect(cliente).not.toContain('no acervo.');
+  });
+
   it('“?com=” não marca o ex de quem escolheu', async () => {
     const { bloco } = doSeletor(await renderizar('src/pages/nova.astro', gui, '/nova?com=t-qe-rui'));
     expect(bloco).not.toContain('t-qe-rui');
