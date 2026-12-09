@@ -129,7 +129,29 @@ export function buscaDePessoa(lista: HTMLSelectElement, opcoes: { nomeNovo?: HTM
     }
     sugestoes.hidden = false;
     campo.setAttribute('aria-expanded', 'true');
+    caber();
     marcarAtiva(-1);
+  };
+
+  // A lista nunca fica atrás da barra presa embaixo (QA do Codex, 9/12: em 390 px, a lista do último centro da
+  // árvore cobria "Salvar os centros", e o toque no botão escolhia uma pessoa que ninguém pediu). Ela abre para
+  // baixo até o alto da barra ou o fim da janela; se ali não cabem três nomes e em cima cabe mais, abre para cima.
+  // A altura que cabe vai em --busca-cabe, que o CSS usa no limite da lista.
+  const caber = () => {
+    const janela = window.visualViewport ? window.visualViewport.offsetTop + window.visualViewport.height : window.innerHeight;
+    let fundo = Math.min(window.innerHeight, janela);
+    for (const barra of document.querySelectorAll<HTMLElement>('.barra--flutuante')) {
+      const caixa = barra.getBoundingClientRect();
+      if (caixa.height > 0 && caixa.top < fundo) fundo = caixa.top;
+    }
+    const campoCaixa = campo.getBoundingClientRect();
+    const folga = 8;
+    const embaixo = fundo - campoCaixa.bottom - folga * 2;
+    const emCima = campoCaixa.top - folga * 2;
+    const tresNomes = 3 * 48;
+    const acima = embaixo < tresNomes && emCima > embaixo;
+    sugestoes.classList.toggle('busca__lista--acima', acima);
+    sugestoes.style.setProperty('--busca-cabe', `${Math.max(0, Math.floor(acima ? emCima : embaixo))}px`);
   };
 
   const avisar = () => lista.dispatchEvent(new Event('change', { bubbles: true }));
@@ -175,6 +197,13 @@ export function buscaDePessoa(lista: HTMLSelectElement, opcoes: { nomeNovo?: HTM
     resolver();
     fechar();
   });
+  // O teclado do celular abre e a página rola depois do foco: a lista acompanha enquanto está aberta
+  const recaber = () => {
+    if (!sugestoes.hidden) caber();
+  };
+  window.addEventListener('scroll', recaber, { passive: true });
+  window.addEventListener('resize', recaber);
+  window.visualViewport?.addEventListener('resize', recaber);
   // O "change" do campo não é da página: quem escuta é a lista
   campo.addEventListener('change', (e) => e.stopPropagation());
   campo.addEventListener('keydown', (e) => {
