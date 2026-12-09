@@ -44,10 +44,11 @@ const primeiraQueFalta = apelidos.faltam[0] ?? 'familia';
       <span>Nome</span>
       <input type="text" name="nome" required maxlength="80" autocomplete="off" value={i?.nome ?? ''} placeholder="Ex.: Maria Bayara" />
     </label>
-    {/* Logo abaixo do nome: o aviso aparece onde a pessoa está digitando */}
+    {/* Logo abaixo do nome: o aviso aparece onde a pessoa está digitando. Com script, só quando o nome se parece
+        com alguém do acervo; ele nasce escondido para nada saltar quando o script carrega (QA do Codex, 9/12) */}
     {
       !i && (
-        <div class="recado" data-nome-repetido>
+        <div class="recado" data-nome-repetido data-so-sem-script hidden>
           <p data-nome-repetido-texto>Se já existir alguém com esse nome no acervo, confira antes de cadastrar.</p>
           <label class="marcar">
             <input type="checkbox" name="outra" />

@@ -16,7 +16,7 @@ const COM_A_BARRA: [string, number][] = [
   ['src/pages/capitulos/novo.astro', 1],
   ['src/pages/capitulos/[id]/editar.astro', 1],
   ['src/components/FichaDoIntegrante.astro', 1],
-  ['src/pages/pessoas/[id]/editar.astro', 2],
+  ['src/pages/pessoas/[id]/editar.astro', 4], // as perguntas do guiado, a sem formulário, a escolha do caminho e o fim (F2.1)
   ['src/pages/admin/carta.astro', 1],
   ['src/pages/admin/familias.astro', 1],
   ['src/pages/admin/arvore.astro', 1],
