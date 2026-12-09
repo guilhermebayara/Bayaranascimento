@@ -580,8 +580,11 @@
   max-width: var(--coluna);
   scroll-margin-top: var(--e-4);
 }
-/* O cartão só existe com a frase: sem script fica só o título da página */
-.pagina-de-formulario .em-frase__alto:has(> [data-frase-da-memoria]:not([hidden])) {
+/* O cartão só existe com a frase: sem script fica só o título da página. Enquanto o script não carrega, o
+   cartão já está lá, para o rótulo não descer quando a frase aparece (nada salta, QA do Codex 6.2, 9/12); o
+   <noscript> de nova.astro o tira quando não há script */
+.pagina-de-formulario .em-frase__alto:has(> [data-frase-da-memoria]:not([hidden])),
+.pagina-de-formulario:has(> [data-recado-sem-script]) > .em-frase__alto {
   padding: var(--e-4);
   border-radius: var(--raio-bloco);
   background: var(--branco);
@@ -810,7 +813,8 @@
     row-gap: var(--e-6);
   }
   .pagina-de-formulario > .em-frase__alto,
-  .pagina-de-formulario > .em-frase__alto:has(> [data-frase-da-memoria]:not([hidden])) {
+  .pagina-de-formulario > .em-frase__alto:has(> [data-frase-da-memoria]:not([hidden])),
+  .pagina-de-formulario:has(> [data-recado-sem-script]) > .em-frase__alto {
     grid-column: 1 / 6;
     grid-row: 1 / span 2;
     align-self: start;
@@ -2782,6 +2786,12 @@
 /* Sem script (4A): o recado fica no lugar do formulário, na coluna dele */
 .pagina-de-formulario > .sem-script {
   margin-top: var(--e-5);
+}
+/* Na nova memória, enquanto o script não carrega, o rodapé espera invisível: com o recado no lugar do
+   formulário ele ficava no meio da janela e saltava para baixo quando a primeira etapa entrava (QA do Codex 6.2,
+   9/12). Ele aparece já no lugar dele. Sem script, o <noscript> de nova.astro o mostra */
+body:has(.pagina-de-formulario > .em-frase__alto):has([data-recado-sem-script]) .rodape {
+  visibility: hidden;
 }
 
 /* --- O capítulo numa tela e a edição com um "Salvar" (respostas 3 e 8 do Gui no conceito; MEM-23) ----- */
