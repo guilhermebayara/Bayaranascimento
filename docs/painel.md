@@ -12,7 +12,7 @@ Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o
 - **Estudo de coesão da interface:** continua no projeto de chats, partindo dos achados da MEM-66. O coordenador recebe o link do artefato escolhido e a decisão, e só então constrói. D3, D5 e D7 já vieram (MEM-72, na produção); o resto fica para janeiro, e direção nova fica fora.
 - **QA de UX de 6/12:** os 19 achados da espera (E1 a E19) estão resolvidos, o E4 na MEM-68; nenhum fica aberto. **Em espera** (linhas no "a construir"): a CPU da busca do capítulo com o acervo cheio; `observability.traces` desligado no `wrangler.jsonc`.
 - **Documentos da Giovanna e do Magno:** em dia com a rodada de 9/12 (1.0.2) nos três.
-- **QA do Codex da 1.0.2 (9/12):** relatório em `historico/qa/2026-12-10-qa-codex.md` (PR 284), sem defeito de quem vê o quê no recorte conferido; os dois achados reais ficaram em espera no "a construir". Os testes que faltavam nas sete rotas que gravam e nas lacunas da MEM-47 entraram no PR 283. O que ficou de fora vai em quatro sessões do Codex, em paralelo (`revisoes/qa-1-0-2-fluxos-a.md`, `-fluxos-b.md`, `-visual-tv.md` e `-permissoes.md`), cada uma com PR próprio para a `homologa`.
+- **QA do Codex da 1.0.2 (9/12):** cinco relatórios em `historico/qa/2026-12-10-*`, com o peso em `historico/qa/2026-12-10-peso-qa-codex.md`. Uma ação imediata (mover foto some do histórico) e três travas no "a construir", com threads de correção. A sessão das telas e da TV ainda não rodou.
 - Próximo número livre: MEM-74.
 
 ## Espera pelo Gui
