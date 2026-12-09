@@ -944,7 +944,8 @@
   top: calc(100% + var(--e-1));
   left: 0;
   right: 0;
-  max-height: 18rem;
+  /* --busca-cabe: o que cabe até a barra presa embaixo ou o fim da janela (busca-pessoa.ts) */
+  max-height: min(18rem, var(--busca-cabe, 18rem));
   margin: 0;
   padding: var(--e-1) 0;
   border-radius: var(--raio-moldura);
@@ -955,6 +956,11 @@
 }
 .pagina-de-formulario .busca__lista[hidden] {
   display: none;
+}
+/* Sem lugar embaixo, a lista abre para cima do campo */
+.pagina-de-formulario .busca__lista--acima {
+  top: auto;
+  bottom: calc(100% + var(--e-1));
 }
 .pagina-de-formulario .busca__lista li {
   display: flex;

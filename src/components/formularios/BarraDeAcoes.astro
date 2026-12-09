@@ -26,10 +26,14 @@ interface Props {
 }
 
 const { voltar, estado, tipoDoEstado = 'pendente', etapas = false } = Astro.props;
+// Depois de salvar, a página volta com o recado de pronto (?ok=, o mesmo que Pagina.astro mostra no alto), e a
+// linha presa embaixo diz o mesmo, em vez de voltar ao repouso (QA do Codex, 7.2, 9/12: na carta, nas famílias e
+// nos centros da árvore, ao descer, o recado do alto saía da janela e só sobrava "Nada mudou ainda")
+const pronto = Astro.url.searchParams.get('erro') ? null : Astro.url.searchParams.get('ok');
 ---
 
 <Barra tipo="acoes" rotulo="Ações do formulário" class="barra-de-acoes">
-  <LinhaDeEstado lugar="acoes" estado={tipoDoEstado} texto={estado} />
+  <LinhaDeEstado lugar="acoes" estado={pronto ? 'guardado' : tipoDoEstado} texto={pronto ?? estado} />
   <div class="acoes barra-de-acoes__botoes">
     <a class="botao botao--leve barra-de-acoes__voltar" href={voltar} data-etapa-sair={etapas || undefined}>Voltar</a>
     {etapas && <button type="button" class="botao botao--leve barra-de-acoes__voltar" data-etapa-voltar hidden>Voltar</button>}
