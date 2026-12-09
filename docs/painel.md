@@ -1,17 +1,13 @@
 # Painel do Memórias
 
 Situação, o que espera o Gui, decisões que pesam agora e as regras de trabalho do coordenador. Quem escreve é o coordenador do Memórias (projeto do Claude Code com este repositório e o gestao), a cada merge ou decisão, abaixo de uns 8 KB e sem histórico. A fila mora em `docs/decisoes.md` ("Decidido, a construir" e "Em aberto"). As regras comuns a todos os projetos moram em https://github.com/guilhermebayara/gestao (`painel-gestao.md`). Histórico no `docs/historico/` e no git deste arquivo.
-Atualizado: 7/12, pelo coordenador (estado depois da rodada dos PRs 246 e 248 a 255 para a `main`).
+Atualizado: 9/12, pelo coordenador (rodada da versão 1.0.2 para a `main`).
 
 Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o coordenador orienta só a ordem.
 
 ## Situação
 
-- **Versão 1.0.0 "Ipê" (Gui, 8/12):** o uso diário começou com o Gui, a Giovanna e o Magno alimentando o acervo até o Natal. Série de nomes: árvores brasileiras; as variações (Ipê-amarelo, Ipê-rosa...) nomeiam as MENORes. O sistema visual se chama **Verso**, 1.0.0 "Urucum" (série de pigmentos do Brasil). Regra em `regras/site.md`; falta gravar no `package.json` e mostrar no site (linha no "a construir").
-- **Produção (`main`)** em 6aa543e, publicada em 7/12 às 17h19 (Brasília), igual à `homologa`.
-- **A rodada de 7/12 à tarde** (PR 247), sem migração: MEM-73 (testes intermitentes firmados e a página da pessoa com mais de 100 relatos sem erro 500), a etiqueta fora da chave `nucleos:` do relato (PR 241, revisada pelo Codex), as marcas de provisório decididas (PR 242), o histórico da pessoa que restaura no lugar (PR 243), a QA do Natal (PR 244) e a foto que amplia no lugar (PR 245). Conferida com build de 3192 testes, interações no navegador 6 de 6 local e gestalt.
-- **A rodada de 7/12 à noite** (PR 256), sem migração: os testes de navegador todos no GitHub (PR 246), a medição com o acervo cheio (PR 249), a espera do QA de UX na pessoa e na administração (PRs 250 e 251), o esmaecimento só no modo TV (PR 252), mover foto para outra memória (PRs 253 e 255, revisados pelo Codex) e a memória restrita a duas famílias que mostra as duas (PR 254). Conferida com build de 3227 testes, os 88 testes de navegador e a gestalt locais, e a conferência do GitHub por disparo manual na `homologa`: a do PR ficou presa na fila sem abrir job.
-- Branches: `tst-mover-foto-revisao` (PR 255, já juntado) pode ser apagada.
+- **Versão do site 1.0.2 "Ipê" e do Verso 1.1.1 "Urucum"** (9/12): na `main` com a rodada de 9/12, sem migração: o Sobre com o link para o que mudou e as abas Memórias e Verso na `/sobre` (PR 276) e a barra de ações igual em todo formulário (PR 277). Regra das versões em `regras/site.md`; o que mudou em `changelog.md`.
 - **Estudo de coesão da interface:** continua no projeto de chats, partindo dos achados da MEM-66. O coordenador recebe o link do artefato escolhido e a decisão, e só então constrói. D3, D5 e D7 já vieram (MEM-72, na produção); o resto fica para janeiro, e direção nova fica fora.
 - **QA de UX de 6/12:** os 19 achados da espera (E1 a E19) estão resolvidos, o E4 na MEM-68; nenhum fica aberto. **Em espera** (linhas no "a construir"): a CPU da busca do capítulo com o acervo cheio; `observability.traces` desligado no `wrangler.jsonc`.
 - **Documentos da Giovanna e do Magno:** em dia com as quatro rodadas de 7/12 nos três.
@@ -30,7 +26,7 @@ Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o
 - **Sem congelamento antes do Natal (Gui, 7/12):** entra tudo que der, na ordem: a QA primeiro, depois "menos recarregamentos" e a revisão visual.
 - **`nucleos:` (Gui, 7/12):** corrigido no PR 241, com a revisão de outra família.
 - **Marcas de provisório (Gui, 7/12):** decididas, todas mantidas como estão (PR 242).
-- **A barra de ações igual em todo formulário (Gui, 8/12):** "Voltar" à esquerda, a principal cheia à direita, no máximo uma secundária em contorno, nada troca de peso, e a linha de estado sempre à vista; o que é do conteúdo ("Guardar e adicionar mais alguém") fica no conteúdo. Regra em `regras/formularios.md`; na `homologa` pelo PR 277.
+- **A barra de ações igual em todo formulário (Gui, 8/12):** "Voltar" à esquerda, a principal cheia à direita, no máximo uma secundária em contorno, nada troca de peso, e a linha de estado sempre à vista; o que é do conteúdo ("Guardar e adicionar mais alguém") fica no conteúdo. Regra em `regras/formularios.md`; na produção desde 9/12 (PR 277).
 - **Login do dia 25:** pronto desde 30/11. O segredo `ACESSOS` se confere na linha "Acessos" depois de cada edição.
 
 ## Regras de trabalho

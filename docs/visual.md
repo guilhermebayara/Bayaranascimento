@@ -2,7 +2,7 @@
 
 O que vale para construir: a direção, o nível de qualidade, o sistema e como usá-lo, e a regra de cada tela como ela é hoje. A análise das referências está no documento "Direção visual: análise das referências" (Claude Docs: https://claude.ai/artifact/RtLSAGbAbnsRVpHsFXzcxw). O relato das fases 1 a 3, dos grupos de telas e das partes de ajuste está em [`historico/visual-ate-2026-11-17.md`](historico/visual-ate-2026-11-17.md), linkado no fim de cada seção.
 
-O sistema visual se chama **Verso** (Gui, 8/12), versão **1.1.0 "Urucum"**, na série de pigmentos do Brasil. A regra de nomes e de versão está em [`regras/site.md`](regras/site.md#versão-e-nomes-gui-812).
+O sistema visual se chama **Verso** (Gui, 8/12), versão **1.1.1 "Urucum"**, na série de pigmentos do Brasil. A regra de nomes e de versão está em [`regras/site.md`](regras/site.md#versão-e-nomes-gui-812).
 
 A ideia em uma frase: um álbum de família editado. Papel claro, títulos em serifa macia, legendas pequenas em mono com lugar e ano, foto tratada como objeto (polaroid, monte de fotos, retrato recortado) e movimento discreto, que qualquer pessoa entende sem pensar.
 
