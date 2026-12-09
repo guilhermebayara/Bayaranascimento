@@ -5,7 +5,7 @@ import { comArtigo } from './conteudo';
 import { Familia } from '../parentesco';
 import { alcanceDaCorrecao, podeEditarMemoria, podeExcluirMemoria, podeMoverFoto, podeRemoverFoto } from './permissoes';
 import type { Usuario } from './permissoes';
-import { familiasDe, listarCapitulos, listarCasais, contarMemoriasPorTipo, listarFiliacoes, listarIntegrantes, listarIntegrantesParaMarcar, listarNucleos, listarTemasVisiveis, obterMemoria, type Memoria } from './repositorio';
+import { familiasDe, listarCapitulos, listarCasais, contarMemoriasPorTipo, listarFiliacoes, exesForaDoSeletor, listarIntegrantes, listarIntegrantesParaMarcar, listarNucleos, sinalDosExes, listarTemasVisiveis, obterMemoria, type Memoria } from './repositorio';
 import type { Tipo } from '../tipos';
 
 /** Com mais de oito tipos, ficam à vista os seis mais usados nas memórias que a pessoa vê; com poucos, todos. */
@@ -73,6 +73,7 @@ export async function lerEdicaoDaMemoria(usuario: Usuario, id: string, todosOsTi
     fotos,
     integrantes,
     marcados: memoria.integrantes.filter((p) => marcaveis.has(p)),
+    sinalDosExes: await sinalDosExes(await exesForaDoSeletor(usuario)),
     gruposDePessoas,
     proximos,
     soDados,

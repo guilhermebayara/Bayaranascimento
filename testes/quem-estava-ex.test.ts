@@ -155,6 +155,50 @@ describe.skipIf(!(await temSqlite()))('“Quem estava?” sem o ex discreto ou f
     expect(integrantesDaMemoria(memoria)).toEqual(['giovanna', 't-qe-saulo']);
   });
 
+  it('a ficha aberta antes de a escolha do ex mudar é recusada com “abra de novo”, sem apagar a marca (revisão do PR 292, ponto 3)', async () => {
+    expect((await pedir(giovanna, { id: memoria, titulo: 'Almoço com os dois exes', ano: 2015, tipo: 'causo', pessoas: ['giovanna', 't-qe-rui', 't-qe-saulo'] })).status).toBe(200);
+    // O Gui abre a edição com o Rui discreto: o sinal vai no campo escondido, sem o id
+    const html = await renderizar('src/pages/memorias/[id]/editar.astro', gui, `/memorias/${memoria}/editar`, { id: memoria });
+    const sinal = html.match(/name="exesNaAbertura" value="([^"]*)"/)?.[1];
+    expect(sinal).toMatch(/^[0-9a-f]{24}$/);
+    expect(doSeletor(html).bloco).not.toContain('t-qe-rui');
+    // Em outra aba, ele muda o Rui para “Presente”; a primeira ficha, salva depois, é recusada e nada muda
+    sql(`DELETE FROM ex_para_mim WHERE dono_id = 'gui' AND pessoa_id = 't-qe-rui'`);
+    try {
+      const antes = integrantesDaMemoria(memoria);
+      const r = await pedir(gui, { id: memoria, titulo: 'Almoço com os dois exes', ano: 2015, tipo: 'causo', pessoas: ['giovanna', 't-qe-saulo'], exesNaAbertura: sinal });
+      expect(r.status).toBe(409);
+      expect(r.corpo.erro).toBe('Você mudou como um ex aparece para você enquanto editava. Abra a página de novo para continuar.');
+      expect(integrantesDaMemoria(memoria)).toEqual(antes);
+      // A ficha aberta de novo traz o sinal sem ninguém e o Rui à vista; desmarcar agora desmarca
+      const deNovo = await renderizar('src/pages/memorias/[id]/editar.astro', gui, `/memorias/${memoria}/editar`, { id: memoria });
+      expect(deNovo).toContain('name="exesNaAbertura" value="nenhum"');
+      expect(doSeletor(deNovo).caixas).toContain('t-qe-rui');
+      expect((await pedir(gui, { id: memoria, titulo: 'Almoço com os dois exes', ano: 2015, tipo: 'causo', pessoas: ['giovanna', 't-qe-saulo'], exesNaAbertura: 'nenhum' })).status).toBe(200);
+      expect(integrantesDaMemoria(memoria)).toEqual(['giovanna', 't-qe-saulo']);
+      // O caminho inverso: aberta com o Rui à vista, e ele vira discreto antes de salvar
+      expect((await pedir(giovanna, { id: memoria, titulo: 'Almoço com os dois exes', ano: 2015, tipo: 'causo', pessoas: ['giovanna', 't-qe-rui', 't-qe-saulo'] })).status).toBe(200);
+    } finally {
+      sql(`INSERT OR REPLACE INTO ex_para_mim (dono_id, pessoa_id, modo) VALUES ('gui', 't-qe-rui', 'discreto')`);
+    }
+    const r = await pedir(gui, { id: memoria, titulo: 'Almoço com os dois exes', ano: 2015, tipo: 'causo', pessoas: ['giovanna', 't-qe-saulo'], exesNaAbertura: 'nenhum' });
+    expect(r.status).toBe(409);
+    expect(integrantesDaMemoria(memoria)).toEqual(['giovanna', 't-qe-rui', 't-qe-saulo']);
+    // Com o sinal de agora, salva e mantém a marca escondida
+    expect((await pedir(gui, { id: memoria, titulo: 'Almoço com os dois exes', ano: 2015, tipo: 'causo', pessoas: ['giovanna', 't-qe-saulo'], exesNaAbertura: sinal })).status).toBe(200);
+    expect(integrantesDaMemoria(memoria)).toEqual(['giovanna', 't-qe-rui', 't-qe-saulo']);
+  });
+
+  it('o rascunho também leva o sinal, e o capítulo não', async () => {
+    expect(await renderizar('src/pages/nova.astro', gui, '/nova')).toMatch(/name="exesNaAbertura" value="[0-9a-f]{24}"/);
+    expect(await renderizar('src/pages/nova.astro', giovanna, '/nova')).toContain('name="exesNaAbertura" value="nenhum"');
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('src/components/FichaDoCapitulo.astro', 'utf8')).not.toContain('sinalDosExes');
+    for (const pagina of ['src/pages/nova.astro', 'src/pages/memorias/[id]/editar.astro']) {
+      expect(readFileSync(pagina, 'utf8')).toContain("exesNaAbertura: dados.get('exesNaAbertura') === null ? undefined : String(dados.get('exesNaAbertura')),");
+    }
+  });
+
   it('a lista publicada continua como a regra diz: o discreto com a tarja, o fora fora', async () => {
     expect((await pedir(giovanna, { id: memoria, titulo: 'Almoço com os dois exes', ano: 2015, tipo: 'causo', pessoas: ['giovanna', 't-qe-rui', 't-qe-saulo'] })).status).toBe(200);
     const quemEstava = (html: string) => html.match(/id="quem-estava"[\s\S]*?<\/section>/)?.[0] ?? '';
