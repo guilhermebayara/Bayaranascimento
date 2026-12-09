@@ -2007,6 +2007,13 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       }
       expect(versaoDe(origem)).toBe(vOrigem + 1);
       expect(versaoDe(destino)).toBe(vDestino + 1);
+      // F3.1 do QA do Codex: o histórico das duas ganha a linha do movimento, com quem moveu
+      const movidas = banco.sqlite.prepare(`SELECT item_id, dados, autor FROM versoes WHERE tipo = 'foto-movida' AND json_extract(dados, '$.foto') = ? ORDER BY id`).all(foto) as { item_id: string; dados: string; autor: string }[];
+      expect(movidas.map((v) => v.item_id).sort()).toEqual([origem, destino].sort());
+      for (const v of movidas) {
+        expect(JSON.parse(v.dados)).toEqual({ foto, de: origem, para: destino });
+        expect(v.autor).toBe('gui');
+      }
       // A mesma foto de novo, pela página aberta antes: já saiu, e nada muda
       const antes = impressao();
       expect((await mover(gui, { memoria: origem, foto: String(foto), destino })).erro).toBe('A foto não está mais nesta memória.');
@@ -2026,14 +2033,14 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       // Outra edição subiu a versão da origem (a pessoa saiu de "Quem estava", por exemplo): nada muda
       banco.sqlite.prepare('UPDATE memorias SET versao = versao + 1 WHERE id = ?').run(origem);
       let antes = impressao();
-      expect(await moverFoto(foto, o, d)).toBe(false);
+      expect(await moverFoto(foto, o, d, 'gui')).toBe(false);
       expect(impressao()).toBe(antes);
       // O destino foi para a lixeira depois da leitura, sem mudar a versão: nada muda
       const [o2, d2] = lidas();
       banco.sqlite.prepare(`UPDATE memorias SET excluida_em = datetime('now') WHERE id = ?`).run(destino);
       try {
         antes = impressao();
-        expect(await moverFoto(foto, o2, d2)).toBe(false);
+        expect(await moverFoto(foto, o2, d2, 'gui')).toBe(false);
         expect(impressao()).toBe(antes);
       } finally {
         banco.sqlite.prepare('UPDATE memorias SET excluida_em = NULL WHERE id = ?').run(destino);
@@ -2042,17 +2049,21 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       banco.sqlite.prepare(`UPDATE memorias SET situacao = 'rascunho' WHERE id = ?`).run(destino);
       try {
         antes = impressao();
-        expect(await moverFoto(foto, o2, d2)).toBe(false);
+        expect(await moverFoto(foto, o2, d2, 'gui')).toBe(false);
         expect(impressao()).toBe(antes);
       } finally {
         banco.sqlite.prepare(`UPDATE memorias SET situacao = 'publicada' WHERE id = ?`).run(destino);
       }
       // Dois pedidos com a mesma leitura para o mesmo destino: o primeiro leva a foto e sobe as versões uma vez;
       // o segundo não muda nada
-      expect(await moverFoto(foto, o2, d2)).toBe(true);
+      const linhasDoHistorico = () => conta(`SELECT COUNT(*) AS n FROM versoes WHERE tipo = 'foto-movida' AND json_extract(dados, '$.foto') = ?`, foto);
+      const linhasAntes = linhasDoHistorico();
+      expect(await moverFoto(foto, o2, d2, 'gui')).toBe(true);
       expect([versaoDe(origem), versaoDe(destino)]).toEqual([o2.versao + 1, d2.versao + 1]);
+      // Uma linha em cada memória, só do pedido que levou a foto (F3.1 do QA do Codex)
+      expect(linhasDoHistorico()).toBe(linhasAntes + 2);
       antes = impressao();
-      expect(await moverFoto(foto, o2, d2)).toBe(false);
+      expect(await moverFoto(foto, o2, d2, 'gui')).toBe(false);
       expect(impressao()).toBe(antes);
     });
 

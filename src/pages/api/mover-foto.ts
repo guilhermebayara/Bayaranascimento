@@ -30,6 +30,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (!decisao.ok) return voltar(request, daPagina, { erro: decisao.motivo });
 
   // O lote recusa se uma das memórias mudou desde a leitura: a pessoa volta à edição relida
-  if (!(await moverFoto(foto.id, origem, destino))) return voltar(request, `/memorias/${origem.id}/editar`, { erro: 'A memória mudou enquanto você escolhia. Confira e tente de novo.' });
+  if (!(await moverFoto(foto.id, origem, destino, usuario.pessoa))) return voltar(request, `/memorias/${origem.id}/editar`, { erro: 'A memória mudou enquanto você escolhia. Confira e tente de novo.' });
   return voltar(request, `/memorias/${destino.id}`, { ok: `Foto movida de “${origem.titulo}”.` });
 };
