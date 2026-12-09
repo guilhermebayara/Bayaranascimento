@@ -86,7 +86,9 @@ describe.skipIf(!B)('o capítulo no navegador (MEM-23)', () => {
   describe('o capítulo novo numa tela', () => {
     it('sem trilha nem "Continuar": o título, "Como as memórias entram?", o recolhido com o valor de sempre e "Criar capítulo"', async () => {
       const p = await abrir('gui', '/capitulos/novo');
-      expect(await p.locator('.etapas, [data-etapa-continuar], [data-linha-de-estado]').count()).toBe(0);
+      expect(await p.locator('.etapas, [data-etapa-continuar]').count()).toBe(0);
+      // A linha de estado fica sempre à vista e diz o que "Criar capítulo" faz (Gui, 8/12)
+      expect(await p.locator('[data-linha-de-estado]').textContent()).toContain('Nada guardado ainda · vale quando tocar em “Criar capítulo”');
       expect(await valorDoRecolhido(p)).toBe('Solto · toda a família vê');
       expect(await p.locator('[data-recolhido]').getAttribute('open')).toBeNull();
       // O texto de abertura vazio fica recolhido
@@ -125,7 +127,7 @@ describe.skipIf(!B)('o capítulo no navegador (MEM-23)', () => {
   });
 
   describe('a edição com um "Salvar"', () => {
-    it('quem pode editar: as memórias antes, "Sobre o capítulo" recolhido, a linha só depois de mexer, e as duas partes num salvar', async () => {
+    it('quem pode editar: as memórias antes, "Sobre o capítulo" recolhido, a linha em repouso até mexer, e as duas partes num salvar', async () => {
       const p = await abrir('gui', '/capitulos/novo');
       const titulo = `Capítulo navegador ${Date.now() % 100000}`;
       await p.fill('input[name="titulo"]', titulo);
@@ -137,10 +139,11 @@ describe.skipIf(!B)('o capítulo no navegador (MEM-23)', () => {
       expect(ordem).toEqual(['Memórias do capítulo', 'Sobre o capítulo']);
       expect(await p.locator('[data-sobre-o-capitulo] > summary .recolhido__valor').textContent()).toBe(`${titulo} · reunido`);
       expect(await p.locator('[data-edicao-do-capitulo] button[type="submit"]').allTextContents()).toEqual(['Salvar']);
-      expect(await linhaDeEstado(p).isVisible()).toBe(false);
+      // A linha fica sempre à vista: em repouso, o que "Salvar" faz (Gui, 8/12)
+      expect(await linhaDeEstado(p).textContent()).toContain('Nada mudou ainda · vale quando tocar em “Salvar”');
       // A busca não muda o capítulo
       const linha = await acharPelaBusca(p);
-      expect(await linhaDeEstado(p).isVisible()).toBe(false);
+      expect(await linhaDeEstado(p).textContent()).toContain('Nada mudou ainda');
       await linha.locator('input').click();
       expect(await linhaDeEstado(p).textContent()).toContain('Você mudou este capítulo · falta salvar');
       // "Sobre o capítulo" abre no lugar, e a ficha vai no mesmo pedido
