@@ -355,6 +355,9 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
         <p class="guia__completo">
           Prefere ver todos os tipos de laço de uma vez? <a href={`/pessoas/${pessoa.id}/editar?novo=1&passo=outro`}>Ver todos os tipos de laço</a>
         </p>
+        {/* A barra também aqui, como em toda tela do guiado (QA do Codex F2.1, 9/12): "Voltar" sai para a página da
+            pessoa, que já está cadastrada, e a ação são as duas escolhas acima, sem botão cheio na barra */}
+        <BarraDeAcoes voltar={`/pessoas/${pessoa.id}`} estado={LINHA.caminho}></BarraDeAcoes>
       </section>
     )
   }
@@ -397,7 +400,9 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
               {outros.map((i) => <option value={i.id}>{i.nome}</option>)}
             </select>
           </label>
-          <label class="campo">
+          {/* Com script, a busca toma o lugar deste campo ("Cadastrar" na sugestão): ele nasce escondido, para nada
+              subir quando a busca fica pronta (nada salta, QA do Codex F2.2, 9/12). Sem script, ele aparece */}
+          <label class="campo" data-so-sem-script hidden>
             <span>ou alguém que ainda não está no acervo</span>
             <input type="text" name="nomeNovo" maxlength="80" autocomplete="off" placeholder="Escreva o nome" />
           </label>
@@ -492,7 +497,6 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
           pessoa.tipo !== 'bicho' && <p class="dica">{chamar} tem pais ou filhos no acervo? <a href={enderecoDoPasso('pais', 'familia')}>Perguntar pela família</a></p>
         )}
         <p class="acoes">
-          <a class="botao" href={`/pessoas/${pessoa.id}`}>Ver a página de {chamar}</a>
           {/* Como a pessoa nova chega à árvore (E14 da QA de UX): só com pai, mãe, casal ou filho, como na página dela */}
           {(['pais', 'casal', 'filhos'] as const).some((p) => jaNoPasso(p).length > 0) && (
             <a class="botao botao--leve" href={`/arvore?centro=${pessoa.id}`}>Ver na árvore</a>
@@ -501,6 +505,11 @@ const conta = (g: Grupo) => (g.id === 'casal' ? `${g.quantos} ${g.quantos === 1 
           <a class="botao botao--leve" href={`/pessoas/${pessoa.id}/editar?novo=1&passo=outro`}>{temLacos ? 'Adicionar outro laço' : 'Adicionar um laço'}</a>
           <a class="botao botao--leve" href="/pessoas/nova">Cadastrar outra pessoa</a>
         </p>
+        {/* No fim, a barra de sempre (QA do Codex F2.1, 9/12): "Voltar" leva à última pergunta, e a principal é a
+            página da pessoa */}
+        <BarraDeAcoes voltar={enderecoDoPasso(PASSOS[PASSOS.length - 1])} estado={LINHA.lacosGuardados}>
+          <a class="botao" href={`/pessoas/${pessoa.id}`}>Ver a página de {chamar}</a>
+        </BarraDeAcoes>
       </section>
     )
   }

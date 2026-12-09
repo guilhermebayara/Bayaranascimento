@@ -93,7 +93,7 @@ describe('sem JavaScript', () => {
     expect(nova).toContain('semScript.hidden = true;');
   });
 
-  it('o cartão do alto só existe com a frase', () => {
-    expect(css).toMatch(/\.em-frase__alto:has\(> \[data-frase-da-memoria\]:not\(\[hidden\]\)\) \{\s*padding: var\(--e-4\);/);
+  it('o cartão do alto só existe com a frase, ou enquanto o script não carrega (nada salta, 9/12)', () => {
+    expect(css).toMatch(/\.em-frase__alto:has\(> \[data-frase-da-memoria\]:not\(\[hidden\]\)\),\s*\.pagina-de-formulario:has\(> \[data-recado-sem-script\]\) > \.em-frase__alto \{\s*padding: var\(--e-4\);/);
   });
 });

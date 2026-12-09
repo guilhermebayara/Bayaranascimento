@@ -35,6 +35,9 @@ export const LINHA = {
   pessoaNova: 'Nada guardado ainda · “Continuar” cadastra a pessoa e leva aos laços',
   pergunta: '“Continuar” segue para a próxima pergunta',
   perguntaGuarda: '“Continuar” guarda o que estiver preenchido e segue',
+  // O guiado de laços também tem a barra na escolha do caminho e no fim (QA do Codex F2.1, 9/12)
+  caminho: 'Escolha um caminho para seguir com os laços',
+  lacosGuardados: 'Os laços já estão guardados',
   // Falhas
   etapaFalhou: `Esta etapa não foi guardada. O site não respondeu agora. ${CONTINUA_AQUI}`,
   etapaSemRede: 'Sem conexão. O que você escreveu continua aqui e vai sozinho quando a internet voltar.',

@@ -16,7 +16,7 @@ const COM_A_BARRA: [string, number][] = [
   ['src/pages/capitulos/novo.astro', 1],
   ['src/pages/capitulos/[id]/editar.astro', 1],
   ['src/components/FichaDoIntegrante.astro', 1],
-  ['src/pages/pessoas/[id]/editar.astro', 2],
+  ['src/pages/pessoas/[id]/editar.astro', 4], // as perguntas do guiado, a sem formulário, a escolha do caminho e o fim (F2.1)
   ['src/pages/admin/carta.astro', 1],
   ['src/pages/admin/familias.astro', 1],
   ['src/pages/admin/arvore.astro', 1],
@@ -31,7 +31,9 @@ const COM_A_BARRA: [string, number][] = [
 
 describe('a barra de ações', () => {
   it('é a mesma peça da barra de navegação, com a linha de estado sempre em cima (Gui, 8/12)', () => {
-    expect(barra).toMatch(/<Barra tipo="acoes" rotulo="Ações do formulário" class="barra-de-acoes">\s*<LinhaDeEstado lugar="acoes" estado=\{tipoDoEstado\} texto=\{estado\} \/>/);
+    expect(barra).toMatch(/<Barra tipo="acoes" rotulo="Ações do formulário" class="barra-de-acoes">\s*<LinhaDeEstado lugar="acoes" estado=\{pronto \? 'guardado' : tipoDoEstado\} texto=\{pronto \?\? estado\} \/>/);
+    // Depois de salvar, a linha diz o recado de pronto, o mesmo do alto (QA do Codex, 7.2, 9/12)
+    expect(barra).toContain("const pronto = Astro.url.searchParams.get('erro') ? null : Astro.url.searchParams.get('ok');");
     // A linha nunca nasce escondida: ela está à vista em todo formulário
     expect(barra).not.toMatch(/<LinhaDeEstado[^>]*escondida/);
     expect(barra).not.toContain('<slot name="estado"');

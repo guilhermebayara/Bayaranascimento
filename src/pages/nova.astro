@@ -105,6 +105,11 @@ const EXPLICA_QUEM_VE = {
 // já não é rascunho (A3 da QA de UX de 6/12/2026, MEM-67)
 const ROTULO_DA_NOVA = 'Nova memória';
 const titulo = !memoria ? ROTULO_DA_NOVA : 'Continuar rascunho';
+// A contagem do alto já nasce como o script a escreve na primeira etapa, para o rótulo não crescer quando ele
+// carrega (nada salta, QA do Codex 6.2, 9/12). As etapas são as <section data-etapa> do formulário, abaixo;
+// testes/nada-salta.test.ts confere que a conta bate
+const ETAPAS_DA_NOVA = 7;
+const contagemInicial = ` · Etapa 1 de ${ETAPAS_DA_NOVA}: O que aconteceu`;
 // A transcrição automática dos áudios (onda 2): o botão só aparece onde ela está ligada
 const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
 ---
@@ -118,7 +123,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
 <Pagina titulo={titulo} nucleos={memoria?.nucleos} secao="nova" semAbertura>
   <header class="em-frase__alto" data-alto>
     <h1 class="em-frase__rotulo rotulo">
-      <span data-rotulo-da-memoria data-depois-de-publicar={ROTULO_DA_NOVA}>{titulo}</span><span data-contagem data-so-com-script></span>
+      <span data-rotulo-da-memoria data-depois-de-publicar={ROTULO_DA_NOVA}>{titulo}</span><span data-contagem data-so-com-script>{contagemInicial}</span>
     </h1>
     <p class="em-frase__frase" data-frase-da-memoria aria-label="A memória até aqui" data-so-com-script hidden>
       {
@@ -137,6 +142,13 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
   </header>
   {/* Um caminho só de gravação (4A): a ficha grava só com script. Sem ele, no lugar do formulário, o recado,
       que a página traz de saída e o script tira quando carrega */}
+  {/* Sem script, o alto fica só com o título e o rodapé aparece (formulario.css, "nada salta") */}
+  <noscript>
+    <style is:inline>
+      .pagina-de-formulario .em-frase__alto { padding: 0 !important; background: none !important; }
+      .rodape { visibility: visible !important; }
+    </style>
+  </noscript>
   <SemScript />
   <form class="formulario em-frase" data-formulario-memoria data-id={memoria?.id ?? ''} data-versao={memoria?.versao} novalidate hidden data-espera-o-script>
     {/* Uma pergunta principal por etapa, e as opcionais depois das que contam a memória (QA de UX, 16/11/2026) */}
