@@ -1313,6 +1313,8 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     const ficha = { id: 'recusas', titulo: 'Pedidos recusados', ano: 1991, tipo, pessoas: ['elizete'] };
     expect((await salvar(elizete, { ...ficha, visibilidade: 'nucleos', nucleos: ['bayara-nascimento'] })).status).toBe(403);
     expect((await salvar(elizete, { ...ficha, pessoas: ['elizete', 'nao-existe'] })).status).toBe(400);
+    // A escolha do ex mudou com a ficha aberta (revisão do PR 292, ponto 3): o sinal de antes é recusado
+    expect((await salvar(elizete, { ...ficha, exesNaAbertura: 'nenhum' })).status).toBe(409);
     expect(impressao()).toBe(antes);
   });
 

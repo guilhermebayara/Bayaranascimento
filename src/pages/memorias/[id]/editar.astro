@@ -208,7 +208,7 @@ const naoMexeNasFotos = e.soDados;
       </fieldset>
 
       <div class="editar__parte" id="quem-estava">
-        <QuemEstava integrantes={e.integrantes} marcados={e.marcados} grupos={e.gruposDePessoas} proximos={e.proximos} eu={usuario.pessoa} />
+        <QuemEstava integrantes={e.integrantes} marcados={e.marcados} grupos={e.gruposDePessoas} proximos={e.proximos} eu={usuario.pessoa} sinalDosExes={e.sinalDosExes} />
       </div>
 
       <fieldset class="editar__parte" id="capitulos-e-temas">
@@ -477,6 +477,7 @@ const naoMexeNasFotos = e.soDados;
         tipo: dados.get('tipo') ?? '',
         tipoOutro: dados.get('tipo') === 'outro' ? String(dados.get('tipoOutro') ?? '').trim() || undefined : undefined,
         pessoas: [...dados.getAll('pessoas').map(String), ...linhas.map((l) => refs.get(l)).filter((r): r is string => Boolean(r))],
+        exesNaAbertura: dados.get('exesNaAbertura') === null ? undefined : String(dados.get('exesNaAbertura')),
         novasPessoas: novasDoPedido,
         lugar: String(dados.get('lugar') ?? '').trim() || undefined,
         capitulos: dados.getAll('capitulos').map(String),
