@@ -2023,6 +2023,13 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       }
       expect(versaoDe(origem)).toBe(vOrigem + 1);
       expect(versaoDe(destino)).toBe(vDestino + 1);
+      // F3.1 do QA do Codex: o histórico das duas ganha a linha do movimento, com quem moveu
+      const movidas = banco.sqlite.prepare(`SELECT item_id, dados, autor FROM versoes WHERE tipo = 'foto-movida' AND json_extract(dados, '$.foto') = ? ORDER BY id`).all(foto) as { item_id: string; dados: string; autor: string }[];
+      expect(movidas.map((v) => v.item_id).sort()).toEqual([origem, destino].sort());
+      for (const v of movidas) {
+        expect(JSON.parse(v.dados)).toMatchObject({ foto, de: origem, para: destino });
+        expect(v.autor).toBe('gui');
+      }
       // A mesma foto de novo, pela página aberta antes: já saiu, e nada muda
       const antes = impressao();
       expect((await mover(gui, { memoria: origem, foto: String(foto), destino })).erro).toBe('A foto não está mais nesta memória.');
@@ -2042,14 +2049,14 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       // Outra edição subiu a versão da origem (a pessoa saiu de "Quem estava", por exemplo): nada muda
       banco.sqlite.prepare('UPDATE memorias SET versao = versao + 1 WHERE id = ?').run(origem);
       let antes = impressao();
-      expect(await moverFoto(foto, o, d)).toBe(false);
+      expect(await moverFoto(foto, o, d, 'gui')).toBe(false);
       expect(impressao()).toBe(antes);
       // O destino foi para a lixeira depois da leitura, sem mudar a versão: nada muda
       const [o2, d2] = lidas();
       banco.sqlite.prepare(`UPDATE memorias SET excluida_em = datetime('now') WHERE id = ?`).run(destino);
       try {
         antes = impressao();
-        expect(await moverFoto(foto, o2, d2)).toBe(false);
+        expect(await moverFoto(foto, o2, d2, 'gui')).toBe(false);
         expect(impressao()).toBe(antes);
       } finally {
         banco.sqlite.prepare('UPDATE memorias SET excluida_em = NULL WHERE id = ?').run(destino);
@@ -2058,18 +2065,81 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       banco.sqlite.prepare(`UPDATE memorias SET situacao = 'rascunho' WHERE id = ?`).run(destino);
       try {
         antes = impressao();
-        expect(await moverFoto(foto, o2, d2)).toBe(false);
+        expect(await moverFoto(foto, o2, d2, 'gui')).toBe(false);
         expect(impressao()).toBe(antes);
       } finally {
         banco.sqlite.prepare(`UPDATE memorias SET situacao = 'publicada' WHERE id = ?`).run(destino);
       }
       // Dois pedidos com a mesma leitura para o mesmo destino: o primeiro leva a foto e sobe as versões uma vez;
       // o segundo não muda nada
-      expect(await moverFoto(foto, o2, d2)).toBe(true);
+      const linhasDoHistorico = () => conta(`SELECT COUNT(*) AS n FROM versoes WHERE tipo = 'foto-movida' AND json_extract(dados, '$.foto') = ?`, foto);
+      const linhasAntes = linhasDoHistorico();
+      expect(await moverFoto(foto, o2, d2, 'gui')).toBe(true);
       expect([versaoDe(origem), versaoDe(destino)]).toEqual([o2.versao + 1, d2.versao + 1]);
+      // Uma linha em cada memória, só do pedido que levou a foto (F3.1 do QA do Codex)
+      expect(linhasDoHistorico()).toBe(linhasAntes + 2);
       antes = impressao();
-      expect(await moverFoto(foto, o2, d2)).toBe(false);
+      expect(await moverFoto(foto, o2, d2, 'gui')).toBe(false);
       expect(impressao()).toBe(antes);
+    });
+
+    it('revisão do Codex no PR 291: o pedido que perde a corrida não grava linha no histórico', async () => {
+      const { moverFoto } = await import('../src/lib/servidor/repositorio');
+      // Uma foto que não é a principal: o outro caminho, nas corridas, deixa as duas memórias com a principal certa
+      const { origem, foto } = linha<{ origem: string; foto: number }>(
+        `SELECT m.id AS origem, f.id AS foto FROM memorias m JOIN fotos f ON f.memoria_id = m.id AND f.removida_em IS NULL AND f.relato_id IS NULL AND f.principal = 0
+           WHERE m.situacao = 'publicada' AND m.excluida_em IS NULL AND m.criada_por = 'gui' ORDER BY m.id, f.id LIMIT 1`,
+      );
+      const destino = deGui([origem]);
+      const terceira = deGui([origem, destino]);
+      const lidas = () => [{ id: origem, versao: versaoDe(origem) }, { id: destino, versao: versaoDe(destino) }] as const;
+      const estado = () => banco.sqlite.prepare('SELECT memoria_id, removida_em, removida_por, ordem, principal FROM fotos WHERE id = ?').get(foto) as Record<string, unknown>;
+      const original = estado();
+      // Cada corrida muda a foto depois da leitura de "Mover", sem subir a versão das duas memórias lidas
+      const corridas: [string, () => void][] = [
+        // "Acrescentar fotos" pôs a foto no destino por outro caminho
+        ['a foto chegou ao destino por outro caminho', () => banco.sqlite.prepare('UPDATE fotos SET memoria_id = ? WHERE id = ?').run(destino, foto)],
+        // "Tirar foto" levou a foto para a lixeira
+        ['“Tirar foto” chegou antes', () => banco.sqlite.prepare(`UPDATE fotos SET removida_em = datetime('now'), removida_por = 'gui' WHERE id = ?`).run(foto)],
+        // Outro "Mover" levou a foto para uma terceira memória
+        ['outro “Mover” chegou antes', () => banco.sqlite.prepare('UPDATE fotos SET memoria_id = ? WHERE id = ?').run(terceira, foto)],
+      ];
+      for (const [, correr] of corridas) {
+        const [o, d] = lidas();
+        correr();
+        try {
+          const antes = impressao();
+          expect(await moverFoto(foto, o, d, 'gui')).toBe(false);
+          expect(impressao()).toBe(antes);
+        } finally {
+          banco.sqlite.prepare('UPDATE fotos SET memoria_id = ?, removida_em = ?, removida_por = ?, ordem = ?, principal = ? WHERE id = ?')
+            .run(original.memoria_id as string, original.removida_em as string | null, original.removida_por as string | null, original.ordem as number, original.principal as number, foto);
+        }
+      }
+    });
+
+    it('revisão do Codex no PR 291: o histórico só dá o título da outra memória a quem a vê, fora da lixeira', async () => {
+      const { titulosDasMemorias } = await import('../src/lib/servidor/repositorio');
+      // Uma memória publicada só de uma família de que a Elizete não é membro, e outra aberta a todos
+      const restrita = linha<{ id: string } | undefined>(
+        `SELECT m.id FROM memorias m WHERE m.situacao = 'publicada' AND m.excluida_em IS NULL AND m.visibilidade = 'nucleos'
+           AND NOT EXISTS (SELECT 1 FROM memoria_integrantes x WHERE x.memoria_id = m.id AND x.integrante_id = 'elizete') AND m.criada_por <> 'elizete' ORDER BY m.id LIMIT 1`,
+      );
+      const aberta = linha<{ id: string }>(`SELECT id FROM memorias WHERE situacao = 'publicada' AND excluida_em IS NULL AND visibilidade = 'todos' ORDER BY id LIMIT 1`).id;
+      const ids = [aberta, ...(restrita ? [restrita.id] : [])];
+      const daElizete = await titulosDasMemorias(elizete, ids);
+      expect(daElizete.has(aberta)).toBe(true);
+      if (restrita) {
+        const { obterMemoria } = await import('../src/lib/servidor/repositorio');
+        expect(daElizete.has(restrita.id)).toBe(Boolean(await obterMemoria(elizete, restrita.id)));
+      }
+      // Na lixeira, ninguém lê o título por aqui, nem o Gui
+      banco.sqlite.prepare(`UPDATE memorias SET excluida_em = datetime('now') WHERE id = ?`).run(aberta);
+      try {
+        expect((await titulosDasMemorias(usuarioDe('gui'), [aberta])).has(aberta)).toBe(false);
+      } finally {
+        banco.sqlite.prepare('UPDATE memorias SET excluida_em = NULL WHERE id = ?').run(aberta);
+      }
     });
 
     it('revisão do Codex no PR 253: a rota recusa a origem que a pessoa não vê, o destino na lixeira e a foto já tirada', async () => {

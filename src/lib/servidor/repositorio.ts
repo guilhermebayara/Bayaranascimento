@@ -1809,7 +1809,7 @@ export async function apagarMemoriaDeVez(id: string, usuario: Usuario): Promise<
   if (!naLixeira) return false;
   const relatos = `(SELECT CAST(id AS TEXT) FROM relatos WHERE memoria_id = ?1)`;
   await db().batch([
-    db().prepare(`DELETE FROM versoes WHERE (tipo = 'memoria' AND item_id = ?1) OR (tipo = 'relato' AND item_id IN ${relatos})`).bind(id),
+    db().prepare(`DELETE FROM versoes WHERE (tipo IN ('memoria', 'foto-movida') AND item_id = ?1) OR (tipo = 'relato' AND item_id IN ${relatos})`).bind(id),
     db().prepare('DELETE FROM avisos WHERE memoria_id = ?1').bind(id),
     db().prepare('DELETE FROM sugestoes WHERE memoria_id = ?1').bind(id),
     db().prepare('DELETE FROM reacoes WHERE memoria_id = ?1').bind(id),
@@ -1857,7 +1857,7 @@ export interface Versao<T> {
 }
 
 /** Versões anteriores de um item, da mais recente para a mais antiga. */
-export async function listarVersoes<T>(tipo: 'memoria' | 'relato' | 'laco-coracao' | 'integrante', itemId: string): Promise<Versao<T>[]> {
+export async function listarVersoes<T>(tipo: 'memoria' | 'relato' | 'laco-coracao' | 'integrante' | 'foto-movida', itemId: string): Promise<Versao<T>[]> {
   const { results } = await db()
     .prepare('SELECT id, dados, autor, criada_em FROM versoes WHERE tipo = ? AND item_id = ? ORDER BY id DESC LIMIT 50')
     .bind(tipo, itemId)
@@ -3418,31 +3418,48 @@ export async function acrescentarFotos(memoriaId: string, itens: { id: number; l
  * está na de origem, fora da lixeira e sem relato, conferido no próprio UPDATE, para uma corrida com "Tirar foto" ou
  * com outro "Mover" não levar a foto de onde ela já saiu. A principal das duas é acertada no fim do lote, e a versão
  * das duas sobe, para a aba de "Editar memória" aberta antes receber 409 em vez de gravar uma lista de fotos velha
- * (revisão MEM-44, ponto 4). Devolve se a foto mudou de memória.
+ * (revisão MEM-44, ponto 4). O histórico das duas ganha a linha do movimento, com quem moveu e quando (F3.1 do
+ * QA do Codex, 9/12; src/lib/fotos-movidas.ts). Devolve se a foto mudou de memória.
  */
-export async function moverFoto(fotoId: number, origem: { id: string; versao: number }, destino: { id: string; versao: number }): Promise<boolean> {
+export async function moverFoto(fotoId: number, origem: { id: string; versao: number }, destino: { id: string; versao: number }, por: string): Promise<boolean> {
   // As duas memórias precisam estar como a rota as leu (revisão do Codex no PR 253, ponto 3): a versão de cada uma
   // é a lida, publicada e fora da lixeira. Quem saiu de "Quem estava", a memória que voltou a rascunho ou mudou
   // por outra edição recusa o lote, e a pessoa tenta de novo com a página relida. A lixeira não sobe a versão,
   // então ela é conferida à parte.
   const comoLidas = `(SELECT COUNT(*) FROM memorias WHERE situacao = 'publicada' AND excluida_em IS NULL
       AND ((id = ?3 AND versao = ?4) OR (id = ?2 AND versao = ?5))) = 2`;
-  const [mudou] = await db().batch([
+  // A condição da troca, a mesma para a linha do histórico e para o UPDATE
+  const vaiMover = `EXISTS (SELECT 1 FROM fotos WHERE id = ?1 AND memoria_id = ?3 AND removida_em IS NULL AND relato_id IS NULL) AND ${comoLidas}`;
+  // O código deste pedido vai na linha do histórico, e as versões sobem só onde a linha dele entrou
+  const pedido = crypto.randomUUID();
+  const [, mudou] = await db().batch([
+    // A linha do histórico, uma em cada memória, vem antes da troca e com a condição dela: o lote é uma
+    // transação, então as duas leem o mesmo banco, e a linha só entra quando a foto vai sair. Ler o resultado
+    // depois (a foto no destino) gravava a linha quando outro caminho tinha posto a foto lá (revisão do Codex no
+    // PR 291, ponto 2). O segundo pedido igual não grava outra linha: a foto já saiu da origem
+    db()
+      .prepare(
+        `INSERT INTO versoes (tipo, item_id, dados, autor)
+         SELECT 'foto-movida', m.id, json_object('foto', ?1, 'de', ?3, 'para', ?2, 'pedido', ?7), ?6 FROM memorias m
+         WHERE m.id IN (?3, ?2) AND ${vaiMover}
+         ORDER BY m.id = ?2`,
+      )
+      .bind(fotoId, destino.id, origem.id, origem.versao, destino.versao, por, pedido),
     db()
       .prepare(
         `UPDATE fotos SET memoria_id = ?2, principal = 0,
            ordem = COALESCE((SELECT MAX(ordem) FROM fotos WHERE memoria_id = ?2 AND removida_em IS NULL), -1) + 1
-         WHERE id = ?1 AND memoria_id = ?3 AND removida_em IS NULL AND relato_id IS NULL AND ${comoLidas}`,
+         WHERE id = ?1 AND ${vaiMover}`,
       )
       .bind(fotoId, destino.id, origem.id, origem.versao, destino.versao),
-    // As versões só sobem se este pedido levou a foto: as duas ainda estão na versão lida e a foto chegou ao
-    // destino. O segundo pedido para o mesmo destino já encontra as versões novas e não muda nada (ponto 4).
+    // As versões só sobem se este pedido levou a foto: a linha do histórico dele entrou (revisão do Codex no PR
+    // 291). O segundo pedido para o mesmo destino não grava linha e não muda nada (ponto 4 da revisão do PR 253)
     db()
       .prepare(
-        `UPDATE memorias SET versao = versao + 1 WHERE ((id = ?3 AND versao = ?4) OR (id = ?2 AND versao = ?5))
-           AND EXISTS (SELECT 1 FROM fotos WHERE id = ?1 AND memoria_id = ?2 AND removida_em IS NULL)`,
+        `UPDATE memorias SET versao = versao + 1 WHERE id IN (?1, ?2)
+           AND EXISTS (SELECT 1 FROM versoes v WHERE v.tipo = 'foto-movida' AND v.item_id = memorias.id AND json_extract(v.dados, '$.pedido') = ?3)`,
       )
-      .bind(fotoId, destino.id, origem.id, origem.versao, destino.versao),
+      .bind(origem.id, destino.id, pedido),
     comandoDaPrincipal(origem.id),
     comandoDaPrincipal(destino.id),
   ]);

@@ -66,3 +66,35 @@ describe('as telas', () => {
     expect(pagina).toContain('<form method="post" action="/api/mover-foto"');
   });
 });
+
+describe('o histórico das duas memórias (F3.1 do QA do Codex, 9/12)', async () => {
+  const { linhasDasFotosMovidas, outrasMemorias } = await import('../src/lib/fotos-movidas');
+  const nome = (id: string) => ({ ana: 'Ana', bia: 'Bia' })[id] ?? id;
+  const movimento = { dados: { foto: 7, de: 'festa', para: 'praia' }, autor: 'ana', criadaEm: '2026-12-09 20:00:00' };
+
+  it('a origem diz para onde a foto foi, e o destino de onde ela veio, com quem moveu', () => {
+    const visiveis = new Map([['festa', 'Festa'], ['praia', 'Praia']]);
+    const [naOrigem] = linhasDasFotosMovidas('festa', [movimento], visiveis, 'bia', nome);
+    expect(naOrigem).toMatchObject({ frase: 'Uma foto foi para “Praia”', endereco: '/memorias/praia', quem: 'movida por Ana em' });
+    const [noDestino] = linhasDasFotosMovidas('praia', [movimento], visiveis, 'ana', nome);
+    expect(noDestino).toMatchObject({ frase: 'Uma foto veio de “Festa”', endereco: '/memorias/festa', quem: 'movida por você em' });
+  });
+
+  it('quem não vê a outra memória lê “outra memória”, sem o título e sem o link', () => {
+    const [linha] = linhasDasFotosMovidas('festa', [movimento], new Map(), 'bia', nome);
+    expect(linha).toMatchObject({ frase: 'Uma foto foi para outra memória', titulo: null, endereco: null });
+    expect(outrasMemorias('festa', [movimento])).toEqual(['praia']);
+    expect(outrasMemorias('praia', [movimento])).toEqual(['festa']);
+  });
+
+  it('a página busca o título só das memórias que a pessoa vê, e a linha conta como alteração', () => {
+    const pagina = ler('src/pages/memorias/[id]/historico.astro');
+    expect(pagina).toContain("listarVersoes<FotoMovida>('foto-movida', memoria.id)");
+    expect(pagina).toContain('const visiveis = await titulosDasMemorias(usuario, outrasMemorias(memoria.id, versoesDasMovidas));');
+    expect(pagina).toContain('&& movidas.length === 0;');
+    // O lote grava a linha nas duas memórias, e apagar de vez leva as linhas da memória apagada
+    const repositorio = ler('src/lib/servidor/repositorio.ts');
+    expect(repositorio).toContain("SELECT 'foto-movida', m.id, json_object('foto', ?1, 'de', ?3, 'para', ?2, 'pedido', ?7), ?6 FROM memorias m\n         WHERE m.id IN (?3, ?2) AND ${vaiMover}");
+    expect(repositorio).toContain("tipo IN ('memoria', 'foto-movida') AND item_id = ?1");
+  });
+});
