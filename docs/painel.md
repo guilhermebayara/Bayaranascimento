@@ -8,9 +8,10 @@ Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o
 ## Situação
 
 - **Versão do site 1.0.2 "Ipê" e do Verso 1.1.1 "Urucum"** (9/12): na `main` com a rodada de 9/12, sem migração: o Sobre com o link para o que mudou e as abas Memórias e Verso na `/sobre` (PR 276) e a barra de ações igual em todo formulário (PR 277). Regra das versões em `regras/site.md`; o que mudou em `changelog.md`.
+- **Produção (`main`)** em fa1588d, publicada em 9/12 às 12h40 (Brasília), igual à `homologa`. A conferência do GitHub pegou um teste de navegador do capítulo que ainda esperava a linha de estado escondida; corrigido no PR 280.
 - **Estudo de coesão da interface:** continua no projeto de chats, partindo dos achados da MEM-66. O coordenador recebe o link do artefato escolhido e a decisão, e só então constrói. D3, D5 e D7 já vieram (MEM-72, na produção); o resto fica para janeiro, e direção nova fica fora.
 - **QA de UX de 6/12:** os 19 achados da espera (E1 a E19) estão resolvidos, o E4 na MEM-68; nenhum fica aberto. **Em espera** (linhas no "a construir"): a CPU da busca do capítulo com o acervo cheio; `observability.traces` desligado no `wrangler.jsonc`.
-- **Documentos da Giovanna e do Magno:** em dia com as quatro rodadas de 7/12 nos três.
+- **Documentos da Giovanna e do Magno:** em dia com a rodada de 9/12 (1.0.2) nos três.
 - Próximo número livre: MEM-74.
 
 ## Espera pelo Gui
