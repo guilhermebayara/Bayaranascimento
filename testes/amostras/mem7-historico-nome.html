@@ -117,6 +117,11 @@
     <style>
       [data-passo], .atalhos, [data-etapa-voltar], [data-etapa-continuar], [data-adicionar-pessoa], .botao--arquivo, [data-tirar-retrato], [data-confirmar-cancelar], [data-frase-data], [data-remover], [data-so-com-script], [data-hoje] { display: none !important; }
       [data-para][hidden], [data-so-epoca][hidden], [data-so-periodo][hidden], [data-depende][hidden] { display: block !important; }
+      /* O que o script tira ou esconde nasce escondido, para nada saltar quando ele carrega (regra "nada salta",
+         QA do Codex de 9/12): sem script, volta a aparecer no lugar */
+      [data-so-sem-script][hidden] { display: block !important; }
+      .campo[data-so-sem-script][hidden] { display: grid !important; }
+      .marcar[data-so-sem-script][hidden] { display: flex !important; }
       /* A barra de ações fica no fim do formulário, no lugar dela (MEM-50, parte 2) */
       .pagina-de-formulario .barra-de-acoes { position: static !important; margin-top: var(--e-6) !important; }
       html { --barra-de-acoes: 0px !important; }

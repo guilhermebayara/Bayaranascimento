@@ -43,6 +43,11 @@ const recadoErro = recadosNoLugar ? null : Astro.url.searchParams.get('erro');
     <style is:inline>
       [data-passo], .atalhos, [data-etapa-voltar], [data-etapa-continuar], [data-adicionar-pessoa], .botao--arquivo, [data-tirar-retrato], [data-confirmar-cancelar], [data-frase-data], [data-remover], [data-so-com-script], [data-hoje] { display: none !important; }
       [data-para][hidden], [data-so-epoca][hidden], [data-so-periodo][hidden], [data-depende][hidden] { display: block !important; }
+      /* O que o script tira ou esconde nasce escondido, para nada saltar quando ele carrega (regra "nada salta",
+         QA do Codex de 9/12): sem script, volta a aparecer no lugar */
+      [data-so-sem-script][hidden] { display: block !important; }
+      .campo[data-so-sem-script][hidden] { display: grid !important; }
+      .marcar[data-so-sem-script][hidden] { display: flex !important; }
       /* A barra de ações fica no fim do formulário, no lugar dela (MEM-50, parte 2) */
       .pagina-de-formulario .barra-de-acoes { position: static !important; margin-top: var(--e-6) !important; }
       html { --barra-de-acoes: 0px !important; }
@@ -79,6 +84,23 @@ const recadoErro = recadosNoLugar ? null : Astro.url.searchParams.get('erro');
   const barraDeAcoes = document.querySelector<HTMLElement>('.pagina-de-formulario .barra-de-acoes');
   if (barraDeAcoes && 'ResizeObserver' in window) {
     new ResizeObserver(() => document.documentElement.style.setProperty('--barra-de-acoes', `${barraDeAcoes.offsetHeight}px`)).observe(barraDeAcoes);
+  }
+  // O toque na parte de cima de um campo que continua atrás da barra não faz o navegador rolar (QA do Codex, 7.1,
+  // 9/12: o texto da carta em 390 px). Com o foco num campo de escrever, a página rola o que falta para ele sair de
+  // trás da barra; o scroll-padding-bottom desconta a altura dela
+  if (barraDeAcoes) {
+    const deEscrever = (el: EventTarget | null): el is HTMLElement =>
+      el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'hidden', 'range', 'color'].includes(el.type));
+    document.addEventListener('focusin', (evento) => {
+      const campo = evento.target;
+      if (!deEscrever(campo) || barraDeAcoes.contains(campo)) return;
+      requestAnimationFrame(() => {
+        const barra = barraDeAcoes.getBoundingClientRect();
+        if (barra.height > 0 && getComputedStyle(barraDeAcoes).position === 'fixed' && campo.getBoundingClientRect().bottom > barra.top) {
+          campo.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        }
+      });
+    });
   }
 
   // Depois dos scripts da página, para os campos devolvidos acertarem o que depende deles

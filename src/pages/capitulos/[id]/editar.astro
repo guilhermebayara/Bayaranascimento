@@ -46,7 +46,7 @@ const temOQueSalvar = minhas.length > 0 || podeFicha.ok;
 
     {/* As memórias vêm antes de "Sobre o capítulo" (8A): depois de criar, é a tarefa que falta. A lista mostra
         só as que já estão no capítulo: as outras entram pela busca, como em "Quem estava?" (P78 do QA de
-        design de 17/11/2026). Sem script, a lista vem inteira, para marcar. */}
+        design de 17/11/2026). Sem script, a lista vem inteira, para marcar (as outras nascem escondidas e o estilo de sem script as mostra). */}
     {
       reunido && (
         <section class="painel" id="memorias">
@@ -64,14 +64,16 @@ const temOQueSalvar = minhas.length > 0 || podeFicha.ok;
               <p class="dica" data-memorias-fora hidden>
                 Com “Por período” ou “Época”, as memórias entram sozinhas pela data, e esta lista não é salva.
               </p>
-              <label class="campo" data-busca-de-memoria hidden>
+              {/* Nada salta na abertura (QA do Codex F4.1, 9/12): a página já nasce como o script a deixa, com a busca
+                  à vista e só as marcadas na lista. Sem script, a busca some e a lista aparece inteira (Pagina.astro) */}
+              <label class="campo" data-busca-de-memoria data-so-com-script>
                 <span>Buscar uma memória para colocar no capítulo</span>
                 <input type="search" autocomplete="off" placeholder="Título, ano, pessoa ou lugar" aria-controls="lista-de-memorias" />
               </label>
               <p class="dica" data-busca-situacao role="status" hidden />
               <div class="lista-de-marcar" id="lista-de-memorias">
                 {ordenadas.map((m) => (
-                  <label class="marcar" data-busca={paraBuscar(m)}>
+                  <label class="marcar" data-busca={paraBuscar(m)} data-so-sem-script={m.capitulos.includes(capitulo.id) ? undefined : ''} hidden={!m.capitulos.includes(capitulo.id)}>
                     <input type="checkbox" name="memorias" value={m.id} checked={m.capitulos.includes(capitulo.id)} />
                     <span>
                       {m.titulo} <small>{formatarData(m)}</small>

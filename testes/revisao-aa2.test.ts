@@ -843,7 +843,7 @@ describe.skipIf(!comSqlite)('AA2: revisão da Sessão AA contra a lista fechada'
       // A página não lê mais o que o servidor devolveria: os campos vêm só da memória que quem olha pode editar
       const novaAstro = readFileSync('src/pages/nova.astro', 'utf-8');
       expect(novaAstro).not.toContain('memoriaDevolvida');
-      expect(novaAstro).toContain('memoria?.integrantes?.filter((p) => integrantes.some((i) => i.id === p))');
+      expect(novaAstro).toContain('memoria?.integrantes?.filter((p) => marcaveis.has(p))');
     });
   });
 

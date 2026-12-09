@@ -18,7 +18,7 @@ import Segmentado from '../components/visual/Segmentado.astro';
 import BarraDeAcoes from '../components/formularios/BarraDeAcoes.astro';
 import { LINHA } from '../lib/linha-de-estado';
 import SemScript from '../components/formularios/SemScript.astro';
-import { familiasDe, listarAudiosDosRelatos, listarCapitulos, listarCasais, contarMemoriasPorTipo, listarFiliacoes, listarIntegrantesQueVe, listarNucleos, listarRelatos, listarTemasVisiveis, obterMemoria } from '../lib/servidor/repositorio';
+import { familiasDe, listarAudiosDosRelatos, listarCapitulos, listarCasais, contarMemoriasPorTipo, listarFiliacoes, exesForaDoSeletor, listarIntegrantesParaMarcar, listarIntegrantesQueVe, sinalDosExes, listarNucleos, listarRelatos, listarTemasVisiveis, obterMemoria } from '../lib/servidor/repositorio';
 
 // Esta página serve para duas coisas: registrar uma memória nova e continuar um rascunho (?id=...). A memória
 // publicada se edita numa tela só, em /memorias/<id>/editar (MEM-43, Gui, 2/12/2026): o endereço antigo leva para lá.
@@ -33,27 +33,31 @@ const podeExcluir = Boolean(memoria) && podeExcluirMemoria(usuario, memoria!).ok
 // Quem só existe num laço privado de outra pessoa não é oferecido nem aparece marcado (C1, 17/11/2026).
 // A API mantém essa marca numa edição, e quem criou continua achado na lista inteira.
 const integrantes = await listarIntegrantesQueVe(usuario);
+// O seletor de "Quem estava?" segue a busca: sem o ex que a pessoa deixou discreto ou fora (QA do Codex, A2, 9/12)
+const paraMarcar = await listarIntegrantesParaMarcar(usuario);
+const marcaveis = new Set(paraMarcar.map((i) => i.id));
+const sinal = await sinalDosExes(await exesForaDoSeletor(usuario));
 const comAcesso = await pessoasComAcesso();
 const semAcesso = integrantes.filter((i) => i.tipo === 'pessoa' && !comAcesso.has(i.id));
 const nucleos = await listarNucleos();
 // "Quem estava?": a lista inteira agrupada pela família de cada um, e quem está perto de quem pelos laços
 const arvore = new Familia(await listarFiliacoes(), await listarCasais(usuario));
-const porNome = [...integrantes].sort((a, b) => (a.apelido ?? a.nome).localeCompare(b.apelido ?? b.nome, 'pt-BR'));
+const porNome = [...paraMarcar].sort((a, b) => (a.apelido ?? a.nome).localeCompare(b.apelido ?? b.nome, 'pt-BR'));
 const gruposDePessoas = [
   ...nucleos.map((n) => ({ nome: n.nome, ids: porNome.filter((i) => familiasDe(i)[0] === n.id).map((i) => i.id) })),
   { nome: 'De fora das famílias', ids: porNome.filter((i) => !familiasDe(i).some((f) => nucleos.some((n) => n.id === f))).map((i) => i.id) },
 ];
 const proximos = Object.fromEntries(
-  integrantes.map((i) => [
+  paraMarcar.map((i) => [
     i.id,
-    [...new Set([...arvore.casais(i.id).map((c) => c.outro), ...arvore.pais(i.id).map((p) => p.responsavel), ...arvore.filhos(i.id).map((f) => f.filho), ...arvore.irmaos(i.id).map((x) => x.id)])],
+    [...new Set([...arvore.casais(i.id).map((c) => c.outro), ...arvore.pais(i.id).map((p) => p.responsavel), ...arvore.filhos(i.id).map((f) => f.filho), ...arvore.irmaos(i.id).map((x) => x.id)])].filter((id) => marcaveis.has(id)),
   ]),
 );
 // As famílias da memória (MEM-41, Gui, 2/12/2026; docs/regras/formularios.md, "Famílias da memória"). Cada pessoa de
 // "Quem estava?" traz as dela, como membro ou como parente, para a etiqueta de uma memória aberta a todos, em que
 // qualquer família pode ser marcada. Numa memória restrita, as famílias são quem vê: só as de quem criou (mais as
 // que a memória restrita já tinha), e quem é de uma família só escolhe "Só a família Fulana", sem lista
-const familiasPorPessoa = Object.fromEntries(integrantes.map((i) => [i.id, familiasDe(i)]));
+const familiasPorPessoa = Object.fromEntries(paraMarcar.map((i) => [i.id, familiasDe(i)]));
 const nucleosDisponiveis = nucleos;
 const nucleosMarcados = memoria?.nucleos ?? [];
 const restritaAntes = memoria?.visibilidade === 'nucleos' ? memoria.nucleos : [];
@@ -87,7 +91,7 @@ const tiposRecolhidos = todosOsTipos.filter((t) => !maisUsados.has(t.id));
 const todosOsTemas = await listarTemasVisiveis(usuario);
 const temasDaMemoria = (memoria?.temas ?? []).map((id) => todosOsTemas.find((t) => t.id === id)?.nome).filter(Boolean).join(', ');
 // Atalhos de outras páginas: "Contar uma memória com Fulano" (?com=) e "Contar uma memória neste capítulo" (?capitulo=)
-const comPessoa = !memoria ? integrantes.find((i) => i.id === Astro.url.searchParams.get('com'))?.id : undefined;
+const comPessoa = !memoria ? paraMarcar.find((i) => i.id === Astro.url.searchParams.get('com'))?.id : undefined;
 const noCapitulo = !memoria ? capitulosReunidos.find((c) => c.id === Astro.url.searchParams.get('capitulo'))?.id : undefined;
 // "Quem pode ver?": o que cada escolha quer dizer, colado no seletor
 const soFamilias = memoria?.visibilidade === 'nucleos';
@@ -102,6 +106,11 @@ const EXPLICA_QUEM_VE = {
 // já não é rascunho (A3 da QA de UX de 6/12/2026, MEM-67)
 const ROTULO_DA_NOVA = 'Nova memória';
 const titulo = !memoria ? ROTULO_DA_NOVA : 'Continuar rascunho';
+// A contagem do alto já nasce como o script a escreve na primeira etapa, para o rótulo não crescer quando ele
+// carrega (nada salta, QA do Codex 6.2, 9/12). As etapas são as <section data-etapa> do formulário, abaixo;
+// testes/nada-salta.test.ts confere que a conta bate
+const ETAPAS_DA_NOVA = 7;
+const contagemInicial = ` · Etapa 1 de ${ETAPAS_DA_NOVA}: O que aconteceu`;
 // A transcrição automática dos áudios (onda 2): o botão só aparece onde ela está ligada
 const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
 ---
@@ -115,7 +124,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
 <Pagina titulo={titulo} nucleos={memoria?.nucleos} secao="nova" semAbertura>
   <header class="em-frase__alto" data-alto>
     <h1 class="em-frase__rotulo rotulo">
-      <span data-rotulo-da-memoria data-depois-de-publicar={ROTULO_DA_NOVA}>{titulo}</span><span data-contagem data-so-com-script></span>
+      <span data-rotulo-da-memoria data-depois-de-publicar={ROTULO_DA_NOVA}>{titulo}</span><span data-contagem data-so-com-script>{contagemInicial}</span>
     </h1>
     <p class="em-frase__frase" data-frase-da-memoria aria-label="A memória até aqui" data-so-com-script hidden>
       {
@@ -134,6 +143,13 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
   </header>
   {/* Um caminho só de gravação (4A): a ficha grava só com script. Sem ele, no lugar do formulário, o recado,
       que a página traz de saída e o script tira quando carrega */}
+  {/* Sem script, o alto fica só com o título e o rodapé aparece (formulario.css, "nada salta") */}
+  <noscript>
+    <style is:inline>
+      .pagina-de-formulario .em-frase__alto { padding: 0 !important; background: none !important; }
+      .rodape { visibility: visible !important; }
+    </style>
+  </noscript>
   <SemScript />
   <form class="formulario em-frase" data-formulario-memoria data-id={memoria?.id ?? ''} data-versao={memoria?.versao} novalidate hidden data-espera-o-script>
     {/* Uma pergunta principal por etapa, e as opcionais depois das que contam a memória (QA de UX, 16/11/2026) */}
@@ -229,7 +245,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     </section>
 
     <section data-etapa="Quem estava">
-      <QuemEstava opcional="Se não lembrar agora, é só continuar." integrantes={integrantes} marcados={memoria?.integrantes?.filter((p) => integrantes.some((i) => i.id === p)) ?? (comPessoa ? [comPessoa] : [])} grupos={gruposDePessoas} proximos={proximos} eu={usuario.pessoa} />
+      <QuemEstava opcional="Se não lembrar agora, é só continuar." integrantes={paraMarcar} marcados={memoria?.integrantes?.filter((p) => marcaveis.has(p)) ?? (comPessoa ? [comPessoa] : [])} grupos={gruposDePessoas} proximos={proximos} eu={usuario.pessoa} sinalDosExes={sinal} />
     </section>
 
     <section data-etapa="Fotos">
@@ -375,6 +391,8 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
           </div>
         )
       }
+      {/* Quantas marcas o seletor não mostra: o resumo do rascunho não diz que ficou sem "quem estava" (revisão do PR 292) */}
+      <span hidden data-pessoas-escondidas={(memoria?.integrantes ?? []).filter((p) => !marcaveis.has(p)).length}></span>
       <script type="application/json" data-familias-pessoas set:html={JSON.stringify(familiasPorPessoa).replace(/</g, '\\u003c')} />
     </fieldset>
       {/* "Confira antes de publicar" mostra a frase completa (decisão do Gui, 18/11/2026): cada parte
@@ -550,6 +568,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         aproximada: d.get('aproximada') === 'on',
         lugar: String(d.get('lugar') ?? '').trim(),
         pessoas,
+        pessoasEscondidas: Number(form.querySelector<HTMLElement>('[data-pessoas-escondidas]')?.dataset.pessoasEscondidas) || 0,
         fotos: form.querySelectorAll('.foto-enviada').length,
         relato: Boolean(String(d.get('relato') ?? '').trim()) || Boolean(conversa?.mensagens().length),
         capitulos: [...form.querySelectorAll<HTMLInputElement>('input[name="capitulos"]:checked')].map(rotuloDe),
@@ -1008,6 +1027,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
         tipo: dados.get('tipo') ?? '',
         tipoOutro: dados.get('tipo') === 'outro' ? String(dados.get('tipoOutro') ?? '').trim() || undefined : undefined,
         pessoas: [...dados.getAll('pessoas').map(String), ...linhas.map((l) => refs.get(l)).filter((r): r is string => Boolean(r))],
+        exesNaAbertura: dados.get('exesNaAbertura') === null ? undefined : String(dados.get('exesNaAbertura')),
         novasPessoas: novasPessoasDoPedido,
         lugar: String(dados.get('lugar') ?? '').trim() || undefined,
         capitulos: dados.getAll('capitulos').map(String),

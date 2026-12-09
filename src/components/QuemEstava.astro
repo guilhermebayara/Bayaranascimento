@@ -23,6 +23,8 @@ interface Props {
   opcional?: string;
   /** Se oferece cadastrar quem ainda não está no acervo. No capítulo, não. */
   cadastrar?: boolean;
+  /** O sinal dos exes escondidos ao abrir (`sinalDosExes`), que volta com o pedido. No capítulo, não. */
+  sinalDosExes?: string;
 }
 
 const {
@@ -35,6 +37,7 @@ const {
   dica = 'Marque quem aparece nesta memória. Ao marcar alguém, a família dessa pessoa aparece como sugestão.',
   opcional,
   cadastrar = true,
+  sinalDosExes,
 } = Astro.props;
 const achar = (id: string) => integrantes.find((i) => i.id === id);
 const total = grupos.reduce((n, g) => n + g.ids.length, 0);
@@ -91,6 +94,7 @@ const dados = {
     }
   </details>
 
+  {sinalDosExes !== undefined && <input type="hidden" name="exesNaAbertura" value={sinalDosExes} />}
   {cadastrar && <div data-novas-pessoas></div>}
   {cadastrar && <button type="button" class="botao botao--leve" data-adicionar-pessoa>Adicionar alguém que não está no acervo</button>}
   <script type="application/json" data-dados-pessoas set:html={JSON.stringify(dados).replace(/</g, '\\u003c')} />

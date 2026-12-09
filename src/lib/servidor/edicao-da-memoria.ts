@@ -5,7 +5,7 @@ import { comArtigo } from './conteudo';
 import { Familia } from '../parentesco';
 import { alcanceDaCorrecao, podeEditarMemoria, podeExcluirMemoria, podeMoverFoto, podeRemoverFoto } from './permissoes';
 import type { Usuario } from './permissoes';
-import { familiasDe, listarCapitulos, listarCasais, contarMemoriasPorTipo, listarFiliacoes, listarIntegrantes, listarIntegrantesQueVe, listarNucleos, listarTemasVisiveis, obterMemoria, type Memoria } from './repositorio';
+import { familiasDe, listarCapitulos, listarCasais, contarMemoriasPorTipo, listarFiliacoes, exesForaDoSeletor, listarIntegrantes, listarIntegrantesParaMarcar, listarNucleos, sinalDosExes, listarTemasVisiveis, obterMemoria, type Memoria } from './repositorio';
 import type { Tipo } from '../tipos';
 
 /** Com mais de oito tipos, ficam à vista os seis mais usados nas memórias que a pessoa vê; com poucos, todos. */
@@ -25,7 +25,9 @@ export async function lerEdicaoDaMemoria(usuario: Usuario, id: string, todosOsTi
 
   const todosOsIntegrantes = await listarIntegrantes();
   // Quem só existe num laço privado de outra pessoa não é oferecido nem aparece marcado (C1, 17/11/2026)
-  const integrantes = await listarIntegrantesQueVe(usuario);
+  // e o seletor segue a busca: sem o ex que a pessoa deixou discreto ou fora (QA do Codex, A2, 9/12)
+  const integrantes = await listarIntegrantesParaMarcar(usuario);
+  const marcaveis = new Set(integrantes.map((i) => i.id));
   // Só quem criou muda quem pode ver; o administrador fora da memória corrige só os dados
   const travaQuemVe = memoria.criadaPor !== usuario.pessoa;
   const soDados = alcanceDaCorrecao(usuario, memoria) === 'dados';
@@ -42,7 +44,7 @@ export async function lerEdicaoDaMemoria(usuario: Usuario, id: string, todosOsTi
   const proximos = Object.fromEntries(
     integrantes.map((i) => [
       i.id,
-      [...new Set([...arvore.casais(i.id).map((c) => c.outro), ...arvore.pais(i.id).map((p) => p.responsavel), ...arvore.filhos(i.id).map((f) => f.filho), ...arvore.irmaos(i.id).map((x) => x.id)])],
+      [...new Set([...arvore.casais(i.id).map((c) => c.outro), ...arvore.pais(i.id).map((p) => p.responsavel), ...arvore.filhos(i.id).map((f) => f.filho), ...arvore.irmaos(i.id).map((x) => x.id)])].filter((id) => marcaveis.has(id)),
     ]),
   );
   // As famílias da memória (MEM-41): a etiqueta de uma memória aberta a todos aceita qualquer família; a lista de
@@ -70,7 +72,8 @@ export async function lerEdicaoDaMemoria(usuario: Usuario, id: string, todosOsTi
     memoria: memoria as Memoria,
     fotos,
     integrantes,
-    marcados: memoria.integrantes.filter((p) => integrantes.some((i) => i.id === p)),
+    marcados: memoria.integrantes.filter((p) => marcaveis.has(p)),
+    sinalDosExes: await sinalDosExes(await exesForaDoSeletor(usuario)),
     gruposDePessoas,
     proximos,
     soDados,
