@@ -6,8 +6,8 @@ import { nadaAinda } from '../../../lib/linha-de-estado';
 // ("Natais · reunido · Mudar"), e as duas partes vão num pedido só, gravado num lote só
 // (src/pages/api/capitulos.ts). Os três casos: quem pode editar o capítulo reunido vê as duas partes; quem não
 // pode (não criou e não é administrador) vê só as memórias, com o mesmo "Salvar"; o capítulo por período e a
-// época têm só "Sobre o capítulo". Capítulo não tem rascunho: a linha de estado só aparece quando a pessoa mexe
-// ("Você mudou este capítulo · falta salvar"). O formulário é comum e funciona sem script.
+// época têm só "Sobre o capítulo". Capítulo não tem rascunho: a linha de estado fica sempre à vista (Gui, 8/12), com
+// "Nada mudou ainda" em repouso e "Você mudou este capítulo · falta salvar" quando a pessoa mexe. O formulário é comum e funciona sem script.
 import Pagina from '../../../components/formularios/Pagina.astro';
 import FichaDoCapitulo from '../../../components/FichaDoCapitulo.astro';
 import ZonaDePerigo from '../../../components/visual/ZonaDePerigo.astro';
