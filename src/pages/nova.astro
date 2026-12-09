@@ -18,7 +18,7 @@ import Segmentado from '../components/visual/Segmentado.astro';
 import BarraDeAcoes from '../components/formularios/BarraDeAcoes.astro';
 import { LINHA } from '../lib/linha-de-estado';
 import SemScript from '../components/formularios/SemScript.astro';
-import { familiasDe, listarAudiosDosRelatos, listarCapitulos, listarCasais, contarMemoriasPorTipo, listarFiliacoes, listarIntegrantesQueVe, listarNucleos, listarRelatos, listarTemasVisiveis, obterMemoria } from '../lib/servidor/repositorio';
+import { familiasDe, listarAudiosDosRelatos, listarCapitulos, listarCasais, contarMemoriasPorTipo, listarFiliacoes, listarIntegrantesParaMarcar, listarIntegrantesQueVe, listarNucleos, listarRelatos, listarTemasVisiveis, obterMemoria } from '../lib/servidor/repositorio';
 
 // Esta página serve para duas coisas: registrar uma memória nova e continuar um rascunho (?id=...). A memória
 // publicada se edita numa tela só, em /memorias/<id>/editar (MEM-43, Gui, 2/12/2026): o endereço antigo leva para lá.
@@ -33,20 +33,23 @@ const podeExcluir = Boolean(memoria) && podeExcluirMemoria(usuario, memoria!).ok
 // Quem só existe num laço privado de outra pessoa não é oferecido nem aparece marcado (C1, 17/11/2026).
 // A API mantém essa marca numa edição, e quem criou continua achado na lista inteira.
 const integrantes = await listarIntegrantesQueVe(usuario);
+// O seletor de "Quem estava?" segue a busca: sem o ex que a pessoa deixou discreto ou fora (QA do Codex, A2, 9/12)
+const paraMarcar = await listarIntegrantesParaMarcar(usuario);
+const marcaveis = new Set(paraMarcar.map((i) => i.id));
 const comAcesso = await pessoasComAcesso();
 const semAcesso = integrantes.filter((i) => i.tipo === 'pessoa' && !comAcesso.has(i.id));
 const nucleos = await listarNucleos();
 // "Quem estava?": a lista inteira agrupada pela família de cada um, e quem está perto de quem pelos laços
 const arvore = new Familia(await listarFiliacoes(), await listarCasais(usuario));
-const porNome = [...integrantes].sort((a, b) => (a.apelido ?? a.nome).localeCompare(b.apelido ?? b.nome, 'pt-BR'));
+const porNome = [...paraMarcar].sort((a, b) => (a.apelido ?? a.nome).localeCompare(b.apelido ?? b.nome, 'pt-BR'));
 const gruposDePessoas = [
   ...nucleos.map((n) => ({ nome: n.nome, ids: porNome.filter((i) => familiasDe(i)[0] === n.id).map((i) => i.id) })),
   { nome: 'De fora das famílias', ids: porNome.filter((i) => !familiasDe(i).some((f) => nucleos.some((n) => n.id === f))).map((i) => i.id) },
 ];
 const proximos = Object.fromEntries(
-  integrantes.map((i) => [
+  paraMarcar.map((i) => [
     i.id,
-    [...new Set([...arvore.casais(i.id).map((c) => c.outro), ...arvore.pais(i.id).map((p) => p.responsavel), ...arvore.filhos(i.id).map((f) => f.filho), ...arvore.irmaos(i.id).map((x) => x.id)])],
+    [...new Set([...arvore.casais(i.id).map((c) => c.outro), ...arvore.pais(i.id).map((p) => p.responsavel), ...arvore.filhos(i.id).map((f) => f.filho), ...arvore.irmaos(i.id).map((x) => x.id)])].filter((id) => marcaveis.has(id)),
   ]),
 );
 // As famílias da memória (MEM-41, Gui, 2/12/2026; docs/regras/formularios.md, "Famílias da memória"). Cada pessoa de
@@ -87,7 +90,7 @@ const tiposRecolhidos = todosOsTipos.filter((t) => !maisUsados.has(t.id));
 const todosOsTemas = await listarTemasVisiveis(usuario);
 const temasDaMemoria = (memoria?.temas ?? []).map((id) => todosOsTemas.find((t) => t.id === id)?.nome).filter(Boolean).join(', ');
 // Atalhos de outras páginas: "Contar uma memória com Fulano" (?com=) e "Contar uma memória neste capítulo" (?capitulo=)
-const comPessoa = !memoria ? integrantes.find((i) => i.id === Astro.url.searchParams.get('com'))?.id : undefined;
+const comPessoa = !memoria ? paraMarcar.find((i) => i.id === Astro.url.searchParams.get('com'))?.id : undefined;
 const noCapitulo = !memoria ? capitulosReunidos.find((c) => c.id === Astro.url.searchParams.get('capitulo'))?.id : undefined;
 // "Quem pode ver?": o que cada escolha quer dizer, colado no seletor
 const soFamilias = memoria?.visibilidade === 'nucleos';
@@ -229,7 +232,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     </section>
 
     <section data-etapa="Quem estava">
-      <QuemEstava opcional="Se não lembrar agora, é só continuar." integrantes={integrantes} marcados={memoria?.integrantes?.filter((p) => integrantes.some((i) => i.id === p)) ?? (comPessoa ? [comPessoa] : [])} grupos={gruposDePessoas} proximos={proximos} eu={usuario.pessoa} />
+      <QuemEstava opcional="Se não lembrar agora, é só continuar." integrantes={paraMarcar} marcados={memoria?.integrantes?.filter((p) => marcaveis.has(p)) ?? (comPessoa ? [comPessoa] : [])} grupos={gruposDePessoas} proximos={proximos} eu={usuario.pessoa} />
     </section>
 
     <section data-etapa="Fotos">
