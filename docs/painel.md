@@ -29,6 +29,7 @@ Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o
 - **`nucleos:` (Gui, 7/12):** corrigido no PR 241, com a revisão de outra família.
 - **Marcas de provisório (Gui, 7/12):** decididas, todas mantidas como estão (PR 242).
 - **A barra de ações igual em todo formulário (Gui, 8/12):** "Voltar" à esquerda, a principal cheia à direita, no máximo uma secundária em contorno, nada troca de peso, e a linha de estado sempre à vista; o que é do conteúdo ("Guardar e adicionar mais alguém") fica no conteúdo. Regra em `regras/formularios.md`; na produção desde 9/12 (PR 277).
+- **Cara de app no celular (Gui, 10/12):** botão de voltar do próprio app e outros padrões do modo tela inicial, anotado em `decisoes.md` para a 1.1 ou a 2.0. Não construir agora; pede conceito do projeto de chats.
 - **Login do dia 25:** pronto desde 30/11. O segredo `ACESSOS` se confere na linha "Acessos" depois de cada edição.
 
 ## Regras de trabalho
