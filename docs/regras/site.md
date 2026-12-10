@@ -78,6 +78,17 @@ Origem: [histórico, "A versão 1.0.0, o selo e o Sobre"](../historico/decisoes-
 
 Origem: [histórico, "Como o site funciona"](../historico/decisoes-ate-2026-11-17.md#como-o-site-funciona); [QA de design, "Defeitos corrigidos nesta rodada"](../historico/qa/2026-11-17-perguntas.md#defeitos-corrigidos-nesta-rodada); ["Origem"](../historico/decisoes-ate-2026-11-17.md#origem).; [depois de 17/11](../historico/decisoes-depois-de-2026-11-17.md#como-o-site-funciona).
 
+## As visitas (Gui, 10/12)
+
+- **O site é medido pelo Divã**, a medição de audiência do Gui, sem cookies, em `diva.bayara.design`. Começou antes do Natal para chegar ao dia 25 conferida.
+- **A Catraca** (`https://diva.bayara.design/catraca.js`, adiada) vai no `<head>` do esqueleto (`src/layouts/Visual.astro`), e por isso em toda página que o monta: as telas de leitura, os formulários (`Pagina.astro`), o Início, a 404 e as de `/admin`. Sem `data-outbound`: os cliques para fora não são medidos. Ela fica em todas as versões do site, porque o Divã só aceita os envios de `memorias.bayara.com.br`; a homologação, as prévias e o computador são recusados lá ou nem enviam. Com Do Not Track ou Global Privacy Control ligados, nada é medido. O site não tem Content-Security-Policy; se um dia tiver, `https://diva.bayara.design` entra em `script-src` e `connect-src`.
+- **O Divã nunca recebe do site o endereço como modelo:** o `<html>` leva `data-sa-pagina` com o padrão da rota do Astro (`Astro.routePattern`: `/pessoas/[id]`, `/lacos/[a]/[b]`, `/404`), nunca o endereço montado, que carrega nomes. O Divã aceita só os modelos da lista deste site (o arquivo dos modelos no repositório `analise`); fora dela, grava `/`.
+- **Rota nova pede o modelo no Divã:** `testes/visitas.test.ts` guarda a lista dos modelos de hoje e falha quando uma rota aparece ou muda. A sessão ajusta a lista e diz no PR quais modelos são novos, para o Gui acrescentar no Divã. O mesmo teste confere que nenhuma página escreve o atributo por conta própria e que toda página monta o esqueleto, fora as que só servem pedaços (`/tudo`, que redireciona, e os pedaços da busca e do modo TV, pedidos por script de uma página que já mandou). As rotas que servem arquivo (`/fotos`, `/retratos`, `/audios`) não montam o esqueleto e não mandam nada.
+- **A página Sobre avisa**, na aba do site, embaixo da ficha, em uma linha (`AVISO_DAS_VISITAS`, em `src/lib/visitas.ts`): “O site conta as visitas com o Divã, uma ferramenta do Gui, sem cookies: guarda só o tipo de página aberta (nunca o nome de quem aparece nela) e o tipo de aparelho, e conta cada pessoa uma vez por dia sem saber quem é.” O conteúdo é do Gui; mudar o que ele diz é decisão dele.
+- Dúvida sobre o Divã vai para o Gui; nada do Divã muda por este repositório.
+
+Origem: [histórico, "As visitas medidas pelo Divã"](../historico/decisoes-depois-de-2026-11-17.md#as-visitas-medidas-pelo-divã-1012).
+
 ## Os recados de estado
 
 A peça de feedback de estado da E4 (Gui, 24/11), aplicada no site todo na MEM-62. O módulo é um só, `src/lib/cliente/estado.ts`, e toda ação que espera passa por ele; o envio de arquivo, a linha fixa dos formulários e a fila moram ao lado, em `estado-envios.ts`, para o script de toda página não levá-los. Testes em `testes/estado.test.ts` e `testes/recados-de-estado.test.ts`.

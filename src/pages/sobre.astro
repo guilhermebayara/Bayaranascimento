@@ -11,6 +11,7 @@ import OQueMudou from '../components/OQueMudou.astro';
 import changelog from '../../docs/changelog.md?raw';
 import { entradasDoSite, entradasDoVerso } from '../lib/versao';
 import { versaoDoPedido } from '../lib/servidor/versao-do-pedido';
+import { AVISO_DAS_VISITAS } from '../lib/visitas';
 
 const versao = versaoDoPedido(Astro.url);
 const de = Astro.url.searchParams.get('de') === 'verso' ? 'verso' : 'site';
@@ -28,6 +29,8 @@ const abas = [
         {abas.map((a) => <a href={a.href} aria-current={a.de === de ? 'page' : undefined}>{a.texto}</a>)}
       </nav>
       <FichaDoSobre de={de} versao={versao} idDoTitulo="sobre-titulo" nivel={1} />
+      {/* O aviso das visitas (Gui, 10/12; docs/regras/site.md, "As visitas"): uma linha, na aba do site */}
+      {de === 'site' && <p class="pagina-sobre__visitas">{AVISO_DAS_VISITAS}</p>}
     </div>
     <OQueMudou entradas={entradas} />
   </div>

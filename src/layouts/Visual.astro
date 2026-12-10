@@ -32,6 +32,7 @@ import SeloDaVersao from '../components/visual/SeloDaVersao.astro';
 import ArteDaVersao from '../components/visual/ArteDaVersao.astro';
 import CartaoSobre from '../components/navegacao/CartaoSobre.astro';
 import { versaoDoPedido } from '../lib/servidor/versao-do-pedido';
+import { CATRACA_DO_DIVA } from '../lib/visitas';
 import ResultadoDaBusca from '../components/busca/ResultadoDaBusca.astro';
 
 interface Props {
@@ -131,10 +132,14 @@ const itensFamilia = itensDaFamilia(temPagina);
 const marca = (href: string, secoes: readonly Secao[] = []) => marcaDoItem(href, caminho, secao, secoes);
 // A versão do site (src/lib/versao.ts): no selo do rodapé, no cartão Sobre e na última linha do cartão Você
 const versao = versaoDoPedido(Astro.url);
+// O Divã, a medição de visitas do Gui, sem cookies (Gui, 10/12; docs/regras/site.md, "As visitas"): a Catraca vai
+// em toda página que usa este esqueleto. O Divã nunca grava o endereço, que carrega nomes (/pessoas/elizete): grava
+// o modelo da rota, que vem no <html> como o padrão do Astro (/pessoas/[id]), nunca o endereço montado.
+const modeloDaPagina = Astro.routePattern;
 ---
 
 <!doctype html>
-<html lang="pt-BR" id="alto" {...atributosDasFontes(FONTES_DO_SITE)} data-familia={familia} data-intimo={intimo ? '' : undefined} data-tela-de-mapa={mapa ? '' : undefined} data-ver-como={teste ? usuario.pessoa : undefined} data-eu={usuario.pessoa}>
+<html lang="pt-BR" id="alto" {...atributosDasFontes(FONTES_DO_SITE)} data-familia={familia} data-intimo={intimo ? '' : undefined} data-tela-de-mapa={mapa ? '' : undefined} data-ver-como={teste ? usuario.pessoa : undefined} data-eu={usuario.pessoa} data-sa-pagina={modeloDaPagina}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -152,6 +157,9 @@ const versao = versaoDoPedido(Astro.url);
     {/* A serifa da assinatura e a grotesca do texto chegam antes, sem esperar o CSS (causa 7 da medição M1) */}
     {fontesParaPedirAntes().map((arquivo) => <link rel="preload" href={arquivo} as="font" type="font/woff2" crossorigin />)}
     <title>{tituloPagina}</title>
+    {/* A Catraca do Divã (docs/regras/site.md, "As visitas"): os cliques para fora não são medidos.
+        Ela vai em todas as versões do site; o Divã só aceita os envios de memorias.bayara.com.br */}
+    <script is:inline defer src={CATRACA_DO_DIVA}></script>
     <script is:inline>
       // Aparelho de toque. No iPhone com iOS 26, o Safari desenha uma banda sólida atrás das suas
       // barras quando existe um elemento preso (sticky ou fixed) encostado na borda da tela: com a
