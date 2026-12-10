@@ -4,6 +4,13 @@ O que mudou em cada versão, do mais novo para o mais antigo. Duas séries, cada
 
 ## Site
 
+### 1.0.3 Ipê (10/12/2026)
+
+- Mover uma foto de uma memória para outra fica registrado no histórico das duas memórias.
+- Em “Quem estava?”, a pessoa marcada como ex discreto não aparece mais para quem não deveria vê-la, e a ficha aberta antes de mudar a escolha também respeita isso.
+- A Administração funciona melhor no celular: os centros, a carta e a linha que diz o que aconteceu depois de salvar.
+- As telas não saltam mais quando abrem, e “Voltar” aparece em todos os passos guiados.
+
 ### 1.0.2 Ipê (9/12/2026)
 
 - O Sobre ganha embaixo o link “Ver o que mudou em cada versão”, e o botão “Fechar” dele fica do tamanho dos outros na TV.
