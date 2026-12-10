@@ -1,14 +1,14 @@
 # Painel do Memórias
 
 Situação, o que espera o Gui, decisões que pesam agora e as regras de trabalho do coordenador. Quem escreve é o coordenador do Memórias (projeto do Claude Code com este repositório e o gestao), a cada merge ou decisão, abaixo de uns 8 KB e sem histórico. A fila mora em `docs/decisoes.md` ("Decidido, a construir" e "Em aberto"). As regras comuns a todos os projetos moram em https://github.com/guilhermebayara/gestao (`painel-gestao.md`). Histórico no `docs/historico/` e no git deste arquivo.
-Atualizado: 10/12, pelo coordenador (1.0.3 na produção).
+Atualizado: 10/12, pelo coordenador (1.0.4 com o Divã na produção).
 
 Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o coordenador orienta só a ordem.
 
 ## Situação
 
-- **Versão do site 1.0.3 "Ipê" e do Verso 1.1.1 "Urucum"** (10/12): rodada só de correções do QA do Codex da 1.0.2, sem migração (Verso parado em 1.1.1, escolha do Gui). Antes, na 1.0.2 (9/12): o Sobre com as abas Memórias e Verso (PR 276) e a barra de ações igual em todo formulário (PR 277). Regra das versões em `regras/site.md`; o que mudou em `changelog.md`.
-- **Produção (`main`)** em db74b5f, publicada em 9/12 à noite (10/12 UTC), igual à `homologa`: a 1.0.3. A conferência do GitHub pegou o teste "nada salta" medindo o salto da fonte que chega no servidor frio como se fosse do script; corrigido nos PRs 298 e 299 (só o teste).
+- **Versão do site 1.0.4 "Ipê" e do Verso 1.1.1 "Urucum"** (10/12): a rodada traz o Divã (as visitas medidas, sem cookies) e uma linha de aviso no Sobre. Pela regra seria a 1.1.0, mas o Gui abriu uma exceção para não trocar de Ipê ainda (`regras/site.md`). A produção chegou a rodar 1.1.0 por alguns minutos, até a correção. Antes, na 1.0.3: correções do QA do Codex da 1.0.2. Sem migração.
+- **Produção (`main`)** em 6bd9769, publicada em 10/12, igual à `homologa`: a 1.0.4. **Falta conferir** que o envio para `diva.bayara.design/collect` responde 204 (o Gui entra no navegador do painel, ou olha a aba de rede; a produção fica atrás do Access).
 - **Estudo de coesão da interface:** continua no projeto de chats, partindo dos achados da MEM-66. O coordenador recebe o link do artefato escolhido e a decisão, e só então constrói. D3, D5 e D7 já vieram (MEM-72, na produção); o resto fica para janeiro, e direção nova fica fora.
 - **QA de UX de 6/12:** os 19 achados da espera (E1 a E19) estão resolvidos, o E4 na MEM-68; nenhum fica aberto. **Em espera** (linhas no "a construir"): a CPU da busca do capítulo com o acervo cheio; `observability.traces` desligado no `wrangler.jsonc`.
 - **Documentos da Giovanna e do Magno:** em dia com a rodada de 9/12 (1.0.2) nos três.
