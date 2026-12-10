@@ -22,8 +22,10 @@ describe.skipIf(!(await temSqlite()))('MEM-7: HTML real das páginas',async()=>{
         expect(html).toContain(`Mudou: ${campo}.`);
         expect(html).not.toContain('Mudou: nome, sobre.');
         expect(html).toContain('Restaurar esta versão');
-        // A data dos avisos do sino é a do dia em que o banco de teste nasce: a amostra guarda o lugar dela, sem o dia
-        await expect(html.replace(/(aviso__quando ficha suave">)[^<]*/g,'$1(data do aviso)')).toMatchFileSnapshot(`amostras/mem7-historico-${campo}.html`);
+        // A data dos avisos do sino é a do dia em que o banco de teste nasce: a amostra guarda o lugar dela, sem o dia.
+        // O modelo da rota do Divã também: fora do servidor, o Astro toma o endereço pedido como a rota; no site, sai o
+        // padrão (/pessoas/[id]/historico), conferido em testes/visitas.test.ts
+        await expect(html.replace(/(aviso__quando ficha suave">)[^<]*/g,'$1(data do aviso)').replace(/data-sa-pagina="[^"]*"/,'data-sa-pagina="(modelo da rota)"')).toMatchFileSnapshot(`amostras/mem7-historico-${campo}.html`);
       }finally{d1.sqlite.exec('ROLLBACK TO historico; RELEASE historico');}
   });
   it.each(['memoria','foto'])('Sua conta: descarta o par quando a %s sai entre as leituras',async(alvo)=>{

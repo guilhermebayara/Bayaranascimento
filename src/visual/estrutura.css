@@ -604,6 +604,17 @@ main {
 .pagina-sobre__abas {
   justify-self: center;
 }
+/* O aviso das visitas (Gui, 10/12): uma linha pequena embaixo da ficha, centrada como ela */
+.pagina-sobre__visitas {
+  justify-self: center;
+  max-width: 34rem;
+  margin: 0;
+  font-size: var(--t-pequeno);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: pretty;
+  color: var(--tinta-suave);
+}
 
 .pagina-sobre__mudou {
   display: grid;
