@@ -4,6 +4,11 @@ O que mudou em cada versão, do mais novo para o mais antigo. Duas séries, cada
 
 ## Site
 
+### 1.1.0 Ipê-amarelo (10/12/2026)
+
+- O site passa a contar as visitas com o Divã, uma ferramenta do Gui, sem cookies: guarda só o tipo de página aberta (nunca o nome de quem aparece nela) e o tipo de aparelho. Quem liga o “Não rastrear” no navegador não é contado.
+- O Sobre ganha, embaixo da ficha, uma linha que avisa isso.
+
 ### 1.0.3 Ipê (10/12/2026)
 
 - Mover uma foto de uma memória para outra fica registrado no histórico das duas memórias.
