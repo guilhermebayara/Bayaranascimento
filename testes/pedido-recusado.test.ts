@@ -2109,7 +2109,10 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
         correr();
         try {
           const antes = impressao();
+          const linhasAntes = conta(`SELECT COUNT(*) AS n FROM versoes WHERE tipo = 'foto-movida'`);
           expect(await moverFoto(foto, o, d, 'gui')).toBe(false);
+          // O lote que perdeu acrescenta zero linhas ao histórico, e nada mais muda
+          expect(conta(`SELECT COUNT(*) AS n FROM versoes WHERE tipo = 'foto-movida'`)).toBe(linhasAntes);
           expect(impressao()).toBe(antes);
         } finally {
           banco.sqlite.prepare('UPDATE fotos SET memoria_id = ?, removida_em = ?, removida_por = ?, ordem = ?, principal = ? WHERE id = ?')
