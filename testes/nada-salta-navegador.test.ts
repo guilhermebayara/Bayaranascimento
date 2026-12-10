@@ -27,8 +27,14 @@ const LARGURAS: [number, number][] = [
 function observarSaltos() {
   const w = window as unknown as { __saltos: { de: number; para: number; altura: number; quem: string }[] };
   w.__saltos = [];
+  // A fonte que chega troca a medida do texto e puxa tudo o que está embaixo (no GitHub, com o servidor frio, a
+  // fonte chega depois da primeira pintura; na máquina de quem escreve, antes). Esse salto é o da fonte, não o do
+  // script: o que cai na janela de uma fonte que acabou de carregar fica de fora da conta.
+  const fontes: number[] = [];
+  document.fonts.addEventListener('loadingdone', () => fontes.push(performance.now()));
   new PerformanceObserver((lista) => {
     for (const e of lista.getEntries() as any[]) {
+      if (fontes.some((t) => e.startTime >= t - 100 && e.startTime <= t + 250)) continue;
       for (const f of e.sources ?? []) {
         const no = f.node as Node | null;
         // Texto que anda poucos pixels é a fonte que chega (a serifa itálica da frase), e não o script
