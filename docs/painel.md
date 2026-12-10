@@ -8,7 +8,7 @@ Prioridade: Urgente. Go-live: Natal, data fixa da família. Datas são do Gui; o
 ## Situação
 
 - **Versão do site 1.0.4 "Ipê" e do Verso 1.1.1 "Urucum"** (10/12): a rodada traz o Divã (as visitas medidas, sem cookies) e uma linha de aviso no Sobre. Pela regra seria a 1.1.0, mas o Gui abriu uma exceção para não trocar de Ipê ainda (`regras/site.md`). A produção chegou a rodar 1.1.0 por alguns minutos, até a correção. Antes, na 1.0.3: correções do QA do Codex da 1.0.2. Sem migração.
-- **Produção (`main`)** em 6bd9769, publicada em 10/12, igual à `homologa`: a 1.0.4. **Falta conferir** que o envio para `diva.bayara.design/collect` responde 204 (o Gui entra no navegador do painel, ou olha a aba de rede; a produção fica atrás do Access).
+- **Produção (`main`)** em 6bd9769, publicada em 10/12, igual à `homologa`: a 1.0.4. **Falta conferir** que o envio para diva.bayara.design/collect responde 204 (o Gui entra no navegador do painel, ou olha a aba de rede; a produção fica atrás do Access).
 - **Estudo de coesão da interface:** continua no projeto de chats, partindo dos achados da MEM-66. O coordenador recebe o link do artefato escolhido e a decisão, e só então constrói. D3, D5 e D7 já vieram (MEM-72, na produção); o resto fica para janeiro, e direção nova fica fora.
 - **QA de UX de 6/12:** os 19 achados da espera (E1 a E19) estão resolvidos, o E4 na MEM-68; nenhum fica aberto. **Em espera** (linhas no "a construir"): a CPU da busca do capítulo com o acervo cheio; `observability.traces` desligado no `wrangler.jsonc`.
 - **Documentos da Giovanna e do Magno:** em dia com a rodada de 9/12 (1.0.2) nos três.
