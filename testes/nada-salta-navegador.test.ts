@@ -25,22 +25,23 @@ const LARGURAS: [number, number][] = [
 
 /** Guarda as mudanças de posição desde o começo da página, com o elemento que se moveu */
 function observarSaltos() {
-  const w = window as unknown as { __saltos: { de: number; para: number; altura: number; quem: string }[] };
+  const w = window as unknown as { __saltos: { de: number; para: number; altura: number; quem: string; t: number }[]; __fontes: [number, number][] };
   w.__saltos = [];
   // A fonte que chega troca a medida do texto e puxa tudo o que está embaixo (no GitHub, com o servidor frio, a
   // fonte chega depois da primeira pintura; na máquina de quem escreve, antes). Esse salto é o da fonte, não o do
-  // script: o que cai na janela de uma fonte que acabou de carregar fica de fora da conta.
-  const fontes: number[] = [];
-  document.fonts.addEventListener('loadingdone', () => fontes.push(performance.now()));
+  // script: guardamos quando cada fonte carregou, e quem lê descarta o que cai nessa janela.
+  w.__fontes = [];
+  let comecou = 0;
+  document.fonts.addEventListener('loading', () => (comecou = performance.now()));
+  document.fonts.addEventListener('loadingdone', () => w.__fontes.push([comecou, performance.now()]));
   new PerformanceObserver((lista) => {
     for (const e of lista.getEntries() as any[]) {
-      if (fontes.some((t) => e.startTime >= t - 100 && e.startTime <= t + 250)) continue;
       for (const f of e.sources ?? []) {
         const no = f.node as Node | null;
         // Texto que anda poucos pixels é a fonte que chega (a serifa itálica da frase), e não o script
         if (!no || no.nodeType !== 1) continue;
         const el = no as Element;
-        w.__saltos.push({ de: f.previousRect.y, para: f.currentRect.y, altura: f.currentRect.height, quem: `${el.tagName.toLowerCase()}.${String(el.className).split(' ').join('.')}` });
+        w.__saltos.push({ de: f.previousRect.y, para: f.currentRect.y, altura: f.currentRect.height, quem: `${el.tagName.toLowerCase()}.${String(el.className).split(' ').join('.')}`, t: e.startTime });
       }
     }
   }).observe({ type: 'layout-shift', buffered: true });
@@ -64,7 +65,12 @@ describe.skipIf(!B)('nada salta na abertura (QA do Codex, 9/12)', () => {
   /** Os elementos que mudaram de lugar na abertura, com o script já carregado */
   async function saltos(p: Pagina) {
     await p.waitForTimeout(800);
-    const todos = (await p.evaluate(() => (window as any).__saltos)) as { de: number; para: number; altura: number; quem: string }[];
+    const { todos: todos0, fontes } = (await p.evaluate(() => ({ todos: (window as any).__saltos, fontes: (window as any).__fontes }))) as {
+      todos: { de: number; para: number; altura: number; quem: string; t: number }[];
+      fontes: [number, number][];
+    };
+    // O salto da fonte que chegou (de pouco antes de ela começar a carregar até 250 ms depois) não é do script
+    const todos = todos0.filter((s) => !fontes.some(([de, ate]) => s.t >= de - 100 && s.t <= ate + 250));
     // O que sai da janela (altura 0) ou anda mais que 2 px
     return todos.filter((s) => s.altura === 0 || Math.abs(s.para - s.de) > 2).map((s) => `${s.quem} ${Math.round(s.de)}→${Math.round(s.para)}`);
   }
