@@ -199,6 +199,72 @@ describe.skipIf(!(await temSqlite()))('“Quem estava?” sem o ex discreto ou f
     }
   });
 
+  it.each([['gui', 'Rui Quemestava', 't-qe-rui'], ['lucas-magno', 'Saulo Quemestava', 't-qe-saulo']])('cadastra o homônimo do ex para %s', async (eu, nome, ex) => {
+    const pedido = { envio: 'cadastro-homonimo', titulo: 'Com um homônimo', ano: 2010, tipo: 'causo', pessoas: ['nova:0'], novasPessoas: [{ nome }] };
+    const r = await pedir(usuarioDe(eu), pedido);
+    expect(r.status).toBe(201);
+    const [marcado] = integrantesDaMemoria(String(r.corpo.id));
+    expect(marcado).not.toBe(ex);
+    const repetido = await pedir(usuarioDe(eu), pedido);
+    expect(repetido.corpo.pessoas).toEqual([marcado]);
+    expect(linha('SELECT nome FROM integrantes WHERE id = ?', marcado)).toEqual({ nome });
+  });
+
+  it('na sugestão o fora sai das duas escolhas e o discreto já marcado fica', async () => {
+    const sugerir = (u: Usuario, id: string) => renderizar('src/pages/memorias/[id]/sugerir.astro', u, '/memorias/' + id + '/sugerir', { id });
+    const m = await pedir(giovanna, { titulo: 'Sem os exes', ano: 2010, tipo: 'causo', pessoas: ['giovanna'] });
+    expect(await sugerir(gui, String(m.corpo.id))).not.toContain('value="t-qe-rui"');
+    expect(await sugerir(magno, String(m.corpo.id))).not.toContain('value="t-qe-saulo"');
+    expect(await sugerir(magno, memoria)).not.toContain('value="t-qe-saulo"');
+    expect(await sugerir(gui, memoria)).toContain('value="t-qe-rui"');
+  });
+
+  it('em “Alguém não estava?”, o discreto aparece borrado com a tarja e continua marcável (Gui, 10/12)', async () => {
+    const sugerir = (u: Usuario) => renderizar('src/pages/memorias/[id]/sugerir.astro', u, '/memorias/' + memoria + '/sugerir', { id: memoria });
+    const opcao = (html: string, id: string) => html.match(new RegExp(`<label class="opcao"[^>]*>\\s*<input type="checkbox" name="saem" value="${id}"[\\s\\S]*?</label>`))?.[0] ?? '';
+    const doGui = opcao(await sugerir(gui), 't-qe-rui');
+    // Marcável, com o nome só no pedaço borrado (fora do leitor de tela), a tarja por cima e a frase do leitor
+    expect(doGui).toContain('name="saem" value="t-qe-rui"');
+    expect(doGui).toContain('opcao__discreto');
+    expect(doGui).toMatch(/<span class="opcao__discreto" aria-hidden="true"[^>]*>\s*<span class="discreto__nome"[^>]*>Rui Quemestava<\/span>\s*<span class="discreto__tarja"[^>]*>assunto encerrado</);
+    expect(doGui).toContain('Alguém que você deixou discreto');
+    expect(doGui.replace(/<span class="discreto__nome"[\s\S]*?<\/span>/, '')).not.toContain('Rui Quemestava');
+    // Para quem não escolheu (o Magno; a Giovanna criou a memória e corrige direto), o nome aparece como sempre
+    const doMagno = opcao(await sugerir(magno), 't-qe-rui');
+    expect(doMagno).toContain('Rui Quemestava');
+    expect(doMagno).not.toContain('opcao__discreto');
+    // E a sugestão de retirar o discreto passa pela rota
+    const { POST } = await import('../src/pages/api/sugestoes');
+    const dados = new FormData();
+    for (const [k, v] of [['acao', 'sugerir-dados'], ['memoria', memoria], ['saem', 't-qe-rui']]) dados.append(k, v!);
+    const request = new Request('http://localhost/api/sugestoes', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
+    await POST({ request, locals: { usuario: gui, tipos } } as never);
+    const s = linha<{ proposta: string }>("SELECT proposta FROM sugestoes WHERE memoria_id = ? AND de = 'gui' ORDER BY id DESC", memoria);
+    expect(JSON.parse(s.proposta)).toEqual({ saem: ['t-qe-rui'] });
+  });
+
+  it('o filtro de pessoa no modo TV do Explorar respeita a preferência de quem abriu', async () => {
+    const { ordemDoModoTv } = await import('../src/lib/servidor/tv');
+    const parametros = new URLSearchParams({ ver: 'tv', pessoa: 't-qe-saulo' });
+    expect((await ordemDoModoTv(magno, parametros, tipos)).filtros.pessoas).toEqual([]);
+    expect((await ordemDoModoTv(giovanna, parametros, tipos)).filtros.pessoas).toEqual(['t-qe-saulo']);
+  });
+
+  it('o pacote e o capítulo respeitam a escolha individual sobre o ex', async () => {
+    const { montarPacote } = await import('../src/lib/servidor/lista-leve');
+    const pacote = await montarPacote(gui);
+    expect(pacote.pessoas.some(p => p.id === 't-qe-rui')).toBe(false);
+    expect(pacote.pessoas.some(p => p.nome === 'Alguém que você deixou discreto')).toBe(true);
+    expect((await montarPacote(magno)).pessoas.some(p => p.id === 't-qe-saulo')).toBe(false);
+    expect((await montarPacote(giovanna)).pessoas.find(p => p.id === 't-qe-rui')?.nome).toBe('Rui Quemestava');
+    sql("INSERT OR IGNORE INTO capitulo_memorias (capitulo_id, memoria_id) VALUES ('natais', ?)", memoria);
+    const pagina = (u: Usuario) => renderizar('src/pages/capitulos/[id]/index.astro', u, '/capitulos/natais', { id: 'natais' });
+    expect(await pagina(magno)).not.toContain('Saulo Quemestava');
+    const html = await pagina(gui);
+    expect(html).not.toContain('href="/pessoas/t-qe-rui"');
+    expect(html).toContain('Alguém que você deixou discreto');
+  });
+
   it('a lista publicada continua como a regra diz: o discreto com a tarja, o fora fora', async () => {
     expect((await pedir(giovanna, { id: memoria, titulo: 'Almoço com os dois exes', ano: 2015, tipo: 'causo', pessoas: ['giovanna', 't-qe-rui', 't-qe-saulo'] })).status).toBe(200);
     const quemEstava = (html: string) => html.match(/id="quem-estava"[\s\S]*?<\/section>/)?.[0] ?? '';

@@ -44,14 +44,14 @@ const paraBuscar = (m: (typeof destinos)[number]) => textoDaBusca(m.integrantes.
       ) : (
         <fieldset class="mover-foto__destinos" data-destinos>
           <legend>Para qual memória?</legend>
-          <label class="campo" data-busca-de-memoria hidden>
+          <label class="campo" data-busca-de-memoria data-so-com-script>
             <span>Buscar a memória</span>
             <input type="search" autocomplete="off" placeholder="Título, ano, pessoa ou lugar" aria-controls="destinos" />
           </label>
           <p class="dica" data-busca-situacao role="status" hidden />
           <div class="lista-de-marcar" id="destinos">
             {destinos.map((m) => (
-              <label class="marcar" data-busca={paraBuscar(m)}>
+              <label class="marcar" data-busca={paraBuscar(m)} data-so-sem-script hidden>
                 <input type="radio" name="destino" value={m.id} required />
                 <span>
                   {m.titulo} <small>{formatarData(m)}</small>

@@ -474,6 +474,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
 </Pagina>
 
 <script>
+  import { guardarRascunhoDaNova, lerRascunhoDaNova } from '../lib/cliente/aba';
   import { ligarCamposDeAno, montarEtapas } from '../lib/cliente/etapas';
   import { ligarDatas } from '../lib/cliente/datas';
   import { MESES } from '../lib/datas';
@@ -537,7 +538,6 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
           { linha },
         )
       : undefined;
-    const RASCUNHO_LOCAL = 'rascunho-nova-memoria';
     let proximaFoto = 0;
     const campoDe = (nome: string) => form.elements.namedItem(nome) as HTMLInputElement;
 
@@ -851,11 +851,11 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     };
 
     // Numa memória nova, o texto digitado fica guardado no aparelho até ser salvo no site
-    const camposDeTexto = ['titulo', 'lugar', 'relato'] as const;
+    const camposDeTexto = ['titulo', 'lugar'] as const;
     const campo = (nome: string) => form.elements.namedItem(nome) as HTMLInputElement | HTMLTextAreaElement | null;
     if (!idExistente) {
       try {
-        const salvo = JSON.parse(localStorage.getItem(RASCUNHO_LOCAL) ?? '{}');
+        const salvo = JSON.parse(lerRascunhoDaNova() ?? '{}');
         for (const nome of camposDeTexto) {
           const c = campo(nome);
           if (c && typeof salvo[nome] === 'string' && !c.value) c.value = salvo[nome];
@@ -867,13 +867,9 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
     form.addEventListener('input', () => {
       if (linha.estado === 'recusado') avisar('');
       if (idDaMemoria) return;
-      try {
-        const dados: Record<string, string> = {};
-        for (const nome of camposDeTexto) dados[nome] = campo(nome)?.value ?? '';
-        localStorage.setItem(RASCUNHO_LOCAL, JSON.stringify(dados));
-      } catch {
-        // navegador sem armazenamento: o formulário funciona do mesmo jeito
-      }
+      const dados: Record<string, string> = {};
+      for (const nome of camposDeTexto) dados[nome] = campo(nome)?.value ?? '';
+      guardarRascunhoDaNova(JSON.stringify(dados));
     });
 
     // Pessoas que ainda não estão no acervo
@@ -1076,11 +1072,7 @@ const transcricaoAutomatica = await situacaoDaTranscricaoAgora();
       form.dataset.id = resultado.id;
       // O endereço passa a ser o do rascunho: recarregar ou voltar depois continua de onde parou
       if (nova && resultado.situacao === 'rascunho') history.replaceState(history.state, '', resultado.url);
-      try {
-        localStorage.removeItem(RASCUNHO_LOCAL);
-      } catch {
-        // sem armazenamento, nada a limpar
-      }
+      if (nova) guardarRascunhoDaNova(null);
       if (resultado.versao !== undefined) versaoConhecida = resultado.versao;
       // O id de cada pessoa nova vale para o nome que foi mandado: o nome mudado na espera fica sem ele
       associarIds(intencao.novas, resultado.pessoas, (l) => l.querySelector<HTMLInputElement>('[data-nome]')!.value, resolvidas);

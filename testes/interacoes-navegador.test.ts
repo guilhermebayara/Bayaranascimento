@@ -46,6 +46,54 @@ describe.skipIf(!base)('interações no navegador', () => {
     }
   }, 30_000);
 
+  it('os quatro ajustes de ano da sugestão mudam o campo', async () => {
+    const pagina = await navegador.newPage();
+    try {
+      await pagina.context().addCookies([{ name: 'como', value: 'giovanna', url: base }]);
+      await pagina.goto(new URL('/memorias/1994-festa-de-aniversario/sugerir', base).href, { waitUntil: 'networkidle' });
+      const ano = pagina.locator('input[name="ano"]');
+      await ano.fill('1999');
+      for (const [passo, esperado] of [[1, 2000], [-1, 1999], [10, 2009], [-10, 1999]]) {
+        await pagina.locator(`button[data-passo="${passo}"]`).click();
+        expect(await ano.inputValue()).toBe(String(esperado));
+      }
+    } finally {
+      await pagina.close();
+    }
+  });
+
+  it('copiar em conversa só de leitura dá retorno de sucesso e de falha', async () => {
+    const pagina = await navegador.newPage();
+    try {
+      // Um relato registrado antes do primeiro acesso não tem caixa de escrita. Usa a conversa
+      // de exemplo com esse mesmo fragmento ausente antes de o módulo da página iniciar.
+      await pagina.addInitScript(() => {
+        new MutationObserver(() => document.querySelector('[data-caixa]')?.remove()).observe(document, { childList: true, subtree: true });
+      });
+      await pagina.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: {
+          async writeText(texto: string) {
+            if (document.body.dataset.copiado) throw new Error('Cópia recusada');
+            document.body.dataset.copiado = texto;
+          },
+        } });
+      });
+      await pagina.goto(new URL('/memorias/1994-festa-de-aniversario', base).href, { waitUntil: 'networkidle' });
+      expect(await pagina.locator('[data-caixa]').count()).toBe(0);
+      const mensagem = pagina.locator('[data-msg]').filter({ has: pagina.locator('[data-texto]') }).first();
+      const texto = await mensagem.locator('[data-texto]').textContent();
+      expect(texto?.trim()).toBeTruthy();
+      for (const recado of ['Mensagem copiada.', 'Não consegui copiar a mensagem.']) {
+        await mensagem.locator('[data-corpo]').click({ button: 'right' });
+        await pagina.locator('[data-fazer="copiar"]:visible').click();
+        expect(await pagina.locator('body').getAttribute('data-copiado')).toBe(texto);
+        expect(await pagina.locator('[data-estado-da-conversa]').textContent()).toBe(recado);
+      }
+    } finally {
+      await pagina.close();
+    }
+  });
+
   async function abrirArvore() {
     const contexto = await navegador.newContext({
       viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce',

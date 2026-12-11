@@ -127,7 +127,7 @@ export function ligarConversaEmGrupo(): void {
   // --- Quem olha não escreve aqui (o relato dela foi registrado por outra pessoa): só leitura, ações e reações ---
   const caixa = q('[data-caixa]', pe);
   const campo = caixa ? q<HTMLTextAreaElement>('[data-campo]', caixa)! : null;
-  const estado = q('[data-estado]', pe);
+  const estado = q('[data-estado-da-conversa]', pe);
   if (caixa) scriptCarregou(pe);
 
   const avisar = (texto: string, tipo: 'normal' | 'erro' = 'normal', tentar?: () => void) => {
@@ -1102,10 +1102,17 @@ export function ligarConversaEmGrupo(): void {
     item.addEventListener('click', () => {
       const li = alvo;
       acoes.close();
-      if (!li || !campo) return;
+      if (!li) return;
       const fazer = item.dataset.fazer;
+      if (fazer === 'copiar') {
+        void navigator.clipboard.writeText(q('[data-texto]', li)?.textContent ?? '').then(
+          () => avisar('Mensagem copiada.'),
+          () => avisar('Não consegui copiar a mensagem.', 'erro'),
+        );
+        return;
+      }
+      if (!campo) return;
       if (fazer === 'responder') responderA(li);
-      else if (fazer === 'copiar') void navigator.clipboard.writeText(q('[data-texto]', li)?.textContent ?? '').then(() => avisar('Mensagem copiada.'));
       else if (fazer === 'editar') {
         campo.value = q('[data-texto]', li)?.textContent ?? '';
         abrirFaixa({ modo: 'edicao', li }, 'Editar mensagem', campo.value);

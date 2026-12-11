@@ -687,6 +687,22 @@ a.polaroid__foto {
 .pessoa--discreto .discreto__foto {
   margin-bottom: var(--e-2);
 }
+/* Numa opção de marcar, sem retrato (“Alguém não estava?”, em Sugerir uma correção; Gui, 10/12): a tarja
+   fica sobre o nome borrado, como no cartão da árvore, e a caixa continua marcável */
+.opcao__discreto {
+  display: inline-grid;
+  place-items: center;
+}
+/* O nome e a tarja na mesma célula: a opção fica da largura do maior, e a tarja não cobre a caixa */
+.opcao__discreto > * {
+  grid-area: 1 / 1;
+}
+.opcao__discreto .discreto__tarja {
+  position: static;
+  font-size: 0.5rem;
+  padding: 0.25em 0.35em;
+  white-space: nowrap;
+}
 
 /* --- Gente: uma pessoa numa linha de lista, com o retrato pequeno, o nome e o laço ------------- */
 

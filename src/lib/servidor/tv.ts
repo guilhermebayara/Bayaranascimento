@@ -100,17 +100,18 @@ export async function ordemDaTvSemFiltros(usuario: Usuario, parametros: URLSearc
 export async function ordemDoModoTv(usuario: Usuario, parametros: URLSearchParams, tipos: readonly Tipo[]): Promise<OrdemDoModoTv> {
   const sala = naSala(parametros);
   const quem = quemOlhaNaTv(usuario, sala);
-  const [nucleos, todas, integrantes, capitulos, temas, carta] = await Promise.all([
+  const [nucleos, todas, integrantes, capitulos, temas, carta, exes] = await Promise.all([
     listarNucleos(),
     listarMemorias(quem),
     listarIntegrantesQueVe(quem),
     listarCapitulos(quem),
     listarTemasVisiveis(quem),
     sala && parametros.get('carta') === '1' ? obterCarta() : Promise.resolve(undefined),
+    !sala && parametros.has('pessoa') ? comoOsExesAparecem(quem) : new Map(),
   ]);
   const filtros = soFiltrosConhecidos(lerFiltros(parametros), {
     tipos: new Set(tipos.map((t) => t.id)),
-    pessoas: new Set(integrantes.map((i) => i.id)),
+    pessoas: new Set(integrantes.filter(i => !exes.has(i.id)).map(i => i.id)),
     familias: new Set(nucleos.map((n) => n.id)),
     capitulos: new Set(capitulos.map((c) => c.id)),
     temas: new Set(temas.map((t) => t.id)),

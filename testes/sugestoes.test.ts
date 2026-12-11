@@ -80,6 +80,39 @@ describe.skipIf(!comSqlite)('a sugestão pela rota', async () => {
     expect(linha(`SELECT tipo FROM avisos WHERE para = 'gui' AND tipo = 'sugestao'`)).toBeDefined();
   });
 
+  it.each([['ano', '2000', 2000, 8], ['mes', '9', 1999, 9]])('sugerir só o %s mantém as outras partes da data', async (campo, valor, ano, mes) => {
+    const id = 'qa-data-' + campo;
+    sql("INSERT INTO memorias (id, titulo, ano, mes, dia, tipo, situacao, criada_por) VALUES (?, 'Festa', 1999, 8, 14, 'causo', 'publicada', 'gui')", id);
+    expect(await pedir(elizete, [['acao', 'sugerir-dados'], ['memoria', id], [String(campo), String(valor)]])).toContain('Sugestão enviada');
+    const s = linha<{ id: number }>('SELECT id FROM sugestoes WHERE memoria_id = ?', id);
+    expect(await pedir(gui, [['acao', 'aceitar'], ['memoria', id], ['sugestao', String(s.id)]])).toContain('Sugestão aceita');
+    expect(linha('SELECT ano, mes, dia FROM memorias WHERE id = ?', id)).toEqual({ ano, mes, dia: 14 });
+  });
+
+  it('duas respostas simultâneas encerram a sugestão uma vez', async () => {
+    const id = 'qa-corrida-sugestao';
+    sql("INSERT INTO memorias (id, titulo, ano, tipo, situacao, criada_por) VALUES (?, 'Festa', 2000, 'causo', 'publicada', 'gui')", id);
+    await pedir(elizete, [['acao', 'sugerir-dados'], ['memoria', id], ['lugar', 'Quintal']]);
+    const s = linha<{ id: number }>('SELECT id FROM sugestoes WHERE memoria_id = ?', id);
+    const responder = (acao: string) => pedir(gui, [['acao', acao], ['memoria', id], ['sugestao', String(s.id)]]);
+    await Promise.all([responder('recusar'), responder('aceitar')]);
+    expect(linha("SELECT COUNT(*) AS n FROM avisos WHERE memoria_id = ? AND tipo = 'sugestao-resposta'", id)).toEqual({ n: 1 });
+    const aceita = linha<{ situacao: string }>('SELECT situacao FROM sugestoes WHERE id = ?', s.id).situacao === 'aceita';
+    expect(linha('SELECT lugar FROM memorias WHERE id = ?', id)).toEqual({ lugar: aceita ? 'Quintal' : null });
+  });
+
+  it('a marca de quem foi à lixeira depois do envio continua ao aceitar', async () => {
+    const id = 'qa-sugestao-antiga';
+    sql("INSERT INTO memorias (id, titulo, ano, tipo, situacao, criada_por) VALUES (?, 'Festa', 2000, 'causo', 'publicada', 'gui')", id);
+    sql("INSERT INTO integrantes (id,nome) VALUES ('qa-saiu','Pessoa de exemplo')");
+    sql("INSERT INTO memoria_integrantes VALUES (?, 'qa-saiu')", id);
+    await pedir(elizete, [['acao','sugerir-dados'], ['memoria',id], ['saem','qa-saiu']]);
+    await repo.excluirPessoa('qa-saiu', gui);
+    const s = linha<{ id: number }>('SELECT id FROM sugestoes WHERE memoria_id = ?', id);
+    await pedir(gui, [['acao','aceitar'], ['memoria',id], ['sugestao',String(s.id)]]);
+    expect(linha('SELECT integrante_id FROM memoria_integrantes WHERE memoria_id = ?', id)).toEqual({ integrante_id: 'qa-saiu' });
+  });
+
   const naMemoria = async () => (await repo.obterMemoria(gui, 't-sug'))!;
 
   it('só quem mandou e quem recebeu veem a sugestão', async () => {
@@ -110,6 +143,17 @@ describe.skipIf(!comSqlite)('a sugestão pela rota', async () => {
     expect(linha(`SELECT de FROM avisos WHERE para = 'giovanna' AND tipo = 'sugestao-resposta'`)).toEqual({ de: 'elizete' });
     // O Gui chega depois: já foi respondida
     expect(await pedir(gui, [['acao', 'recusar'], ['memoria', 't-sug-todos'], ['sugestao', String(id)]])).toContain('já foi respondida');
+  });
+
+  it('uma sugestão antiga não retira uma marca que só o destinatário vê', async () => {
+    const id = 'qa-marca-privada';
+    sql("INSERT INTO memorias (id,titulo,ano,tipo,situacao,criada_por) VALUES (?, 'Festa', 2000, 'causo', 'publicada', 'gui')", id);
+    sql("INSERT INTO integrantes (id,nome) VALUES ('qa-so-do-gui','Pessoa de exemplo')");
+    sql("INSERT INTO lacos_coracao (dono_id,pessoa_id,nome,privado) VALUES ('gui','qa-so-do-gui','Amiga',1)");
+    sql("INSERT INTO memoria_integrantes VALUES (?, 'qa-so-do-gui')", id);
+    const s = sql("INSERT INTO sugestoes (memoria_id,de,para,tipo,proposta) VALUES (?, 'elizete','gui','dados',?)", id, JSON.stringify({ saem: ['qa-so-do-gui'] }));
+    await pedir(gui, [['acao','aceitar'], ['memoria',id], ['sugestao',String(s.lastInsertRowid)]]);
+    expect(linha('SELECT integrante_id FROM memoria_integrantes WHERE memoria_id = ?', id)).toEqual({ integrante_id: 'qa-so-do-gui' });
   });
 
   it('quem mandou não aceita a própria sugestão', async () => {

@@ -29,7 +29,7 @@ const listaDeNomes = (ids: string[]) => {
 const quemRespondeu = (s: (typeof sugestoes)[number]) => (s.respondidaPor === usuario.pessoa ? 'Você' : nome(s.respondidaPor ?? s.para));
 const enviadas = sugestoes.filter((s) => s.de === usuario.pessoa);
 const SITUACOES = { aberta: 'esperando resposta', aceita: 'aceita', recusada: 'recusada', respondida: 'respondida' } as const;
-const propostaVisivel = (p: NonNullable<(typeof sugestoes)[number]['proposta']>) => ({ ...p, entram: p.entram?.filter((id) => !naoVe.has(id)) });
+const propostaVisivel = (p: NonNullable<(typeof sugestoes)[number]['proposta']>) => ({ ...p, saem: p.saem?.filter((id) => !naoVe.has(id)), entram: p.entram?.filter((id) => !naoVe.has(id)) });
 const comAcesso = await pessoasComAcesso();
 ---
 
@@ -119,7 +119,7 @@ const comAcesso = await pessoasComAcesso();
               </div>
               {s.proposta && (
                 <ul class="sugestoes__mudancas">
-                  {frasesDaProposta(s.proposta, memoria, nome, s.situacao !== 'aberta').map((f) => (
+                  {frasesDaProposta(propostaVisivel(s.proposta), memoria, nome, s.situacao !== 'aberta').map((f) => (
                     <li>{f}</li>
                   ))}
                 </ul>

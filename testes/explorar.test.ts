@@ -493,7 +493,7 @@ describe('filtros do endereço que não existem ou a pessoa não vê', () => {
     expect(tela).toMatch(/const filtros = soFiltrosConhecidos\(lerFiltros\(parametros\)/);
     // As pessoas da tela são as do pacote, que já vem sem quem só existe num laço privado de outra pessoa (C1)
     expect(tela).toMatch(/const integrantes = pacote\.pessoas;/);
-    expect(tela).toMatch(/pessoas: new Set\(integrantes\.map\(\(i\) => i\.id\)\)/);
+    expect(tela).toMatch(/pessoas: new Set\(paraFiltrar\.map\(\(i\) => i\.id\)\)/);
     expect(fonte('lib/servidor/lista-leve.ts')).toMatch(/listarIntegrantesQueVe\(usuario\)/);
   });
 });

@@ -31,6 +31,7 @@ import {
   sinalDosExes,
   RECADO_EX_MUDOU,
   listarIntegrantesQueVe,
+  listarIntegrantesParaMarcar,
   listarNucleos,
   obterFotos,
   obterMemoria,
@@ -309,6 +310,7 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   // Só se marca quem a pessoa vê: quem só existe num laço privado de outra pessoa não pode ser marcado
   // nem reaproveitado pelo nome (C1, 17/11/2026). Os ids de todos só servem para o id novo não repetir.
   const integrantesAtuais = await listarIntegrantesQueVe(usuario);
+  const foraDoSeletor = anterior?.integrantes.length || pedido.novasPessoas.length ? await exesForaDoSeletor(usuario) : new Set<string>();
   const marcaveis = new Set(integrantesAtuais.map((i) => i.id));
   // "nova" é o endereço do formulário de cadastro, então não pode ser id de ninguém, e quem está na lixeira
   // continua com o código (revisão AA2)
@@ -319,7 +321,7 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   const aCadastrar: { id: string; nome: string; tratamento: 'ela' | 'ele' | null }[] = [];
   for (const nova of pedido.novasPessoas) {
     const base = criarSlug(nova.nome);
-    const jaExiste = integrantesAtuais.find((i) => criarSlug(i.nome) === base) ?? aCadastrar.find((c) => criarSlug(c.nome) === base);
+    const jaExiste = integrantesAtuais.find((i) => !foraDoSeletor.has(i.id) && criarSlug(i.nome) === base) ?? aCadastrar.find((c) => criarSlug(c.nome) === base);
     if (jaExiste) {
       idsNovas.push(jaExiste.id);
       continue;
@@ -342,7 +344,6 @@ async function tratar(lido: PedidoLido, locals: App.Locals, conversa: ReturnType
   }
   // Numa edição, quem já estava marcado e a pessoa não vê continua: o formulário nem mostrou essa marca. Vale
   // também para o ex que ela deixou discreto ou fora, que o seletor não oferece (QA do Codex, A2, 9/12)
-  const foraDoSeletor = anterior?.integrantes.length ? await exesForaDoSeletor(usuario) : new Set<string>();
   // Se a escolha de como um ex aparece mudou com a ficha aberta, a ficha pode não ter mostrado uma marca que agora
   // apareceria, ou o contrário: recusa, em vez de apagar ou manter uma marca sem a pessoa ver
   if (anterior?.integrantes.length && pedido.exesNaAbertura !== undefined && pedido.exesNaAbertura !== (await sinalDosExes(foraDoSeletor))) {
@@ -594,7 +595,7 @@ async function comoOPrimeiro(pedido: z.infer<typeof Pedido>, usuario: App.Locals
   if (!id) return erro(404, MEMORIA_NAO_ENCONTRADA);
   // As pessoas novas: o primeiro pedido cadastrou cada uma (ou achou quem já tinha o nome); a repetição as
   // acha pelo nome, entre quem quem envia vê, como o primeiro
-  const integrantes = await listarIntegrantesQueVe(usuario);
+  const integrantes = pedido.novasPessoas.length ? await listarIntegrantesParaMarcar(usuario) : [];
   const pessoas = pedido.novasPessoas.map((n) => integrantes.find((i) => criarSlug(i.nome) === criarSlug(n.nome))?.id ?? '');
   const ref = pedido.relato?.por;
   const nova = ref ? /^nova:(\d+)$/.exec(ref) : null;

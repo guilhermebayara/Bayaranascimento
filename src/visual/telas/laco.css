@@ -6,8 +6,11 @@
  * página da pessoa (Gui, 8/12), com as peças do capítulo (telas/capitulo.css, importado antes deste).
  */
 
+/* No celular, a capa e o corpo ficam um embaixo do outro: o espaço entre eles passa do dobro do que separa
+   “As memórias dos dois” dos controles, e o título fica colado no que nomeia (gestalt em 390 px; Gui, 10/12).
+   No computador as duas colunas ficam lado a lado, e este espaço não aparece. */
 .laco-pagina {
-  row-gap: var(--e-8);
+  row-gap: var(--e-9);
   padding-block: var(--e-6) var(--e-9);
 }
 

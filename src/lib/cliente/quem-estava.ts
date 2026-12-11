@@ -51,11 +51,11 @@ export function ligarQuemEstava(raiz: HTMLElement, cadastrar?: (nome: string) =>
   const tituloSugestoes = raiz.querySelector<HTMLElement>('[data-titulo-sugestoes]')!;
   const resultados = raiz.querySelector<HTMLElement>('[data-resultados]')!;
   const busca = raiz.querySelector<HTMLInputElement>('[data-buscar-pessoas]')!;
-  const todos = raiz.querySelector<HTMLDetailsElement>('[data-todos]')!;
-
-  // Com script, a lista inteira começa recolhida e a busca aparece
-  todos.open = false;
-  for (const el of raiz.querySelectorAll<HTMLElement>('[data-so-com-script]')) el.hidden = false;
+  // Conserva o toque feito antes de o script assumir os atalhos desenhados pelo servidor.
+  for (const atalho of raiz.querySelectorAll<HTMLInputElement>('[data-atalho]')) {
+    const real = caixas.get(atalho.dataset.atalho!);
+    if (real && atalho.checked !== atalho.defaultChecked) real.checked = atalho.checked;
+  }
 
   const marcados = () => [...caixas.values()].filter((c) => c.checked).map((c) => c.value);
 

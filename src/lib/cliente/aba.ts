@@ -58,3 +58,27 @@ export function apagarDaAba(chave: string | null): void {
     // Nada a apagar
   }
 }
+
+const alvoDaNova = 'rascunho-nova-memoria';
+
+// Título e lugar sobrevivem ao fechamento do navegador, com o mesmo dono das guardas da aba.
+export function lerRascunhoDaNova(): string | null {
+  try {
+    localStorage.removeItem(alvoDaNova);
+    const chave = chaveDaAba('formulario', alvoDaNova);
+    return chave ? localStorage.getItem(chave) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function guardarRascunhoDaNova(valor: string | null): void {
+  const chave = chaveDaAba('formulario', alvoDaNova);
+  if (!chave) return;
+  try {
+    if (valor === null) localStorage.removeItem(chave);
+    else localStorage.setItem(chave, valor);
+  } catch {
+    // Sem armazenamento, o texto continua no formulário.
+  }
+}
