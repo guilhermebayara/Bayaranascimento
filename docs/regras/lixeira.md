@@ -21,6 +21,7 @@
 
 **Excluir pessoa** (Gui, 18/11; migração `102-excluir-pessoa`; regras em `permissoes.ts`, `podeExcluirPessoa`, `podePedirExclusao` e `podeCuidarDaExclusao`; rota `src/pages/api/pessoas-excluidas.ts`; teste em `testes/excluir-pessoa.test.ts`; capturas em `docs/visual/sessao-k/excluir/`)
 
+- A lixeira, a contagem em Sua conta e a restauração consideram os vínculos que o administrador veria se a pessoa voltasse. Quem só tem um laço privado com outra pessoa fica oculto para ele.
 - Só os administradores excluem. Os outros pedem a exclusão, e um administrador aprova ou recusa. Ninguém exclui a própria página nem quem entra no site (a pessoa perderia a página dela), e ninguém pede isso.
 - O caminho fica na zona de perigo de "Editar página e laços": "Excluir esta pessoa" ou "Pedir para excluir esta pessoa", que leva à confirmação (`/pessoas/<id>/excluir`). A confirmação diz o que acontece, quantas memórias ficam sem a pessoa em "Quem estava" e quem pode restaurar; o pedido tem "Por que excluir? (opcional)". Com um pedido aberto, a zona diz "Você pediu a exclusão de Fulano" (ou "Alguém já pediu"), e não deixa pedir de novo: um pedido aberto por pessoa.
 - **Os pedidos** são uma pendência da administração, no grupo "Para arrumar" ("Pedidos para excluir", `/admin/exclusoes`): quem é, quem pediu, quando e o motivo, com "Excluir Fulano" e "Recusar". Excluir a pessoa por qualquer caminho resolve o pedido aberto dela. Só entra o pedido de quem o administrador vê.

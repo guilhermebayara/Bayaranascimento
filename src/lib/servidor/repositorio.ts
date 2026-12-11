@@ -3831,12 +3831,18 @@ export async function obterSugestao(id: number): Promise<Sugestao | undefined> {
  * Responde a sugestão: guarda o que foi feito, a mensagem e quem respondeu, tira o aviso da lista de todos
  * que receberam (o primeiro que responde resolve) e avisa quem sugeriu.
  */
-export async function responderSugestao(s: Sugestao, situacao: Exclude<SituacaoDaSugestao, 'aberta'>, resposta: string | null, usuario: Usuario): Promise<void> {
-  await db().batch([
+export function comandosDaResposta(s: Sugestao, situacao: Exclude<SituacaoDaSugestao, 'aberta'>, resposta: string | null, usuario: Usuario): Comando[] {
+  return [
+    // Como na conferência de versão da ficha, o gatilho desfaz todo o lote se outra resposta chegou antes.
+    db().prepare(`UPDATE memorias SET versao = versao + 2 WHERE id = ? AND NOT EXISTS (SELECT 1 FROM sugestoes WHERE id = ? AND situacao = 'aberta')`).bind(s.memoriaId, s.id),
     db().prepare(`UPDATE sugestoes SET situacao = ?, resposta = ?, respondida_em = datetime('now'), respondida_por = ? WHERE id = ? AND situacao = 'aberta'`).bind(situacao, resposta, usuario.pessoa, s.id),
     db().prepare(`UPDATE avisos SET resolvido_em = datetime('now'), resposta = ? WHERE tipo = 'sugestao' AND json_extract(dados, '$.sugestao') = ? AND resolvido_em IS NULL`).bind(situacao, s.id),
-  ]);
-  await criarAvisos([{ para: s.de, tipo: 'sugestao-resposta', memoriaId: s.memoriaId, relatoId: s.relatoId, de: usuario.pessoa, dados: { sugestao: s.id, situacao, recado: s.tipo === 'recado' } }]);
+    ...comandosDosAvisos([{ para: s.de, tipo: 'sugestao-resposta', memoriaId: s.memoriaId, relatoId: s.relatoId, de: usuario.pessoa, dados: { sugestao: s.id, situacao, recado: s.tipo === 'recado' } }]),
+  ];
+}
+
+export async function responderSugestao(s: Sugestao, situacao: 'recusada' | 'respondida', resposta: string | null, usuario: Usuario): Promise<void> {
+  await loteDaMemoria(comandosDaResposta(s, situacao, resposta, usuario));
 }
 
 // --- Reações (migração 075; regras em src/lib/reacoes.ts) ---
@@ -3974,6 +3980,24 @@ export async function listarPessoasExcluidas(): Promise<PessoaExcluida[]> {
     excluidaEm: r.excluida_em as string,
     excluidaPor: (r.excluida_por as string | null) ?? null,
   }));
+}
+
+// Ao restaurar uma ponta, só voltam os vínculos cuja outra ponta está no acervo.
+export async function listarPessoasRestauraveis(usuario: Usuario): Promise<PessoaExcluida[]> {
+  const [excluidas, privados] = await Promise.all([listarPessoasExcluidas(), pessoasEmLacosPrivadosDeOutros(usuario)]);
+  if (!excluidas.some(p => privados.has(p.id))) return excluidas;
+  const fora = new Set(excluidas.map(p => p.id));
+  const [filiacoes, casais, lacos] = await Promise.all([
+    db().prepare(`SELECT filho_id AS filho, responsavel_id AS responsavel FROM filiacoes WHERE ${ativa('filho_id')} OR ${ativa('responsavel_id')}`).all<{ filho: string; responsavel: string }>(),
+    lerCasais(),
+    db().prepare(`SELECT dono_id AS dono, pessoa_id AS pessoa FROM lacos_coracao WHERE (privado = 0 OR dono_id = ?) AND (${ativa('dono_id')} OR ${ativa('pessoa_id')})`).bind(usuario.pessoa).all<{ dono: string; pessoa: string }>(),
+  ]);
+  const naoVe = quemNaoVe(privados, {
+    filiacoes: filiacoes.results,
+    casais: casais.filter((c: Casal) => (!fora.has(c.a) || !fora.has(c.b)) && podeVerCasal(usuario.pessoa, c, usuario.nucleos ?? [])),
+    lacosDoCoracao: lacos.results,
+  }, usuario.pessoa);
+  return excluidas.filter(p => !naoVe.has(p.id));
 }
 
 /** O nome de quem está na lixeira, para o relato que ela escreveu continuar assinado. */

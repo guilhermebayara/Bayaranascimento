@@ -1853,6 +1853,12 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
     expect(await enviar(usuarioDe('gui'), ' '.repeat(LIMITE_DA_COPIA_PARA_O_ESPELHO + 1))).toBe(RECADO_DA_COPIA_INTEIRA);
     expect(await enviar(usuarioDe('gui'), '{ não é json')).toContain('Não consegui ler o arquivo');
     expect(await enviar(usuarioDe('gui'), JSON.stringify({ ...familia, tabelas: { ...familia.tabelas, relatos: [] } }))).toContain('não é a cópia para o espelho');
+    const falha = vi.spyOn(banco, 'batch').mockRejectedValueOnce(new Error('Detalhe técnico do banco'));
+    try {
+      expect(await enviar(usuarioDe('gui'), JSON.stringify(familia))).toBe('Não consegui gravar o espelho.');
+    } finally {
+      falha.mockRestore();
+    }
     expect(impressao()).toBe(antes);
   });
 
@@ -2319,6 +2325,42 @@ describe.skipIf(!comSqlite)('pedido recusado não grava pela metade', async () =
       expect((await formulario(rota, '/api/nucleos', usuarioDe('gui'), campos)).erro).toContain('não parece um sobrenome');
       expect(impressao()).toBe(antes);
     });
+  });
+
+  it('a lixeira e a restauração respeitam o dono do laço privado', async () => {
+    const dona = usuarioDe('gui'), outra = usuarioDe('giovanna');
+    const repo = await import('../src/lib/servidor/repositorio');
+    const { itensDaLixeira, montarConta } = await import('../src/lib/servidor/conta');
+    const rota = await import('../src/pages/api/pessoas-excluidas');
+    const antesDaConta = await montarConta(outra);
+    banco.sqlite.exec("INSERT INTO integrantes (id,nome) VALUES ('qa-apenas-uma','Uma pessoa'); INSERT INTO lacos_coracao (dono_id,pessoa_id,nome,privado) VALUES ('gui','qa-apenas-uma','Amiga',1)");
+    await repo.excluirPessoa('qa-apenas-uma', dona);
+    expect((await itensDaLixeira(dona)).pessoas.some(p => p.id === 'qa-apenas-uma')).toBe(true);
+    expect((await itensDaLixeira(outra)).pessoas.some(p => p.id === 'qa-apenas-uma')).toBe(false);
+    expect((await montarConta(outra)).fraseDaLixeira).toEqual(antesDaConta.fraseDaLixeira);
+    const antes = impressao();
+    expect((await formulario(rota, '/api/pessoas-excluidas', outra, { acao: 'restaurar', pessoa: 'qa-apenas-uma' })).erro).toBe('Pessoa não encontrada na lixeira.');
+    expect(impressao()).toBe(antes);
+  });
+
+  it('um laço resumido com ponta invisível fica no acervo', async () => {
+    const rota = await import('../src/pages/api/lacos');
+    banco.sqlite.exec("INSERT INTO integrantes (id,nome) VALUES ('qa-ponta','Pessoa'); INSERT INTO lacos_coracao (dono_id,pessoa_id,nome,privado) VALUES ('gui','qa-ponta','Amiga',1)");
+    const id = banco.sqlite.prepare("INSERT INTO lacos_resumidos (a_id,b_id,papel,criado_por) VALUES ('qa-ponta','gui','primo','gui')").run().lastInsertRowid;
+    const antes = impressao();
+    expect((await formulario(rota, '/api/lacos', usuarioDe('giovanna'), { acao: 'resumido-remover', id: String(id) })).erro).toBe('Laço não encontrado.');
+    expect(impressao()).toBe(antes);
+  });
+
+  it('a sugestão recusa mês inválido e não remove pessoa na lixeira', async () => {
+    const id = 'qa-data-recusada';
+    banco.sqlite.exec("INSERT INTO memorias (id,titulo,ano,tipo,situacao,criada_por) VALUES ('qa-data-recusada','Festa',1999,'causo','publicada','gui'); INSERT INTO integrantes (id,nome,excluida_em) VALUES ('qa-fora-da-lista','Pessoa',datetime('now')); INSERT INTO memoria_integrantes VALUES ('qa-data-recusada','qa-fora-da-lista')");
+    const antes = impressao();
+    const recusados: Record<string, string>[] = [{ saem: 'qa-fora-da-lista' }, { ano: '1999', mes: '13' }, { mes: '2', dia: '30' }, { dia: '0' }];
+    for (const campos of recusados) {
+      expect((await formulario(sugestoes, '/api/sugestoes', usuarioDe('giovanna'), { memoria: id, acao: 'sugerir-dados', ...campos })).erro).not.toBeNull();
+      expect(impressao()).toBe(antes);
+    }
   });
 
   describe('/api/pessoas-excluidas', async () => {

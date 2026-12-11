@@ -64,7 +64,7 @@ interface DadosAtuais {
  * A proposta limpa: só o que é diferente do que a memória diz hoje, e só pessoas que quem sugere pode
  * citar (`pode`): quem ela vê e que não existe só para ela. Vazia, não há sugestão de dados.
  */
-export function limparProposta(pedida: Proposta, atual: DadosAtuais, pode: (id: string) => boolean): Proposta {
+export function limparProposta(pedida: Proposta, atual: DadosAtuais, pode: (id: string) => boolean, podeRetirar = pode): Proposta {
   const p: Proposta = {};
   if (pedida.ano && Number.isInteger(pedida.ano)) {
     const mes = pedida.mes ?? null;
@@ -74,7 +74,7 @@ export function limparProposta(pedida: Proposta, atual: DadosAtuais, pode: (id: 
   const lugar = pedida.lugar?.trim();
   if (lugar && lugar !== (atual.lugar ?? '')) p.lugar = lugar.slice(0, 120);
   const entram = [...new Set(pedida.entram ?? [])].filter((id) => pode(id) && !atual.integrantes.includes(id));
-  const saem = [...new Set(pedida.saem ?? [])].filter((id) => atual.integrantes.includes(id));
+  const saem = [...new Set(pedida.saem ?? [])].filter((id) => podeRetirar(id) && atual.integrantes.includes(id));
   if (entram.length) p.entram = entram;
   if (saem.length) p.saem = saem;
   return p;

@@ -1304,4 +1304,4 @@ function otimizarOrdem(linhas: string[][][], filiacoes: [string, string][], cora
  * mesmo tamanho, para o arranjo e as linhas não mudarem, e não abre nada. Texto e desenho aprovados pelo
  * Gui em 07/12/2026.
  */
-export const TARJA_DO_DISCRETO = { texto: 'assunto encerrado', leitor: 'Alguém que você deixou discreto' } as const;
+export { TARJA_DO_DISCRETO } from './ex-casal';

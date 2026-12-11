@@ -127,10 +127,11 @@ export function montarTelaDoExplorar({ pacote, tipos, parametros, busca, primeir
   if (forma === 'mural' && fotosDoMural === 'todas' && !todasAsFotos) return null;
   const { nucleos, capitulos, temas } = pacote;
   const integrantes = pacote.pessoas;
+  const paraFiltrar = integrantes.filter(i => !i.id.startsWith(':discreto:'));
   // Família, tipo, pessoa, capítulo e tema que não existem ou que a pessoa não vê são ignorados
   const filtros = soFiltrosConhecidos(lerFiltros(parametros), {
     tipos: new Set(tipos.map((t) => t.id)),
-    pessoas: new Set(integrantes.map((i) => i.id)),
+    pessoas: new Set(paraFiltrar.map((i) => i.id)),
     familias: new Set(nucleos.map((n) => n.id)),
     capitulos: new Set(capitulos.map((c) => c.id)),
     temas: new Set(temas.map((t) => t.id)),
@@ -153,7 +154,7 @@ export function montarTelaDoExplorar({ pacote, tipos, parametros, busca, primeir
   // As opções dos filtros: só o que existe no que a pessoa vê
   const tiposPresentes = tipos.filter((t) => todas.some((m) => m.tipo === t.id)).map((t) => ({ id: t.id, nome: t.rotulo }));
   const presentes = new Set(todas.flatMap((m) => m.integrantes));
-  const pessoas = integrantes
+  const pessoas = paraFiltrar
     .filter((i) => presentes.has(i.id))
     .map((i) => ({ id: i.id, nome: i.apelido ?? i.nome, parentesco: i.parentesco }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));

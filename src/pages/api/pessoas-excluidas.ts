@@ -8,7 +8,7 @@ import {
   excluirPessoa,
   listarIntegrantesQueVe,
   listarPedidosDeExclusao,
-  listarPessoasExcluidas,
+  listarPessoasRestauraveis,
   pedirExclusao,
   recusarPedidoDeExclusao,
   restaurarPessoa,
@@ -45,7 +45,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (!decisao.ok) return voltar(request, '/conta', { erro: decisao.motivo });
 
   if (acao === 'restaurar') {
-    const pessoa = (await listarPessoasExcluidas()).find((p) => p.id === id);
+    const pessoa = (await listarPessoasRestauraveis(usuario)).find((p) => p.id === id);
     if (!pessoa || !(await restaurarPessoa(pessoa.id))) return voltar(request, '/lixeira', { erro: 'Pessoa não encontrada na lixeira.' });
     // Restaurar a pessoa leva à página dela, que voltou ("Excluir pessoa", em docs/regras/lixeira.md; QA de 18/11/2026)
     return voltar(request, `/pessoas/${encodeURIComponent(pessoa.id)}`, { ok: `${pessoa.nome} voltou ao acervo, com a página, os laços e “Quem estava”.` });

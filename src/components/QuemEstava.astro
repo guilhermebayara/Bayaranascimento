@@ -4,8 +4,9 @@
 // sugestões vêm dos laços (sem ninguém marcado, você e sua família; depois, a família de quem
 // foi marcado). A lista inteira fica recolhida, agrupada por família.
 //
-// Sem JavaScript, a lista inteira aparece aberta, com as caixas de sempre.
+// A lista inteira pode ser aberta também sem JavaScript.
 // As caixas de verdade (name="pessoas") são só as da lista inteira; o resto é atalho para elas.
+import { sugerir } from '../lib/cliente/quem-estava';
 import type { Integrante } from '../lib/servidor/repositorio';
 
 interface Props {
@@ -47,6 +48,8 @@ const dados = {
   nomes: Object.fromEntries(integrantes.map((i) => [i.id, i.apelido ?? i.nome])),
   busca: Object.fromEntries(integrantes.map((i) => [i.id, `${i.nome} ${i.apelido ?? ''}`])),
 };
+const iniciais = marcados.filter(id => achar(id));
+const sugestao = sugerir(dados, iniciais);
 ---
 
 <fieldset class="quem-estava" data-quem-estava>
@@ -54,23 +57,27 @@ const dados = {
   {opcional && <p class="dica etapa-opcional">{opcional}</p>}
   <p class="dica">{dica}</p>
 
-  <div class="quem-estava__marcados" data-marcados hidden>
+  <div class="quem-estava__marcados" data-marcados data-so-com-script hidden={iniciais.length === 0}>
     <p class="quem-estava__titulo">Marcados</p>
-    <div class="opcoes" data-lista-marcados></div>
+    <div class="opcoes" data-lista-marcados>
+      {iniciais.map(id => <label class="opcao"><input type="checkbox" data-atalho={id} checked={true} /><span>{dados.nomes[id]}</span></label>)}
+    </div>
   </div>
 
-  <label class="campo" data-so-com-script hidden>
+  <label class="campo" data-so-com-script>
     <span>Procurar pelo nome</span>
     <input type="search" data-buscar-pessoas autocomplete="off" placeholder="Escreva um nome" />
   </label>
   <div class="opcoes" data-resultados hidden></div>
 
-  <div class="quem-estava__sugestoes" data-sugestoes hidden>
-    <p class="quem-estava__titulo" data-titulo-sugestoes>Sugestões</p>
-    <div class="opcoes" data-lista-sugestoes></div>
+  <div class="quem-estava__sugestoes" data-sugestoes data-so-com-script hidden={sugestao.ids.length === 0}>
+    <p class="quem-estava__titulo" data-titulo-sugestoes>{sugestao.titulo}</p>
+    <div class="opcoes" data-lista-sugestoes>
+      {sugestao.ids.map(id => <label class="opcao"><input type="checkbox" data-atalho={id} checked={false} /><span>{dados.nomes[id]}</span></label>)}
+    </div>
   </div>
 
-  <details class="quem-estava__todos" data-todos open>
+  <details class="quem-estava__todos" data-todos>
     <summary>Ver todos os nomes ({total})</summary>
     {
       grupos

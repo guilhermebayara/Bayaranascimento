@@ -43,7 +43,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return voltar(request, PAGINA, {
       ok: `Espelho refeito: ${r.pessoas} pessoas, ${r.filiacoes} filiações, ${r.casais} casais, ${r.lacos} laços do coração e ${r.memorias} memórias de exemplo.`,
     });
-  } catch (erro) {
-    return voltar(request, PAGINA, { erro: erro instanceof Error ? erro.message : 'Não consegui gravar o espelho.' });
+  } catch {
+    return voltar(request, PAGINA, { erro: 'Não consegui gravar o espelho.' });
   }
 };

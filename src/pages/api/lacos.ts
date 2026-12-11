@@ -260,7 +260,7 @@ async function tratar(request: Request, locals: App.Locals, dados: FormData): Pr
 
   if (acao === 'resumido-remover') {
     const laco = (await listarLacosResumidos()).find((l) => l.id === Number(campo(dados, 'id', 12)));
-    if (!laco) return falhar('Laço não encontrado.');
+    if (!laco || !achar(laco.a) || !achar(laco.b)) return falhar('Laço não encontrado.');
     // Com o caminho completo cadastrado, o atalho sobra: quem mexe nos laços de árvore dos dois pode trocá-lo
     const familia = new Familia(await listarFiliacoes(), await listarCasais(usuario));
     const relacao = familia.relacao(laco.a, laco.b);

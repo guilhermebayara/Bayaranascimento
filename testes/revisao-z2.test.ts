@@ -1492,7 +1492,6 @@ describe.skipIf(!comSqlite)('Z2: a Sessão Z contra a lista fechada', async () =
       );
       expect(variaveis).toEqual([
         // O ano de hoje
-        'sugestoes: O ano vai de 1800 a ${anoAtual}.',
         // a e b vêm de listarIntegrantesQueVe: quem o administrador não vê responde "Pessoa não encontrada."
         'duplicados: ${a.nome} e ${b.nome} saíram da lista.',
         // O recado dos conflitos ao juntar saiu daqui para recadoDosConflitos (src/lib/juntar.ts), que só cita

@@ -23,7 +23,9 @@ export function slugUnico(base: string, existentes: ReadonlySet<string>): string
 }
 
 function dataValida(ano: number, mes?: number, dia?: number): boolean {
-  if (!mes || !dia) return true;
+  if (mes !== undefined && (!Number.isInteger(mes) || mes < 1 || mes > 12)) return false;
+  if (dia !== undefined && (!Number.isInteger(dia) || dia < 1 || dia > 31)) return false;
+  if (mes === undefined || dia === undefined) return true;
   const d = new Date(Date.UTC(ano, mes - 1, dia));
   return d.getUTCMonth() === mes - 1 && d.getUTCDate() === dia;
 }

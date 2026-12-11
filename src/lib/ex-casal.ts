@@ -5,12 +5,23 @@
 // - discreto: na árvore, o cartão ganha uma tarja sobre o nome e não abre nada, mas o caminho até os
 //   parentes dele continua; sai da página de quem escolheu e do círculo dela;
 // - fora: sai também da árvore de quem escolheu.
-// Nas memórias, quem é discreto ou fora continua em "Quem estava", só com o nome, sem retrato e sem link.
+// Em “Quem estava”, discreto tem tarja e fora não aparece. A marca continua na memória.
 import { auge, comoOCasalAparece, estaoJuntos, faseAtual, type Casal, type ComoOCasalAparece, type Tratamento } from './parentesco';
 
 export { comoOCasalAparece, apareceComoCasal, apareceComoCoracao, type ComoOCasalAparece } from './parentesco';
 
 export type ModoDoEx = 'presente' | 'discreto' | 'fora';
+export const TARJA_DO_DISCRETO = { texto: 'assunto encerrado', leitor: 'Alguém que você deixou discreto' } as const;
+
+/** Os nomes para listas de leitura. A marca original continua guardada na memória. */
+export function pessoasParaLeitura<T extends { id: string; nome: string; apelido: string | null }>(
+  pessoas: T[], exes: ReadonlyMap<string, 'fora' | 'discreto'>,
+): T[] {
+  return pessoas.filter(p => exes.get(p.id) !== 'fora').map(p => exes.get(p.id) === 'discreto'
+    ? { ...p, nome: TARJA_DO_DISCRETO.leitor, apelido: TARJA_DO_DISCRETO.leitor, retrato: null }
+    : p);
+}
+
 export const MODOS_DO_EX: ModoDoEx[] = ['presente', 'discreto', 'fora'];
 
 /** O casal acabou: a fase de hoje não é estar junto (separação ou amizade). */

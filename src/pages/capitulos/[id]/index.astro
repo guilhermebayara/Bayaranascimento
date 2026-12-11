@@ -13,6 +13,8 @@ import Linha from '../../../components/explorar/Linha.astro';
 import Lista from '../../../components/explorar/Lista.astro';
 import Mural from '../../../components/explorar/Mural.astro';
 import Carimbo from '../../../components/visual/Carimbo.astro';
+import TarjaDoDiscreto from '../../../components/visual/TarjaDoDiscreto.astro';
+import { pessoasParaLeitura } from '../../../lib/ex-casal';
 import Gente from '../../../components/visual/Gente.astro';
 import Pilula from '../../../components/visual/Pilula.astro';
 import Recado from '../../../components/visual/Recado.astro';
@@ -37,7 +39,7 @@ import BarraDeNavegacao from '../../../components/navegacao/BarraDeNavegacao.ast
 import { jaFaleceu, maisRecentesPrimeiro } from '../../../lib/datas';
 import { enderecoDoRetrato } from '../../../lib/retratos';
 import { podeEditarCapitulo } from '../../../lib/servidor/permissoes';
-import { familiasDe, listarCapitulos, listarCasais, listarIntegrantesQueVe, memoriasDoCapitulo, sumarioDosCapitulos, listarNucleos, listarTemas, memoriasComAudio, pessoasQueONaoVe } from '../../../lib/servidor/repositorio';
+import { comoOsExesAparecem, familiasDe, listarCapitulos, listarCasais, listarIntegrantesQueVe, memoriasDoCapitulo, sumarioDosCapitulos, listarNucleos, listarTemas, memoriasComAudio, pessoasQueONaoVe } from '../../../lib/servidor/repositorio';
 import { coresDasPessoas } from '../../../lib/familias';
 import { estiloDoCapitulo, letrasDaMaiorPalavra } from '../../../lib/visual';
 
@@ -73,10 +75,11 @@ const epocas = cruzamentos.filter((x) => ehEpoca(x.c)).map((x) => ({ ...x, como:
 
 const temas = (await listarTemas()).filter((t) => capitulo.temas.includes(t.id));
 // Quem só existe num laço privado de outra pessoa não aparece em "de quem é" nem em "Quem aparece" (C1)
-const integrantes = await listarIntegrantesQueVe(usuario);
+const [todos, exes] = await Promise.all([listarIntegrantesQueVe(usuario), comoOsExesAparecem(usuario)]);
+const integrantes = pessoasParaLeitura(todos, exes);
 const nucleos = await listarNucleos();
 const ordemDosNucleos = nucleos.map((n) => n.id);
-const corDe = coresDasPessoas(integrantes, await listarCasais(usuario), ordemDosNucleos);
+const corDe = coresDasPessoas(todos, await listarCasais(usuario), ordemDosNucleos);
 const restritoA = capitulo.visibilidade === 'nucleos' ? capitulo.nucleos.map((id) => nucleos.find((n) => n.id === id)?.nome).filter(Boolean) : [];
 // De quem é o capítulo por período, para quem chega entender por que só algumas memórias do período entram
 const achar = (id: string) => integrantes.find((x) => x.id === id);
@@ -340,23 +343,23 @@ const familiasDaTela = [...new Set([...(capitulo.visibilidade === 'nucleos' ? ca
           {aparecem.slice(0, QUANTOS).map(([id, n], i) => (
             <>
               {i > 0 && ', '}
-              <a href={`/pessoas/${id}`}>
+              {exes.has(id) ? <span>{nomeDe(id)} ({n})</span> : <a href={`/pessoas/${id}`}>
                 {nomeDe(id)} ({n})
-              </a>
+              </a>}
             </>
           ))}
         </p>
         <ul>
           {aparecem.slice(0, QUANTOS).map(([id, n]) => (
             <li>
-              <Gente
+              {exes.has(id) ? <span class="gente gente--discreto"><TarjaDoDiscreto nome={nomeDe(id)!} /><span class="ficha suave">{contar(n)}</span></span> : <Gente
                 href={`/pessoas/${id}`}
                 nome={nomeDe(id)!}
                 foto={achar(id)?.retrato && !naoVe.has(id) ? enderecoDoRetrato(achar(id)!.retrato!) : null}
                 familia={corDe(id)}
                 detalhe={contar(n)}
                 falecido={Boolean(achar(id) && jaFaleceu(achar(id)!))}
-              />
+              />}
             </li>
           ))}
         </ul>

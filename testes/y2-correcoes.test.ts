@@ -155,6 +155,7 @@ describe.skipIf(!comSqlite)('W3: o que sobrou da revisão Y2', async () => {
       const aceita = await cruzar(
         () => pedir('sugestoes', giovanna, { memoria: id, acao: 'aceitar', sugestao }, true),
         () => pedir('memorias', giovanna, { ...base, id }),
+        /UPDATE sugestoes SET situacao/,
       );
       expect(aceita.erro).toBeNull();
       expect(linhas<{ lugar: string }>('SELECT lugar FROM memorias WHERE id = ?', id)[0].lugar).toBe('Mariana');

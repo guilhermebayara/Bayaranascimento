@@ -14,7 +14,7 @@ import { podeExcluirMemoria, type Usuario } from './permissoes';
 import {
   listarCapitulos,
   listarCapitulosExcluidos,
-  listarPessoasExcluidas,
+  listarPessoasRestauraveis,
   listarExcluidas,
   listarIntegrantes,
   listarIntegrantesQueVe,
@@ -109,7 +109,7 @@ export async function itensDaLixeira(usuario: Usuario) {
   const [excluidas, capitulos, pessoas, relatos] = await Promise.all([
     listarExcluidas(usuario),
     usuario.admin ? listarCapitulosExcluidos(usuario) : Promise.resolve([]),
-    usuario.admin ? listarPessoasExcluidas() : Promise.resolve([]),
+    usuario.admin ? listarPessoasRestauraveis(usuario) : Promise.resolve([]),
     listarRascunhosDeRelatoDescartados(usuario),
   ]);
   return { memorias: excluidas.filter((m) => podeExcluirMemoria(usuario, m).ok), capitulos, pessoas, relatos, todasAsMemorias: excluidas };
@@ -127,7 +127,7 @@ export async function montarConta(usuario: Usuario) {
     listarIntegrantes(),
     contarPendenciasDaAdministracao(usuario),
     usuario.admin ? listarCapitulosExcluidos(usuario) : Promise.resolve([]),
-    usuario.admin ? listarPessoasExcluidas() : Promise.resolve([]),
+    usuario.admin ? listarPessoasRestauraveis(usuario) : Promise.resolve([]),
   ]);
   const publicadas = memorias.criadas;
   const rascunhos = memorias.rascunhos;

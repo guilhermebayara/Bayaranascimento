@@ -46,6 +46,22 @@ describe('a guarda da aba tem dono (revisão MEM-63, achado 8)', () => {
     expect(aba.mapa.size).toBe(0);
   });
 
+  it('o rascunho de título e lugar no aparelho tem dono e descarta a chave antiga', async () => {
+    const guarda = await import('../src/lib/cliente/aba');
+    const local = abaFalsa();
+    vi.stubGlobal('localStorage', local);
+    local.setItem('rascunho-nova-memoria', 'antigo');
+    entrar('gui');
+    expect(guarda.lerRascunhoDaNova()).toBeNull();
+    expect(local.getItem('rascunho-nova-memoria')).toBeNull();
+    guarda.guardarRascunhoDaNova('texto do Gui');
+    entrar('giovanna');
+    expect(guarda.lerRascunhoDaNova()).toBeNull();
+    entrar('gui');
+    expect(guarda.lerRascunhoDaNova()).toBe('texto do Gui');
+    expect(ler('src/pages/nova.astro')).not.toContain('localStorage.');
+  });
+
   it('a guarda antiga, sem dono, é descartada ao ler', () => {
     aba.setItem('no-lugar:/pessoas/ex-vo-tonho:como-chama', '{"campos":[]}');
     aba.setItem('relato-nao-enviado:2026-jantar-de-casamento:gui:/memorias/2026-jantar-de-casamento/relato', '["Oi"]');

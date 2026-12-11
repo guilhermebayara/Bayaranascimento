@@ -199,6 +199,48 @@ describe.skipIf(!(await temSqlite()))('“Quem estava?” sem o ex discreto ou f
     }
   });
 
+  it.each([['gui', 'Rui Quemestava', 't-qe-rui'], ['lucas-magno', 'Saulo Quemestava', 't-qe-saulo']])('cadastra o homônimo do ex para %s', async (eu, nome, ex) => {
+    const pedido = { envio: 'cadastro-homonimo', titulo: 'Com um homônimo', ano: 2010, tipo: 'causo', pessoas: ['nova:0'], novasPessoas: [{ nome }] };
+    const r = await pedir(usuarioDe(eu), pedido);
+    expect(r.status).toBe(201);
+    const [marcado] = integrantesDaMemoria(String(r.corpo.id));
+    expect(marcado).not.toBe(ex);
+    const repetido = await pedir(usuarioDe(eu), pedido);
+    expect(repetido.corpo.pessoas).toEqual([marcado]);
+    expect(linha('SELECT nome FROM integrantes WHERE id = ?', marcado)).toEqual({ nome });
+  });
+
+  it('na sugestão o fora sai das duas escolhas e o discreto já marcado fica', async () => {
+    const sugerir = (u: Usuario, id: string) => renderizar('src/pages/memorias/[id]/sugerir.astro', u, '/memorias/' + id + '/sugerir', { id });
+    const m = await pedir(giovanna, { titulo: 'Sem os exes', ano: 2010, tipo: 'causo', pessoas: ['giovanna'] });
+    expect(await sugerir(gui, String(m.corpo.id))).not.toContain('value="t-qe-rui"');
+    expect(await sugerir(magno, String(m.corpo.id))).not.toContain('value="t-qe-saulo"');
+    expect(await sugerir(magno, memoria)).not.toContain('value="t-qe-saulo"');
+    expect(await sugerir(gui, memoria)).toContain('value="t-qe-rui"');
+  });
+
+  it('o filtro de pessoa no modo TV do Explorar respeita a preferência de quem abriu', async () => {
+    const { ordemDoModoTv } = await import('../src/lib/servidor/tv');
+    const parametros = new URLSearchParams({ ver: 'tv', pessoa: 't-qe-saulo' });
+    expect((await ordemDoModoTv(magno, parametros, tipos)).filtros.pessoas).toEqual([]);
+    expect((await ordemDoModoTv(giovanna, parametros, tipos)).filtros.pessoas).toEqual(['t-qe-saulo']);
+  });
+
+  it('o pacote e o capítulo respeitam a escolha individual sobre o ex', async () => {
+    const { montarPacote } = await import('../src/lib/servidor/lista-leve');
+    const pacote = await montarPacote(gui);
+    expect(pacote.pessoas.some(p => p.id === 't-qe-rui')).toBe(false);
+    expect(pacote.pessoas.some(p => p.nome === 'Alguém que você deixou discreto')).toBe(true);
+    expect((await montarPacote(magno)).pessoas.some(p => p.id === 't-qe-saulo')).toBe(false);
+    expect((await montarPacote(giovanna)).pessoas.find(p => p.id === 't-qe-rui')?.nome).toBe('Rui Quemestava');
+    sql("INSERT OR IGNORE INTO capitulo_memorias (capitulo_id, memoria_id) VALUES ('natais', ?)", memoria);
+    const pagina = (u: Usuario) => renderizar('src/pages/capitulos/[id]/index.astro', u, '/capitulos/natais', { id: 'natais' });
+    expect(await pagina(magno)).not.toContain('Saulo Quemestava');
+    const html = await pagina(gui);
+    expect(html).not.toContain('href="/pessoas/t-qe-rui"');
+    expect(html).toContain('Alguém que você deixou discreto');
+  });
+
   it('a lista publicada continua como a regra diz: o discreto com a tarja, o fora fora', async () => {
     expect((await pedir(giovanna, { id: memoria, titulo: 'Almoço com os dois exes', ano: 2015, tipo: 'causo', pessoas: ['giovanna', 't-qe-rui', 't-qe-saulo'] })).status).toBe(200);
     const quemEstava = (html: string) => html.match(/id="quem-estava"[\s\S]*?<\/section>/)?.[0] ?? '';

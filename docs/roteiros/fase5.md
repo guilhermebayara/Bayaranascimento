@@ -67,7 +67,7 @@ Faça: dê zoom com dois dedos até as letras ficarem grandes, depois arraste.
 Deve acontecer: o desenho continua nítido no zoom; o ponto entre os dedos pode desviar alguns pixels (já conhecido), mas a árvore não pode sumir nem tremer.
 Passou [ ] · Defeito [ ]: ____
 
-**1.10 O mapa encostado no pé da tela**
+**1.10 O mapa e a barra de navegação no Safari**
 Endereço: https://homologa.memorias.bayara.com.br/arvore
 Faça: olhe a base da tela com a barra do Safari recolhida e com ela aberta.
 Deve acontecer: não há uma banda de outra cor atrás das barras do aparelho.
@@ -75,8 +75,8 @@ Passou [ ] · Defeito [ ]: ____
 
 **1.11 A nova memória: teclado, frase e data**
 Endereço: https://homologa.memorias.bayara.com.br/nova
-Faça: escreva a frase da nova memória com o teclado do aparelho, escolha a data por toque e role a fila de décadas para o lado. Não salve; saia pelo voltar.
-Deve acontecer: o teclado não cobre o campo que você escreve, a data aceita toque, a fila de décadas rola e o botão do passo fica à vista.
+Faça: escreva a frase da nova memória com o teclado do aparelho, escolha a data por toque e toque na década e no ano na grade. Não salve; saia pelo voltar.
+Deve acontecer: o teclado não cobre o campo que você escreve, a data aceita toque, a grade mostra os anos da década escolhida e o botão do passo fica à vista.
 Passou [ ] · Defeito [ ]: ____
 
 **1.12 O envio de foto nova**

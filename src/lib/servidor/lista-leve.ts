@@ -14,13 +14,14 @@
 // O pacote fica guardado no cache do Cloudflare (o do data center, que só o próprio servidor lê), por pessoa e
 // pela marca do pacote: toda gravação que possa mudar um campo da lista troca a chave. O pacote guardado nunca é mais velho que a
 // marca da chave dele. Ver "Onde a lista leve fica guardada" em docs/regras/explorar.md.
+import { pessoasParaLeitura } from '../ex-casal';
 import { ehEpoca } from '../capitulos';
 import type { Tipo } from '../tipos';
 import { buscarNoAcervo } from './busca';
 import { parentescosDeQuemOlha } from './parentesco-de-quem-olha';
 import type { Usuario } from './permissoes';
 import { FOTOS_NA_LISTA_LEVE, paraOLeitor, type MemoriaParaOLeitor } from './quem-ve';
-import { lerParaAListaLeve, listarCapitulos, listarIntegrantesQueVe, listarNucleos, listarTemasVisiveis, pessoasQueONaoVe } from './repositorio';
+import { comoOsExesAparecem, lerParaAListaLeve, listarCapitulos, listarIntegrantesQueVe, listarNucleos, listarTemasVisiveis, pessoasQueONaoVe } from './repositorio';
 import { guardadoPorMarca } from './guardado-por-marca';
 import type { BuscaDoPacote, PacoteDoExplorar } from '../explorar-pacote';
 
@@ -29,14 +30,19 @@ export const VALIDADE_DO_PACOTE = 6 * 60 * 60;
 
 /** Monta o pacote do Explorar para quem olha, direto do banco. */
 export async function montarPacote(usuario: Usuario, todasAsFotos = false): Promise<PacoteDoExplorar> {
-  const [{ memorias, relatos }, capitulos, temas, integrantes, nucleos, naoVe] = await Promise.all([
+  const [{ memorias, relatos }, capitulos, temas, todos, nucleos, naoVe, exes] = await Promise.all([
     lerParaAListaLeve(usuario),
     listarCapitulos(usuario),
     listarTemasVisiveis(usuario),
     listarIntegrantesQueVe(usuario),
     listarNucleos(),
     pessoasQueONaoVe(usuario),
+    comoOsExesAparecem(usuario),
   ]);
+  const integrantes = pessoasParaLeitura(todos, exes);
+  // O código da pessoa costuma conter o nome. O celular recebe outra referência para as marcas discretas.
+  const discretos = new Map(integrantes.filter(i => exes.has(i.id)).map((i, n) => [i.id, `:discreto:${n}`]));
+
   const visto = {
     naoVe,
     capitulosQueVe: new Set(capitulos.map((c) => c.id)),
@@ -46,7 +52,11 @@ export async function montarPacote(usuario: Usuario, todasAsFotos = false): Prom
     comAudio: new Set(relatos.filter((r) => r.comAudio).map((r) => r.memoria)),
     contei: new Set(relatos.filter((r) => r.por === usuario.pessoa).map((r) => r.memoria)),
   };
-  const lista: MemoriaParaOLeitor[] = memorias.map((m) => paraOLeitor(m, visto, todasAsFotos && m.situacao === 'publicada'));
+  const lista: MemoriaParaOLeitor[] = memorias.map((m) => {
+    const ficha = paraOLeitor(m, visto, todasAsFotos && m.situacao === 'publicada');
+    ficha.integrantes = ficha.integrantes.filter(id => exes.get(id) !== 'fora').map(id => discretos.get(id) ?? id);
+    return ficha;
+  });
   // As pessoas do filtro "Quem estava junto" são as que estão em alguma memória que a pessoa vê, cada uma com o
   // que é para quem olha ("sua mãe"), pela regra de Pessoas
   const presentes = new Set(lista.flatMap((m) => m.integrantes));
@@ -54,7 +64,7 @@ export async function montarPacote(usuario: Usuario, todasAsFotos = false): Prom
   return {
     eu: usuario.pessoa,
     memorias: lista,
-    pessoas: integrantes.map((i) => ({ id: i.id, nome: i.nome, apelido: i.apelido, ...(parentescos.has(i.id) ? { parentesco: parentescos.get(i.id)! } : {}) })),
+    pessoas: integrantes.map((i) => ({ id: discretos.get(i.id) ?? i.id, nome: i.nome, apelido: i.apelido, ...(parentescos.has(i.id) ? { parentesco: parentescos.get(i.id)! } : {}) })),
     nucleos: nucleos.map((n) => ({ id: n.id, nome: n.nome, sobrenomes: [...n.sobrenomes] })),
     // O capítulo de cima só vai quando a pessoa o vê; senão, o de dentro fica como ficaria sem ele, igual à página
     // do capítulo (achado B da revisão MEM-47)
@@ -69,7 +79,7 @@ export async function montarPacote(usuario: Usuario, todasAsFotos = false): Prom
  * nunca é mais velho que a marca da chave dele.
  */
 export function pacoteDoExplorar(usuario: Usuario, origem: string, todasAsFotos = false): Promise<PacoteDoExplorar> {
-  return guardadoPorMarca({ nome: todasAsFotos ? 'mural-todas-as-fotos' : 'lista-leve', tipoDeMarca: 'pacote', usuario, origem, validade: VALIDADE_DO_PACOTE, montar: () => montarPacote(usuario, todasAsFotos) });
+  return guardadoPorMarca({ nome: todasAsFotos ? 'mural-todas-as-fotos' : 'lista-leve', contexto: ['exes-1'], tipoDeMarca: 'pacote', usuario, origem, validade: VALIDADE_DO_PACOTE, montar: () => montarPacote(usuario, todasAsFotos) });
 }
 
 /**

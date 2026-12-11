@@ -183,7 +183,7 @@ describe('"Quem estava?" usa os laços para sugerir nomes', () => {
   it('a lista inteira fica recolhida e agrupada por família, com a busca e "Cadastrar"', () => {
     const componente = fonte('src/components/QuemEstava.astro');
     expect(componente).toContain('Ver todos os nomes');
-    expect(fonte('src/lib/cliente/quem-estava.ts')).toContain('todos.open = false');
+    expect(componente).toMatch(/<details[^>]*data-todos>/);
     expect(fonte('src/lib/cliente/quem-estava.ts')).toContain('Cadastrar ');
   });
 });
