@@ -8,6 +8,7 @@ import { nadaAinda } from '../../../lib/linha-de-estado';
 import Pagina from '../../../components/formularios/Pagina.astro';
 import CampoAno from '../../../components/CampoAno.astro';
 import { formatarData } from '../../../lib/datas';
+import { TARJA_DO_DISCRETO } from '../../../lib/ex-casal';
 import { destinatarios } from '../../../lib/sugestoes';
 import { podeSugerirDados } from '../../../lib/servidor/permissoes';
 import { pessoasComAcesso } from '../../../lib/servidor/acesso';
@@ -76,7 +77,19 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
                   {quemEstava.map((id) => (
                     <label class="opcao">
                       <input type="checkbox" name="saem" value={id} />
-                      <span>{nome(id)}</span>
+                      {exes.get(id) === 'discreto' ? (
+                        // O ex que quem sugere deixou discreto: o nome borrado com a tarja por cima, como em Pessoas, e
+                        // continua marcável (Gui, 10/12). Sem retrato na opção, a tarja fica sobre o nome, como na árvore.
+                        <span>
+                          <span class="opcao__discreto" aria-hidden="true">
+                            <span class="discreto__nome">{nome(id)}</span>
+                            <span class="discreto__tarja">{TARJA_DO_DISCRETO.texto}</span>
+                          </span>
+                          <span class="so-leitor">{TARJA_DO_DISCRETO.leitor}</span>
+                        </span>
+                      ) : (
+                        <span>{nome(id)}</span>
+                      )}
                     </label>
                   ))}
                 </div>

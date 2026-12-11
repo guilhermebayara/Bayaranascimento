@@ -219,6 +219,30 @@ describe.skipIf(!(await temSqlite()))('“Quem estava?” sem o ex discreto ou f
     expect(await sugerir(gui, memoria)).toContain('value="t-qe-rui"');
   });
 
+  it('em “Alguém não estava?”, o discreto aparece borrado com a tarja e continua marcável (Gui, 10/12)', async () => {
+    const sugerir = (u: Usuario) => renderizar('src/pages/memorias/[id]/sugerir.astro', u, '/memorias/' + memoria + '/sugerir', { id: memoria });
+    const opcao = (html: string, id: string) => html.match(new RegExp(`<label class="opcao"[^>]*>\\s*<input type="checkbox" name="saem" value="${id}"[\\s\\S]*?</label>`))?.[0] ?? '';
+    const doGui = opcao(await sugerir(gui), 't-qe-rui');
+    // Marcável, com o nome só no pedaço borrado (fora do leitor de tela), a tarja por cima e a frase do leitor
+    expect(doGui).toContain('name="saem" value="t-qe-rui"');
+    expect(doGui).toContain('opcao__discreto');
+    expect(doGui).toMatch(/<span class="opcao__discreto" aria-hidden="true"[^>]*>\s*<span class="discreto__nome"[^>]*>Rui Quemestava<\/span>\s*<span class="discreto__tarja"[^>]*>assunto encerrado</);
+    expect(doGui).toContain('Alguém que você deixou discreto');
+    expect(doGui.replace(/<span class="discreto__nome"[\s\S]*?<\/span>/, '')).not.toContain('Rui Quemestava');
+    // Para quem não escolheu (o Magno; a Giovanna criou a memória e corrige direto), o nome aparece como sempre
+    const doMagno = opcao(await sugerir(magno), 't-qe-rui');
+    expect(doMagno).toContain('Rui Quemestava');
+    expect(doMagno).not.toContain('opcao__discreto');
+    // E a sugestão de retirar o discreto passa pela rota
+    const { POST } = await import('../src/pages/api/sugestoes');
+    const dados = new FormData();
+    for (const [k, v] of [['acao', 'sugerir-dados'], ['memoria', memoria], ['saem', 't-qe-rui']]) dados.append(k, v!);
+    const request = new Request('http://localhost/api/sugestoes', { method: 'POST', headers: { Origin: 'http://localhost' }, body: dados });
+    await POST({ request, locals: { usuario: gui, tipos } } as never);
+    const s = linha<{ proposta: string }>("SELECT proposta FROM sugestoes WHERE memoria_id = ? AND de = 'gui' ORDER BY id DESC", memoria);
+    expect(JSON.parse(s.proposta)).toEqual({ saem: ['t-qe-rui'] });
+  });
+
   it('o filtro de pessoa no modo TV do Explorar respeita a preferência de quem abriu', async () => {
     const { ordemDoModoTv } = await import('../src/lib/servidor/tv');
     const parametros = new URLSearchParams({ ver: 'tv', pessoa: 't-qe-saulo' });
